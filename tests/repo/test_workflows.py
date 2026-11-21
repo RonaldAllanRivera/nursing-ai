@@ -100,6 +100,26 @@ def test_dependabot_keeps_pgvector_at_a_version_aurora_offers() -> None:
     }
 
 
+def _ignored(ecosystem: str) -> dict[str, set[str]]:
+    config = _load(ROOT / ".github" / "dependabot.yml")
+    entry = next(u for u in config["updates"] if u["package-ecosystem"] == ecosystem)
+    return {rule["dependency-name"]: set(rule["update-types"]) for rule in entry.get("ignore", [])}
+
+
+def test_dependabot_keeps_the_image_on_the_projects_python() -> None:
+    # The workspace, its lockfile and the CI runners are all Python 3.13: a 3.14 or 3.15 image
+    # would run code nothing else tests.
+    assert _ignored("docker")["python"] == {
+        "version-update:semver-major",
+        "version-update:semver-minor",
+    }
+
+
+def test_dependabot_keeps_node_types_on_the_runtime_major() -> None:
+    # Node's types follow the Node that runs the web build (web/.node-version), not the newest.
+    assert _ignored("npm")["@types/node"] == {"version-update:semver-major"}
+
+
 def test_e2e_job_runs_the_real_stack_in_replay_mode_on_a_named_web_port() -> None:
     job = _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["e2e"]
     env = {**job.get("env", {})}
