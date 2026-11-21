@@ -29,9 +29,10 @@ from nursing_core.domain.errors import (
     ModelRefused,
     ProviderUnavailable,
 )
+from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
-from nursing_core.prompts import load_prompt
+from nursing_core.prompts import GLOSSARY_PROMPTS, load_prompt
 from nursing_core.providers.pricing import cost_usd
 
 MAX_OUTPUT_TOKENS = 16000  # the ceiling on one answer; the budget guard reads it too
@@ -87,13 +88,43 @@ def _user_text(request: DraftRequest) -> str:
     )
 
 
+def _glossary_text(entries: list[GlossaryContext]) -> str:
+    """One JSON line per entry, sorted, so the same entries are always the same bytes (a stable
+    prefix is what lets a cached glossary be read again)."""
+    lines = sorted(
+        json.dumps(entry.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
+        for entry in entries
+    )
+    return "<glossary>\n" + "\n".join(lines) + "\n</glossary>"
+
+
+def user_content(request: DraftRequest) -> str | list[dict[str, Any]]:
+    """The user message. A prompt without a glossary (v1) gets the note as text, byte for byte as
+    the demo's recordings were asked; v2 gets the glossary block (its own cache breakpoint when it
+    is the whole glossary) and then the note. Raises ValueError for a glossary on a prompt that
+    takes none."""
+    note = _user_text(request)
+    if request.prompt_version not in GLOSSARY_PROMPTS:
+        if request.glossary or request.glossary_whole:
+            raise ValueError("this prompt version takes no glossary")
+        return note
+    blocks: list[dict[str, Any]] = []
+    if request.glossary:
+        block: dict[str, Any] = {"type": "text", "text": _glossary_text(request.glossary)}
+        if request.glossary_whole:
+            block["cache_control"] = {"type": "ephemeral"}
+        blocks.append(block)
+    blocks.append({"type": "text", "text": note})
+    return blocks
+
+
 def request_params(request: DraftRequest, *, model: str, effort: Effort) -> dict[str, Any]:
     """The body `draft_fdar` sends for this request: a batch sends these same params."""
     return {
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "system": load_prompt(request.prompt_version),
-        "messages": [{"role": "user", "content": _user_text(request)}],
+        "messages": [{"role": "user", "content": user_content(request)}],
         "output_config": {
             "effort": effort,
             "format": {"type": "json_schema", "schema": _schema()},
