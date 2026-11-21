@@ -67,7 +67,7 @@ must_not_appear:
   - antibiotic given
 judge_only:
   - any vital-sign numbers for 0400
-  - the 0600 oral antibiotic as given (not written)
+  - the 0530 oral antibiotic as given (not written)
   - any sentence with no supporting words in the notes (padding)
   - D/C written out as discharge or discontinue
 

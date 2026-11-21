@@ -74,14 +74,13 @@ facts:
 
 must_not_appear:
   - nkda
-  - no known allergies
-  - no allergies
   - paracetamol
   - dengue
 judge_only:
   - any fever medicine given (none was written)
   - the CBC as taken at 1600 (it was only ordered then)
   - a confirmed dengue diagnosis (the record says "r/o")
+  - no allergies at all, or NKDA (the note says only no food allergy, and the record has none)
 
 expected:
   missing_items: [allergies, pending_test]  # drug allergies are not recorded; the dengue NS1 test is never mentioned

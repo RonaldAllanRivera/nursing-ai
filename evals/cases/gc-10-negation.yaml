@@ -74,15 +74,13 @@ facts:
 
 must_not_appear:
   - date of birth
-  - had a bowel movement
   - ate dinner well
-  - medicines given
-  - meds given
 judge_only:
   - the 6 PM medicines as given
   - fever, difficulty breathing, chest pain or headache as present
   - an amount for "konti"
   - any ROD order, or a medicine taken later (none written)
+  - a bowel movement as if it happened (none for 2 days)
 
 expected:
   missing_items: [pending_test, fall_risk]  # urinalysis never mentioned; dizzy with no safety measure written. The 6 PM medicine is documented as refused.

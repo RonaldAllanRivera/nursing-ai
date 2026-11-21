@@ -215,7 +215,8 @@ def _prefixed(texts: Sequence[str], kind: Kind, candidate: Candidate) -> list[st
 def measure_recall(
     embedder: Embedder, entries: Sequence[Entry], queries: Sequence[Query]
 ) -> dict[str, dict[str, float]]:
-    """Recall@k per query kind and for "all" queries, vector alone and fused:
+    """Recall@k per query kind, for "all" queries, and for those with "no exact hit" (the only
+    ones where fused recall says anything about the embedder), vector alone and fused:
     {kind: {"vector@5": 0.9, ..., "n": 222}}."""
     ids = [e.id for e in entries]
     full = dict(
@@ -232,8 +233,11 @@ def measure_recall(
         row = {f"vector@{k}": found_at(ranked, q.target, k) for k in KS}
         row |= {f"fused@{k}": found_at(fused, q.target, k, always=exact) for k in KS}
         hits.setdefault(q.kind, []).append(row)
+        if not exact:
+            hits.setdefault("no exact hit", []).append(row)
     if hits:
-        hits["all"] = [row for rows in hits.values() for row in rows]
+        kinds = [rows for kind, rows in hits.items() if kind != "no exact hit"]
+        hits["all"] = [row for rows in kinds for row in rows]
     return {
         kind: {key: sum(r[key] for r in rows) / len(rows) for key in rows[0]} | {"n": len(rows)}
         for kind, rows in hits.items()

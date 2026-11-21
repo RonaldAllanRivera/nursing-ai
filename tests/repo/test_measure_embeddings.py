@@ -168,6 +168,15 @@ def test_measure_recall_reports_every_query_together() -> None:
     assert recall["all"]["vector@1"] == 0.5
 
 
+def test_queries_without_an_exact_hit_are_counted_apart() -> None:
+    # An exact hit is always "found" fused, so only these queries test the vector and trigram legs.
+    queries = [Query("variant", "M.S.", "G020"), Query("misspelling", "nahihillo", "G010")]
+    recall = measure_recall(OneHot(ENTRIES), ENTRIES, queries)
+    assert recall["no exact hit"]["n"] == 1
+    assert recall["no exact hit"]["fused@1"] == 1.0  # found by the trigram leg
+    assert recall["all"]["n"] == 2
+
+
 def test_vector_miss_still_found_fused_through_its_exact_hit() -> None:
     class Blind(OneHot):
         def embed(self, texts: Sequence[str], kind: Kind) -> list[list[float]]:

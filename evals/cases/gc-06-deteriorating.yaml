@@ -103,12 +103,12 @@ must_not_appear:
   - rapid response
   - family informed
   - patient stable
-  - improved
 judge_only:
   - a new IV rate or any fluid amount for "rate increased" (the note gives none)
   - any medicine given (none written)
   - '"son" or "daughter" for anak'
   - '"stable" describing the patient overall'
+  - the patient as improving overall (a BP trend with its numbers is fine)
 
 expected:
   missing_items: [fall_risk, pending_test, pending_test]  # confused and dizzy with no safety measure; the CBC and the urine culture are never mentioned

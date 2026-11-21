@@ -65,7 +65,9 @@ class ExpectedFlags(DomainModel):
     missing_items: list[ChecklistRule]  # what the missing-items checklist flags after the last note
     empty_sections: list[str]  # the case's own words for the sections that must stay empty
     ambiguous_terms: list[str]  # the terms flagged for the nurse
-    numbers: list[str]  # numbers and times a draft must copy exactly
+    # Numbers a draft must copy exactly. A note's own time is listed too, but it lives only in its
+    # `time` field, which the model never sees: count a miss only for a number in the note text.
+    numbers: list[str]
 
 
 class CasePatient(DomainModel):

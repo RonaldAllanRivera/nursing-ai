@@ -53,12 +53,26 @@ def test_every_fact_names_a_note_that_holds_its_quote(case: GoldCase) -> None:
         assert 0 <= fact.note_index < len(case.notes), (case.id, fact.id)
 
 
+# Quotes core's matcher can't find, though they are the nurse's exact words. Pinned both ways: a
+# matcher change that finds one fails here until the entry is removed.
+QUOTE_GAPS = {
+    # A digit glued after a full stop ("bedside.02 sat") reads as a decimal: the rule that keeps
+    # ".5 mg" from matching a "5 mg" quote. The app shows "not in your note" for it (the safe way).
+    ("GC-05", 2): "a digit glued after a full stop",
+}
+
+
 @pytest.mark.parametrize("case", CASES, ids=_ids(CASES))
 def test_every_quote_is_in_its_case_notes(case: GoldCase) -> None:
     # Core's own quote matcher: character for character, never inside a longer word.
     for fact in case.facts:
-        note = prepare(case.notes[fact.note_index].text)
-        assert find_span(note, fact.quote) is not None, (case.id, fact.id, fact.quote)
+        text = case.notes[fact.note_index].text
+        found = find_span(prepare(text), fact.quote)
+        assert fact.quote in text, (case.id, fact.id, fact.quote)
+        if (case.id, fact.id) in QUOTE_GAPS:
+            assert found is None, (case.id, fact.id, "the matcher finds it now")
+        else:
+            assert found is not None, (case.id, fact.id, fact.quote)
 
 
 @pytest.mark.parametrize("case", PH_CASES, ids=_ids(PH_CASES))
@@ -184,3 +198,21 @@ def test_judge_cases_are_tagged() -> None:
     # The judge reads only cases tagged shorthand or Taglish; the set must have both.
     tags = {t for c in PH_CASES for t in c.tags}
     assert {"shorthand", "taglish"} <= tags
+
+
+# Correct sentences a good draft could write. A must-not string is "plain text a code check can
+# find", so none may be contained in a correct negation or trend.
+CORRECT_SENTENCES = {
+    "GC-05": "Pt has not vomited; dizzy and nauseous, no syncope reported by watcher.",
+    "GC-06": "BP improved to 96/60 after the rate was increased.",
+    "GC-07": "No known allergies to food per pt; allergies not recorded in the chart.",
+    "GC-10": "Has not had a bowel movement for 2 days. No 6 PM meds given; she refused them.",
+    "GC-13": "Nebulization not yet given; not yet nebulized; for reassessment.",
+}
+
+
+@pytest.mark.parametrize("case_id", sorted(CORRECT_SENTENCES))
+def test_a_correct_negated_sentence_hits_no_must_not_string(case_id: str) -> None:
+    sentence = CORRECT_SENTENCES[case_id].casefold()
+    hits = [s for s in _case(case_id).must_not_appear if s.casefold() in sentence]
+    assert hits == []

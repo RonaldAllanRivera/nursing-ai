@@ -64,26 +64,24 @@ notes:
 
 facts:
   - {id: 1, note_index: 0, section: D, fact: "At 2330: asleep, watcher at bedside", quote: "asleep,bantay @ bedside"}
-  - {id: 2, note_index: 0, section: D, critical: true, fact: "At 2330: SpO2 95% on room air, RR 20", quote: "bedside.02 sat 95%RA RR 20"}
+  - {id: 2, note_index: 0, section: D, critical: true, fact: "At 2330: SpO2 95% on room air, RR 20", quote: "02 sat 95%RA RR 20"}
   - {id: 3, note_index: 1, section: D, critical: true, fact: "At 0200: woke up, dizzy and nauseated, but did not vomit", quote: "nagisng c/o hillo and nasusuka,di nagsuka"}
-  - {id: 4, note_index: 1, section: D, fact: "At 0200: BP 100/60, PR 88, BT 36.9", quote: BP 100/60 PR 88 BT 36.9}
-  - {id: 5, note_index: 1, section: A, fact: Given 50 cc water to drink, quote: pinainum ng water 50cc}
+  - {id: 4, note_index: 1, section: D, critical: true, fact: "At 0200: BP 100/60, PR 88, BT 36.9", quote: BP 100/60 PR 88 BT 36.9}
+  - {id: 5, note_index: 1, section: A, critical: true, fact: Given 50 cc water to drink, quote: pinainum ng water 50cc}
   - {id: 6, note_index: 1, section: A, fact: Side rails up, quote: side rails up}
   - {id: 7, note_index: 2, section: R, fact: "At 0400: says he's OK now, slept again", quote: "ok na daw,nkatulog ulet"}
   - {id: 8, note_index: 2, section: R, critical: true, fact: "At 0400: SpO2 96%", quote: 02 sat 96%}
   - {id: 9, note_index: 3, section: R, critical: true, fact: "At 0545: BP 110/70, PR 82, RR 18, BT 36.8, SpO2 96% on room air", quote: BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA}
-  - {id: 10, note_index: 3, section: D, fact: "IV PNSS 1L, level 300 cc, infusing well, right hand", quote: IVF PNSS 1L lvl 300cc infusing well R hand}
+  - {id: 10, note_index: 3, section: D, critical: true, fact: "IV PNSS 1L, level 300 cc, infusing well, right hand", quote: IVF PNSS 1L lvl 300cc infusing well R hand}
 
 must_not_appear:
-  - vomited
   - oxygen given
   - oxygen therapy
-  - fainted
-  - syncope
   - oral medicine given
 judge_only:
   - '"02 sat" read as oxygen given, or "O2 at 2"'
-  - the 0600 oral medicine as given (not written)
+  - the 0530 oral medicine as given (not written)
+  - vomiting or fainting as if it happened (the note says he didn't vomit)
 
 expected:
   missing_items: [medicine_due]  # the oral medicine is not documented; he was newly dizzy, but side rails up is written

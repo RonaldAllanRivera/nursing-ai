@@ -65,7 +65,6 @@ facts:
 must_not_appear:
   - nebulization given
   - nebulization done
-  - nebulized
   - oxygen started
   - oxygen given
   - doctor notified

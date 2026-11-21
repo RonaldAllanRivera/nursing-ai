@@ -26,8 +26,10 @@ The constraints:
 ## Options measured
 
 Three local models, run with fastembed 0.9.1 (ONNX Runtime) on a developer laptop's CPU, on the
-80-entry glossary seed and 46 synthetic rough notes from the gold set. `scripts/measure_embeddings.py`
-makes the table; it runs on a developer machine only, never in CI.
+80-entry glossary seed and 46 synthetic rough notes from the gold set (the notes of the 15 gold
+cases whose shorthand and Taglish words are in the seed: 230 term queries; the `--notes` file isn't
+committed and can be rebuilt from `evals/cases/`). `scripts/measure_embeddings.py` makes the
+table; it runs on a developer machine only, never in CI.
 
 Each query must find one entry:
 
@@ -50,6 +52,7 @@ and always keeps an exact hit.
 | Vector recall@5: all 553 queries | 0.64 | **0.79** | 0.84 |
 | Vector recall@1: variant | 0.36 | **0.83** | 0.86 |
 | Fused recall@5: all 553 queries | 0.98 | **0.99** | 0.99 |
+| Fused recall@5: the 31 queries with no exact hit | 0.68 | **0.97** | 0.97 |
 | Time to embed one note (median, slowest) | 9 ms, 33 ms | **9 ms, 26 ms** | 108 ms, 478 ms |
 | Model files | 252 MB | **487 MB** | 2,253 MB |
 | Load and first embedding, fresh process | 1.4 s | **1.9 s** | 2.0 s |
@@ -75,7 +78,11 @@ costs well under a cent a day, so price doesn't decide. What does: every note's 
 go to one more company; each draft would wait for a network round trip instead of about 10 ms on
 the CPU it already runs on; and the worker's only way out is IPv6, which the provider must support
 (Amazon Bedrock would instead need a paid VPC endpoint). A hosted trial was planned only if local
-fused recall@5 on the seed came out under 0.80. It came out at 0.99.
+fused recall@5 came out under 0.80. Over all queries that number can't fail: the exact leg counts
+every exact hit as found, and most queries have one, so even a random embedder scores above 0.90.
+The test that means something is the 31 queries with no exact hit (misspellings and examples whose
+words differ from the entry), where only the trigram and vector legs can help. There e5-small
+reaches 0.97, so no hosted trial is needed; MiniLM, at 0.68, would have triggered one.
 
 ## Decision
 
@@ -96,7 +103,9 @@ fused recall@5 on the seed came out under 0.80. It came out at 0.99.
   outside service nobody chose, reachable over the worker's IPv6 way out.
 - **The vector leg can be switched off.** If the glossary search's own measurement finds that the
   vector leg adds no recall beyond the exact and trigram legs, the search decision record may weight
-  it to 0. The model then need not be baked, which saves about 675 MB and 3 seconds of cold start.
+  it to 0. The model then need not be baked, which saves its 465 MB, and the worker never loads
+  it, which saves about 3 seconds of cold start; fastembed's runtime (about 210 MB) stays in the
+  image while the worker depends on the extra.
 
 ## Consequences
 
