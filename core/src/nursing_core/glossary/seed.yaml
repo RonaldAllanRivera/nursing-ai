@@ -1,0 +1,764 @@
+# Glossary seed: ward shorthand and Taglish
+#
+# SYNTHETIC: every example sentence is made up. No real patients.
+# Version 0.2, 2026-11-12. Review: independent AI review done (Claude); nurse review pending.
+#
+# What this file is
+#   A word list. It explains what a word MEANS, nothing else. It never says what care to give,
+#   never gives doses, normal ranges or targets. Numbers in examples are invented to show how
+#   the word is used; they are not doses or advice.
+#
+# Fields
+#   id          stable key (G001...). Never reuse or renumber; review sheets map back by id.
+#   term        the word as nurses usually write it.
+#   type        shorthand | symbol | taglish
+#   variants    other ways nurses WRITE the same thing: case, punctuation, short forms, typos,
+#               and other abbreviations for the same thing (O2 sat for SpO2). Not the spelled-out
+#               meaning, not a translation, and nothing that collides with an ordinary word
+#               ("at", "d", "sat"). Those go in note.
+#   meanings    one item = one meaning. Two or more items = ambiguous.
+#   example     one made-up rough-note line that uses the term or a variant.
+#   ambiguous   true exactly when meanings has 2+ items. Ambiguous terms list every meaning and
+#               are never resolved by this file: it does not say which meaning is "right".
+#   note        optional: spelling traps, related words, ISMP warnings.
+#   flag        for an ambiguous term only: when a nurse's quote holding it is flagged for her.
+#               always (the default) | unless_number_follows (a vital sign before its number:
+#               "PR 88") | unless_after_spo2 (RA right after an SpO2 value: "95% RA") |
+#               never (words written neutrally: anak, apo, asawa, siya).
+#   version     optional, default 1: bumped when a meaning changes, so a draft's snapshot of an
+#               entry says which meaning it showed.
+#   regions     a meaning may be written {text: ..., regions: [en-US]}: it then applies only on
+#               wards with that locale. A plain meaning applies everywhere.
+#
+# review_status (once per file): ai_reviewed until a registered nurse has reviewed it.
+#
+# Sources
+#   Philippine ward usage: drafted from general knowledge, to be checked by a registered nurse.
+#   "ISMP" notes: ISMP List of Error-Prone Abbreviations, Symbols, and Dose Designations
+#   (public 2015 edition; a 2024 edition exists).
+
+version: "0.2"
+review_status: ai_reviewed
+terms:
+
+  # ---------- Common shorthand ----------
+
+  - id: G001
+    term: "c/o"
+    type: shorthand
+    variants: ["C/O", "c/o:", "c\\o", "c/0"]
+    meanings: ["complains of (what the patient says is bothering them)"]
+    example: "pt c/o hilo since 2am"
+    ambiguous: false
+
+  - id: G002
+    term: "pt"
+    type: shorthand
+    variants: ["Pt", "pt.", "pnt", "pts"]
+    meanings: ["patient"]
+    example: "pt resting in bed, bantay at bedside"
+    ambiguous: false
+    note: "Written in capitals (PT) it can mean other things, such as physical therapy or prothrombin time."
+
+  - id: G003
+    term: "s/p"
+    type: shorthand
+    variants: ["S/P", "sp", "s/p:"]
+    meanings: ["status post: after (a surgery or procedure)"]
+    example: "s/p appendectomy, dressing D&I"
+    ambiguous: false
+
+  - id: G004
+    term: "POD"
+    type: shorthand
+    variants: ["POD1", "POD #1", "pod1", "PO day 1"]
+    meanings: ["post-operative day (POD1 = first day after surgery)"]
+    example: "POD2, ambulated w/ assist"
+    ambiguous: false
+
+  - id: G005
+    term: "r/o"
+    type: shorthand
+    variants: ["R/O", "ro"]
+    meanings: ["rule out: a possible diagnosis that is not confirmed yet"]
+    example: "admitted r/o dengue"
+    ambiguous: false
+    note: "Not a confirmed diagnosis."
+
+  - id: G006
+    term: "D&I"
+    type: shorthand
+    variants: ["D & I", "d&i", "D/I"]
+    meanings: ["dry and intact (usually about a wound dressing)"]
+    example: "op site dressing D&I"
+    ambiguous: false
+
+  - id: G007
+    term: "WOF"
+    type: shorthand
+    variants: ["wof", "W.O.F.", "w.o.f"]
+    meanings: ["watch out for"]
+    example: "WOF bleeding @ op site"
+    ambiguous: false
+
+  - id: G008
+    term: "NKDA"
+    type: shorthand
+    variants: ["nkda", "N.K.D.A."]
+    meanings: ["no known drug allergies"]
+    example: "allergies: NKDA per pt"
+    ambiguous: false
+    note: "NKA (no known allergies) is broader: it also covers food and other allergies."
+
+  - id: G009
+    term: "NPO"
+    type: shorthand
+    variants: ["npo", "N.P.O."]
+    meanings: ["nothing by mouth (no food or drink)"]
+    example: "NPO pa, for OR mamaya"
+    ambiguous: false
+
+  - id: G081
+    term: "for"
+    type: shorthand
+    variants: ["for:"]
+    meanings: ["ordered or planned, not done yet (Philippine ward usage before a test, procedure or order: 'for CBC', 'for OR', 'for nebulization')"]
+    example: "for repeat CBC tomorrow AM per ROD"
+    ambiguous: false
+    note: "Only this meaning before a test, procedure or order. Elsewhere it is the ordinary English 'for' ('given for pain')."
+
+  - id: G082
+    term: "(-)"
+    type: symbol
+    variants: ["neg", "(neg)"]
+    meanings: ["absent or negative (e.g. '(-) flatus' = has not passed gas)"]
+    example: "(-) flatus, (-) BM"
+    ambiguous: false
+    note: "The opposite of '+'. A bare '-' isn't listed because hyphens are everywhere."
+
+  - id: G083
+    term: "w/o"
+    type: shorthand
+    variants: ["W/O", "w/out"]
+    meanings: ["without"]
+    example: "ambulatory w/o assist"
+    ambiguous: false
+    note: "One letter away from 'w/' (with): misreading it flips the meaning."
+
+  - id: G084
+    term: "VS"
+    type: shorthand
+    variants: ["V/S", "VS:"]
+    meanings: ["vital signs"]
+    example: "VS stable, no complaints"
+    ambiguous: false
+    note: "Lowercase 'vs' isn't listed because it also means 'versus'."
+
+  - id: G089
+    term: "12MN"
+    type: shorthand
+    variants: ["12 MN", "12mn"]
+    meanings: ["12 midnight"]
+    example: "pt asleep @ 12MN"
+    ambiguous: false
+    note: "Philippine ward usage that avoids the 12 AM / 12 PM mix-up."
+
+  - id: G090
+    term: "12NN"
+    type: shorthand
+    variants: ["12 NN", "12nn"]
+    meanings: ["12 noon"]
+    example: "CBG 190 @ 12NN"
+    ambiguous: false
+    note: "Philippine ward usage that avoids the 12 AM / 12 PM mix-up."
+
+  # ---------- Vital signs and checks ----------
+
+  - id: G010
+    term: "PR"
+    type: shorthand
+    variants: ["P.R.", "pr", "PR:"]
+    meanings: ["pulse rate", "per rectum (given through the rectum)"]
+    example: "BP 110/70 PR 88 RR 20"
+    ambiguous: true
+    flag: unless_number_follows
+
+  - id: G011
+    term: "RR"
+    type: shorthand
+    variants: ["R.R.", "rr", "RR:"]
+    meanings: ["respiratory rate (breaths per minute)", "recovery room"]
+    example: "RR 24, hinihingal"
+    ambiguous: true
+    flag: unless_number_follows
+
+  - id: G012
+    term: "BT"
+    type: shorthand
+    variants: ["B.T.", "bt", "BT:"]
+    meanings: ["body temperature (common on Philippine wards)", "blood transfusion ('for BT', 'BT started')", "bleeding time (a lab test, often written 'CT-BT')", "bedtime"]
+    example: "BT 38.1, TSB done"
+    ambiguous: true
+    flag: unless_number_follows
+    note: "ISMP lists BT (bedtime) as error-prone: it can be misread as BID (twice a day)."
+
+  - id: G013
+    term: "SpO2"
+    type: shorthand
+    variants: ["spo2", "SPO2", "SpO₂", "O2 sat", "O2sat", "02 sat", "02sat"]
+    meanings: ["oxygen saturation (the pulse oximeter reading, in %)"]
+    example: "SpO2 95% @ RA"
+    ambiguous: false
+
+  - id: G014
+    term: "RA"
+    type: shorthand
+    variants: ["R.A.", "@RA", "ra"]
+    meanings: ["room air (no extra oxygen)", "rheumatoid arthritis", "right atrium (of the heart)", "right arm (an IV or BP site)"]
+    example: "O2 sat 97% RA"
+    ambiguous: true
+    flag: unless_after_spo2
+    note: "'Right arm' is the least common of the four on Philippine wards."
+
+  - id: G015
+    term: "CBG"
+    type: shorthand
+    variants: ["cbg", "CBG:", "HGT", "hgt"]
+    meanings: ["capillary blood glucose (finger-prick blood sugar)"]
+    example: "CBG 180 @ 6am"
+    ambiguous: false
+    note: "HGT (hemoglucotest) is an older name for the same finger-prick test."
+
+  - id: G016
+    term: "UO"
+    type: shorthand
+    variants: ["U/O", "uo"]
+    meanings: ["urine output"]
+    example: "UO 300cc since 6am, yellow"
+    ambiguous: false
+
+  - id: G017
+    term: "LOC"
+    type: shorthand
+    variants: ["L.O.C.", "loc"]
+    meanings: ["level of consciousness", "loss of consciousness"]
+    example: "natumba sa CR per bantay, no LOC"
+    ambiguous: true
+    note: "The two meanings are almost opposite."
+
+  # ---------- IV, tubes and oxygen ----------
+
+  - id: G018
+    term: "IVF"
+    type: shorthand
+    variants: ["ivf", "IVF #2", "IVF#2"]
+    meanings: ["intravenous fluid (the IV bottle or bag)"]
+    example: "IVF #2 infusing well @ L arm"
+    ambiguous: false
+    note: "'IVF #2' means the second bottle."
+
+  - id: G019
+    term: "PNSS"
+    type: shorthand
+    variants: ["pnss", "PNS"]
+    meanings: ["plain normal saline solution (0.9% sodium chloride, no dextrose)"]
+    example: "IVF PNSS 1L infusing well"
+    ambiguous: false
+    note: "NSS alone means normal saline solution; 'plain NSS' is the same as PNSS."
+
+  - id: G021
+    term: "gtts"
+    type: shorthand
+    variants: ["gtt", "gtts/min", "gtt/min", "gts", "ggts"]
+    meanings: ["drops (as in IV drops per minute)"]
+    example: "IVF regulated @ 30 gtts/min"
+    ambiguous: false
+
+  - id: G022
+    term: "ugtts"
+    type: shorthand
+    variants: ["µgtts", "ugtt", "mcgtts", "mgtts"]
+    meanings: ["microdrops (from a micro-drip set, such as a soluset)"]
+    example: "via soluset @ 60 ugtts/min"
+    ambiguous: false
+    note: "Typed as 'mgtts' it can be misread as milligrams."
+
+  - id: G023
+    term: "cc"
+    type: shorthand
+    variants: ["c.c.", "ccs", "cc's"]
+    meanings: ["cubic centimetres (the same amount as millilitres, mL)"]
+    example: "pinainom ng water 200cc"
+    ambiguous: false
+    note: "ISMP lists cc as error-prone: it can be misread as 'u' (units). mL is preferred."
+
+  - id: G024
+    term: "IVTT"
+    type: shorthand
+    variants: ["ivtt", "IV TT"]
+    meanings: ["intravenous through tubing (medicine injected into the IV line's port)"]
+    example: "antibiotic given IVTT as ordered"
+    ambiguous: false
+
+  - id: G025
+    term: "IVP"
+    type: shorthand
+    variants: ["ivp", "I.V.P."]
+    meanings: ["IV push (medicine pushed straight into the vein)", "intravenous pyelogram (a kidney X-ray)"]
+    example: "scheduled for IVP tomorrow"
+    ambiguous: true
+
+  - id: G026
+    term: "TF"
+    type: shorthand
+    variants: ["T/F", "tf"]
+    meanings: ["to follow (the next IV bottle, e.g. 'D5LR 1L TF')", "tube feeding"]
+    example: "D5LR 1L TF"
+    ambiguous: true
+
+  - id: G027
+    term: "FBC"
+    type: shorthand
+    variants: ["fbc", "F.B.C."]
+    meanings: ["Foley catheter (a urinary catheter that drains the bladder)", "full blood count (a blood test; the British name for CBC)"]
+    example: "FBC draining well, urine yellow"
+    ambiguous: true
+
+  - id: G028
+    term: "O2"
+    type: shorthand
+    variants: ["o2", "02", "O₂"]
+    meanings: ["oxygen"]
+    example: "O2 @ 2 lpm via NC"
+    ambiguous: false
+    note: "Often typed with a zero (02)."
+
+  - id: G029
+    term: "TSB"
+    type: shorthand
+    variants: ["tsb", "T.S.B."]
+    meanings: ["tepid sponge bath (sponging the body with lukewarm water)", "total serum bilirubin (a lab test, mostly for newborns)"]
+    example: "BT 38.5, TSB done"
+    ambiguous: true
+
+  # ---------- Orders and medicines ----------
+
+  - id: G030
+    term: "OD"
+    type: shorthand
+    variants: ["o.d.", "od", "O.D."]
+    meanings: ["once a day (common on Philippine prescriptions)", "right eye (oculus dexter)", "overdose"]
+    example: "eye drops OD as ordered"
+    ambiguous: true
+    note: "ISMP lists OD as error-prone for exactly this reason."
+
+  - id: G031
+    term: "HS"
+    type: shorthand
+    variants: ["hs", "h.s.", "H.S."]
+    meanings: ["at bedtime (hour of sleep)", "half-strength"]
+    example: "meds HS as ordered"
+    ambiguous: true
+    note: "ISMP: HS and hs are mistaken for each other."
+
+  - id: G032
+    term: "D/C"
+    type: shorthand
+    variants: ["DC", "d/c", "D/C'd", "dc'd"]
+    meanings: ["discharge (the patient goes home)", "discontinue (stop)"]
+    example: "for D/C today per ROD"
+    ambiguous: true
+    note: "ISMP lists D/C as error-prone."
+
+  - id: G033
+    term: "MS"
+    type: shorthand
+    variants: ["ms", "M.S."]
+    meanings: ["morphine sulfate", "magnesium sulfate", "mental status", "multiple sclerosis", "mitral stenosis"]
+    example: "MS given IVTT as ordered"
+    ambiguous: true
+    note: "ISMP: MS (and MSO4) is mistaken for magnesium sulfate, and MgSO4 for morphine sulfate."
+
+  - id: G034
+    term: "SSI"
+    type: shorthand
+    variants: ["ssi", "S.S.I."]
+    meanings: ["sliding scale insulin", "surgical site infection", "strong solution of iodine"]
+    example: "CBG 250, SSI as ordered"
+    ambiguous: true
+    note: "ISMP lists SSI (sliding scale insulin) as error-prone: mistaken for strong solution of iodine."
+
+  - id: G035
+    term: "CS"
+    type: shorthand
+    variants: ["cs", "C/S", "C&S"]
+    meanings: ["culture and sensitivity (a lab test, e.g. blood CS, urine CS)", "cesarean section"]
+    example: "urine CS sent to lab"
+    ambiguous: true
+    note: "CS, C/S and C&S are each written for both meanings."
+
+  # ---------- People and places ----------
+
+  - id: G036
+    term: "ROD"
+    type: shorthand
+    variants: ["rod", "R.O.D."]
+    meanings: ["resident on duty (the doctor covering the ward)"]
+    example: "ROD notified @ 2am, pt seen"
+    ambiguous: false
+
+  - id: G086
+    term: "AP"
+    type: shorthand
+    variants: ["A.P.", "ap"]
+    meanings: ["attending physician", "apical pulse", "anteroposterior (an X-ray view)"]
+    example: "seen by AP this AM"
+    ambiguous: true
+
+  - id: G038
+    term: "CR"
+    type: shorthand
+    variants: ["C.R.", "cr"]
+    meanings: ["comfort room (toilet; Philippine English)", "controlled release (a long-acting medicine form, written after a medicine name)", "creatinine (a lab test; usually Cr or Crea)"]
+    example: "ambulated to CR w/ assist"
+    ambiguous: true
+
+  # ---------- Symptoms (shorthand) ----------
+
+  - id: G039
+    term: "DOB"
+    type: shorthand
+    variants: ["dob", "D.O.B."]
+    meanings: ["difficulty of breathing (common in Philippine notes)", "date of birth"]
+    example: "c/o DOB pag nakahiga"
+    ambiguous: true
+
+  - id: G040
+    term: "LBM"
+    type: shorthand
+    variants: ["lbm", "L.B.M."]
+    meanings: ["loose bowel movement (watery stool, diarrhoea)"]
+    example: "LBM x3 since kagabi"
+    ambiguous: false
+
+  - id: G041
+    term: "BM"
+    type: shorthand
+    variants: ["bm", "B.M."]
+    meanings: ["bowel movement", "breast milk", "bone marrow"]
+    example: "no BM x2 days"
+    ambiguous: true
+
+  # ---------- Symbols ----------
+
+  - id: G042
+    term: "@"
+    type: symbol
+    variants: []
+    meanings: ["at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"]
+    example: "BT 38.2 @ 8am"
+    ambiguous: false
+    note: "ISMP: '@' can be misread as the number 2."
+
+  - id: G043
+    term: "x"
+    type: symbol
+    variants: ["X", "×", "x1", "x 2"]
+    meanings: ["times or for: followed by a count (x1 = once) or a length of time (x 8 hrs = for 8 hours)"]
+    example: "nagsuka x2 since kanina"
+    ambiguous: false
+    note: "ISMP: 'x3d' (for three days) can be misread as 3 doses."
+
+  - id: G044
+    term: "+"
+    type: symbol
+    variants: ["(+)", "pos"]
+    meanings: ["present or positive (e.g. '+ flatus' = has passed gas); with a number, a grade of how much ('2+ pulses', '+2 edema')"]
+    example: "+ flatus x1 kagabi"
+    ambiguous: false
+    note: "ISMP: '+' can be misread as the number 4."
+
+  # ---------- Taglish: symptoms and what the nurse sees ----------
+
+  - id: G045
+    term: "hilo"
+    type: taglish
+    variants: ["nahihilo", "nahilo", "hillo", "nhihilo", "hilo-hilo"]
+    meanings: ["dizziness; feeling dizzy"]
+    example: "c/o hilo pag tumatayo"
+    ambiguous: false
+    note: "Not fainting. Fainting is 'nahimatay' or 'nawalan ng malay'."
+
+  - id: G088
+    term: "nahimatay"
+    type: taglish
+    variants: ["himatay", "nhimatay", "hinimatay"]
+    meanings: ["fainted"]
+    example: "nahimatay daw sa CR sabi ng bantay"
+    ambiguous: false
+    note: "Not the same as 'hilo' (dizzy). 'Nawalan ng malay' also means lost consciousness."
+
+  - id: G046
+    term: "masakit"
+    type: taglish
+    variants: ["msakit", "sumasakit", "masakt"]
+    meanings: ["painful; hurts; pain"]
+    example: "masakit daw ang tiyan, pain 5/10"
+    ambiguous: false
+    note: "'Sakit' alone also means illness: 'may sakit sa puso' = has heart disease."
+
+  - id: G047
+    term: "nagsuka"
+    type: taglish
+    variants: ["nagsusuka", "sumuka", "nag-suka", "ngsuka"]
+    meanings: ["vomited; is vomiting"]
+    example: "nagsuka x1, yellowish"
+    ambiguous: false
+    note: "Different from 'nasusuka' (feels like vomiting)."
+
+  - id: G048
+    term: "nasusuka"
+    type: taglish
+    variants: ["nsusuka", "nasusuka daw"]
+    meanings: ["feels like vomiting; nauseated"]
+    example: "nasusuka daw pero di nagsuka"
+    ambiguous: false
+    note: "'Naduduwal' means the same. Different from 'nagsuka' (vomited)."
+
+  - id: G049
+    term: "lagnat"
+    type: taglish
+    variants: ["nilalagnat", "may lagnat", "lagnatin", "lgnat"]
+    meanings: ["fever"]
+    example: "may lagnat kagabi sabi ng bantay"
+    ambiguous: false
+    note: "'Sinat' means a slight fever."
+
+  - id: G052
+    term: "hinihingal"
+    type: taglish
+    variants: ["hingal", "hinhingal", "hinihingal na"]
+    meanings: ["short of breath; breathless; panting"]
+    example: "hinihingal pag naglalakad"
+    ambiguous: false
+    note: "'Hirap huminga' (difficulty breathing) is close in meaning."
+
+  - id: G053
+    term: "nanghihina"
+    type: taglish
+    variants: ["nanhihina", "nanghina", "nanghhina"]
+    meanings: ["feels weak; weakness"]
+    example: "nanghihina daw, stays in bed"
+    ambiguous: false
+
+  - id: G054
+    term: "matamlay"
+    type: taglish
+    variants: ["tamlay", "mtamlay"]
+    meanings: ["listless; low energy; looks weak and tired"]
+    example: "matamlay, ayaw kumain"
+    ambiguous: false
+
+  - id: G055
+    term: "nalilito"
+    type: taglish
+    variants: ["nalito", "nllito", "lito"]
+    meanings: ["confused"]
+    example: "nalilito, di alam kung nasaan siya"
+    ambiguous: false
+
+  - id: G058
+    term: "dumumi"
+    type: taglish
+    variants: ["nagdumi", "nakadumi", "dumudumi", "dumume"]
+    meanings: ["had a bowel movement"]
+    example: "di pa dumudumi since admission"
+    ambiguous: false
+
+  - id: G062
+    term: "pantal"
+    type: taglish
+    variants: ["pantal-pantal", "namamantal", "nagpantal"]
+    meanings: ["rash or hives (raised, often itchy bumps on the skin)"]
+    example: "may pantal sa braso, makati daw"
+    ambiguous: false
+
+  - id: G063
+    term: "natumba"
+    type: taglish
+    variants: ["tumba", "ntumba", "natumba sa"]
+    meanings: ["fell over; fell down"]
+    example: "natumba sa CR per bantay, no LOC"
+    ambiguous: false
+    note: "'Nahulog' (fell, e.g. from the bed) and 'nadulas' (slipped) are related words."
+
+  # ---------- Taglish: what the nurse did ----------
+
+  - id: G064
+    term: "pinainom"
+    type: taglish
+    variants: ["pinainum", "pinaenom", "pina-inom", "pnainom"]
+    meanings: ["given (something) to drink; given by mouth"]
+    example: "pinainom ng water 200ml"
+    ambiguous: false
+    note: "'Pinainom ng gamot' means given medicine by mouth."
+
+  # ---------- Taglish: time words (no exact clock time) ----------
+
+  - id: G066
+    term: "kanina"
+    type: taglish
+    variants: ["knina", "kanina pa", "kaninang umaga"]
+    meanings: ["earlier today"]
+    example: "kanina pa masakit ang ulo"
+    ambiguous: false
+    note: "'Kaninang umaga' = earlier this morning; 'kanina pa' = since earlier. No exact time."
+
+  - id: G067
+    term: "kagabi"
+    type: taglish
+    variants: ["kgabi", "kagbi"]
+    meanings: ["last night"]
+    example: "di nakatulog kagabi"
+    ambiguous: false
+    note: "No exact time."
+
+  - id: G068
+    term: "madaling araw"
+    type: taglish
+    variants: ["madaling-araw", "mdaling araw", "kaninang madaling araw"]
+    meanings: ["early morning, before sunrise"]
+    example: "nagsuka kaninang madaling araw"
+    ambiguous: false
+    note: "No exact hour."
+
+  - id: G087
+    term: "mamaya"
+    type: taglish
+    variants: ["mamya", "mmya", "mamayang gabi"]
+    meanings: ["later today"]
+    example: "for OR mamaya"
+    ambiguous: false
+    note: "No exact time. 'Mamayang gabi' = tonight."
+
+  # ---------- Taglish: people and who said it ----------
+
+  - id: G069
+    term: "bantay"
+    type: taglish
+    variants: ["bntay"]
+    meanings: ["watcher: the relative or companion who stays with the patient"]
+    example: "bantay at bedside, side rails up"
+    ambiguous: false
+    note: "'Watcher' is the Philippine English word for the same person."
+
+  - id: G070
+    term: "anak"
+    type: taglish
+    variants: ["anak niya", "anak nya"]
+    meanings: ["son", "daughter"]
+    example: "sabi ng anak, di kumain kagabi"
+    ambiguous: true
+    flag: never
+    note: "Filipino doesn't say which. 'Child' covers both."
+
+  - id: G079
+    term: "apo"
+    type: taglish
+    variants: ["apo niya", "apo nya"]
+    meanings: ["grandson", "granddaughter"]
+    example: "bantay is Marites (apo)"
+    ambiguous: true
+    flag: never
+    note: "Filipino doesn't say which. 'Grandchild' covers both."
+
+  - id: G085
+    term: "asawa"
+    type: taglish
+    variants: ["asawa niya", "asawa nya"]
+    meanings: ["husband", "wife"]
+    example: "bantay is asawa"
+    ambiguous: true
+    flag: never
+    note: "Filipino doesn't say which. 'Spouse' covers both."
+
+  - id: G071
+    term: "siya"
+    type: taglish
+    variants: ["sya", "xa", "cya", "niya", "nya"]
+    meanings: ["he", "she"]
+    example: "sabi nya nahihilo siya"
+    ambiguous: true
+    flag: never
+    note: "Filipino pronouns don't show gender, so the word alone never tells you he or she. It doesn't always say who, either: in 'sabi ni Liza di siya nakatulog', siya can be the patient or Liza."
+
+  - id: G072
+    term: "daw"
+    type: taglish
+    variants: ["dw"]
+    meanings: ["reportedly; so they say (marks something the nurse was told, not saw)"]
+    example: "masakit daw ang ulo"
+    ambiguous: false
+    note: "'Raw' is the same word after a vowel (masakit raw). Not a variant here because English 'raw' (raw wound) would match."
+
+  - id: G073
+    term: "sabi"
+    type: taglish
+    variants: ["sabi ng", "sabi ni", "sbi", "sabe", "sabi niya"]
+    meanings: ["said ('sabi ng bantay' = according to the watcher)"]
+    example: "sabi ng bantay, di kumain"
+    ambiguous: false
+    note: "'Ayon sa' also means 'according to'."
+
+  # ---------- Taglish: small words that change the meaning ----------
+
+  - id: G074
+    term: "wala"
+    type: taglish
+    variants: ["walang", "wla", "wlang", "wala pa"]
+    meanings: ["none; no; without (e.g. 'walang lagnat' = no fever)"]
+    example: "walang lagnat, walang DOB"
+    ambiguous: false
+
+  - id: G075
+    term: "hindi"
+    type: taglish
+    variants: ["di", "'di", "hnd", "hndi"]
+    meanings: ["not; no (e.g. 'di pa' = not yet)"]
+    example: "di pa nakakautot"
+    ambiguous: false
+
+  - id: G076
+    term: "pa"
+    type: taglish
+    variants: []
+    meanings: ["still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)"]
+    example: "NPO pa, for OR mamaya"
+    ambiguous: false
+    note: "'Isa pa' means one more. 'PA' in capitals is something else (a PA chest X-ray view)."
+
+  - id: G077
+    term: "ayaw"
+    type: taglish
+    variants: ["ayw", "ayaw nya", "ayaw niya"]
+    meanings: ["doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"]
+    example: "ayaw uminom ng gamot"
+    ambiguous: false
+
+  - id: G078
+    term: "konti"
+    type: taglish
+    variants: ["kaunti", "konte", "kunti", "onti", "kokonti"]
+    meanings: ["a little; a small amount"]
+    example: "konti lang kinain"
+    ambiguous: false
+    note: "Gives no number."
+
+  - id: G080
+    term: "mga"
+    type: taglish
+    variants: ["mga bandang"]
+    meanings: ["about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)"]
+    example: "natumba daw mga 0100"
+    ambiguous: false
+    note: "Before a number it makes the number approximate. 'Bandang' (bandang 0100) also means around."

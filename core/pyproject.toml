@@ -10,6 +10,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "faker>=40.54.0",
     "pydantic>=2.14.3",
+    "pyyaml>=6.0.3",
     "sqlalchemy[asyncio]>=2.1.8",
     "tzdata>=2026.6",
 ]
