@@ -13,6 +13,7 @@ Message Batches run sends the same bytes and prices each result at the batch rat
 import asyncio
 import json
 import random
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import cache
@@ -88,11 +89,18 @@ def _user_text(request: DraftRequest) -> str:
     )
 
 
+# The tags that mark the note and the glossary as data in prompt v2.
+_FRAME_TAG = re.compile(r"</?\s*(?:rough_note|glossary)\s*>", re.IGNORECASE)
+
+
 def _glossary_text(entries: list[GlossaryContext]) -> str:
     """One JSON line per entry, sorted, so the same entries are always the same bytes (a stable
     prefix is what lets a cached glossary be read again)."""
     lines = sorted(
         json.dumps(entry.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
+        # Escaped, an entry's own "</glossary>" stays valid JSON but can't close the block.
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
         for entry in entries
     )
     return "<glossary>\n" + "\n".join(lines) + "\n</glossary>"
@@ -108,6 +116,8 @@ def user_content(request: DraftRequest) -> str | list[dict[str, Any]]:
         if request.glossary or request.glossary_whole:
             raise ValueError("this prompt version takes no glossary")
         return note
+    if _FRAME_TAG.search(request.redacted_text):
+        raise ValueError("a note for prompt v2 can't contain the tags that frame it")
     blocks: list[dict[str, Any]] = []
     if request.glossary:
         block: dict[str, Any] = {"type": "text", "text": _glossary_text(request.glossary)}
@@ -243,24 +253,28 @@ class AnthropicProvider:
             try:
                 # The params are a plain dict (a batch sends the same one), so the SDK's
                 # overloads can't see that this is the non-streaming call.
-                response = cast(
-                    "anthropic.types.Message",
-                    await self._client.with_options(
-                        timeout=min(self._call_limit, left)
-                    ).messages.create(**params),
-                )
+                # httpx's timeout is per phase (connect, write, read); this bounds the whole call.
+                async with asyncio.timeout(left):
+                    response = cast(
+                        "anthropic.types.Message",
+                        await self._client.with_options(
+                            timeout=min(self._call_limit, left)
+                        ).messages.create(**params),
+                    )
             except anthropic.APIStatusError as error:
                 if _is_spend_limit(error):
                     raise AiBudgetReached("the AI usage limit is reached") from None
                 if not _is_transient(error):
                     raise ProviderUnavailable("the AI service rejected the request") from None
                 wait = _retry_after(error.response)
-            except anthropic.APITimeoutError:
+            except (anthropic.APITimeoutError, TimeoutError):
                 # The server may have finished, and billed, an answer the client stopped waiting
                 # for: asking again could pay twice for a draft whose usage is recorded once.
                 raise ProviderUnavailable("the AI service did not answer in time") from None
             except anthropic.APIConnectionError:
-                pass  # never reached the server, so nothing was billed
+                # Almost always before the server answered, so nothing was billed. The rare
+                # exception is a body cut off while it was being read; a retry may then pay twice.
+                pass
             except (json.JSONDecodeError, UnicodeDecodeError):
                 unreadable = True  # a 200 body that isn't JSON text; never retried
             except anthropic.APIError:

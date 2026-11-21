@@ -1,6 +1,8 @@
 """The live provider, driven only through a mock transport: no network and no real key."""
 
+import asyncio
 import json
+import time
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any, NoReturn
@@ -706,3 +708,18 @@ def test_a_refused_batch_result_raises_with_its_cost() -> None:
         )
     assert raised.value.generation is not None
     assert raised.value.generation.cost_usd == cost_usd(MODEL, 10, 5, batch=True)
+
+
+@pytest.mark.asyncio
+async def test_the_deadline_bounds_the_whole_call_even_when_the_transport_hangs() -> None:
+    # httpx's timeout is per phase (connect, write, read), so only a total bound holds the 100 s.
+    async def hangs(request: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(5)
+        return _message()
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(hangs))
+    provider = AnthropicProvider(SecretStr(KEY), http_client=client, deadline_s=0.2)
+    started = time.perf_counter()
+    with pytest.raises(ProviderUnavailable, match="in time"):
+        await provider.draft_fdar(_request())
+    assert time.perf_counter() - started < 2
