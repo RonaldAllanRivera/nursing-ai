@@ -18,6 +18,7 @@ from pydantic import (
 
 from nursing_core.domain import DomainModel
 from nursing_core.domain.facility import NoteFormat
+from nursing_core.domain.glossary import GlossaryRef
 from nursing_core.domain.shifts import ShiftRef
 
 MAX_NOTE_CHARS = 4000
@@ -93,6 +94,11 @@ class DraftLine(DomainModel):
     review: LineReview
     source_quotes: list[SourceQuote]
     number_mismatches: list[NumberMismatch]
+    # Which glossary entries explained words in this line's quotes (a snapshot, so the trace stays
+    # true if an entry changes later), and the terms with two meanings it holds. Draft only: the
+    # signed record never carries them.
+    glossary_refs: list[GlossaryRef] = Field(default_factory=list[GlossaryRef])
+    ambiguous_terms: list[str] = Field(default_factory=list[str])
 
 
 class FdarEntry(DomainModel):

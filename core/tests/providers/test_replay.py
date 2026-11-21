@@ -7,12 +7,14 @@ from pathlib import Path
 import pytest
 from nursing_core.domain.errors import ReplayMissing
 from nursing_core.domain.facility import Locale, NoteFormat
+from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import (
     DraftRequest,
     ModelFdarDraft,
     ModelFdarEntry,
     ModelLine,
     ProviderResult,
+    request_payload,
 )
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import LlmProvider
@@ -145,3 +147,41 @@ async def test_a_recording_is_keyed_by_the_model_asked_not_the_one_that_answered
     assert path.name == f"{replay_key(request, 'claude-x')}.json"
     replayed = await ReplayProvider(tmp_path, model="claude-x").draft_fdar(request)
     assert replayed.output == OUTPUT
+
+
+# The three demo drafts the live demo replays: their file names are their requests' keys.
+COMMITTED_KEYS = {
+    "12e1372c87b8b67f030e2edd834253ac0e18a45a40fd9943b1de38705e07c724",
+    "6c86562aa790f6a0799e2dc265718adc99bcfc9c1a73d84b3be1415dadf72265",
+    "b91f4a8744757de544e83380bde73e094fa0f412eca733a18ce629db3db02d47",
+}
+
+
+def test_v1_requests_keep_their_replay_keys() -> None:
+    files = sorted(RECORDINGS_DIR.glob("*.json"))
+    assert {f.stem for f in files} == COMMITTED_KEYS
+    for path in files:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        request = DraftRequest.model_validate(stored["request"])
+        assert request.glossary == []
+        assert request.glossary_whole is False
+        assert request_payload(request) == stored["request"]
+        assert replay_key(request, "claude-opus-5-5") == path.stem
+
+
+def test_a_request_with_glossary_context_has_its_own_key() -> None:
+    hilo = GlossaryContext(term="hilo", meanings=("dizziness",), ambiguous=False)
+    with_glossary = _request().model_copy(update={"glossary": [hilo], "glossary_whole": True})
+    payload = request_payload(with_glossary)
+    assert payload["glossary"] == [{"term": "hilo", "meanings": ["dizziness"], "ambiguous": False}]
+    assert payload["glossary_whole"] is True
+    assert "glossary" not in request_payload(_request())
+    assert replay_key(with_glossary, "claude-opus-5-5") != replay_key(_request(), "claude-opus-5-5")
+
+
+@pytest.mark.asyncio
+async def test_a_recording_stores_the_payload_without_defaults(tmp_path: Path) -> None:
+    path = await _save(_request(), _Recorded(), tmp_path)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored["request"] == request_payload(_request())
+    assert "glossary_whole" not in stored["request"]

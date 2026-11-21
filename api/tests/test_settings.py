@@ -22,6 +22,8 @@ SETTING_NAMES = (
     "DB_CONNECT_TIMEOUT_S",
     "DRAFT_QUEUE_URL",
     "AI_DAILY_DRAFTS_PER_USER",
+    "GLOSSARY_MODE",
+    "EMBEDDING_CACHE_DIR",
 )
 CANARY_KEY = "sk-ant-canary-not-a-real-key"
 CANARY_GOOGLE_SECRET = "GOCSPX-canary-not-a-real-secret"  # noqa: S105 (a canary, not a secret)
@@ -80,7 +82,10 @@ def test_ping_timeout_must_be_positive(clean_env: pytest.MonkeyPatch, timeout: s
         Settings()  # pyright: ignore[reportCallIssue]
 
 
-@pytest.mark.parametrize(("name", "value"), [("AI_MODE", "sometimes"), ("APP_ENV", "staging")])
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("AI_MODE", "sometimes"), ("APP_ENV", "staging"), ("GLOSSARY_MODE", "whole")],
+)
 def test_unknown_mode_is_refused(clean_env: pytest.MonkeyPatch, name: str, value: str) -> None:
     clean_env.setenv(name, value)
     with pytest.raises(ValidationError):
@@ -274,3 +279,18 @@ def test_google_secret_never_in_repr(clean_env: pytest.MonkeyPatch) -> None:
 def test_bootstrap_admin_email_never_in_repr(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("BOOTSTRAP_ADMIN_EMAIL", "ward.admin@example.com")
     assert "ward.admin@example.com" not in repr(Settings())  # pyright: ignore[reportCallIssue]
+
+
+def test_glossary_mode_defaults_to_off(clean_env: pytest.MonkeyPatch) -> None:
+    # The app drafts with the first prompt and no glossary until the comparison says otherwise.
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    assert settings.glossary_mode == "off"
+    assert settings.embedding_cache_dir is None
+
+
+def test_glossary_settings_come_from_the_environment(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("GLOSSARY_MODE", "retrieved")
+    clean_env.setenv("EMBEDDING_CACHE_DIR", "/opt/models")
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    assert settings.glossary_mode == "retrieved"
+    assert settings.embedding_cache_dir == "/opt/models"

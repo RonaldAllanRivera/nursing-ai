@@ -1,11 +1,15 @@
 """The ports: in-test fakes satisfy them, which pyright checks through the typed assignments."""
 
+import inspect
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Literal, get_type_hints
 from uuid import UUID
 
 import pytest
 from nursing_core.clock import FixedClock, SystemClock
-from nursing_core.domain.facility import FacilitySettings, StoredFacility, preset
+from nursing_core.domain.facility import FacilitySettings, Locale, StoredFacility, preset
+from nursing_core.domain.glossary import GlossaryMatch
 from nursing_core.domain.hashing import SignedNote
 from nursing_core.domain.jobs import DraftJob, JobFailure, ShiftEntry
 from nursing_core.domain.model_output import DraftRequest, ProviderResult
@@ -15,11 +19,14 @@ from nursing_core.domain.shifts import ShiftRef
 from nursing_core.ports import (
     Clock,
     DraftJobQueue,
+    EmbeddingProvider,
     FacilityRepository,
+    GlossaryRetriever,
     LlmProvider,
     NoteRepository,
     PatientRepository,
 )
+from nursing_core.storage.notes import PgNoteRepository
 
 
 class FakeProvider:
@@ -61,7 +68,11 @@ class FakePatients:
 
 class FakeNotes:
     async def add_rough_note(
-        self, note: RoughNote, idempotency_key: str, body_hash: str
+        self,
+        note: RoughNote,
+        idempotency_key: str,
+        body_hash: str,
+        daily_cap: int | None = None,
     ) -> tuple[RoughNote, DraftJob]:
         raise NotImplementedError
 
@@ -80,10 +91,14 @@ class FakeNotes:
     async def fail_job(self, job_id: UUID, failure: JobFailure) -> None:
         raise NotImplementedError
 
-    async def shift_rough_notes(self, encounter_id: UUID, shift: ShiftRef) -> list[RoughNote]:
+    async def shift_rough_notes(
+        self, encounter_id: UUID, shift: ShiftRef, *, persona: bool | None = None
+    ) -> list[RoughNote]:
         return []
 
-    async def shift_entries(self, encounter_id: UUID, shift: ShiftRef) -> list[ShiftEntry]:
+    async def shift_entries(
+        self, encounter_id: UUID, shift: ShiftRef, *, persona: bool | None = None
+    ) -> list[ShiftEntry]:
         return []
 
     async def get_note(self, note_id: UUID) -> Note:
@@ -98,6 +113,41 @@ class FakeNotes:
     async def discard(self, note_id: UUID, expected_version: int, discard: Discard) -> Note:
         raise NotImplementedError
 
+    async def redraft(
+        self, rough_note_id: UUID, author_id: UUID, now: datetime, daily_cap: int | None = None
+    ) -> tuple[DraftJob, bool]:
+        raise NotImplementedError
+
+    async def written_by_persona(self, rough_note_id: UUID) -> bool:
+        return False
+
+    async def jobs_since(self, author_id: UUID, since: datetime) -> int:
+        return 0
+
+    async def resend_due(self, job_ids: list[UUID]) -> list[UUID]:
+        return []
+
+    async def queued_job_ids(self) -> list[UUID]:
+        return []
+
+    async def fail_running_jobs(self, failure: JobFailure) -> int:
+        return 0
+
+
+class FakeEmbeddings:
+    model_name = "fake"
+    dimension = 2
+
+    async def embed(
+        self, texts: Sequence[str], *, kind: Literal["query", "passage"]
+    ) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+
+class FakeRetriever:
+    async def retrieve(self, redacted_text: str, locale: Locale) -> list[GlossaryMatch]:
+        return []
+
 
 @pytest.mark.asyncio
 async def test_in_test_fakes_satisfy_the_ports() -> None:
@@ -107,6 +157,8 @@ async def test_in_test_fakes_satisfy_the_ports() -> None:
     facilities: FacilityRepository = FakeFacilities()
     patients: PatientRepository = FakePatients()
     notes: NoteRepository = FakeNotes()
+    embeddings: EmbeddingProvider = FakeEmbeddings()
+    retriever: GlossaryRetriever = FakeRetriever()
 
     assert all(clock.now().tzinfo is UTC for clock in clocks)
     assert provider is not None
@@ -115,3 +167,26 @@ async def test_in_test_fakes_satisfy_the_ports() -> None:
     assert [stored.profile.key for stored in await facilities.list_facilities()] == ["ph-demo"]
     assert await patients.list_patients("ph-demo") == []
     assert await notes.claim_job(job_id) is None
+    assert await embeddings.embed(["hilo"], kind="query") == [[1.0, 0.0]]
+    assert await retriever.retrieve("pt c/o hilo", Locale.EN_PH) == []
+
+
+def _methods(cls: type) -> dict[str, inspect.Signature]:
+    return {
+        name: inspect.signature(member)
+        for name, member in vars(cls).items()
+        if inspect.isfunction(member) and not name.startswith("_")
+    }
+
+
+def test_note_repository_port_matches_the_implementation() -> None:
+    # The port is what the API and worker are typed against; a method the Postgres repository
+    # has and the port lacks is a contract nobody can see.
+    port, real = _methods(NoteRepository), _methods(PgNoteRepository)
+    assert sorted(port) == sorted(real)
+    for name in port:
+        params = [(p.name, p.kind, p.default) for p in port[name].parameters.values()]
+        real_params = [(p.name, p.kind, p.default) for p in real[name].parameters.values()]
+        assert params == real_params, name
+        port_hints = get_type_hints(getattr(NoteRepository, name))
+        assert port_hints == get_type_hints(getattr(PgNoteRepository, name)), name

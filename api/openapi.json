@@ -143,6 +143,20 @@
             "title": "Ai Text",
             "type": "string"
           },
+          "ambiguous_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ambiguous Terms",
+            "type": "array"
+          },
+          "glossary_refs": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryRef"
+            },
+            "title": "Glossary Refs",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -535,6 +549,46 @@
           "latency_ms"
         ],
         "title": "GenerationInfo",
+        "type": "object"
+      },
+      "GlossaryRef": {
+        "additionalProperties": false,
+        "description": "Which entry explained a word in a draft line: a snapshot, so the trace stays true if the\nentry changes later.",
+        "properties": {
+          "ambiguous": {
+            "title": "Ambiguous",
+            "type": "boolean"
+          },
+          "entry_id": {
+            "pattern": "^G\\d{3}$",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "entry_version": {
+            "minimum": 1.0,
+            "title": "Entry Version",
+            "type": "integer"
+          },
+          "meanings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Meanings",
+            "type": "array"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "term",
+          "meanings",
+          "entry_version",
+          "ambiguous"
+        ],
+        "title": "GlossaryRef",
         "type": "object"
       },
       "HealthResponse": {

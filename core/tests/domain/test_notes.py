@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
+from nursing_core.demo import load_demo_cases
 from nursing_core.domain.errors import ReviewIncomplete
 from nursing_core.domain.facility import Locale, NoteFormat, preset
 from nursing_core.domain.jobs import DraftJob, JobFailure, JobStatus, ShiftEntry
@@ -332,3 +333,18 @@ def test_shift_entry_pairs_a_rough_note_with_its_job() -> None:
     assert entry.job.rough_note_id == entry.rough_note.id
     with pytest.raises(ValidationError):
         ShiftEntry(rough_note=rough_note(), job=job, note_status=None)
+
+
+def test_draft_saved_before_p3_reads_with_empty_glossary_fields() -> None:
+    # A draft stored before draft lines had glossary fields: its JSON has no such keys.
+    case = load_demo_cases()[0]
+    stored = case.expected_draft.model_dump(mode="json")
+    for entry in stored["entries"]:
+        for item in [entry["focus"], *entry["data"], *entry["action"], *entry["response"]]:
+            item.pop("glossary_refs", None)
+            item.pop("ambiguous_terms", None)
+    draft = FdarDraft.model_validate(stored)
+    first = draft.entries[0].focus
+    assert first.glossary_refs == []
+    assert first.ambiguous_terms == []
+    assert draft == case.expected_draft

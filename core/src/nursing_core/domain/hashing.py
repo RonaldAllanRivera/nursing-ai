@@ -92,7 +92,9 @@ class SignedNote(DomainModel):
 
 
 def _signed(line: DraftLine) -> SignedLine:
-    return SignedLine.model_validate(line.model_dump(exclude={"ai_text"}))
+    # Only the signed shape's own fields: a field a draft line gains later (the glossary refs)
+    # must never reach the record, or every note signed before it would hash differently.
+    return SignedLine.model_validate(line.model_dump(include=set(SignedLine.model_fields)))
 
 
 def _kept(lines: list[DraftLine]) -> list[SignedLine]:

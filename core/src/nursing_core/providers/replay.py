@@ -2,6 +2,8 @@
 
 A recording is one JSON file named by the SHA-256 of the request and the model's name. It holds
 the request and the provider's result, so a replay can check it is answering the same request.
+Requests are keyed, stored and compared without their defaulted fields (`request_payload`), so a
+field added later with a default leaves every earlier recording's key unchanged.
 """
 
 import hashlib
@@ -10,13 +12,13 @@ from decimal import Decimal
 from pathlib import Path
 
 from nursing_core.domain.errors import ReplayMissing
-from nursing_core.domain.model_output import DraftRequest, ProviderResult
+from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
 
 RECORDINGS_DIR = Path(__file__).parent / "recordings"
 
 
 def replay_key(request: DraftRequest, model: str) -> str:
-    payload = {"request": request.model_dump(mode="json"), "model": model}
+    payload = {"request": request_payload(request), "model": model}
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -31,7 +33,7 @@ class ReplayProvider:
         if not path.is_file():
             raise ReplayMissing("no recording matches this request")
         stored = json.loads(path.read_text(encoding="utf-8"))
-        if stored["request"] != request.model_dump(mode="json"):
+        if stored["request"] != request_payload(request):
             raise ReplayMissing("the recording belongs to a different request")
         recorded = ProviderResult.model_validate(stored["result"])
         generation = recorded.generation.model_copy(
@@ -49,7 +51,7 @@ def save_recording(
     """
     path = out_dir / f"{replay_key(request, model)}.json"
     document = {
-        "request": request.model_dump(mode="json"),
+        "request": request_payload(request),
         "result": result.model_dump(mode="json"),
     }
     text = json.dumps(document, sort_keys=True, indent=2, ensure_ascii=False) + "\n"

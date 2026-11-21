@@ -551,6 +551,10 @@ export interface components {
         DraftLine: {
             /** Ai Text */
             ai_text: string;
+            /** Ambiguous Terms */
+            ambiguous_terms?: string[];
+            /** Glossary Refs */
+            glossary_refs?: components["schemas"]["GlossaryRef"][];
             /** Id */
             id: string;
             /** Number Mismatches */
@@ -694,6 +698,23 @@ export interface components {
              * @enum {string}
              */
             provider: "fake" | "replay" | "anthropic";
+        };
+        /**
+         * GlossaryRef
+         * @description Which entry explained a word in a draft line: a snapshot, so the trace stays true if the
+         *     entry changes later.
+         */
+        GlossaryRef: {
+            /** Ambiguous */
+            ambiguous: boolean;
+            /** Entry Id */
+            entry_id: string;
+            /** Entry Version */
+            entry_version: number;
+            /** Meanings */
+            meanings: string[];
+            /** Term */
+            term: string;
         };
         /** HealthResponse */
         HealthResponse: {

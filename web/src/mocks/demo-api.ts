@@ -431,7 +431,9 @@ export const demoApi: DemoApi = {
                   }
                 }
               ],
-              "number_mismatches": []
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
             },
             "data": [
               {
@@ -450,7 +452,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-D2",
@@ -482,7 +486,9 @@ export const demoApi: DemoApi = {
                       "end": 38
                     }
                   }
-                ]
+                ],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-D3",
@@ -500,7 +506,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-D4",
@@ -518,7 +526,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-D5",
@@ -536,7 +546,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "action": [
@@ -556,7 +568,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-A2",
@@ -566,7 +580,9 @@ export const demoApi: DemoApi = {
                 "status": "no_source",
                 "review": "pending",
                 "source_quotes": [],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "response": [
@@ -586,7 +602,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ]
           }
@@ -675,7 +693,9 @@ export const demoApi: DemoApi = {
                   }
                 }
               ],
-              "number_mismatches": []
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
             },
             "data": [
               {
@@ -694,7 +714,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "action": [
@@ -714,7 +736,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "response": [
@@ -734,7 +758,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ]
           },
@@ -755,7 +781,9 @@ export const demoApi: DemoApi = {
                   }
                 }
               ],
-              "number_mismatches": []
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
             },
             "data": [
               {
@@ -788,7 +816,9 @@ export const demoApi: DemoApi = {
                       "end": 116
                     }
                   }
-                ]
+                ],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "action": [
@@ -808,7 +838,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e2-A2",
@@ -826,7 +858,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "response": []
@@ -913,7 +947,9 @@ export const demoApi: DemoApi = {
                   }
                 }
               ],
-              "number_mismatches": []
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
             },
             "data": [
               {
@@ -932,7 +968,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-D2",
@@ -950,7 +988,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e1-D3",
@@ -968,7 +1008,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "action": [
@@ -988,7 +1030,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "response": [
@@ -1008,7 +1052,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ]
           },
@@ -1029,7 +1075,9 @@ export const demoApi: DemoApi = {
                   }
                 }
               ],
-              "number_mismatches": []
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
             },
             "data": [
               {
@@ -1048,7 +1096,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "action": [
@@ -1068,7 +1118,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               },
               {
                 "id": "e2-A2",
@@ -1086,7 +1138,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ],
             "response": [
@@ -1106,7 +1160,9 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "number_mismatches": []
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
               }
             ]
           }
