@@ -3,7 +3,11 @@
 The SDK's own retries are off. This provider retries only a call that was never billed (a
 connection that failed, a 429 or a 5xx), never a timeout (the server may have finished and billed
 an answer the client stopped waiting for) or a spend limit, and never lets the key, the note or
-the model's words into an error message.
+the model's words into an error message. One draft has one deadline (100 s): a retry happens only
+while at least 20 s would be left after its wait, and each call gets at most what is left.
+
+`request_params` is the exact body a draft sends and `result_from_message` reads an answer, so a
+Message Batches run sends the same bytes and prices each result at the batch rate.
 """
 
 import asyncio
@@ -11,8 +15,9 @@ import json
 import random
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import cache
 from time import perf_counter
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import anthropic
 import httpx2
@@ -30,6 +35,9 @@ from nursing_core.prompts import load_prompt
 from nursing_core.providers.pricing import cost_usd
 
 MAX_OUTPUT_TOKENS = 16000  # the ceiling on one answer; the budget guard reads it too
+DEADLINE_S = 100.0  # one draft's whole time, retries and waits included
+MIN_CALL_S = 20.0  # a retry that would leave less than this for its call isn't made
+Effort = Literal["low", "medium", "high"]
 _MAX_RETRIES = 2  # three attempts in all
 _MAX_BACKOFF_SECONDS = 8
 _MAX_RETRY_AFTER_SECONDS = 30
@@ -39,6 +47,11 @@ _JITTER_SECONDS = 0.5
 def output_schema() -> dict[str, Any]:
     """The JSON schema sent with every request, so its size can be counted before a call."""
     return anthropic.transform_schema(ModelFdarDraft)
+
+
+@cache
+def _schema() -> dict[str, Any]:
+    return output_schema()
 
 
 def _is_spend_limit(error: anthropic.APIStatusError) -> bool:
@@ -72,6 +85,20 @@ def _user_text(request: DraftRequest) -> str:
         f"Locale: {request.locale.value}\n\n"
         f"<rough_note>\n{request.redacted_text}\n</rough_note>"
     )
+
+
+def request_params(request: DraftRequest, *, model: str, effort: Effort) -> dict[str, Any]:
+    """The body `draft_fdar` sends for this request: a batch sends these same params."""
+    return {
+        "model": model,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "system": load_prompt(request.prompt_version),
+        "messages": [{"role": "user", "content": _user_text(request)}],
+        "output_config": {
+            "effort": effort,
+            "format": {"type": "json_schema", "schema": _schema()},
+        },
+    }
 
 
 @dataclass(frozen=True)
@@ -147,13 +174,20 @@ class AnthropicProvider:
         http_client: httpx2.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         timeout: float | None = None,
+        effort: Effort = "medium",
+        deadline_s: float = DEADLINE_S,
+        clock: Callable[[], float] = perf_counter,
     ) -> None:
         """`timeout` is one call's limit in seconds (the SDK's own is 600), so the caller can keep
-        it below the worker's budget; a slow call then ends as a retryable provider error."""
+        it below the worker's budget; a slow call then ends as a retryable provider error. The
+        whole draft, retries included, ends by `deadline_s`."""
         cost_usd(model, 0, 0)  # an unknown model fails here, not on the first note
         self.model = model
         self._sleep = sleep
-        self._schema = output_schema()
+        self._effort: Effort = effort
+        self._deadline = deadline_s
+        self._clock = clock
+        self._call_limit = deadline_s if timeout is None else min(timeout, deadline_s)
         limits: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
         if http_client is None:
             self._client = anthropic.AsyncAnthropic(
@@ -168,23 +202,21 @@ class AnthropicProvider:
             )
 
     async def draft_fdar(self, request: DraftRequest) -> ProviderResult:
-        started = perf_counter()
-        system = load_prompt(request.prompt_version)
-        user_text = _user_text(request)
+        started = self._clock()
+        params = request_params(request, model=self.model, effort=self._effort)
         attempt = 0
         while True:
             wait: float | None = None
             unreadable = False
+            left = self._deadline - (self._clock() - started)
             try:
-                response = await self._client.messages.create(
-                    model=self.model,
-                    max_tokens=MAX_OUTPUT_TOKENS,
-                    system=system,
-                    messages=[{"role": "user", "content": user_text}],
-                    output_config={
-                        "effort": "medium",
-                        "format": {"type": "json_schema", "schema": self._schema},
-                    },
+                # The params are a plain dict (a batch sends the same one), so the SDK's
+                # overloads can't see that this is the non-streaming call.
+                response = cast(
+                    "anthropic.types.Message",
+                    await self._client.with_options(
+                        timeout=min(self._call_limit, left)
+                    ).messages.create(**params),
                 )
             except anthropic.APIStatusError as error:
                 if _is_spend_limit(error):
@@ -204,46 +236,70 @@ class AnthropicProvider:
                 # Anything else from the SDK, such as an answer it couldn't read; never retried.
                 raise ProviderUnavailable("the AI service call failed") from None
             else:
-                latency_ms = round((perf_counter() - started) * 1000)
-                return self._result(request, response, latency_ms)
+                latency_ms = round((self._clock() - started) * 1000)
+                return result_from_message(
+                    request,
+                    response,
+                    model=self.model,
+                    effort=self._effort,
+                    latency_ms=latency_ms,
+                    batch=False,
+                )
             if unreadable:
                 raise ProviderUnavailable("the AI service call failed") from None
             if attempt >= _MAX_RETRIES:
                 raise ProviderUnavailable("the AI service is unavailable")
-            await self._sleep(_backoff(attempt) if wait is None else wait)
+            delay = _backoff(attempt) if wait is None else wait
+            if self._deadline - (self._clock() - started) - delay < MIN_CALL_S:
+                raise ProviderUnavailable("the AI service is unavailable")
+            await self._sleep(delay)
             attempt += 1
 
-    def _result(
-        self, request: DraftRequest, response: anthropic.types.Message, latency_ms: int
-    ) -> ProviderResult:
-        message = _read_message(response)
-        if message is None:
-            # Raised outside the except, so the unreadable answer isn't kept as the context.
-            raise ProviderUnavailable("the AI service call failed") from None
-        generation = GenerationInfo(
-            provider="anthropic",
-            model=message.model,
-            prompt_version=request.prompt_version,
-            input_tokens=message.input_tokens + message.cache_creation + message.cache_read,
-            output_tokens=message.output_tokens,
-            cost_usd=cost_usd(
-                self.model,
-                message.input_tokens,
-                message.output_tokens,
-                message.cache_creation,
-                message.cache_read,
-            ),
-            latency_ms=latency_ms,
-        )
-        # From here the answer was billed, so each failure carries its cost.
-        if message.stop_reason == "refusal":
-            raise ModelRefused("the model declined this request", generation=generation)
-        if message.stop_reason == "max_tokens":
-            raise InvalidModelOutput("the model's answer was cut off", generation=generation)
-        try:
-            output = ModelFdarDraft.model_validate_json(message.text)
-        except ValidationError:
-            raise InvalidModelOutput(
-                "the model's answer did not match the draft schema", generation=generation
-            ) from None
-        return ProviderResult(output=output, generation=generation)
+
+def result_from_message(
+    request: DraftRequest,
+    message: anthropic.types.Message,
+    *,
+    model: str,
+    effort: Effort,
+    latency_ms: int,
+    batch: bool,
+) -> ProviderResult:
+    """The draft and what it cost, from one answer to `request_params(request, model=model, ...)`;
+    raises what `draft_fdar` raises for a refusal, a cut-off answer or one that isn't a draft."""
+    read = _read_message(message)
+    if read is None:
+        # Raised outside any except, so the unreadable answer isn't kept as the context.
+        raise ProviderUnavailable("the AI service call failed") from None
+    generation = GenerationInfo(
+        provider="anthropic",
+        model=read.model,
+        prompt_version=request.prompt_version,
+        input_tokens=read.input_tokens + read.cache_creation + read.cache_read,
+        output_tokens=read.output_tokens,
+        cost_usd=cost_usd(
+            model,
+            read.input_tokens,
+            read.output_tokens,
+            read.cache_creation,
+            read.cache_read,
+            batch=batch,
+        ),
+        latency_ms=latency_ms,
+        effort=effort,
+        batch=batch,
+        cache_read_tokens=read.cache_read,
+        cache_creation_tokens=read.cache_creation,
+    )
+    # From here the answer was billed, so each failure carries its cost.
+    if read.stop_reason == "refusal":
+        raise ModelRefused("the model declined this request", generation=generation)
+    if read.stop_reason == "max_tokens":
+        raise InvalidModelOutput("the model's answer was cut off", generation=generation)
+    try:
+        output = ModelFdarDraft.model_validate_json(read.text)
+    except ValidationError:
+        raise InvalidModelOutput(
+            "the model's answer did not match the draft schema", generation=generation
+        ) from None
+    return ProviderResult(output=output, generation=generation)

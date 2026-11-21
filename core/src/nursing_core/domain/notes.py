@@ -197,6 +197,11 @@ class GenerationInfo(DomainModel):
     output_tokens: NonNegativeInt
     cost_usd: Annotated[Decimal, Field(ge=0)]
     latency_ms: NonNegativeInt
+    effort: str | None = None  # the effort the live model was asked for
+    batch: bool = False  # answered through the Message Batches API, at half price
+    # Prompt tokens read from or written to the cache; `input_tokens` already counts them.
+    cache_read_tokens: NonNegativeInt = 0
+    cache_creation_tokens: NonNegativeInt = 0
 
 
 class Signature(DomainModel):

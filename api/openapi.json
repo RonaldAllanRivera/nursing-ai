@@ -494,6 +494,23 @@
       "GenerationInfo": {
         "additionalProperties": false,
         "properties": {
+          "batch": {
+            "default": false,
+            "title": "Batch",
+            "type": "boolean"
+          },
+          "cache_creation_tokens": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Cache Creation Tokens",
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -505,6 +522,17 @@
               }
             ],
             "title": "Cost Usd"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
           },
           "input_tokens": {
             "minimum": 0.0,

@@ -640,7 +640,11 @@ export const demoApi: DemoApi = {
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": "0",
-        "latency_ms": 0
+        "latency_ms": 0,
+        "effort": null,
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
       },
       "signature": null,
       "discard": null,
@@ -894,7 +898,11 @@ export const demoApi: DemoApi = {
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": "0",
-        "latency_ms": 0
+        "latency_ms": 0,
+        "effort": null,
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
       },
       "signature": null,
       "discard": null,
@@ -1204,7 +1212,11 @@ export const demoApi: DemoApi = {
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": "0",
-        "latency_ms": 0
+        "latency_ms": 0,
+        "effort": null,
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
       },
       "signature": null,
       "discard": null,

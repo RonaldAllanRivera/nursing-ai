@@ -39,14 +39,22 @@ class PgUsageRepository:
         self._engine = engine
 
     async def hold(
-        self, job_id: UUID | None, amount_usd: Decimal, cap_usd: Decimal, now: datetime
-    ) -> None:
-        """Reserves `amount_usd` of the month's cap for a live call, or raises AiBudgetReached.
+        self,
+        job_id: UUID | None,
+        amount_usd: Decimal,
+        cap_usd: Decimal,
+        now: datetime,
+        ttl: timedelta = HOLD_TTL,
+    ) -> UUID:
+        """Reserves `amount_usd` of the month's cap for live calls and returns the hold's id, or
+        raises AiBudgetReached.
 
         This month's spend, the open holds and this one must stay within the cap. The check and
         the insert run under one lock, so concurrent calls see each other's holds. `record` releases
-        the job's hold; one left by a crash (or with no job) expires after HOLD_TTL.
+        the job's hold, and `release` any hold by its id; one left by a crash expires after `ttl`
+        (an eval batch, which can take a day, holds for longer than one draft).
         """
+        hold_id = uuid4()
         start, following = _month_bounds(now)
         usage, holds = tables.ai_usage, tables.ai_spend_hold
         async with self._engine.begin() as conn:
@@ -65,12 +73,21 @@ class PgUsageRepository:
                 raise AiBudgetReached("the monthly AI cap would be passed")
             await conn.execute(
                 insert(holds).values(
-                    id=uuid4(),
+                    id=hold_id,
                     job_id=job_id,
                     amount_usd=amount_usd,
                     created_at=now,
-                    expires_at=now + HOLD_TTL,
+                    expires_at=now + ttl,
                 )
+            )
+        return hold_id
+
+    async def release(self, hold_id: UUID) -> None:
+        """Stops a hold counting against the cap (its results are recorded); a hold already
+        released or expired is left as it is."""
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                delete(tables.ai_spend_hold).where(tables.ai_spend_hold.c.id == hold_id)
             )
 
     async def record(self, job_id: UUID | None, generation: GenerationInfo, at: datetime) -> None:

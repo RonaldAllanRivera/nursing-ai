@@ -19,7 +19,12 @@ from nursing_core.domain.facility import Locale, NoteFormat
 from nursing_core.domain.model_output import DraftRequest
 from nursing_core.ports import LlmProvider
 from nursing_core.prompts import load_prompt
-from nursing_core.providers.anthropic import AnthropicProvider
+from nursing_core.providers.anthropic import (
+    AnthropicProvider,
+    Effort,
+    request_params,
+    result_from_message,
+)
 from nursing_core.providers.pricing import cost_usd
 from pydantic import SecretStr
 
@@ -140,17 +145,16 @@ async def test_a_good_answer_becomes_a_provider_result() -> None:
 
 
 @pytest.mark.asyncio
-async def test_usage_and_cost_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
-    ticks = iter([100.0, 100.25])
-    monkeypatch.setattr("nursing_core.providers.anthropic.perf_counter", lambda: next(ticks))
+async def test_usage_and_cost_recorded() -> None:
+    clock = _Clock()  # the answer takes a quarter of a second on the provider's clock
     usage = {
         "input_tokens": 1000,
         "output_tokens": 500,
         "cache_creation_input_tokens": 200,
         "cache_read_input_tokens": 300,
     }
-    server = _Server(_message(usage=usage, model="claude-opus-5-5"))
-    generation = (await _provider(server).draft_fdar(_request())).generation
+    server = _TimedServer(clock, (0.25, _message(usage=usage, model="claude-opus-5-5")))
+    generation = (await _timed(server, clock).draft_fdar(_request())).generation
     assert generation.model == "claude-opus-5-5"
     assert generation.input_tokens == 1500
     assert generation.output_tokens == 500
@@ -553,3 +557,152 @@ def test_the_call_limit_is_the_callers_and_defaults_to_the_sdks() -> None:
     assert limited._client.timeout == 80  # pyright: ignore[reportPrivateUsage]
     default = AnthropicProvider(SecretStr(KEY))
     assert default._client.timeout != 80  # pyright: ignore[reportPrivateUsage]
+
+
+class _Clock:
+    """A clock the mock server and the provider's sleep move forward."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class _TimedServer:
+    """Each step is (seconds the call takes, the answer or an exception). It records the read
+    timeout every call was given."""
+
+    def __init__(self, clock: _Clock, *steps: tuple[float, httpx2.Response | Exception]) -> None:
+        self.clock = clock
+        self.steps = list(steps)
+        self.timeouts: list[float] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        timeout = request.extensions["timeout"]["read"]
+        self.timeouts.append(timeout)
+        took, answer = self.steps.pop(0)
+        if isinstance(answer, httpx2.TimeoutException):
+            self.clock.now += timeout  # the call waited its whole timeout
+            raise answer
+        self.clock.now += took
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def _timed(server: _TimedServer, clock: _Clock, **options: Any) -> AnthropicProvider:
+    async def sleep(seconds: float) -> None:
+        clock.now += seconds
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(server))
+    return AnthropicProvider(
+        SecretStr(KEY), http_client=client, sleep=sleep, clock=clock, timeout=80, **options
+    )
+
+
+def _busy(seconds: str) -> httpx2.Response:
+    return _error(529, "overloaded_error", "busy", headers={"retry-after": seconds})
+
+
+@pytest.mark.asyncio
+async def test_retry_after_an_early_5xx_still_gets_a_full_call() -> None:
+    clock = _Clock()
+    server = _TimedServer(clock, (10, _busy("1")), (5, _message()))
+    result = await _timed(server, clock).draft_fdar(_request())
+    assert server.timeouts == [80, 80]  # 89 s were left, and one call never gets more than 80
+    assert result.generation.latency_ms == 16_000
+
+
+@pytest.mark.asyncio
+async def test_late_5xx_gets_a_short_retry_then_gives_up_at_the_deadline() -> None:
+    clock = _Clock()
+    server = _TimedServer(clock, (78, _busy("1")), (0, httpx2.ReadTimeout("slow")))
+    with pytest.raises(ProviderUnavailable):
+        await _timed(server, clock).draft_fdar(_request())
+    assert server.timeouts[0] == 80
+    assert server.timeouts[1] == pytest.approx(21)  # 100 - 78 - 1
+    assert clock.now == pytest.approx(100)
+
+
+@pytest.mark.asyncio
+async def test_no_retry_when_under_twenty_seconds_remain() -> None:
+    clock = _Clock()
+    server = _TimedServer(clock, (79.5, _busy("1")), (1, _message()))
+    with pytest.raises(ProviderUnavailable):
+        await _timed(server, clock).draft_fdar(_request())
+    assert len(server.timeouts) == 1
+
+
+@pytest.mark.asyncio
+async def test_long_retry_waits_shrink_the_later_calls() -> None:
+    # Two 429s asking for 30 s each: the third call gets only what is left of the 100 s.
+    clock = _Clock()
+    rate_limited = _error(429, "rate_limit_error", "slow down", headers={"retry-after": "30"})
+    server = _TimedServer(clock, (1, rate_limited), (1, rate_limited), (2, _message()))
+    await _timed(server, clock).draft_fdar(_request())
+    assert server.timeouts == [80, 69, pytest.approx(38)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("effort", ["low", "medium", "high"])
+async def test_effort_is_sent_and_recorded(effort: Effort) -> None:
+    server = _Server(_message())
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(server))
+    provider = AnthropicProvider(SecretStr(KEY), http_client=client, effort=effort)
+    result = await provider.draft_fdar(_request())
+    assert server.bodies[0]["output_config"]["effort"] == effort
+    assert result.generation.effort == effort
+    assert result.generation.batch is False
+
+
+def test_effort_defaults_to_medium() -> None:
+    params = request_params(_request(), model=MODEL, effort="medium")
+    assert params["output_config"]["effort"] == "medium"
+
+
+@pytest.mark.asyncio
+async def test_request_params_equal_what_draft_fdar_sends() -> None:
+    # A batch sends these params for each note, so they must be the very body a draft sends.
+    server = _Server(_message())
+    await _provider(server).draft_fdar(_request())
+    params = request_params(_request(), model=MODEL, effort="medium")
+    assert server.bodies[0] == json.loads(json.dumps(params))
+
+
+@pytest.mark.asyncio
+async def test_cache_tokens_are_priced_and_recorded() -> None:
+    usage = {
+        "input_tokens": 1200,
+        "output_tokens": 800,
+        "cache_creation_input_tokens": 1000,
+        "cache_read_input_tokens": 5000,
+    }
+    result = await _provider(_Server(_message(usage=usage))).draft_fdar(_request())
+    generation = result.generation
+    assert (generation.cache_creation_tokens, generation.cache_read_tokens) == (1000, 5000)
+    assert generation.input_tokens == 7200  # every prompt token, cached or not
+    assert generation.cost_usd == cost_usd(MODEL, 1200, 800, 1000, 5000)
+
+
+def _sdk_message(**fields: Any) -> anthropic.types.Message:
+    return anthropic.types.Message.model_validate(json.loads(_message(**fields).content))
+
+
+def test_a_batch_result_is_priced_at_half_and_marked() -> None:
+    result = result_from_message(
+        _request(), _sdk_message(), model=MODEL, effort="medium", latency_ms=0, batch=True
+    )
+    assert result.generation.batch is True
+    assert result.generation.cost_usd == cost_usd(MODEL, 10, 5, batch=True)
+    assert result.output.entries[0].focus.text == "Pain"
+
+
+def test_a_refused_batch_result_raises_with_its_cost() -> None:
+    message = _sdk_message(text=None, stop_reason="refusal")
+    with pytest.raises(ModelRefused) as raised:
+        result_from_message(
+            _request(), message, model=MODEL, effort="medium", latency_ms=0, batch=True
+        )
+    assert raised.value.generation is not None
+    assert raised.value.generation.cost_usd == cost_usd(MODEL, 10, 5, batch=True)

@@ -681,8 +681,25 @@ export interface components {
         };
         /** GenerationInfo */
         GenerationInfo: {
+            /**
+             * Batch
+             * @default false
+             */
+            batch: boolean;
+            /**
+             * Cache Creation Tokens
+             * @default 0
+             */
+            cache_creation_tokens: number;
+            /**
+             * Cache Read Tokens
+             * @default 0
+             */
+            cache_read_tokens: number;
             /** Cost Usd */
             cost_usd: number | string;
+            /** Effort */
+            effort?: string | null;
             /** Input Tokens */
             input_tokens: number;
             /** Latency Ms */

@@ -75,7 +75,7 @@ async def test_two_concurrent_guards_pass_only_one_under_the_cap(engine: AsyncEn
         return_exceptions=True,
     )
     refused = [r for r in results if isinstance(r, AiBudgetReached)]
-    passed = [r for r in results if r is None]
+    passed = [r for r in results if isinstance(r, UUID)]
     assert (len(passed), len(refused)) == (1, 1)
     assert await _hold_rows(engine) == [(None, Decimal("0.600000"))]
 
@@ -120,3 +120,35 @@ async def test_expired_hold_no_longer_counts(engine: AsyncEngine) -> None:
         rows = (await conn.execute(select(tables.ai_spend_hold))).all()
     assert len(rows) == 1  # the expired one was deleted
     assert rows[0].expires_at == NOW + HOLD_TTL + HOLD_TTL
+
+
+@pytest.mark.asyncio
+async def test_hold_with_a_long_ttl_outlives_fifteen_minutes(engine: AsyncEngine) -> None:
+    # An eval batch can take hours: its hold must keep counting until its results are recorded.
+    repo = PgUsageRepository(engine)
+    cap = Decimal("1.00")
+    await repo.hold(None, Decimal("0.90"), cap, NOW, ttl=timedelta(hours=26))
+    with pytest.raises(AiBudgetReached):
+        await repo.hold(None, Decimal("0.90"), cap, NOW + timedelta(hours=25))
+    await repo.hold(None, Decimal("0.90"), cap, NOW + timedelta(hours=26))
+
+
+@pytest.mark.asyncio
+async def test_released_hold_stops_counting(engine: AsyncEngine) -> None:
+    repo = PgUsageRepository(engine)
+    cap = Decimal("1.00")
+    first = await repo.hold(None, Decimal("0.60"), cap, NOW, ttl=timedelta(hours=26))
+    second = await repo.hold(None, Decimal("0.30"), cap, NOW)
+    assert isinstance(first, UUID)
+    assert first != second
+    with pytest.raises(AiBudgetReached):
+        await repo.hold(None, Decimal("0.60"), cap, NOW)
+
+    await repo.release(first)
+    await repo.release(first)  # releasing twice is harmless
+
+    await repo.hold(None, Decimal("0.60"), cap, NOW)
+    assert sorted(amount for _, amount in await _hold_rows(engine)) == [
+        Decimal("0.300000"),
+        Decimal("0.600000"),
+    ]
