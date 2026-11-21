@@ -14,6 +14,10 @@ dependencies = [
     "tzdata>=2026.6",
 ]
 
+[project.optional-dependencies]
+# The local embedding model: only the worker, the glossary import and the evals load it.
+embeddings = ["fastembed==0.9.1"]
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"

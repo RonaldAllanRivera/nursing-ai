@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -54,3 +55,29 @@ def test_gitignore_ignores_machine_local_claude_files_anywhere(
         check=False,
     )
     assert ignored.returncode == 0
+
+
+def _project(repo_root: Path, package: str) -> dict[str, Any]:
+    return tomllib.loads((repo_root / package / "pyproject.toml").read_text())["project"]
+
+
+def test_heavy_libraries_stay_out_of_cores_required_dependencies(repo_root: Path) -> None:
+    # One image runs the API, the worker and ops: the API's cold start mustn't pay for a model
+    # only the worker loads, so the embedder is an extra and scikit-learn lives in evals.
+    core = _project(repo_root, "core")
+    required = " ".join(str(d) for d in core["dependencies"])
+    for heavy in ("fastembed", "onnxruntime", "numpy", "scikit-learn", "torch"):
+        assert heavy not in required
+    extras = core["optional-dependencies"]
+    assert [str(d).split("==")[0] for d in extras["embeddings"]] == ["fastembed"]
+
+
+def test_only_the_worker_import_and_evals_bring_the_embedder(repo_root: Path) -> None:
+    def deps(package: str) -> list[str]:
+        return [str(d) for d in _project(repo_root, package)["dependencies"]]
+
+    assert "nursing-core[embeddings]" in deps("api")
+    assert "nursing-core[embeddings]" in deps("evals")
+    assert "nursing-core" in deps("mcp")
+    assert any(d.startswith("scikit-learn") for d in deps("evals"))
+    assert not any(d.startswith("scikit-learn") for d in deps("api") + deps("mcp"))

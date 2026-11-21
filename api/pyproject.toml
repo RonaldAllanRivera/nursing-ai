@@ -8,7 +8,7 @@ dependencies = [
     "boto3>=1.43.123",
     "fastapi>=0.162.5",
     "joserfc>=1.8.0",
-    "nursing-core",
+    "nursing-core[embeddings]",
     "pydantic-settings>=2.16.2",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.54.0",

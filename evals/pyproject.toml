@@ -3,7 +3,7 @@ name = "nursing-evals"
 version = "0.3.0"
 description = "Evaluation harness for Nursing Documentation AI."
 requires-python = ">=3.13"
-dependencies = ["nursing-core"]
+dependencies = ["nursing-core[embeddings]", "scikit-learn>=1.9.1"]
 
 [tool.uv.sources]
 nursing-core = { workspace = true }
