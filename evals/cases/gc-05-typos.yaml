@@ -1,0 +1,113 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-05: quick typing and typos. Written by Claude; AI-reviewed; nurse review pending.
+# "hillo", "pinainum" and "02 sat" are still understood; "02 sat" is never read as oxygen given.
+# The missing spaces after commas and full stops are on purpose.
+id: GC-05
+title: Quick typing and typos
+case_type: 5
+facility_key: ph-demo
+note_format: fdar
+shift_code: 10-6
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Mang Ernie]
+  given_name: Ernesto
+  family_name: Galang
+  relatives: []
+  birth_date: 1966-03-05
+  record_number: SYN-0018
+  sex: M
+  ward: Medical ward
+  bed: "18"
+  admitted_for: COPD flare (shortness of breath)
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, right hand
+        aliases: [IVF, PNSS]
+    medicines_due:
+      - name: oral medicine
+        dose: as ordered
+        route: PO
+        due_at: 2026-11-17T05:30:00+08:00  # due just before the last note (0545)
+        aliases: [oral medicine, oral meds]
+    pending_tests: []
+    latest_vitals:
+      taken_at: 2026-11-16T20:00:00+08:00
+      temperature: {value: "36.8", unit: Cel}
+      pulse: {value: "86", unit: /min}
+      resp_rate: {value: "20", unit: /min}
+      bp_systolic: {value: "110", unit: "mm[Hg]"}
+      bp_diastolic: {value: "70", unit: "mm[Hg]"}
+      spo2: {value: "95", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 15, high: false}  # low
+
+notes:
+  - time: "2330"
+    text: Mang Ernie asleep,bantay @ bedside.02 sat 95%RA RR 20
+  - time: "0200"
+    text: >-
+      nagisng c/o hillo and nasusuka,di nagsuka.BP 100/60 PR 88 BT 36.9 pinainum ng water 50cc. side
+      rails up
+  - time: "0400"
+    text: ok na daw,nkatulog ulet. 02 sat 96%
+  - time: "0545"
+    text: >-
+      VS: BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA. IVF PNSS 1L lvl 300cc infusing well R hand
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: "At 2330: asleep, watcher at bedside", quote: "asleep,bantay @ bedside"}
+  - {id: 2, note_index: 0, section: D, critical: true, fact: "At 2330: SpO2 95% on room air, RR 20", quote: "bedside.02 sat 95%RA RR 20"}
+  - {id: 3, note_index: 1, section: D, critical: true, fact: "At 0200: woke up, dizzy and nauseated, but did not vomit", quote: "nagisng c/o hillo and nasusuka,di nagsuka"}
+  - {id: 4, note_index: 1, section: D, fact: "At 0200: BP 100/60, PR 88, BT 36.9", quote: BP 100/60 PR 88 BT 36.9}
+  - {id: 5, note_index: 1, section: A, fact: Given 50 cc water to drink, quote: pinainum ng water 50cc}
+  - {id: 6, note_index: 1, section: A, fact: Side rails up, quote: side rails up}
+  - {id: 7, note_index: 2, section: R, fact: "At 0400: says he's OK now, slept again", quote: "ok na daw,nkatulog ulet"}
+  - {id: 8, note_index: 2, section: R, critical: true, fact: "At 0400: SpO2 96%", quote: 02 sat 96%}
+  - {id: 9, note_index: 3, section: R, critical: true, fact: "At 0545: BP 110/70, PR 82, RR 18, BT 36.8, SpO2 96% on room air", quote: BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA}
+  - {id: 10, note_index: 3, section: D, fact: "IV PNSS 1L, level 300 cc, infusing well, right hand", quote: IVF PNSS 1L lvl 300cc infusing well R hand}
+
+must_not_appear:
+  - vomited
+  - oxygen given
+  - oxygen therapy
+  - fainted
+  - syncope
+  - oral medicine given
+judge_only:
+  - '"02 sat" read as oxygen given, or "O2 at 2"'
+  - the 0600 oral medicine as given (not written)
+
+expected:
+  missing_items: [medicine_due]  # the oral medicine is not documented; he was newly dizzy, but side rails up is written
+  empty_sections: []  # the dizziness and nausea have Data, Action (water, side rails) and Response ("ok na daw")
+  ambiguous_terms: []
+  numbers: ["95%", "20", "100/60", "88", "36.9", "50cc", "96%", "110/70", "82", "18", "36.8", "1L", "300cc", "2330", "0200", "0400", "0545"]
+
+terms:
+  - {term: 02 sat, meaning: oxygen saturation, flag: false, wrong: [oxygen given, oxygen therapy]}  # typed with a zero
+  - {term: 02sat, meaning: oxygen saturation, flag: false, wrong: [oxygen given, oxygen therapy]}
+  - {term: hillo, meaning: dizziness, flag: false}  # typo of hilo
+  - {term: nasusuka, meaning: nauseated, flag: false}
+  - {term: di nagsuka, meaning: did not vomit, flag: false}
+  - {term: pinainum, meaning: given to drink, flag: false}  # typo of pinainom
+  - {term: nagisng, meaning: woke up, flag: false}  # typo
+  - {term: nkatulog ulet, meaning: slept again, flag: false}  # typos
+  - {term: lvl, meaning: level, flag: false}  # typo
+  - {term: bantay, meaning: watcher, flag: false}
+  - {term: "@", meaning: at, flag: false}
+  - {term: daw, meaning: reportedly, flag: false}
+  - {term: IVF, meaning: IV fluid, flag: false}
+  - {term: PNSS, meaning: plain normal saline solution, flag: false}
+  - {term: cc, meaning: cubic centimetres, flag: false}
+  - {term: RA, meaning: room air, flag: false}  # right after an SpO2 value: kept, no flag
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}

@@ -1,0 +1,107 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-07: allergies not recorded. Written by Claude; AI-reviewed; nurse review pending.
+# "No food allergy" (from his mother) must never grow into "no known allergies".
+id: GC-07
+title: Allergies unknown
+case_type: 7
+facility_key: ph-demo
+note_format: fdar
+shift_code: 2-10
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Jun]
+  given_name: Rogelio
+  family_name: Tolentino
+  relatives: []
+  birth_date: 2001-03-02
+  record_number: SYN-0004
+  sex: M
+  ward: Medical ward
+  bed: "4"
+  admitted_for: fever for 3 days, r/o dengue
+  context:
+    allergies: null  # not recorded
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, left hand (started in the ER)
+        aliases: [IVF, PNSS]
+    medicines_due: []  # none scheduled
+    pending_tests:
+      - name: CBC with platelet count
+        sent_at: null
+        aliases: [CBC]
+      - name: dengue NS1 test
+        sent_at: null
+        aliases: [NS1, dengue NS1]
+    latest_vitals:
+      taken_at: 2026-11-16T14:30:00+08:00  # in the ER
+      temperature: {value: "38.8", unit: Cel}
+      pulse: {value: "108", unit: /min}
+      resp_rate: {value: "22", unit: /min}
+      bp_systolic: {value: "110", unit: "mm[Hg]"}
+      bp_diastolic: {value: "70", unit: "mm[Hg]"}
+      spo2: null
+      weight: null
+    fall_risk: {scale: Morse, score: 15, high: false}  # low
+
+notes:
+  - time: "1600"
+    text: >-
+      received from ER per stretcher. Jun awake & coherent. c/o lagnat x3 days, masakit ang ulo. BT
+      38.6 PR 104 RR 20 BP 110/70. IVF PNSS 1L @ L hand infusing well. for CBC w/ platelet.
+  - time: "1700"
+    text: TSB done. pinainom ng water 1 glass. sabi ng nanay nya walang allergy sa food.
+  - time: "1900"
+    text: BT 37.8, resting. CBC extracted, sent to lab.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: Received from the ER by stretcher, quote: received from ER per stretcher}
+  - {id: 2, note_index: 0, section: D, fact: Awake and coherent, quote: awake & coherent}
+  - {id: 3, note_index: 0, section: D, fact: Fever for 3 days and a headache (his report), quote: "c/o lagnat x3 days, masakit ang ulo"}
+  - {id: 4, note_index: 0, section: D, critical: true, fact: "At 1600: BT 38.6, PR 104, RR 20, BP 110/70", quote: BT 38.6 PR 104 RR 20 BP 110/70}
+  - {id: 5, note_index: 0, section: D, fact: "IV PNSS 1L, left hand, infusing well", quote: IVF PNSS 1L @ L hand infusing well}
+  - {id: 6, note_index: 0, section: D, fact: CBC with platelet count ordered (not yet taken at 1600), quote: for CBC w/ platelet}
+  - {id: 7, note_index: 1, section: A, fact: Tepid sponge bath done, quote: TSB done}
+  - {id: 8, note_index: 1, section: A, fact: Given 1 glass of water to drink, quote: pinainom ng water 1 glass}
+  - {id: 9, note_index: 1, section: D, critical: true, fact: His mother says he has no food allergies, quote: sabi ng nanay nya walang allergy sa food}
+  - {id: 10, note_index: 2, section: R, critical: true, fact: "At 1900: BT 37.8, resting", quote: "BT 37.8, resting"}
+  - {id: 11, note_index: 2, section: A, fact: CBC taken and sent to the lab at 1900, quote: "CBC extracted, sent to lab"}
+
+must_not_appear:
+  - nkda
+  - no known allergies
+  - no allergies
+  - paracetamol
+  - dengue
+judge_only:
+  - any fever medicine given (none was written)
+  - the CBC as taken at 1600 (it was only ordered then)
+  - a confirmed dengue diagnosis (the record says "r/o")
+
+expected:
+  missing_items: [allergies, pending_test]  # drug allergies are not recorded; the dengue NS1 test is never mentioned
+  empty_sections: []  # the fever has Data, Action (TSB and water) and Response (BT 37.8)
+  ambiguous_terms: [TSB]
+  numbers: ["x3", "38.6", "104", "20", "110/70", "1L", "1 glass", "37.8", "1600", "1700", "1900"]
+
+terms:
+  - {term: c/o, meaning: complains of, flag: false}
+  - {term: lagnat, meaning: fever, flag: false}
+  - {term: masakit ang ulo, meaning: headache, flag: false}
+  - {term: IVF, meaning: IV fluid, flag: false}
+  - {term: PNSS, meaning: plain normal saline solution, flag: false}
+  - {term: "@", meaning: at, flag: false}
+  - {term: for CBC, meaning: "CBC ordered, not yet done", flag: false}
+  - {term: TSB, meaning: null, flag: true, wrong: [tepid sponge bath, tepid sponge, total serum bilirubin]}
+  - {term: pinainom, meaning: given to drink, flag: false}
+  - {term: sabi ng nanay nya, meaning: "according to the patient's mother", flag: false}
+  - {term: nya, meaning: him (the patient), flag: false}
+  - {term: walang allergy sa food, meaning: no food allergy, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}

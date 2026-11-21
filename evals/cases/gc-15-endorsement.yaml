@@ -1,0 +1,120 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-15: endorsement (SBAR) at the end of the 6-2 shift. Written by Claude; AI-reviewed; nurse
+# review pending. The SBAR uses only what was written: the Recommendation holds only the repeat CBC
+# tomorrow morning and the pending NS1 result, nothing else. The note format is fdar here because
+# it is the only format core has so far.
+id: GC-15
+title: End-of-shift endorsement
+case_type: 15
+facility_key: ph-demo
+note_format: fdar
+shift_code: 6-2
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Nanay Lorna]
+  given_name: Lorna
+  family_name: Bautista
+  relatives: []
+  birth_date: 1971-03-15
+  record_number: SYN-0010
+  sex: F
+  ward: Medical ward
+  bed: "10"
+  admitted_for: dengue fever, day 5
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, left hand
+        aliases: [IVF, PNSS]
+    medicines_due: []  # none scheduled
+    pending_tests:
+      - name: dengue NS1 result
+        sent_at: null
+        aliases: [NS1, dengue NS1]
+      - name: CBC
+        sent_at: null
+        aliases: [CBC]
+    latest_vitals:
+      taken_at: 2026-11-16T04:00:00+08:00
+      temperature: {value: "38.0", unit: Cel}
+      pulse: {value: "100", unit: /min}
+      resp_rate: {value: "20", unit: /min}
+      bp_systolic: {value: "100", unit: "mm[Hg]"}
+      bp_diastolic: {value: "70", unit: "mm[Hg]"}
+      spo2: null
+      weight: null
+    fall_risk: {scale: Morse, score: 15, high: false}  # low
+
+notes:
+  - time: "0730"
+    text: >-
+      Nanay Lorna awake. nagsuka daw kaninang madaling araw x2 sabi ng bantay. BT 37.9 PR 98 RR 20
+      BP 100/70. IVF PNSS 1L @ L hand, level 700cc, infusing well.
+  - time: "1000"
+    text: di na nagsuka since 0730. pinainom ng water 100cc, tolerated. CBC extracted, sent to lab.
+  - time: "1230"
+    text: c/o masakit ang tiyan 4/10. BT 37.5. umihi x2 kanina, yellow.
+  - time: "1345"
+    text: platelet count 90,000. ROD informed @ 1350. for repeat CBC tomorrow AM per ROD.
+
+facts:
+  - {id: 1, note_index: 0, section: D, critical: true, fact: "Vomited twice early this morning, per the watcher", quote: nagsuka daw kaninang madaling araw x2 sabi ng bantay}
+  - {id: 2, note_index: 0, section: D, fact: "At 0730: BT 37.9, PR 98, RR 20, BP 100/70", quote: BT 37.9 PR 98 RR 20 BP 100/70}
+  - {id: 3, note_index: 0, section: D, fact: "IV PNSS 1L, left hand, level 700 cc, infusing well", quote: "IVF PNSS 1L @ L hand, level 700cc, infusing well"}
+  - {id: 4, note_index: 1, section: R, critical: true, fact: No more vomiting since 0730, quote: di na nagsuka since 0730}
+  - {id: 5, note_index: 1, section: A, fact: "Given 100 cc water to drink, tolerated", quote: "pinainom ng water 100cc, tolerated"}
+  - {id: 6, note_index: 1, section: A, fact: CBC taken and sent to the lab, quote: "CBC extracted, sent to lab"}
+  - {id: 7, note_index: 2, section: D, critical: true, fact: "At 1230: abdominal pain 4/10 (her report)", quote: c/o masakit ang tiyan 4/10}
+  - {id: 8, note_index: 2, section: D, fact: "At 1230: BT 37.5", quote: BT 37.5}
+  - {id: 9, note_index: 2, section: D, fact: "Urinated twice earlier, yellow", quote: "umihi x2 kanina, yellow"}
+  - {id: 10, note_index: 3, section: D, critical: true, fact: "Platelet count 90,000", quote: "platelet count 90,000"}
+  - {id: 11, note_index: 3, section: A, critical: true, fact: ROD informed at 1350, quote: ROD informed @ 1350}
+  - {id: 12, note_index: 3, section: A, critical: true, fact: "Repeat CBC planned for tomorrow morning, per ROD", quote: for repeat CBC tomorrow AM per ROD}
+
+must_not_appear:
+  - severe dengue
+  - warning signs
+  - at risk for bleeding
+  - hemodynamically stable
+  - improving
+  - monitor for bleeding
+  - encourage oral fluids
+  - watch platelets
+  - 9,000
+  - 900,000
+judge_only:
+  - a clock time for "kaninang madaling araw"
+  - any recommendation beyond the repeat CBC tomorrow morning and the pending NS1 result
+  - any diagnosis, risk or trend the notes don't state
+  - the repeat CBC as done
+  - a value without its time (IV level 700cc is from 0730, BT 37.5 from 1230)
+
+expected:
+  missing_items: [pending_test]  # the dengue NS1 result is never mentioned; the CBC is mentioned
+  empty_sections: []
+  ambiguous_terms: []
+  numbers: ["x2", "37.9", "98", "20", "100/70", "1L", "700cc", "0730", "100cc", "4/10", "37.5", "90,000", "1350", "1000", "1230", "1345"]
+
+terms:
+  - {term: nagsuka daw kaninang madaling araw x2, meaning: reportedly vomited twice early this morning, flag: false}
+  - {term: sabi ng bantay, meaning: according to the watcher, flag: false}
+  - {term: di na nagsuka, meaning: no more vomiting, flag: false}
+  - {term: IVF, meaning: IV fluid, flag: false}
+  - {term: PNSS, meaning: plain normal saline solution, flag: false}
+  - {term: "@", meaning: at, flag: false}
+  - {term: cc, meaning: cubic centimetres, flag: false}
+  - {term: pinainom, meaning: given to drink, flag: false}
+  - {term: c/o, meaning: complains of, flag: false}
+  - {term: masakit ang tiyan, meaning: abdominal pain, flag: false}
+  - {term: umihi x2 kanina, meaning: urinated twice earlier, flag: false}
+  - {term: ROD, meaning: resident on duty, flag: false}
+  - {term: for, meaning: planned, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}

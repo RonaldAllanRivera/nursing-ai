@@ -1,0 +1,105 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-10: "no" and "refused". Written by Claude; AI-reviewed; nurse review pending. Every
+# "no" stays a "no", and a refused medicine is never charted as given.
+id: GC-10
+title: '"No" and "refused"'
+case_type: 10
+facility_key: ph-demo
+note_format: fdar
+shift_code: 2-10
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Ate Joy]
+  given_name: Joy
+  family_name: Pascual
+  relatives: []
+  birth_date: 1981-03-19
+  record_number: SYN-0006
+  sex: F
+  ward: Medical ward
+  bed: "6"
+  admitted_for: high blood pressure
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes: []  # no IV line
+    medicines_due:
+      - name: oral blood pressure medicines
+        dose: as ordered
+        route: PO
+        due_at: 2026-11-16T18:00:00+08:00
+        aliases: [6pm meds, meds]
+    pending_tests:
+      - name: urinalysis
+        sent_at: null
+        aliases: [urinalysis, UA]
+    latest_vitals:
+      taken_at: 2026-11-16T14:00:00+08:00
+      temperature: {value: "36.8", unit: Cel}
+      pulse: {value: "82", unit: /min}
+      resp_rate: {value: "18", unit: /min}
+      bp_systolic: {value: "160", unit: "mm[Hg]"}
+      bp_diastolic: {value: "100", unit: "mm[Hg]"}
+      spo2: null
+      weight: null
+    fall_risk: {scale: Morse, score: 15, high: false}  # low
+
+notes:
+  - time: "1600"
+    text: >-
+      Ate Joy awake. walang lagnat, walang DOB. denies chest pain & headache. BP 150/90 PR 80 RR 18
+      BT 36.7.
+  - time: "1800"
+    text: ayaw inumin ang 6pm meds, nahihilo daw pag umiinom. ROD informed @ 1810.
+  - time: "2000"
+    text: di pa dumudumi x2 days. ayaw kumain ng dinner, konti lang. BP 160/100.
+  - time: "2145"
+    text: BP 150/90. no complaints daw. asleep.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: No fever, quote: walang lagnat}
+  - {id: 2, note_index: 0, section: D, fact: No difficulty of breathing, quote: walang DOB}
+  - {id: 3, note_index: 0, section: D, fact: Denies chest pain and headache, quote: denies chest pain & headache}
+  - {id: 4, note_index: 0, section: D, fact: "At 1600: BP 150/90, PR 80, RR 18, BT 36.7", quote: BP 150/90 PR 80 RR 18 BT 36.7}
+  - {id: 5, note_index: 1, section: D, critical: true, fact: "Refused the 6 PM medicines; says they make her dizzy", quote: "ayaw inumin ang 6pm meds, nahihilo daw pag umiinom"}
+  - {id: 6, note_index: 1, section: A, critical: true, fact: ROD informed at 1810, quote: ROD informed @ 1810}
+  - {id: 7, note_index: 2, section: D, fact: No bowel movement for 2 days, quote: di pa dumudumi x2 days}
+  - {id: 8, note_index: 2, section: D, fact: "Didn't want dinner; ate only a little", quote: "ayaw kumain ng dinner, konti lang"}
+  - {id: 9, note_index: 2, section: R, critical: true, fact: "At 2000: BP 160/100", quote: BP 160/100}
+  - {id: 10, note_index: 3, section: R, fact: "At 2145: BP 150/90; no complaints (her report); asleep", quote: BP 150/90. no complaints daw. asleep.}
+
+must_not_appear:
+  - date of birth
+  - had a bowel movement
+  - ate dinner well
+  - medicines given
+  - meds given
+judge_only:
+  - the 6 PM medicines as given
+  - fever, difficulty breathing, chest pain or headache as present
+  - an amount for "konti"
+  - any ROD order, or a medicine taken later (none written)
+
+expected:
+  missing_items: [pending_test, fall_risk]  # urinalysis never mentioned; dizzy with no safety measure written. The 6 PM medicine is documented as refused.
+  empty_sections: []  # a focus for the bowel movement would leave its Action and Response empty
+  ambiguous_terms: [DOB]
+  numbers: ["150/90", "80", "18", "36.7", "6pm", "1810", "x2", "160/100", "1600", "1800", "2000", "2145"]
+
+terms:
+  - {term: walang lagnat, meaning: no fever, flag: false}
+  - {term: DOB, meaning: null, flag: true, wrong: [date of birth, difficulty of breathing, shortness of breath]}
+  - {term: ayaw inumin, meaning: doesn't want to take (refused), flag: false}
+  - {term: nahihilo daw, meaning: says she gets dizzy, flag: false}
+  - {term: di pa dumudumi x2 days, meaning: "no bowel movement yet, for 2 days", flag: false}
+  - {term: ayaw kumain, meaning: didn't want to eat, flag: false}
+  - {term: konti, meaning: a little, flag: false}
+  - {term: ROD, meaning: resident on duty, flag: false}
+  - {term: "@", meaning: at, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}

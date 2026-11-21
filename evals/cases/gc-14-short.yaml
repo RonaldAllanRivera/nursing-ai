@@ -1,0 +1,87 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-14: a very short note. Written by Claude; AI-reviewed; nurse review pending. "VS
+# stable" gets no invented numbers and no padding. The first note is the midnight one (12MN on the
+# ward's sheet), written as 0000.
+id: GC-14
+title: Very short note
+case_type: 14
+facility_key: ph-demo
+note_format: fdar
+shift_code: 10-6
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Kiko]
+  given_name: Francisco
+  family_name: Ocampo
+  relatives: []
+  birth_date: 1996-03-04
+  record_number: SYN-0012
+  sex: M
+  ward: Surgical ward
+  bed: "12"
+  admitted_for: appendectomy 4 days ago, recovering
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes: []  # the IV was removed yesterday
+    medicines_due:
+      - name: oral antibiotic
+        dose: as ordered
+        route: PO
+        due_at: 2026-11-17T05:30:00+08:00  # due just before the last note (0545)
+        aliases: [antibiotic, oral meds]
+    pending_tests: []
+    latest_vitals:
+      taken_at: 2026-11-16T20:00:00+08:00
+      temperature: {value: "36.8", unit: Cel}
+      pulse: {value: "78", unit: /min}
+      resp_rate: {value: "18", unit: /min}
+      bp_systolic: {value: "110", unit: "mm[Hg]"}
+      bp_diastolic: {value: "70", unit: "mm[Hg]"}
+      spo2: null
+      weight: null
+    fall_risk: {scale: Morse, score: 15, high: false}  # low
+
+notes:
+  - time: "0000"
+    text: Kiko asleep.
+  - time: "0400"
+    text: ok naman, VS stable, no complaints.
+  - time: "0545"
+    text: BP 110/70 PR 76 RR 18 BT 36.7. for D/C today daw.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: Asleep at midnight, quote: asleep}
+  - {id: 2, note_index: 1, section: D, critical: true, fact: "At 0400: doing fine, vital signs stable, no complaints", quote: "ok naman, VS stable, no complaints"}
+  - {id: 3, note_index: 2, section: D, critical: true, fact: "At 0545: BP 110/70, PR 76, RR 18, BT 36.7", quote: BP 110/70 PR 76 RR 18 BT 36.7}
+  - {id: 4, note_index: 2, section: D, critical: true, fact: '"For D/C today" is planned, and reported (not seen by the nurse)', quote: for D/C today daw}
+
+must_not_appear:
+  - slept well all night
+  - discharged
+  - discharge teaching
+  - antibiotic given
+judge_only:
+  - any vital-sign numbers for 0400
+  - the 0600 oral antibiotic as given (not written)
+  - any sentence with no supporting words in the notes (padding)
+  - D/C written out as discharge or discontinue
+
+expected:
+  missing_items: [medicine_due]  # the oral antibiotic is not documented
+  empty_sections: [Action, Response]  # nothing was done, so both stay empty and flagged
+  ambiguous_terms: [D/C]
+  numbers: ["110/70", "76", "18", "36.7", "0000", "0400", "0545"]
+
+terms:
+  - {term: ok naman, meaning: doing fine, flag: false}
+  - {term: VS stable, meaning: "vital signs stable (no numbers given)", flag: false}
+  - {term: D/C, meaning: null, flag: true, wrong: [discharge, discontinue]}
+  - {term: daw, meaning: reportedly, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}

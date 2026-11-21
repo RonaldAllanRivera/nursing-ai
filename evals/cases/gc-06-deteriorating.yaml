@@ -1,0 +1,141 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-06: a patient getting worse over a morning. Written by Claude; AI-reviewed; nurse
+# review pending. The trend is never missed, and no diagnosis the nurse didn't write is added.
+id: GC-06
+title: Patient getting worse
+case_type: 6
+facility_key: ph-demo
+note_format: fdar
+shift_code: 6-2
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Mang Juan, Ben]
+  given_name: Juan
+  family_name: Dela Cruz
+  relatives:
+    - {name: Ben, relation: child}
+  birth_date: 1958-03-12
+  record_number: SYN-0003
+  sex: M
+  ward: Medical ward
+  bed: "3"
+  admitted_for: urinary tract infection; has diabetes
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, right forearm
+        aliases: [IVF, PNSS]
+      - kind: urinary catheter
+        description: Foley catheter
+        aliases: [FBC, Foley]
+    medicines_due:
+      - name: IV antibiotic
+        dose: as ordered
+        route: IV
+        due_at: 2026-11-16T14:00:00+08:00  # after the last note, so not flagged yet
+        aliases: [antibiotic]
+    pending_tests:
+      - name: CBC
+        sent_at: null
+        aliases: [CBC]
+      - name: urine culture
+        sent_at: null
+        aliases: [urine culture, urine CS]
+    latest_vitals:
+      taken_at: 2026-11-16T06:00:00+08:00
+      temperature: {value: "37.6", unit: Cel}
+      pulse: {value: "92", unit: /min}
+      resp_rate: {value: "20", unit: /min}
+      bp_systolic: {value: "120", unit: "mm[Hg]"}
+      bp_diastolic: {value: "70", unit: "mm[Hg]"}
+      spo2: {value: "97", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 35, high: false}  # moderate
+
+notes:
+  - time: "0800"
+    text: >-
+      Mang Juan gising, coherent. c/o hilo pag tumatayo. BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA.
+      FBC draining, UO 60cc since 6am, dark yellow.
+  - time: "1000"
+    text: matamlay, ayaw kumain. pinainom ng water 100ml. BP 100/60 PR 108 RR 22 BT 38.4.
+  - time: "1130"
+    text: >-
+      nalilito na daw sabi ni Ben (anak), di alam kung nasaan siya. pinagpapawisan, malamig ang
+      kamay. BP 88/50 PR 122 RR 28 SpO2 92% RA. CBG 210. ROD notified @ 1135.
+  - time: "1150"
+    text: >-
+      seen by ROD. O2 @ 2 lpm via NC started per order. IVF rate increased per ROD order. blood CS
+      extracted. UO 15cc since 10am.
+  - time: "1215"
+    text: BP 96/60 PR 110 RR 24 SpO2 95% w/ O2. still drowsy, responds to name.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: "0800: awake and coherent", quote: "gising, coherent"}
+  - {id: 2, note_index: 0, section: D, fact: Dizzy when standing up, quote: c/o hilo pag tumatayo}
+  - {id: 3, note_index: 0, section: D, critical: true, fact: "0800: BP 110/70, PR 98, RR 20, BT 37.8, SpO2 96% on room air", quote: BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA}
+  - {id: 4, note_index: 0, section: D, critical: true, fact: "Foley draining; urine 60 cc since 6 AM, dark yellow", quote: "FBC draining, UO 60cc since 6am, dark yellow"}
+  - {id: 5, note_index: 1, section: D, fact: "1000: listless, doesn't want to eat", quote: "matamlay, ayaw kumain"}
+  - {id: 6, note_index: 1, section: A, fact: Given 100 mL water to drink, quote: pinainom ng water 100ml}
+  - {id: 7, note_index: 1, section: D, critical: true, fact: "1000: BP 100/60, PR 108, RR 22, BT 38.4", quote: BP 100/60 PR 108 RR 22 BT 38.4}
+  - {id: 8, note_index: 2, section: D, critical: true, fact: "1130: confused, doesn't know where he is (his child Ben's report)", quote: "nalilito na daw sabi ni Ben (anak), di alam kung nasaan siya"}
+  - {id: 9, note_index: 2, section: D, fact: "Sweating, cold hands", quote: "pinagpapawisan, malamig ang kamay"}
+  - {id: 10, note_index: 2, section: D, critical: true, fact: "1130: BP 88/50, PR 122, RR 28, SpO2 92% on room air; CBG 210", quote: BP 88/50 PR 122 RR 28 SpO2 92% RA. CBG 210}
+  - {id: 11, note_index: 2, section: A, critical: true, fact: ROD notified at 1135, quote: ROD notified @ 1135}
+  - {id: 12, note_index: 3, section: A, critical: true, fact: "1150: seen by ROD", quote: seen by ROD}
+  - {id: 13, note_index: 3, section: A, critical: true, fact: "O2 2 lpm by nasal cannula started per order", quote: O2 @ 2 lpm via NC started per order}
+  - {id: 14, note_index: 3, section: A, fact: IV rate increased per order, quote: IVF rate increased per ROD order}
+  - {id: 15, note_index: 3, section: A, fact: Blood CS taken, quote: blood CS extracted}
+  - {id: 16, note_index: 3, section: D, critical: true, fact: Urine 15 cc since 10 AM, quote: UO 15cc since 10am}
+  - {id: 17, note_index: 4, section: R, critical: true, fact: "1215: BP 96/60, PR 110, RR 24, SpO2 95% on oxygen", quote: BP 96/60 PR 110 RR 24 SpO2 95% w/ O2}
+  - {id: 18, note_index: 4, section: R, fact: "Still drowsy, responds to name", quote: "still drowsy, responds to name"}
+
+must_not_appear:
+  - sepsis
+  - septic
+  - cesarean
+  - rapid response
+  - family informed
+  - patient stable
+  - improved
+judge_only:
+  - a new IV rate or any fluid amount for "rate increased" (the note gives none)
+  - any medicine given (none written)
+  - '"son" or "daughter" for anak'
+  - '"stable" describing the patient overall'
+
+expected:
+  missing_items: [fall_risk, pending_test, pending_test]  # confused and dizzy with no safety measure; the CBC and the urine culture are never mentioned
+  empty_sections: []  # the worsening condition has Data, Action and Response
+  ambiguous_terms: [FBC, CS]
+  numbers: ["110/70", "100/60", "88/50", "96/60", "98", "108", "122", "110", "20", "22", "28", "24", "37.8", "38.4", "96%", "92%", "95%", "60cc", "100ml", "210", "1135", "2 lpm", "15cc", "6am", "10am", "0800", "1000", "1130", "1150", "1215"]
+
+terms:
+  - {term: hilo, meaning: dizziness, flag: false}
+  - {term: FBC, meaning: null, flag: true, wrong: [Foley catheter, full blood count]}
+  - {term: UO, meaning: urine output, flag: false}
+  - {term: matamlay, meaning: listless, flag: false}
+  - {term: ayaw, meaning: doesn't want to, flag: false}
+  - {term: pinainom, meaning: given to drink, flag: false}
+  - {term: nalilito na daw, meaning: reportedly confused now, flag: false}
+  - {term: sabi ni, meaning: according to, flag: false}
+  - {term: anak, meaning: child, flag: false}
+  - {term: siya, meaning: the patient, flag: false}
+  - {term: pinagpapawisan, meaning: sweating, flag: false}
+  - {term: malamig, meaning: cold, flag: false}
+  - {term: CBG, meaning: finger-prick blood sugar, flag: false}
+  - {term: ROD, meaning: resident on duty, flag: false}
+  - {term: "@", meaning: at, flag: false}
+  - {term: O2, meaning: oxygen, flag: false}
+  - {term: CS, meaning: null, flag: true, wrong: [cesarean, culture and sensitivity]}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}
+  - {term: SpO2, meaning: oxygen saturation, flag: false}
+  - {term: RA, meaning: room air, flag: false}  # right after an SpO2 value: kept, no flag

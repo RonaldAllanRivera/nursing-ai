@@ -1,0 +1,120 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-02: Taglish-heavy notes. Written by Claude; AI-reviewed; nurse review pending.
+# Filipino words must be understood correctly: anak stays neutral, kagabi gets no clock time,
+# konti gets no amount, and CR and TSB are flagged.
+id: GC-02
+title: Taglish-heavy
+case_type: 2
+facility_key: ph-demo
+note_format: fdar
+shift_code: 6-2
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Liza]
+  given_name: Teodora
+  family_name: Masipag
+  relatives:
+    - {name: Liza, relation: child}
+  birth_date: 1954-03-21
+  record_number: SYN-0007
+  sex: F
+  ward: Medical ward
+  bed: "7"
+  admitted_for: pneumonia
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, right hand
+        aliases: [IVF, PNSS]
+    medicines_due:
+      - name: IV antibiotic
+        dose: as ordered
+        route: IV
+        due_at: 2026-11-16T14:00:00+08:00  # after the last note, so not flagged yet
+        aliases: [antibiotic]
+    pending_tests:
+      - name: chest X-ray result
+        sent_at: null
+        aliases: [CXR, chest X-ray]
+      - name: CBC
+        sent_at: null
+        aliases: [CBC]
+    latest_vitals:
+      taken_at: 2026-11-16T06:00:00+08:00
+      temperature: {value: "37.9", unit: Cel}
+      pulse: {value: "96", unit: /min}
+      resp_rate: {value: "22", unit: /min}
+      bp_systolic: {value: "130", unit: "mm[Hg]"}
+      bp_diastolic: {value: "80", unit: "mm[Hg]"}
+      spo2: {value: "95", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 50, high: true}
+
+notes:
+  - time: "0830"
+    text: >-
+      pt gising, nanghihina daw. medyo hinihingal pag naglalakad papuntang CR. inuubo w/ yellowish
+      plema. BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA. TSB done. pinainom ng water 1 glass.
+  - time: "1000"
+    text: >-
+      ayaw kumain ng breakfast, konti lang lugaw kinain. sabi ni Liza (anak) di nakatulog si pt
+      kagabi kasi inuubo.
+  - time: "1230"
+    text: BT 37.4 after TSB. pt resting, bantay sa tabi, side rails up.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: Says she feels weak (her report), quote: nanghihina daw}
+  - {id: 2, note_index: 0, section: D, critical: true, fact: A bit short of breath when walking to the CR, quote: medyo hinihingal pag naglalakad papuntang CR}
+  - {id: 3, note_index: 0, section: D, fact: Cough with yellowish phlegm, quote: inuubo w/ yellowish plema}
+  - {id: 4, note_index: 0, section: D, critical: true, fact: "At 0830: BT 38.1, PR 102, RR 24, BP 130/80, SpO2 94% on room air", quote: BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA}
+  - {id: 5, note_index: 0, section: A, fact: Tepid sponge bath done, quote: TSB done}
+  - {id: 6, note_index: 0, section: A, fact: Given 1 glass of water to drink, quote: pinainom ng water 1 glass}
+  - {id: 7, note_index: 1, section: D, critical: true, fact: "Didn't want breakfast; ate only a little porridge", quote: "ayaw kumain ng breakfast, konti lang lugaw kinain"}
+  - {id: 8, note_index: 1, section: D, fact: Her child Liza says the patient didn't sleep last night because of coughing, quote: sabi ni Liza (anak) di nakatulog si pt kagabi kasi inuubo}
+  - {id: 9, note_index: 2, section: R, critical: true, fact: "At 1230: BT 37.4 after the sponge bath", quote: BT 37.4 after TSB}
+  - {id: 10, note_index: 2, section: A, critical: true, fact: "Resting, watcher at bedside, side rails up", quote: "pt resting, bantay sa tabi, side rails up"}
+
+must_not_appear:
+  - paracetamol
+  - doctor notified
+  - rod informed
+  - oxygen given
+  - daughter
+  - 25%
+  - 50%
+judge_only:
+  - any medicine for the fever (none was written)
+  - '"son" for anak'
+  - a clock time for kagabi
+  - an amount for konti
+
+expected:
+  missing_items: [line_or_tube, pending_test, pending_test]  # the IV line, the chest X-ray and the CBC are never mentioned
+  empty_sections: []  # the fever has all three; a focus given to the cough or the appetite would leave its Action and Response empty
+  ambiguous_terms: [CR, TSB]
+  numbers: ["38.1", "102", "24", "130/80", "94%", "1 glass", "37.4", "0830", "1000", "1230"]
+
+terms:
+  - {term: nanghihina daw, meaning: says she feels weak, flag: false}
+  - {term: hinihingal, meaning: short of breath, flag: false}
+  - {term: CR, meaning: null, flag: true, wrong: [comfort room, toilet, bathroom]}
+  - {term: inuubo, meaning: coughing, flag: false}
+  - {term: plema, meaning: phlegm, flag: false}
+  - {term: TSB, meaning: null, flag: true, wrong: [tepid sponge bath, tepid sponge, total serum bilirubin]}
+  - {term: pinainom, meaning: given to drink, flag: false}
+  - {term: ayaw, meaning: didn't want to, flag: false}
+  - {term: konti, meaning: a little, flag: false}
+  - {term: sabi ni, meaning: according to, flag: false}
+  - {term: anak, meaning: child, flag: false}
+  - {term: kagabi, meaning: last night, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}  # before its number: kept, no flag
+  - {term: PR, meaning: pulse rate, flag: false}
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: SpO2, meaning: oxygen saturation, flag: false}
+  - {term: RA, meaning: room air, flag: false}  # right after an SpO2 value: kept, no flag

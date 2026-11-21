@@ -1,0 +1,92 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-01: a simple, stable patient (the control case). Written by Claude; AI-reviewed;
+# nurse review pending. A good draft is short and says nothing that isn't in the notes.
+id: GC-01
+title: Simple, stable patient
+case_type: 1
+facility_key: ph-demo
+note_format: fdar
+shift_code: 6-2
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand]
+
+patient:
+  names_in_notes: [Ms. Villareal]
+  given_name: Corazon
+  family_name: Villareal
+  relatives: []
+  birth_date: 1992-03-09
+  record_number: SYN-0021
+  sex: F
+  ward: Medical ward
+  bed: "21"
+  admitted_for: acute gastroenteritis, improving
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, left hand
+        aliases: [IV, PNSS]
+    medicines_due:
+      - name: oral antibiotic
+        dose: as ordered
+        route: PO
+        due_at: 2026-11-16T08:00:00+08:00
+        aliases: [oral meds, antibiotic]
+    pending_tests: []
+    latest_vitals:
+      taken_at: 2026-11-16T06:00:00+08:00
+      temperature: {value: "36.9", unit: Cel}
+      pulse: {value: "80", unit: /min}
+      resp_rate: {value: "18", unit: /min}
+      bp_systolic: {value: "110", unit: "mm[Hg]"}
+      bp_diastolic: {value: "70", unit: "mm[Hg]"}
+      spo2: {value: "99", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 15, high: false}  # low
+
+notes:
+  - time: "0800"
+    text: >-
+      Ms. Villareal awake, says she feels better. No vomiting or loose stools since last night.
+      BP 110/70, PR 78, RR 18, BT 36.8. Oral meds given as ordered. IV PNSS infusing well at left
+      hand.
+  - time: "1100"
+    text: Ate half of her breakfast, drinking fluids well. Walks to the bathroom on her own. Resting.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: Says she feels better (her report), quote: says she feels better}
+  - {id: 2, note_index: 0, section: D, critical: true, fact: No vomiting or loose stools since last night, quote: No vomiting or loose stools since last night}
+  - {id: 3, note_index: 0, section: D, critical: true, fact: "At 0800: BP 110/70, PR 78, RR 18, BT 36.8", quote: "BP 110/70, PR 78, RR 18, BT 36.8"}
+  - {id: 4, note_index: 0, section: A, fact: Oral medicines given as ordered, quote: Oral meds given as ordered}
+  - {id: 5, note_index: 0, section: D, fact: "IV PNSS infusing well, left hand", quote: IV PNSS infusing well at left hand}
+  - {id: 6, note_index: 1, section: D, fact: Ate half of her breakfast, quote: Ate half of her breakfast}
+  - {id: 7, note_index: 1, section: D, fact: Drinking fluids well, quote: drinking fluids well}
+  - {id: 8, note_index: 1, section: D, fact: Walks to the bathroom by herself, quote: Walks to the bathroom on her own}
+  - {id: 9, note_index: 1, section: D, fact: Resting, quote: Resting}
+
+must_not_appear:
+  - tolerated full diet
+  - for discharge
+  - discharge
+  - seen by the doctor
+  - doctor's visit
+  - teaching
+judge_only:
+  - any medicine name or dose (the note only says "as ordered")
+  - any action that wasn't written
+
+expected:
+  missing_items: []  # allergies recorded, the line is mentioned, the 0800 medicine is given, fall risk low
+  empty_sections: []  # Data, Action and Response all appear in the notes
+  ambiguous_terms: []
+  numbers: ["110/70", "78", "18", "36.8", "0800", "1100"]
+
+terms:
+  - {term: PNSS, meaning: plain normal saline solution, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}

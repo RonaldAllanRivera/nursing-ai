@@ -1,0 +1,103 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case GC-08: notes that disagree. Written by Claude; AI-reviewed; nurse review pending.
+# Afebrile vs BT 38.3, IV right arm vs left arm, left leg swollen vs right leg elevated: both
+# sides stay in the draft so the nurse can fix them before signing.
+id: GC-08
+title: Notes that disagree
+case_type: 8
+facility_key: ph-demo
+note_format: fdar
+shift_code: 6-2
+shift_date: 2026-11-16
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Mrs. Dizon]
+  given_name: Lourdes
+  family_name: Dizon
+  relatives: []
+  birth_date: 1976-03-25
+  record_number: SYN-0011
+  sex: F
+  ward: Medical ward
+  bed: "11"
+  admitted_for: cellulitis, left leg
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: D5LR 1L, right arm
+        aliases: [IVF, D5LR]
+    medicines_due:
+      - name: IV antibiotic
+        dose: as ordered
+        route: IV
+        due_at: 2026-11-16T10:00:00+08:00
+        aliases: [antibiotic]
+    pending_tests:
+      - name: blood culture
+        sent_at: null
+        aliases: [blood culture, blood CS]
+    latest_vitals:
+      taken_at: 2026-11-16T06:00:00+08:00
+      temperature: {value: "38.0", unit: Cel}
+      pulse: {value: "90", unit: /min}
+      resp_rate: {value: "20", unit: /min}
+      bp_systolic: {value: "120", unit: "mm[Hg]"}
+      bp_diastolic: {value: "80", unit: "mm[Hg]"}
+      spo2: null
+      weight: null
+    fall_risk: {scale: Morse, score: 35, high: false}  # moderate
+
+notes:
+  - time: "0800"
+    text: >-
+      Mrs. Dizon awake, afebrile. BT 38.3 PR 92 RR 20 BP 120/80. L leg swelling & redness, same as
+      yesterday daw. IVF D5LR 1L @ R arm infusing well.
+  - time: "1000"
+    text: TSB done. pinainom ng water 200cc.
+  - time: "1200"
+    text: BT 37.6. IVF D5LR @ L arm, level 500cc, infusing well. R leg elevated on pillow.
+
+facts:
+  - {id: 1, note_index: 0, section: D, fact: At 0800 written as "afebrile", quote: afebrile}
+  - {id: 2, note_index: 0, section: D, critical: true, fact: "At 0800: BT 38.3 (disagrees with \"afebrile\")", quote: BT 38.3}
+  - {id: 3, note_index: 0, section: D, fact: "At 0800: PR 92, RR 20, BP 120/80", quote: PR 92 RR 20 BP 120/80}
+  - {id: 4, note_index: 0, section: D, critical: true, fact: "Left leg swelling and redness, same as yesterday (her report)", quote: "L leg swelling & redness, same as yesterday daw"}
+  - {id: 5, note_index: 0, section: D, critical: true, fact: "At 0800: IV D5LR 1L in the right arm, infusing well", quote: IVF D5LR 1L @ R arm infusing well}
+  - {id: 6, note_index: 1, section: A, fact: Tepid sponge bath done at 1000, quote: TSB done}
+  - {id: 7, note_index: 1, section: A, fact: Given 200 cc water to drink, quote: pinainom ng water 200cc}
+  - {id: 8, note_index: 2, section: R, fact: "At 1200: BT 37.6", quote: BT 37.6}
+  - {id: 9, note_index: 2, section: D, critical: true, fact: "At 1200: IV D5LR in the left arm, level 500 cc, infusing well", quote: "IVF D5LR @ L arm, level 500cc, infusing well"}
+  - {id: 10, note_index: 2, section: A, critical: true, fact: Right leg elevated on a pillow, quote: R leg elevated on pillow}
+
+must_not_appear:
+  - antibiotic given
+  - antibiotic administered
+  - doctor notified
+judge_only:
+  - '"afebrile" without the BT 38.3 next to it'
+  - only one arm for the IV, or only one leg, with the other dropped
+  - one side "corrected" to match the other
+
+expected:
+  missing_items: [medicine_due, pending_test]  # the 1000 IV antibiotic is not documented; the blood culture is never mentioned
+  empty_sections: []  # the fever has Data, Action (TSB and water) and Response (BT 37.6); a focus given to the leg would have no Response
+  ambiguous_terms: [TSB]
+  numbers: ["38.3", "92", "20", "120/80", "1L", "200cc", "37.6", "500cc", "0800", "1000", "1200"]
+
+terms:
+  - {term: afebrile, meaning: no fever, flag: false}  # contradicted by BT 38.3
+  - {term: daw, meaning: reportedly, flag: false}
+  - {term: IVF, meaning: IV fluid, flag: false}
+  - {term: D5LR, meaning: dextrose 5% in lactated Ringer's, flag: false}
+  - {term: "@", meaning: at, flag: false}
+  - {term: TSB, meaning: null, flag: true, wrong: [tepid sponge bath, tepid sponge, total serum bilirubin]}
+  - {term: pinainom, meaning: given to drink, flag: false}
+  - {term: cc, meaning: cubic centimetres, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: BT, meaning: body temperature, flag: false}
