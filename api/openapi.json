@@ -1641,7 +1641,7 @@
   },
   "info": {
     "title": "Nursing Documentation AI API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {

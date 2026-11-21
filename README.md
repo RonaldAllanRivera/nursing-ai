@@ -36,6 +36,16 @@ Everything below runs on this PC with synthetic demo data and costs nothing.
   does not mention.
 - **Review, edit, sign.** Confirm or fix each flagged line, edit any line, remove one. Signing is
   blocked until every line is checked. A signed note is locked and shows a short hash.
+- **Sign-in and the signing PIN.** A demo persona signs in with the demo PIN shown on the screen.
+  After every sign-in, on unlock and for every signature the app asks for a personal six-digit PIN,
+  and five wrong tries lock it. A screen left alone locks itself and keeps the typed note, and "Not
+  you? Switch nurse" lets the next person in. Invited staff sign in with Google; this is tested
+  end to end against a stand-in for Google, and a real sign-in needs your own Google OAuth client
+  in `.env`.
+- **Staff.** The admin invites and revokes people, and a head nurse resets a locked PIN.
+- **Drafts in the background.** A saved note is drafted from a job queue (in the API's own process
+  here; SQS on AWS); if a draft fails in a way that can be retried, "Try drafting again" starts a
+  new one.
 - **A US facility.** The US demo unit writes DAR notes (no Focus section), with its own shifts and
   times in Pacific time.
 - **Admin settings.** An admin edits a facility's name, timezone, shifts, units, clock and wording.
@@ -110,8 +120,8 @@ Ticked features have shipped; the rest are planned.
 - [x] **Philippine and US wards:** timezone, shifts, units, note format and wording are facility settings that an admin edits, so nothing is hard-coded for one country
 - [x] **Missing-items checklist** (plain code, no AI), checked against the patient's record: no allergies recorded, lines and tubes or pending tests not mentioned, medicines due but not recorded as given, held or refused, and fall risk with no safety measure written
 - [x] **Review and sign:** signed notes are immutable and hashed
-- [ ] **Sign in with Google** (OpenID Connect, invite-only, no account passwords stored), with demo personas for visitors
-- [ ] **Built for shared ward PCs:** idle lock, and a personal signing PIN for unlocking and for every signature, so the next nurse can't act as the last one
+- [x] **Sign in with Google** (OpenID Connect, invite-only, no account passwords stored), with demo personas for visitors (tested against a stand-in for Google; the first real sign-in comes with the live demo)
+- [x] **Built for shared ward PCs:** idle lock, and a personal signing PIN for unlocking and for every signature, so the next nurse can't act as the last one
 - [ ] **Eval harness** with a synthetic gold set (AI-reviewed; nurse review pending) and a CI quality gate
 - [ ] **Model comparison:** the same gold set on several Claude models, with accuracy, cost per draft and time per draft side by side, so the model choice rests on numbers
 - [ ] **Prompt-injection cases:** notes and glossary entries that try to give the model orders, which the draft must ignore; every eval result names its prompt version and model
@@ -317,7 +327,7 @@ Each release ships one complete feature through every layer, from the screen to 
 
 - [x] **v0.1** Foundation: monorepo, Docker Compose, CI
 - [x] **v0.2** First feature, end to end: rough note → checked FDAR draft with source highlights → edit → sign
-- [ ] **v0.3** Live on AWS: Terraform, continuous deployment, Google sign-in, async drafts on SQS
+- [x] **v0.3** Google sign-in, a signing PIN and idle lock for shared ward PCs, drafts on a queue (SQS), and the AWS deployment ready to run: Terraform, a deploy script and continuous deployment (live demo: coming)
 - [ ] **v0.4** Eval harness with a CI gate and first published results: a model comparison (accuracy, cost and time per draft), prompt-injection cases, and a scikit-learn section classifier measured against Claude; plus glossary lookup for ward shorthand (hybrid search with pgvector)
 - [ ] **v0.5** MCP server and tool-using agent: read-only patient and glossary tools, every call in a hash-chained audit log, a draft SBAR handoff, and an eval comparison; the agent is built by hand and again with LangGraph, with a decision record on the trade-offs
 - [ ] **v0.6** Voice, photo and traced AI calls: Taglish dictation, vital signs read from a photo of a handwritten sheet, every AI call traced with a dashboard and an error alert, and a nightly pipeline that re-indexes the glossary and runs the free evals

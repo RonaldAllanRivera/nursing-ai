@@ -8,8 +8,57 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Commit me
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-21
+
+Google sign-in, a signing PIN for shared ward PCs, and drafts on a queue, with everything needed
+to deploy to AWS. It is built and checked on a local machine; the live demo comes in a later
+release.
+
+### Added
+
+- Sign in with Google: invited people sign in through OpenID Connect, completed by the API with a
+  server-side session, so no account password is stored; everyone else is told they don't have
+  access yet. It is tested end to end against a stand-in for Google, and the first sign-in with a
+  real Google account is still to come. Visitors try the demo as a persona, with the demo PIN shown
+  on screen.
+- Built for shared ward PCs: a personal six-digit PIN, hashed with Argon2id (easy ones refused),
+  after every sign-in, on unlock and for every signature, with a locked screen after five wrong
+  tries. An unattended screen locks itself and keeps the typed note, the server locks an idle
+  session too, and "Not you? Switch nurse" lets the next person in. Each facility sets how long a
+  session lasts.
+- Every change carries the session's CSRF token, and the server refuses an unsafe request without
+  it.
+- A Staff screen where the admin invites and revokes people and a head nurse resets a locked PIN.
+- Drafts run on a queue (SQS) with a lease, so a redelivered or timed-out job never runs twice, and
+  a job fails after three tries. AI spend is held against the monthly cap, under a lock, before a
+  live call; invited users have a daily draft limit, and personas get recorded drafts.
+- "Try drafting again" after a failure that can be retried, and a demo patient offers its demo
+  note.
+- A paused database answers "waking the database" instead of hanging, and the screen says so after
+  5 seconds.
+- One container image runs as the API, the queue worker and an ops function (migrations, the demo
+  seed, a smoke check), and reads its secrets and the site address from SSM Parameter Store.
+- `make deploy`: one script that builds the image, migrates, applies the Terraform, seeds,
+  smoke-tests and uploads the web app; it runs only on a clean `main` and asks for the
+  environment's name first. An optional custom domain with its certificate. CI can deploy after it
+  passes on `main` and plan infrastructure changes on pull requests; both stay off until switched
+  on. Nothing has been applied to AWS yet.
+- The demo's facility settings go back to their presets at the first persona sign-in of each
+  nursing day; notes are kept.
+- Migration 0003: invites, PIN lockouts, session gates, retried drafts, AI spend holds and a
+  session length per facility.
+- Decision records on why each hospital gets its own deployment and database, and why sign-in is
+  Google OpenID Connect with a server-side session and a PIN.
+
 ### Changed
 
+- The line checks read more of what nurses write: frequencies in words ("2 times every day",
+  "twice each shift", "every other night", "2x/day") are counted by meaning, and a wrong one is
+  flagged whole; "15 mg a day ago" says when, not how often; "fl ounces", "ozs" and "fluid ounces"
+  are ounces, and "Resps" and "Respiration rate" are the respiratory rate; a value swapped between
+  labels is flagged under spelled-out labels too; a dropped ">" or "<" is flagged; and an arrow
+  carries a vital's label only between numbers of the same kind.
+- Version 0.3.0 across the packages and the API.
 - README roadmap and features: v0.4 adds a model comparison (accuracy, cost and time per draft),
   prompt-injection cases and a scikit-learn section classifier measured against Claude; v0.5 builds
   the agent twice, by hand and with LangGraph; a new v0.6 adds voice dictation, vital signs from a
@@ -19,6 +68,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Commit me
 - README: v0.2 and the features it shipped are ticked (FDAR drafts, source-linked lines,
   identifiers removed before any AI call, Philippine and US ward settings, the missing-items
   checklist, review and sign), and SOAPIE is its own unticked line.
+- README: v0.3 is ticked, with sign-in and the PIN in "What works today".
+
+### Fixed
+
+- Personas and invited staff never see each other's notes, a draft's missing-items list reads only
+  its own side's notes, and a draft stuck in the queue is sent again.
+- A queue send and a live model call give up inside the API's and the worker's time limits.
+- Nothing about patients stays in the browser behind the lock, and the facility is read only after
+  the PIN.
+
+### Security
+
+- The database address, which carries its password, no longer shows when the settings are printed,
+  and the deploy's output hides account ids.
 
 ## [0.2.0] - 2026-11-17
 
@@ -158,6 +221,8 @@ Template for each release (newest on top):
 ### Security   vulnerability fixes and hardening
 
 Link references go at the bottom once the repository has a remote, for example:
-[Unreleased]: https://github.com/<owner>/<repo>/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/<owner>/<repo>/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/<owner>/<repo>/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/<owner>/<repo>/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/<owner>/<repo>/releases/tag/v0.1.0
 -->
