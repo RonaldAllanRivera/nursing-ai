@@ -6,9 +6,10 @@ Every instant is `timestamptz`. A status column has a check constraint listing t
 the domain enum it holds, read from the enum here so the two can't drift.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from enum import StrEnum
-from typing import get_args
+from typing import Any, get_args
+from typing import cast as typing_cast
 
 from sqlalchemy import (
     ARRAY,
@@ -27,15 +28,23 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
     Uuid,
+    cast,
     text,
+    type_coerce,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql.base import ischema_names
+from sqlalchemy.engine import Dialect
+from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.types import UserDefinedType
 
 from nursing_core.domain.facility import FacilitySettings, Locale, NoteFormat, ShiftInk
+from nursing_core.domain.glossary import GlossaryType
 from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.notes import NoteStatus
 from nursing_core.domain.units import TEMPERATURE_UNITS, VOLUME_UNITS, WEIGHT_UNITS
 from nursing_core.domain.users import Role
+from nursing_core.glossary import EMBEDDING_DIM
 
 NAMING_CONVENTION = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",
@@ -421,4 +430,75 @@ ai_spend_hold = Table(
     _instant("expires_at"),
     CheckConstraint("amount_usd > 0", name="amount_positive"),
     Index("ix_ai_spend_hold_expires_at", "expires_at"),
+)
+
+
+class Vector(UserDefinedType[list[float]]):
+    """pgvector's `vector(n)`, sent and read in its text form `[x,y,...]`, so core needs neither
+    numpy nor the pgvector package (and asyncpg, which has no codec for it, sees only text)."""
+
+    cache_ok = True
+
+    def __init__(self, dim: int | None = None) -> None:
+        self.dim = dim
+
+    def get_col_spec(self, **kw: Any) -> str:
+        return "vector" if self.dim is None else f"vector({self.dim})"
+
+    # The processors' return types are SQLAlchemy's own protocols (a named `value` argument),
+    # so they are inferred rather than written as a Callable.
+    def bind_processor(self, dialect: Dialect):
+        def process(value: Sequence[float] | None) -> str | None:
+            return None if value is None else "[" + ",".join(repr(float(v)) for v in value) + "]"
+
+        return process
+
+    def bind_expression(self, bindvalue: Any) -> ColumnElement[list[float]]:
+        return cast(cast(bindvalue, Text), self)
+
+    def column_expression(self, colexpr: Any) -> ColumnElement[list[float]]:
+        # Read as text, but still typed as a vector so `result_processor` parses it.
+        return type_coerce(cast(colexpr, Text), self)
+
+    def result_processor(self, dialect: Dialect, coltype: object):
+        def process(value: str | None) -> list[float] | None:
+            if value is None:
+                return None
+            inner = value.strip("[]")
+            return [float(v) for v in inner.split(",")] if inner else []
+
+        return process
+
+
+# Reflection (the migrations-match-the-tables test) reads `vector(384)` as this type.
+typing_cast("dict[str, Any]", ischema_names)["vector"] = Vector
+
+# The reviewed glossary, imported from the seed with each entry's embedding. Reference data, not
+# a record: the import replaces it, so it has no append-only trigger. No vector index: a scan of a
+# few hundred rows is faster than keeping one, until the glossary nears ten thousand entries.
+glossary_entry = Table(
+    "glossary_entry",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("term", Text, nullable=False),
+    Column("type", Text, nullable=False),
+    Column("variants", ARRAY(Text), nullable=False, server_default=text("'{}'")),
+    Column("meanings", JSONB, nullable=False),
+    Column("example", Text, nullable=False),
+    Column("note", Text, nullable=True),
+    Column("entry_version", Integer, nullable=False),
+    # The term and variants, case-folded, for trigram similarity.
+    Column("search_text", Text, nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIM), nullable=False),
+    Column("embedding_model", Text, nullable=False),
+    _instant("imported_at"),
+    _values("type", GlossaryType),
+    CheckConstraint("entry_version >= 1", name="entry_version_positive"),
+    CheckConstraint("id ~ '^G[0-9]{3}$'", name="id_shape"),
+    Index(
+        "ix_glossary_entry_search_text",
+        "search_text",
+        postgresql_using="gin",
+        postgresql_ops={"search_text": "gin_trgm_ops"},
+    ),
 )

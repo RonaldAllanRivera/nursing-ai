@@ -15,6 +15,7 @@ from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.notes import NoteStatus
 from nursing_core.domain.units import TEMPERATURE_UNITS, VOLUME_UNITS, WEIGHT_UNITS, Ucum
 from nursing_core.domain.users import Role
+from nursing_core.glossary import EMBEDDING_DIM, EMBEDDING_MODEL
 from nursing_core.storage import tables
 from nursing_core.storage.migrate import upgrade
 from nursing_core.storage.testdb import fresh_database
@@ -24,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 NOW = datetime(2026, 11, 15, 8, 0, tzinfo=UTC)
 HASH = "a" * 64
-LATEST = "0004"
+LATEST = "0005"
 
 
 def _id() -> uuid.UUID:
@@ -949,3 +950,97 @@ async def test_0004_adds_a_nullable_sent_at_and_keeps_every_job(postgres_url: st
     assert head[0] == LATEST
     assert (row.id, row.status, row.sent_at) == (job["id"], JobStatus.QUEUED.value, None)
     assert tuple(column) == ("YES", None)
+
+
+def _glossary_row(entry_id: str = "G001", embedding: list[float] | None = None) -> dict[str, Any]:
+    return {
+        "id": entry_id,
+        "term": "c/o",
+        "type": "shorthand",
+        "variants": ["C/O", "c/o:"],
+        "meanings": [{"text": "complains of", "regions": []}],
+        "example": "pt c/o hilo since 2am",
+        "note": None,
+        "entry_version": 1,
+        "search_text": "c/o c/o:",
+        "embedding": embedding if embedding is not None else [0.0] * (EMBEDDING_DIM - 1) + [1.0],
+        "embedding_model": EMBEDDING_MODEL,
+        "imported_at": NOW,
+    }
+
+
+@pytest.mark.asyncio
+async def test_0005_enables_vector_and_pg_trgm(engine: AsyncEngine) -> None:
+    async with engine.connect() as conn:
+        rows = await conn.execute(text("SELECT extname, extversion FROM pg_extension"))
+        found = {name: version for name, version in rows}
+    assert "pg_trgm" in found
+    # Aurora PostgreSQL 17.4 and later offer pgvector 0.8.0 to 0.8.2; only 0.8.0's features.
+    major, minor, *_ = (int(part) for part in found["vector"].split("."))
+    assert (major, minor) == (0, 8)
+
+
+@pytest.mark.asyncio
+async def test_glossary_embedding_has_the_adr_dimension(engine: AsyncEngine) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(insert(tables.glossary_entry).values(_glossary_row()))
+        stored = (await conn.execute(select(tables.glossary_entry.c.embedding))).scalar_one()
+    assert len(stored) == EMBEDDING_DIM
+    assert stored[-1] == 1.0
+    with pytest.raises(DBAPIError, match="dimensions"):
+        async with engine.begin() as conn:
+            await conn.execute(
+                insert(tables.glossary_entry).values(_glossary_row("G002", [0.6, 0.8, 0.0]))
+            )
+
+
+@pytest.mark.asyncio
+async def test_trigram_index_exists(engine: AsyncEngine) -> None:
+    async with engine.connect() as conn:
+        definition = (
+            await conn.execute(
+                text("SELECT indexdef FROM pg_indexes WHERE indexname = :n"),
+                {"n": "ix_glossary_entry_search_text"},
+            )
+        ).scalar_one()
+        similar = (await conn.execute(text("SELECT similarity('nahihilo', 'nahihillo')"))).scalar()
+    assert "USING gin (search_text gin_trgm_ops)" in definition
+    assert similar is not None
+    assert similar > 0.6
+
+
+@pytest.mark.asyncio
+async def test_glossary_type_must_be_a_glossary_type(engine: AsyncEngine) -> None:
+    with pytest.raises(IntegrityError):
+        async with engine.begin() as conn:
+            await conn.execute(
+                insert(tables.glossary_entry).values(_glossary_row() | {"type": "medicine"})
+            )
+
+
+def test_0005_has_no_downgrade() -> None:
+    # Like every migration here: a live migration is undone by a new one, never by a downgrade.
+    from importlib import import_module
+
+    migration = import_module("nursing_core.storage.migrations.versions.0005_glossary")
+    with pytest.raises(NotImplementedError):
+        migration.downgrade()
+
+
+@pytest.mark.asyncio
+async def test_0005_adds_the_glossary_and_keeps_every_note(postgres_url: str) -> None:
+    async with fresh_database(postgres_url, "template1") as url:
+        await upgrade(url, "0004")
+        engine = create_engine(url)
+        try:
+            ids = await _build_world(engine)
+            await upgrade(url)
+            async with engine.connect() as conn:
+                head = (await conn.execute(text("SELECT version_num FROM alembic_version"))).one()
+                rough = (await conn.execute(select(tables.rough_note.c.id))).scalars().all()
+                entries = (await conn.execute(select(tables.glossary_entry))).all()
+        finally:
+            await engine.dispose()
+    assert head[0] == "0005"
+    assert rough == [ids["rough_note"]]
+    assert entries == []
