@@ -1,0 +1,111 @@
+"""What a run keeps: its settings, one record per draft, and the file they are saved in."""
+
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final, Literal, Self
+from uuid import UUID
+
+from nursing_core.domain import DomainModel
+from nursing_core.domain.notes import ChecklistItem, FdarDraft, GenerationInfo
+from nursing_core.prompts import GLOSSARY_PROMPTS, load_prompt
+from nursing_core.providers.anthropic import Effort
+from pydantic import AwareDatetime, Field, model_validator
+
+RESULTS_DIR: Final = Path(__file__).resolve().parents[2] / "results"
+
+GlossaryArm = Literal["none", "whole", "retrieved"]
+
+
+class RunConfig(DomainModel):
+    provider: Literal["fake", "replay", "anthropic"]
+    model: str = "claude-opus-5-5"
+    effort: Effort = "medium"
+    prompt_version: str = "fdar-v1"
+    glossary: GlossaryArm = "none"
+    repeats: int = Field(default=1, ge=1, le=5)
+    batch: bool = False
+    latency_sample: int = Field(default=0, ge=0)
+    case_ids: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        try:
+            load_prompt(self.prompt_version)
+        except ValueError:
+            msg = f"unknown prompt version {self.prompt_version!r}"
+            raise ValueError(msg) from None
+        if self.glossary != "none" and self.prompt_version not in GLOSSARY_PROMPTS:
+            msg = f"the {self.glossary} glossary arm needs a prompt that reads a glossary"
+            raise ValueError(msg)
+        if self.batch and self.latency_sample > 0:
+            msg = "a batch can't time drafts: run the timing sample as its own arm"
+            raise ValueError(msg)
+        return self
+
+
+class DraftSlot(DomainModel):
+    """One draft of one note in one repeat."""
+
+    case_id: str
+    note_index: int = Field(ge=0)
+    repeat: int = Field(ge=1)  # 1-based
+
+    @property
+    def custom_id(self) -> str:
+        return f"{self.case_id}-n{self.note_index}-r{self.repeat}"
+
+
+class DraftRecord(DomainModel):
+    case_id: str
+    note_index: int
+    repeat: int
+    failure: str | None
+    draft: FdarDraft | None
+    checklist: list[ChecklistItem]
+    generation: GenerationInfo | None
+    request_hits: list[str]  # the case's identifiers found in what was sent
+    output_hits: list[str] = Field(default_factory=list[str])  # ... and in the raw model output
+
+
+class BatchChunk(DomainModel):
+    """One batch of a run; a large run is split into several."""
+
+    batch_id: str
+    custom_ids: list[str]
+    hold_id: UUID | None = None
+    recorded: bool = False
+
+
+class RunResults(DomainModel):
+    run_id: str
+    config: RunConfig
+    prompt_sha256: str
+    sdk_version: str
+    git_commit: str
+    batches: list[BatchChunk] = Field(default_factory=list[BatchChunk])
+    started_at: AwareDatetime
+    finished_at: AwareDatetime | None
+    records: list[DraftRecord]
+
+
+def arm_key(config: RunConfig) -> str:
+    return f"{config.model}/{config.prompt_version}/{config.glossary}"
+
+
+def make_run_id(config: RunConfig, started_at: datetime) -> str:
+    """A file-safe name: the start time, then the arm."""
+    stamp = started_at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    raw = f"{stamp}-{config.provider}-{config.model}-{config.prompt_version}-{config.glossary}"
+    return re.sub(r"[^A-Za-z0-9._-]", "-", raw)
+
+
+def save_results(results: RunResults, directory: Path = RESULTS_DIR) -> Path:
+    path = directory / f"{results.run_id}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(results.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def load_results(path: Path) -> RunResults:
+    return RunResults.model_validate_json(path.read_text(encoding="utf-8"))
