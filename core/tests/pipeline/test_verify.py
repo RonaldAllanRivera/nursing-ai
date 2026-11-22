@@ -2230,3 +2230,39 @@ def test_a_run_of_punctuation_after_a_number_after_an_arrow_is_skipped_for_what_
         ("HR 88->110 -x", "HR 110."),
     ):
         assert _kinds(_check(note, text, [note])) == [MismatchKind.VALUE], note
+
+
+def _flagged_on(note: str, text: str, quotes: list[str], word: str, *, own: bool = False) -> None:
+    line = _check(note, text, quotes, own=own)
+    assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    [mismatch] = line.number_mismatches
+    assert mismatch.kind is MismatchKind.VALUE
+    assert mismatch.draft_text == word
+    assert (mismatch.note_text, mismatch.note_span) == (None, None)
+
+
+def test_frequency_belongs_to_its_own_drug() -> None:
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    for quotes in ([note], ["MTX 15 mg weekly", "folic acid 1 mg daily"]):
+        _flagged_on(note, "MTX 15 mg daily.", quotes, "daily")
+        _flagged_on(note, "Folic acid 1 mg weekly.", quotes, "weekly")
+        for text in ("Folic acid 1 mg daily.", "MTX 15 mg weekly.", f"{note}."):
+            assert _check(note, text, quotes).status is LineStatus.SOURCE_FOUND, text
+    note = "MTX 15 mg weekly and folic acid 1 mg daily"
+    _flagged_on(note, "MTX 15 mg daily.", [note], "daily")
+    assert _check(note, "Folic acid 1 mg daily.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "daily folic acid 1 mg; weekly MTX 15 mg"
+    _flagged_on(note, "Folic acid 1 mg weekly.", [note], "weekly")
+    assert _check(note, "Folic acid 1 mg daily.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "MTX 15 mg weekly.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "metformin 500 mg twice a day, MTX 15 mg weekly"
+    assert _check(note, "Metformin 500 mg twice a day.", [note]).status is LineStatus.SOURCE_FOUND
+    _flagged_on(note, "MTX 15 mg twice a day.", [note], "twice a day")
+    note = "paracetamol 500 mg 2 times a day"
+    line = _check(note, "Paracetamol 500 mg 2 times a day.", [note])
+    assert line.status is LineStatus.SOURCE_FOUND
+    line = _check("MTX 15 mg weekly", "Given weekly.", ["MTX 15 mg weekly"], own=True)
+    assert line.status is LineStatus.SUMMARY
+    assert line.number_mismatches == []
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    _flagged_on(note, "MTX 15 mg daily.", ["MTX 15 mg", "folic acid 1 mg daily"], "daily")

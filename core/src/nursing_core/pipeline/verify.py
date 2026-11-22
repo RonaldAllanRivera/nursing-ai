@@ -8,14 +8,17 @@ number written with no unit is never checked for one: "PO intake 8." passes for 
 "8 oz", while "PO intake 8 mL." is flagged for its unit. A word whose number can't be compared by
 value ("q4h", "D5W", "two") must appear whole in a found quote. A frequency ("daily", "every
 day", "twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a
-found quote. "a" or "an" and a period after a dose ("15 mg a day") is read in the line only,
-never in a quote, which may stop before an "ago": "MTX 15 mg a day." is flagged for a weekly
-note, and a note's "15 mg a day" stands for no frequency. One that no quote gives is flagged
-whole, as typed ("3 times a day"), in place of every finding it overlaps (a number, a number word
-or a unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves
-those findings as they are, and a finding it doesn't overlap stays either way ("15 g" in
-"MTX 15 g daily."). A time word right after a line's number ("every 2 hours") needs the same
-time, by meaning, right after a note number of that value ("q 2 hrs").
+found quote, and a frequency belongs to the number nearest before it in its clause (else the
+nearest after it; a clause ends at a comma, a semicolon, a line break or a sentence's period),
+so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the
+quoted "daily" belongs to the 1, not the 15. "a" or "an" and a period after a dose ("15 mg a
+day") is read in the line only, never in a quote, which may stop before an "ago": "MTX 15 mg a
+day." is flagged for a weekly note, and a note's "15 mg a day" stands for no frequency. One that
+no quote gives is flagged whole, as typed ("3 times a day"), in place of every finding it
+overlaps (a number, a number word or a unit), so a one-click fix of a number can't keep a wrong
+period; one the quotes give leaves those findings as they are, and a finding it doesn't overlap
+stays either way ("15 g" in "MTX 15 g daily."). A time word right after a line's number ("every 2
+hours") needs the same time, by meaning, right after a note number of that value ("q 2 hrs").
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
@@ -88,7 +91,9 @@ from nursing_core.domain.units import (
 )
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
+    FrequencyMeaning,
     NumberValue,
+    WrittenFrequency,
     WrittenUnit,
     bare_rate_end_after,
     frequencies_in,
@@ -274,7 +279,7 @@ def _assess(
         return LineStatus.NO_SOURCE, []
     note_numbers = _note_numbers(note.raw, found)
     quote_texts = [note.raw[span.start : span.end] for span in found]
-    mismatches = _mismatches(text, note_numbers, quote_texts, units)
+    mismatches = _mismatches(text, note_numbers, quote_texts, units, note.raw, found)
     if mismatches:
         return LineStatus.NUMBER_MISMATCH, mismatches
     return (LineStatus.SUMMARY if own_wording else LineStatus.SOURCE_FOUND), []
@@ -572,7 +577,12 @@ def _in_a_quote(word: str, quote_texts: list[str]) -> bool:
 
 
 def _mismatches(
-    text: str, note_numbers: list[_NoteNumber], quote_texts: list[str], units: UnitDefaults
+    text: str,
+    note_numbers: list[_NoteNumber],
+    quote_texts: list[str],
+    units: UnitDefaults,
+    raw: str,
+    found: list[Span],
 ) -> list[NumberMismatch]:
     out = [
         NumberMismatch(
@@ -686,26 +696,77 @@ def _mismatches(
                 note_span=first.with_unit,
             )
         )
-    return sorted(_with_frequencies(text, quote_texts, out), key=lambda m: m.draft_span.start)
+    return sorted(
+        _with_frequencies(text, quote_texts, out, raw, found), key=lambda m: m.draft_span.start
+    )
+
+
+# Where a clause ends: a comma, a semicolon, a line break, or a period that ends a sentence.
+_CLAUSE_END = re.compile(r"[,;\n]|\.(?=\s|$)")
+
+
+def _owner(text: str, frequency: Span, frequencies: list[Span]) -> NumberValue | None:
+    """The value of the number a frequency belongs to in `text`, or None when it has none.
+
+    That is the number nearest before the frequency in its clause, else the one nearest after it.
+    A number inside any frequency ("2" of "2 times a day") is never the one.
+    """
+    ends = list(_CLAUSE_END.finditer(text))
+    start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
+    end = min((m.start() for m in ends if m.start() >= frequency.end), default=len(text))
+    numbers = [
+        (written, span)
+        for written, span in numbers_in(text)
+        if span.start >= start
+        and span.end <= end
+        and not any(f.start < span.end and span.start < f.end for f in frequencies)
+    ]
+    before = [n for n in numbers if n[1].end <= frequency.start]
+    after = [n for n in numbers if n[1].start >= frequency.end]
+    if before:
+        return number_value(max(before, key=lambda n: n[1].end)[0])
+    if after:
+        return number_value(min(after, key=lambda n: n[1].start)[0])
+    return None
 
 
 def _with_frequencies(
-    text: str, quote_texts: list[str], found: list[NumberMismatch]
+    text: str,
+    quote_texts: list[str],
+    found: list[NumberMismatch],
+    raw: str,
+    quote_spans: list[Span],
 ) -> list[NumberMismatch]:
-    """The line's findings, where a frequency no found quote gives by meaning replaces them.
+    """The line's findings, where a frequency no found quote gives replaces them.
 
     That frequency becomes one finding over the whole frequency as typed, in place of every
     finding it overlaps ("twice" missing from the quotes, the "3" of "3 times a day" with the
     note's "2" beside it), so no one-click fix to a number can keep a wrong period. A frequency
     the quotes do give leaves the findings as they are. The quotes are read without "a" or "an"
     and a period after a dose ("15 mg a day"): a quote may stop before the "ago" that follows it.
+    A frequency belongs to one number, so it is given only by a quoted frequency of the same
+    meaning that belongs to a note number of the same value; one that belongs to no number is
+    given by any quoted frequency of its meaning.
     """
-    in_the_quotes = {
-        frequency.meaning
-        for quote in quote_texts
-        for frequency in frequencies_in(quote, after_a_unit=False)
-    }
-    wrong = [f for f in frequencies_in(text) if f.meaning not in in_the_quotes]
+    quoted: list[tuple[FrequencyMeaning, Span]] = [
+        (f.meaning, Span(start=span.start + f.span.start, end=span.start + f.span.end))
+        for quote, span in zip(quote_texts, quote_spans, strict=True)
+        for f in frequencies_in(quote, after_a_unit=False)
+    ]
+    in_the_quotes = {meaning for meaning, _ in quoted}
+    quoted_spans = [span for _, span in quoted]
+    in_the_note = quoted_spans + [f.span for f in frequencies_in(raw, after_a_unit=False)]
+    owned = {(meaning, _owner(raw, span, in_the_note)) for meaning, span in quoted}
+    in_the_line = frequencies_in(text)
+    line_spans = [f.span for f in in_the_line]
+
+    def given(f: WrittenFrequency) -> bool:
+        owner = _owner(text, f.span, line_spans)
+        if owner is None:
+            return f.meaning in in_the_quotes
+        return (f.meaning, owner) in owned
+
+    wrong = [f for f in in_the_line if not given(f)]
     kept = [
         mismatch
         for mismatch in found
