@@ -10,7 +10,7 @@ import nursing_evals.runner as runner_module
 import pytest
 import yaml
 from nursing_core.domain.errors import InvalidModelOutput, ReplayMissing
-from nursing_core.domain.facility import Locale
+from nursing_core.domain.facility import Locale, NoteFormat
 from nursing_core.domain.glossary import GlossaryMatch, SearchLeg
 from nursing_core.domain.model_output import (
     DraftRequest,
@@ -213,6 +213,32 @@ async def test_cases_filter_and_timing_sample(
         ("GC-01", 0, 1),
         ("GC-01", 1, 1),
     ]
+
+
+@pytest.mark.asyncio
+async def test_timing_sample_drafts_first_repeats_only(
+    gold_cases: dict[str, GoldCase], capture: CapturingEcho
+) -> None:
+    cases = [gold_cases["GC-01"], gold_cases["GC-02"]]  # GC-01 has two notes
+    config = RunConfig(provider="fake", repeats=2, latency_sample=3)
+    sampled = await _go(config, cases, capture)
+    assert [(r.case_id, r.note_index, r.repeat) for r in sampled.records] == [
+        ("GC-01", 0, 1),
+        ("GC-01", 1, 1),
+        ("GC-02", 0, 1),
+    ]
+
+
+@pytest.mark.parametrize("gap", ["\n", "\t", "\r\n"])
+def test_request_hits_see_a_name_after_a_line_break_or_tab(gap: str) -> None:
+    request = DraftRequest(
+        redacted_text=f"Pt stable.{gap}Villareal noted.",
+        note_format=NoteFormat.FDAR,
+        locale=Locale.EN_PH,
+        prompt_version="fdar-v1",
+    )
+    sent = runner_module._sent_text(request)  # pyright: ignore[reportPrivateUsage]
+    assert runner_module._hits(["Villareal", "Reyes"], sent) == ["Villareal"]  # pyright: ignore[reportPrivateUsage]
 
 
 @pytest.mark.asyncio

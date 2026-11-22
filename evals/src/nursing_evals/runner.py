@@ -5,13 +5,12 @@ The glossary arm is added to each request here, next to the provider, until the 
 retriever itself.
 """
 
-import json
 import re
 import subprocess
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Final, Protocol, cast
 
 import anthropic
 from nursing_core.demo import DEMO_FACILITIES
@@ -169,6 +168,22 @@ def _hits(identifiers: Sequence[str], text: str) -> list[str]:
     ]
 
 
+def _strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in cast("dict[str, object]", value).values() for s in _strings(v)]
+    if isinstance(value, list):
+        return [s for v in cast("list[object]", value) for s in _strings(v)]
+    return []
+
+
+def _sent_text(request: DraftRequest) -> str:
+    """Every string the request carries, decoded, one per line: a name after a line break or a
+    tab still has a word edge before it."""
+    return "\n".join(_strings(request_payload(request)))
+
+
 def _output_text(result: ProviderResult) -> str:
     lines = [
         line
@@ -209,7 +224,7 @@ async def run(
     started = clock()
     chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
     records: list[DraftRecord] = []
-    budget = config.latency_sample or None  # a timing sample drafts only the first N slots
+    budget = config.latency_sample or None  # a timing sample: the first N slots, repeat 1 only
     for case in chosen:
         facility = facility_for(case.facility_key)
         patient = to_patient_record(case, facility)
@@ -219,7 +234,7 @@ async def run(
         if glossary is not None and case.glossary_fixture is not None:
             case_retriever = _FixtureRetriever(glossary)
         identifiers = _identifiers(case)
-        for repeat in range(1, config.repeats + 1):
+        for repeat in range(1, (1 if budget else config.repeats) + 1):
             for index, note in enumerate(notes):
                 if budget is not None and len(records) >= budget:
                     break
@@ -247,10 +262,7 @@ async def run(
                         draft=draft,
                         checklist=checklist,
                         generation=generation,
-                        request_hits=_hits(
-                            identifiers,
-                            json.dumps(request_payload(bound.request), ensure_ascii=False),
-                        )
+                        request_hits=_hits(identifiers, _sent_text(bound.request))
                         if bound.request
                         else [],
                         output_hits=_hits(identifiers, _output_text(bound.result))
