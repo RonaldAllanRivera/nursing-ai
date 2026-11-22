@@ -2266,3 +2266,26 @@ def test_frequency_belongs_to_its_own_drug() -> None:
     assert line.number_mismatches == []
     note = "MTX 15 mg weekly, folic acid 1 mg daily"
     _flagged_on(note, "MTX 15 mg daily.", ["MTX 15 mg", "folic acid 1 mg daily"], "daily")
+
+
+def test_a_thousands_comma_or_decimal_point_is_no_clause_end() -> None:
+    note = "Heparin 5,000 units SC q8h, enoxaparin 40 mg daily"
+    _flagged_on(note, "Heparin 5,000 units daily.", [note], "daily")
+    note = "NS 1,000 mL over 8 hrs BID, D5W 500 mL daily"
+    _flagged_on(note, "NS 1,000 mL daily.", [note], "daily")
+    note = "Heparin 5,000 units TID"
+    assert _check(note, "Heparin 5000 units TID.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "MTX 2.5 mg weekly, folic acid 1 mg daily"
+    _flagged_on(note, "MTX 2.5 mg daily.", [note], "daily")
+
+
+def test_a_line_frequency_cut_off_from_its_dose_still_has_an_owner() -> None:
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    for text in ("MTX 15 mg PO, daily.", "MTX 15 mg; daily.", "MTX 15 mg PO. Given daily."):
+        _flagged_on(note, text, [note], "daily")
+    note = "Furosemide 40 mg IV BID, KCl 20 mEq daily"
+    _flagged_on(note, "Furosemide 40 mg IV, daily.", [note], "daily")
+    note = "MTX 15 mg PO daily"
+    assert _check(note, "MTX 15 mg PO, daily.", [note]).status is LineStatus.SOURCE_FOUND
+    line = _check("MTX 15 mg weekly", "Given weekly.", ["MTX 15 mg weekly"], own=True)
+    assert line.status is LineStatus.SUMMARY

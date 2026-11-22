@@ -11,14 +11,21 @@ day", "twice a day", "BID") is read by meaning and needs a frequency of the same
 found quote, and a frequency belongs to the number nearest before it in its clause (else the
 nearest after it; a clause ends at a comma, a semicolon, a line break or a sentence's period),
 so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the
-quoted "daily" belongs to the 1, not the 15. "a" or "an" and a period after a dose ("15 mg a
-day") is read in the line only, never in a quote, which may stop before an "ago": "MTX 15 mg a
-day." is flagged for a weekly note, and a note's "15 mg a day" stands for no frequency. One that
-no quote gives is flagged whole, as typed ("3 times a day"), in place of every finding it
-overlaps (a number, a number word or a unit), so a one-click fix of a number can't keep a wrong
-period; one the quotes give leaves those findings as they are, and a finding it doesn't overlap
-stays either way ("15 g" in "MTX 15 g daily."). A time word right after a line's number ("every 2
-hours") needs the same time, by meaning, right after a note number of that value ("q 2 hrs").
+quoted "daily" belongs to the 1, not the 15. A number inside a frequency (the "2" of "2 times a
+day") never owns it, a comma or point inside a number ("5,000", "2.5") is no clause end, and
+owners are compared by value ("5,000" is "5000"). The note's owner is found in the note as
+typed, even past the quote's edges. In the line, a frequency with no number in its clause takes
+the nearest number in the line ("MTX 15 mg PO, daily."); in the note it takes none, so a drug
+written with no dose ("folic acid daily") can't lend its "daily" to the dose before it. A line
+with no number at all ("Given weekly.") needs only a quoted frequency of its meaning.
+"a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in a quote,
+which may stop before an "ago": "MTX 15 mg a day." is flagged for a weekly note, and a note's "15
+mg a day" stands for no frequency. One that no quote gives is flagged whole, as typed ("3 times a
+day"), in place of every finding it overlaps (a number, a number word or a unit), so a one-click
+fix of a number can't keep a wrong period; one the quotes give leaves those findings as they are,
+and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g daily."). A time word right
+after a line's number ("every 2 hours") needs the same time, by meaning, right after a note number
+of that value ("q 2 hrs").
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
@@ -705,28 +712,41 @@ def _mismatches(
 _CLAUSE_END = re.compile(r"[,;\n]|\.(?=\s|$)")
 
 
-def _owner(text: str, frequency: Span, frequencies: list[Span]) -> NumberValue | None:
+def _owner(
+    text: str, frequency: Span, frequencies: list[Span], *, past_the_clause: bool = False
+) -> NumberValue | None:
     """The value of the number a frequency belongs to in `text`, or None when it has none.
 
     That is the number nearest before the frequency in its clause, else the one nearest after it.
-    A number inside any frequency ("2" of "2 times a day") is never the one.
+    A number inside any frequency ("2" of "2 times a day") is never the one, and a comma or point
+    inside a number ("5,000", "2.5") is no clause end. With `past_the_clause`, a frequency with no
+    number in its clause takes the nearest number before it anywhere in the text, else after it.
     """
-    ends = list(_CLAUSE_END.finditer(text))
-    start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
-    end = min((m.start() for m in ends if m.start() >= frequency.end), default=len(text))
-    numbers = [
+    all_numbers = [
         (written, span)
         for written, span in numbers_in(text)
-        if span.start >= start
-        and span.end <= end
-        and not any(f.start < span.end and span.start < f.end for f in frequencies)
+        if not any(f.start < span.end and span.start < f.end for f in frequencies)
     ]
-    before = [n for n in numbers if n[1].end <= frequency.start]
-    after = [n for n in numbers if n[1].start >= frequency.end]
-    if before:
-        return number_value(max(before, key=lambda n: n[1].end)[0])
-    if after:
-        return number_value(min(after, key=lambda n: n[1].start)[0])
+    inside = numbers_in(text)
+    ends = [
+        m
+        for m in _CLAUSE_END.finditer(text)
+        if not any(span.start <= m.start() < span.end for _, span in inside)
+    ]
+    start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
+    end = min((m.start() for m in ends if m.start() >= frequency.end), default=len(text))
+    for bounded in (True, False):
+        if not bounded and not past_the_clause:
+            break
+        numbers = [
+            n for n in all_numbers if not bounded or (n[1].start >= start and n[1].end <= end)
+        ]
+        before = [n for n in numbers if n[1].end <= frequency.start]
+        after = [n for n in numbers if n[1].start >= frequency.end]
+        if before:
+            return number_value(max(before, key=lambda n: n[1].end)[0])
+        if after:
+            return number_value(min(after, key=lambda n: n[1].start)[0])
     return None
 
 
@@ -761,7 +781,7 @@ def _with_frequencies(
     line_spans = [f.span for f in in_the_line]
 
     def given(f: WrittenFrequency) -> bool:
-        owner = _owner(text, f.span, line_spans)
+        owner = _owner(text, f.span, line_spans, past_the_clause=True)
         if owner is None:
             return f.meaning in in_the_quotes
         return (f.meaning, owner) in owned
