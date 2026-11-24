@@ -1917,7 +1917,7 @@ def test_a_lost_comparator_ends_that_numbers_checks() -> None:
     note = "NS >100 mL/hr"
     [mismatch] = _check(note, "NS 100 L/hr.", [note]).number_mismatches
     assert mismatch.kind is MismatchKind.VALUE
-    assert (mismatch.draft_text, mismatch.note_text) == ("100", None)
+    assert (mismatch.draft_text, mismatch.note_text) == ("100", ">100")
 
 
 def test_a_two_word_label_from_the_table_is_the_label_as_a_whole() -> None:
@@ -2566,3 +2566,96 @@ def test_value_note_side_keeps_its_comparator() -> None:
         text = line.text
         fixed = text[: mismatch.draft_span.start] + typed + text[mismatch.draft_span.end :]
         assert recheck_line(line, fixed, prepare(note), PH).status is LineStatus.SOURCE_FOUND, note
+
+
+def test_comparator_words_are_read_in_any_case() -> None:
+    flagged = [
+        ("HR No more than 100", "HR >100."),
+        ("HR Not above 100", "HR >100."),
+        ("Temp Not above 38", "Temp >38."),
+        ("Fluid restriction No more than 1500 mL", "Fluid restriction >1500 mL."),
+        ("HR >100", "HR Not above 100."),
+        ("HR Above 100", "HR 100."),
+        ("HR ABOVE 100", "HR 100."),
+        ("HR Over 100", "HR 100."),
+        ("HR AT LEAST 100", "HR 100."),
+        ("HR AT LEAST 100", "HR >100."),
+        ("HR Above 100", "HR below 100."),
+    ]
+    for note, text in flagged:
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    faithful = [
+        ("HR No more than 100", "HR ≤100."),
+        ("HR Not above 100", "HR at most 100."),
+        ("HR ABOVE 100", "HR >100."),
+        ("HR >100", "HR Above 100."),
+        ("HR AT LEAST 100", "HR ≥100."),
+        ("HR 88 -> Above 100", "HR >100."),
+    ]
+    for note, text in faithful:
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_every_comparator_word_form_matches_its_symbol_only() -> None:
+    forms = [
+        ("at most", "≤"),
+        ("greater than or equal to", "≥"),
+        ("less than or equal to", "≤"),
+        ("not below", "≥"),
+        ("no less than", "≥"),
+        ("not at least", "<"),
+        ("not at most", ">"),
+    ]
+    for word, symbol in forms:
+        note = f"HR {word} 100"
+        assert _check(note, f"HR {symbol}100.", [note]).status is LineStatus.SOURCE_FOUND, word
+        assert _check(note, "HR 100.", [note]).status is LineStatus.NUMBER_MISMATCH, word
+
+
+def test_a_value_findings_one_click_does_not_double_a_comparator() -> None:
+    cases = [
+        ("HR >100, RR 20", "HR <20.", "<20", ">100", "HR >100."),
+        ("HR >100, RR >20", "HR >20.", ">20", ">100", "HR >100."),
+        ("HR above 100, RR 20", "HR below 20.", "below 20", "above 100", "HR above 100."),
+        ("HR >100, RR 20", "HR above 20.", "above 20", ">100", "HR >100."),
+    ]
+    for note, text, drafted, offered, fixed in cases:
+        line = _check(note, text, [note])
+        [mismatch] = line.number_mismatches
+        assert (mismatch.draft_text, mismatch.note_text) == (drafted, offered), (note, text)
+        start = text.index(drafted)
+        assert mismatch.draft_span == Span(start=start, end=start + len(drafted)), (note, text)
+        after = text[: mismatch.draft_span.start] + offered + text[mismatch.draft_span.end :]
+        assert after == fixed, (note, text)
+        assert recheck_line(line, after, prepare(note), PH).status is LineStatus.SOURCE_FOUND
+
+
+def test_only_over_right_after_a_number_or_its_unit_is_no_comparator() -> None:
+    flagged = [
+        ("T 37.8 HR above 100 RR 22", "HR 100."),
+        ("RR 20 HR above 100", "HR 100."),
+        ("BP 90/60 HR above 120", "HR 120."),
+        ("HR 88 SBP below 90", "SBP 90."),
+        ("Temp 38 HR no more than 100", "HR >100."),
+    ]
+    for note, text in flagged:
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    faithful = [
+        ("T 37.8 HR above 100 RR 22", "HR above 100."),
+        ("BP 120 over 80", "BP 120 over 80."),
+        ("BP 120 over 80", "Diastolic 80."),
+        ("D5LR 1 L over 8 hrs", "D5LR 1 L over 8 hrs."),
+        ("NS 500 mL over 30 min", "NS 500 mL over 30 min."),
+    ]
+    for note, text in faithful:
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_a_comparator_word_after_an_arrow_is_not_the_numbers_label() -> None:
+    note = "HR 88 -> above 100"
+    assert _check(note, "HR above 100.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "HR >100.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "HR 100.", [note]).status is LineStatus.NUMBER_MISMATCH
+    note = "HR 88 -> at least 100"
+    assert _check(note, "HR ≥100.", [note]).status is LineStatus.SOURCE_FOUND

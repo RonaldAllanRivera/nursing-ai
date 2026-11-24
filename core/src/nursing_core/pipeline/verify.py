@@ -80,15 +80,19 @@ comparator (">", "<", ">=", "<=", "≥", "≤") right before a number belongs to
 stands before the quote starts, and is compared by meaning (">=" is "≥"); an arrow ("->", "-->",
 "=>") and "~" are not comparators. A line number whose value matches must carry the comparator,
 or none, of a note number of that value: "HR 100" for "HR >100" is flagged, naming ">100".
-A comparator word is read like the symbol, by meaning, wherever a symbol is read, in any case:
-"above", "over", "greater than" and "more than" are ">"; "below", "under" and "less than" are
-"<"; "at least" and "greater than or equal to" are "≥"; "at most" and "less than or equal to" are
-"≤". "no" or "not" right before one turns it round ("no more than 100" is "≤100"). "over" right
-after a number ("120 over 80") is no comparator. A finding names the note's comparator as typed
-("above 100"), and a wrong value's note side keeps its comparator too ("HR 20." for "HR >100,
-RR 20" names ">100"). A comparator finding names no note number, as a value finding does not,
-when a quoted number of the line's value has no label of the table ("HR 100." for "HR was >100,
-now 100").
+A comparator word is read like the symbol, by meaning, in any case ("Above", "AT LEAST"), wherever
+a symbol is read: before a number, after an arrow ("HR 88 -> above 100") and between a label and
+its number ("HR is above 100"), where it is never taken for a label. "above", "over", "greater
+than" and "more than" are ">"; "below", "under" and "less than" are "<"; "at least" and "greater
+than or equal to" are "≥"; "at most" and "less than or equal to" are "≤". "no" or "not" right
+before one turns it round ("no more than 100" is "≤100"). Only "over" has an exception: right
+after a number, or a number and the unit read after it, it is no comparator ("120 over 80",
+"1 L over 8 hrs"); after a label or any other word it is one ("RR 20 HR over 100"). A finding
+names the note's comparator as typed ("above 100"). A wrong value's finding starts at the line
+number's own comparator and names the note number with its comparator too ("HR <20." for "HR
+>100, RR 20" names ">100"), so replacing one with the other writes "HR >100.". A comparator
+finding names no note number when another quoted number of the line's value has no label of
+the table ("HR 100." for "HR was >100, now 100"), as a value finding does not either.
 """
 
 import re
@@ -133,12 +137,12 @@ from nursing_core.pipeline.unit_check import (
 
 # A comparator symbol; the "-" and "=" keep "->", "-->" and "=>" arrows out.
 _COMPARATOR_SYMBOL = r"(?<![-=])(?:>=|<=|≥|≤|>|<)"
-# A comparator word, whole and with spaces or tabs inside it, "no" or "not" right before it
-# turning it round ("no more than"). The longer words come first.
+# A comparator word, in any case, whole and with spaces or tabs inside it, "no" or "not" right
+# before it turning it round ("no more than"). The longer words come first.
 _COMPARATOR_WORD = (
-    r"(?<!\w)(?:(?:no|not)[ \t]+)?(?:greater[ \t]+than[ \t]+or[ \t]+equal[ \t]+to"
+    r"(?i:(?<!\w)(?:(?:no|not)[ \t]+)?(?:greater[ \t]+than[ \t]+or[ \t]+equal[ \t]+to"
     r"|less[ \t]+than[ \t]+or[ \t]+equal[ \t]+to|greater[ \t]+than|less[ \t]+than"
-    r"|more[ \t]+than|at[ \t]+least|at[ \t]+most|above|over|below|under)(?![^\W_])"
+    r"|more[ \t]+than|at[ \t]+least|at[ \t]+most|above|over|below|under)(?![^\W_]))"
 )
 # A comparator written right before a number, as a symbol or as words.
 _COMPARATOR = rf"(?:{_COMPARATOR_SYMBOL}|{_COMPARATOR_WORD})"
@@ -151,9 +155,6 @@ _WORD_MEANING = {
 }
 # What "no" or "not" before a comparator word turns each meaning into.
 _TURNED_ROUND = {">": "≤", "<": "≥", "≥": "<", "≤": ">"}
-# A number, with the unit it may carry, written right before a comparator word ("120 over 80",
-# "1 L over 8 hrs"): the word is no comparator.
-_NUMBER_BEFORE = re.compile(r"(?<![^\W\d_])[\d.,]*\d[ \t]*(?:[^\W\d_/]+[ \t]*)?$")
 # The joining words that may stand between a label and its number ("HR is 88"), with and without
 # "at", which is read past only when its number is a value and not a time or a setting.
 _JOINING_WORD = (
@@ -509,13 +510,17 @@ def _label_before(text: str, past_at: bool) -> str | None:
     label is the one word right before the number. A joining word is read past, "at" only when
     `past_at`: a clock time or a setting after "at" is not the value of the label before it.
     """
+    # A comparator word is never a label, nor a piece of one: "HR 88 -> above 100" has no label
+    # of its own for the 100.
+    word = _comparator_before(text, len(text))
+    cut = len(text) if word is None else word[1]
     two = _TWO_WORD_LABEL[past_at].search(text)
-    if two is not None:
+    if two is not None and two.start(1) < cut:
         words = " ".join(two.group(1).casefold().split())
         if words in _MEASURES:
             return words
     match = _LABEL[past_at].search(text)
-    return None if match is None else match.group(1).casefold()
+    return None if match is None or match.start(1) >= cut else match.group(1).casefold()
 
 
 def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | None]:
@@ -541,6 +546,21 @@ def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | No
     return labels
 
 
+def _number_before(text: str, end: int) -> bool:
+    """Whether a number, with the unit read right after it, ends right before `end`.
+
+    Only spaces or tabs may stand between them ("120 over 80", "1 L over 8 hrs").
+    """
+    low = max(0, end - _LOOK_BACK)
+    window = text[low:end]
+    tokens = numbers_in(window)
+    if not tokens:
+        return False
+    span = tokens[-1][1]
+    unit = written_unit(window, span)
+    return not window[span.end if unit is None else unit.end :].strip(" \t")
+
+
 def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
     """The comparator right before a number that starts at `end`: its meaning and its start.
 
@@ -556,7 +576,7 @@ def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
     typed = " ".join(match.group(1).casefold().split())
     if typed[0] in "<>≤≥":
         return {">=": "≥", "<=": "≤"}.get(typed, typed), start
-    if _NUMBER_BEFORE.search(text, 0, start) is not None:
+    if typed == "over" and _number_before(text, start):
         return None
     negated = typed.startswith(("no ", "not "))
     meaning = _WORD_MEANING[typed.split(maxsplit=1)[1] if negated else typed]
@@ -720,10 +740,11 @@ def _mismatches(
                 and bool(same_value)
                 and all(n.label in _MEASURES for n in same_value)
             )
-        unlabelled = any(n.value == value and n.label not in _MEASURES for n in note_numbers)
+        comparator = _comparator_before(text, span.start)
+        start = span.start if comparator is None else comparator[1]
         if not same_value or swapped:
             paired = labelled[0] if labelled and not same_value else next(iter(measured), None)
-            if unlabelled:
+            if any(n.value == value and n.label not in _MEASURES for n in note_numbers):
                 # A quoted number of this value with no label of the table may be the reading
                 # the line means ("HR 110." for "HR was 88, now 110"), so no note number is
                 # offered: a one-click fix could write an older reading over it.
@@ -731,18 +752,23 @@ def _mismatches(
             out.append(
                 NumberMismatch(
                     kind=MismatchKind.VALUE,
-                    draft_text=written,
-                    draft_span=span,
+                    draft_text=text[start : span.end],
+                    draft_span=Span(start=start, end=span.end),
                     note_text=None if paired is None else paired.typed_with_comparator,
                     note_span=None if paired is None else paired.with_comparator,
                 )
             )
             continue
-        comparator = _comparator_before(text, span.start)
         if all(n.comparator != (None if comparator is None else comparator[0]) for n in same_value):
             # ">100" needs a 100 the note writes with ">", and "100" a 100 it writes with none.
-            named = None if unlabelled else same_value[0]
-            start = span.start if comparator is None else comparator[1]
+            # No note number is offered when another quoted number of this value has no label
+            # of the table ("HR 100." for "HR was >100, now 100").
+            named = same_value[0]
+            if any(
+                n is not named and n.value == value and n.label not in _MEASURES
+                for n in note_numbers
+            ):
+                named = None
             out.append(
                 NumberMismatch(
                     kind=MismatchKind.VALUE,
