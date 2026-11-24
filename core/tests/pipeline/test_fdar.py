@@ -42,6 +42,7 @@ DEMO_GLOSSARY_SNAPSHOT: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     "demo-1": {
         "e1-F": (["G001", "G045"], []),
         "e1-D1": (["G001", "G045"], []),
+        "e1-D3": (["G098"], []),
         "e1-D4": (["G047", "G043", "G080"], []),
         "e1-D5": (["G018", "G042", "G021"], []),
         "e1-A1": (["G064"], []),
@@ -49,6 +50,8 @@ DEMO_GLOSSARY_SNAPSHOT: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     "demo-2": {
         "e1-F": (["G075"], []),
         "e1-D1": (["G075"], []),
+        "e2-F": (["G098"], []),
+        "e2-D1": (["G098"], []),
         "e2-A1": (["G029"], ["TSB"]),
         "e2-A2": (["G070"], []),
     },

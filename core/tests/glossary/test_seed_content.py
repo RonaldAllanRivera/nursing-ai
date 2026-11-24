@@ -30,7 +30,7 @@ RA = "unless_after_spo2"
 
 US_TERMS = [
     "A&Ox4", "VSS", "SCDs", "OOB", "HOB", "KVO", "POC", "T", "Tmax", "IVPB", "mL/hr",
-    "SOB", "I&O", "BRP", "ADLs", "N/V", "PRN", "BS", "WNL", "PIV",
+    "SOB", "I&O", "BRP", "ADLs", "N/V", "PRN", "WNL", "PIV",
 ]  # fmt: skip
 
 
@@ -90,7 +90,7 @@ def test_the_us_entries_are_there_and_each_example_uses_its_term() -> None:
         entry = BY_TERM[term]
         tokens = note_tokens(entry.example)
         assert any(find_form(entry.example, tokens, form) for form in entry.forms), term
-    for term in ("POC", "BS"):
+    for term in ("POC",):
         assert BY_TERM[term].ambiguous, term
 
 
@@ -145,8 +145,53 @@ def test_capitals_pt_is_not_the_patient_on_either_ward() -> None:
         assert pt in _ids("Pt ambulated, tolerated", "Pt ambulated", locale)
 
 
-@pytest.mark.parametrize("term", ["SOB", "BS", "POC"])
+@pytest.mark.parametrize("term", ["SOB", "POC"])
 def test_a_us_term_is_found_on_a_us_ward(term: str) -> None:
     entry: GlossaryEntry = BY_TERM[term]
     line = _annotate(entry.example, entry.example, Locale.EN_US)
     assert entry.id in [r.entry_id for r in line.glossary_refs]
+
+
+def test_temperature_t_applies_on_every_ward() -> None:
+    t = BY_TERM["T"]
+    assert t.meanings_for(Locale.EN_PH)
+    assert t.meanings_for(Locale.EN_US)
+    assert not any("98" in m.text for m in t.meanings)
+    for locale in Locale:
+        assert t.id in _ids("BT ok, T 37.9 at 3am", "T 37.9", locale)
+
+
+def test_tmax_is_found_in_capitals_too() -> None:
+    assert BY_TERM["Tmax"].id in _ids("TMAX 99.1 overnight", "TMAX 99.1", Locale.EN_US)
+
+
+def test_a_philippine_only_meaning_is_not_shown_on_a_us_ward() -> None:
+    for_ = BY_TERM["for"].id
+    assert for_ not in _ids("Tylenol given for pain", "given for pain", Locale.EN_US)
+    assert for_ in _ids("for CBC tomorrow", "for CBC", Locale.EN_PH)
+    prn = BY_TERM["PRN"].example
+    assert for_ not in _ids(prn, prn, Locale.EN_US)
+    dob = BY_TERM["DOB"]
+    us = _annotate("pt identified by name and DOB", "name and DOB", Locale.EN_US)
+    assert dob.id in [r.entry_id for r in us.glossary_refs]
+    assert us.ambiguous_terms == []
+    ph = _annotate("c/o DOB pag nakahiga", "c/o DOB", Locale.EN_PH)
+    assert ph.ambiguous_terms == ["DOB"]
+    assert not any("comfort room" in m for m in _meanings("CR", Locale.EN_US))
+    assert any("comfort room" in m for m in _meanings("CR", Locale.EN_PH))
+
+
+def test_blood_sugar_and_heart_rate_wait_for_a_rule_and_their_ids_stay_unused() -> None:
+    assert "BS" not in BY_TERM
+    assert "HR" not in BY_TERM
+    ids = {e.id for e in SEED.terms}
+    assert not ids & {"G102", "G109"}
+    text = SEED_PATH.read_text(encoding="utf-8")
+    assert "G102" in text
+    assert "G109" in text
+
+
+def test_the_pound_note_says_pounds_only_after_a_weight() -> None:
+    note = BY_TERM["#"].note or ""
+    assert "usually in pounds" not in note
+    assert "After a weight" in note

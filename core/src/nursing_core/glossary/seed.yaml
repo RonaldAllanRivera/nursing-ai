@@ -122,9 +122,10 @@ terms:
     term: "for"
     type: shorthand
     variants: ["for:"]
-    meanings: ["ordered or planned, not done yet (Philippine ward usage before a test, procedure or order: 'for CBC', 'for OR', 'for nebulization')"]
+    meanings: [{text: "ordered or planned, not done yet (Philippine ward usage before a test, procedure or order: 'for CBC', 'for OR', 'for nebulization')", regions: [en-PH]}]
     example: "for repeat CBC tomorrow AM per ROD"
     ambiguous: false
+    version: 2
     note: "Only this meaning before a test, procedure or order. Elsewhere it is the ordinary English 'for' ('given for pain')."
 
   - id: G082
@@ -419,9 +420,10 @@ terms:
     term: "CR"
     type: shorthand
     variants: ["C.R.", "cr"]
-    meanings: ["comfort room (toilet; Philippine English)", "controlled release (a long-acting medicine form, written after a medicine name)", "creatinine (a lab test; usually Cr or Crea)"]
+    meanings: [{text: "comfort room (toilet; Philippine English)", regions: [en-PH]}, "controlled release (a long-acting medicine form, written after a medicine name)", "creatinine (a lab test; usually Cr or Crea)"]
     example: "ambulated to CR w/ assist"
     ambiguous: true
+    version: 2
 
   # ---------- Symptoms (shorthand) ----------
 
@@ -429,9 +431,10 @@ terms:
     term: "DOB"
     type: shorthand
     variants: ["dob", "D.O.B."]
-    meanings: ["difficulty of breathing (common in Philippine notes)", "date of birth"]
+    meanings: [{text: "difficulty of breathing (common in Philippine notes)", regions: [en-PH]}, "date of birth"]
     example: "c/o DOB pag nakahiga"
     ambiguous: true
+    version: 2
 
   - id: G040
     term: "LBM"
@@ -480,10 +483,15 @@ terms:
 
   # ---------- US ward shorthand ----------
   #
-  # Which meanings carry `regions`: a meaning gets [en-US] only when it is written on US wards
-  # and not on Philippine ones ("T" for temperature, "Tmax", pounds for "#"). Shorthand used on
-  # both (A&Ox4, VSS, OOB, SOB, PRN, ...) has no regions and shows on every ward. Every Taglish
-  # meaning is [en-PH], so a US ward never sees a Taglish word.
+  # Which meanings carry `regions`: a meaning that holds only on Philippine wards gets
+  # [en-PH] (every Taglish word, 'for' before an order, DOB as difficulty of breathing, CR as
+  # comfort room); one that holds only on US wards gets [en-US] (pounds for '#', Tmax); one that
+  # holds everywhere has none (A&Ox4, VSS, OOB, SOB, PRN, T for temperature, ...). A US ward
+  # never sees a Taglish word.
+  #
+  # Ids left unassigned on purpose, so nobody fills them by accident: G102 (HR: heart rate or
+  # hour) and G109 (BS: bowel sounds, blood sugar or breath sounds) wait for a flag rule that
+  # skips them when a number follows ('HR 88', 'BS 142').
 
   - id: G091
     term: "A&Ox4"
@@ -546,15 +554,15 @@ terms:
     term: "T"
     type: shorthand
     variants: []
-    meanings: [{text: "temperature (a vital sign, as in 'T 98.6')", regions: [en-US]}]
-    example: "T 98.6 oral, no c/o chills"
+    meanings: ["temperature (a vital sign)"]
+    example: "T 37.4 oral, no c/o chills"
     ambiguous: false
-    note: "On Philippine wards temperature is usually written BT or temp."
+    note: "Philippine notes also write BT or temp."
 
   - id: G099
     term: "Tmax"
     type: shorthand
-    variants: ["T max", "T-max", "tmax"]
+    variants: ["T max", "T-max", "tmax", "TMAX"]
     meanings: [{text: "highest temperature in a stated period (e.g. since midnight)", regions: [en-US]}]
     example: "Tmax 99.1 since midnight"
     ambiguous: false
@@ -626,14 +634,6 @@ terms:
     example: "PRN antiemetic given for nausea"
     ambiguous: false
 
-  - id: G109
-    term: "BS"
-    type: shorthand
-    variants: ["bs", "B.S."]
-    meanings: ["bowel sounds (the gut noises heard with a stethoscope)", "blood sugar (the glucose reading)", "breath sounds (heard over the lungs)"]
-    example: "BS present x4 quadrants"
-    ambiguous: true
-
   - id: G110
     term: "WNL"
     type: shorthand
@@ -657,7 +657,7 @@ terms:
     meanings: ["number (e.g. 'IVF #3' = the third bottle)", {text: "pounds (weight, as in '176#')", regions: [en-US]}]
     example: "wt 176# on admission"
     ambiguous: true
-    note: "The sign alone does not say which. A weight on a US ward is usually in pounds."
+    note: "The sign alone does not say which. After a weight, # means pounds."
 
   # ---------- Taglish: symptoms and what the nurse sees ----------
 

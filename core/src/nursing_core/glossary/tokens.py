@@ -7,7 +7,11 @@ them ("nagsuka.BP"), "(-)" and "(+)" are whole tokens, and brackets, commas, sem
 parentheses, quotes, `?` and `!` are not part of a word. `c/o`, `U/O` and `SpO2` stay whole.
 Redaction placeholders (`[PATIENT_1]`) are not tokens: they never match anything.
 
-Words are compared with `normal_form` (case-folded, no trailing full stop or colon). A glossary
+Words are compared with `normal_form` (case-folded, no trailing full stop or colon), with one
+exception: a form written as a plain word (small letters, or a first capital: "pt", "Pt") does
+not match a written word of two or more letters in capitals only ("PT" for physical therapy is
+not `pt`, "PA" is not Taglish `pa`). A form in capitals ("PT", "TMAX") matches any case, so the
+glossary lists a capitals form as a variant where the capitals mean the same thing. A glossary
 form (term or variant) is tokenized the same way and matched as a run of tokens, so "IVF #2",
 "O2 sat" and "U/O" are found. The retrieval search and the drafting pipeline both use this.
 """
@@ -71,7 +75,7 @@ def _letters(word: str) -> str:
     return "".join(ch for ch in word if ch.isalpha())
 
 
-def _all_lowercase(word: str) -> bool:
+def _written_as_plain_word(word: str) -> bool:
     """A form written in small letters ("pt") or with only a first capital ("Pt"), the ways a
     plain word is written; "PT", "SpO2" and "c/O" are not."""
     letters = _letters(word)
@@ -105,7 +109,7 @@ def find_form(text: str, tokens: Sequence[Token], form: str) -> list[tuple[int, 
     wanted = [normal_form(t.text) for t in form_tokens]
     if not wanted:
         return []
-    lowercase = [_all_lowercase(t.text) for t in form_tokens]
+    lowercase = [_written_as_plain_word(t.text) for t in form_tokens]
     spans: list[tuple[int, int]] = []
     for i in range(len(tokens) - len(wanted) + 1):
         run = tokens[i : i + len(wanted)]
