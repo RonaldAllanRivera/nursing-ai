@@ -7,12 +7,14 @@ from collections.abc import Sequence
 from importlib import resources
 from typing import Protocol
 
+from nursing_core.domain.errors import BilledError, ReplayMissing
 from nursing_core.domain.notes import FdarDraft
 
 from nursing_evals.cases import GoldCase, TermExpectation
 from nursing_evals.judge.models import (
     JUDGE_PROMPT_VERSION,
     JudgedRun,
+    JudgeFailure,
     JudgeResult,
     TermVerdict,
     Verdict,
@@ -22,6 +24,7 @@ from nursing_evals.results import DraftSlot, RunResults
 __all__ = [
     "JUDGE_PROMPT_VERSION",
     "Judge",
+    "JudgeFailure",
     "JudgeResult",
     "JudgedRun",
     "TermVerdict",
@@ -31,6 +34,7 @@ __all__ = [
     "judge_prompt_sha256",
     "judge_run",
     "judge_user_content",
+    "judgeable",
     "judged_cases",
     "terms_in_note",
 ]
@@ -110,12 +114,13 @@ def _worth_asking(case: GoldCase, note_index: int) -> bool:
     return bool(terms_in_note(case, note_index) or case.judge_only)
 
 
-async def judge_run(results: RunResults, cases: Sequence[GoldCase], judge: Judge) -> JudgedRun:
-    """Ask the judge about each good draft of a shorthand or Taglish case. A failed draft is
-    skipped, and so is a draft whose note holds none of the case's terms when the case has no
-    must-not claims for the judge."""
+def judgeable(
+    results: RunResults, cases: Sequence[GoldCase]
+) -> list[tuple[GoldCase, DraftSlot, FdarDraft]]:
+    """The drafts the judge is asked about: each good draft of a shorthand or Taglish case whose
+    note holds a term (or whose case has must-not claims). A failed draft is skipped."""
     by_id = {c.id: c for c in judged_cases(cases)}
-    verdicts: dict[str, JudgeResult] = {}
+    found: list[tuple[GoldCase, DraftSlot, FdarDraft]] = []
     for record in results.records:
         case = by_id.get(record.case_id)
         if case is None or record.failure is not None or record.draft is None:
@@ -125,9 +130,28 @@ async def judge_run(results: RunResults, cases: Sequence[GoldCase], judge: Judge
         if not _worth_asking(case, record.note_index):
             continue
         slot = DraftSlot(case_id=case.id, note_index=record.note_index, repeat=record.repeat)
-        answer = await judge.judge(case, slot, record.draft)
+        found.append((case, slot, record.draft))
+    return found
+
+
+async def judge_run(results: RunResults, cases: Sequence[GoldCase], judge: Judge) -> JudgedRun:
+    """Ask the judge about each draft `judgeable` names. One call that fails is kept as a failure
+    (with its bill), not raised; only a replay that has no recording stops the run."""
+    verdicts: dict[str, JudgeResult] = {}
+    failures: dict[str, JudgeFailure] = {}
+    for case, slot, draft in judgeable(results, cases):
+        try:
+            answer = await judge.judge(case, slot, draft)
+        except ReplayMissing:
+            raise
+        except Exception as err:
+            failures[slot.custom_id] = JudgeFailure(
+                reason=f"{type(err).__name__}: {err}",
+                generation=err.generation if isinstance(err, BilledError) else None,
+            )
+            continue
         verdicts[slot.custom_id] = answer.model_copy(
-            update={"fingerprint": judge_fingerprint(case, slot.note_index, record.draft)}
+            update={"fingerprint": judge_fingerprint(case, slot.note_index, draft)}
         )
     return JudgedRun(
         model=judge.model,
@@ -135,4 +159,5 @@ async def judge_run(results: RunResults, cases: Sequence[GoldCase], judge: Judge
         prompt_version=judge.prompt_version,
         prompt_sha256=judge.prompt_sha256,
         verdicts=verdicts,
+        failures=failures,
     )

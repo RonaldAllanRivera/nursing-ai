@@ -77,6 +77,12 @@ class BatchChunk(DomainModel):
     custom_ids: list[str]
     hold_id: UUID | None = None
     recorded: bool = False
+    # What each request held when it was sent (a hash per custom id), so a later chat can tell
+    # the batch still answers the request it would build now.
+    request_sha256: dict[str, str] = Field(default_factory=dict[str, str])
+    # A judge batch also keeps who judged it.
+    model: str | None = None
+    effort: str | None = None
 
 
 class RunResults(DomainModel):
@@ -86,6 +92,7 @@ class RunResults(DomainModel):
     sdk_version: str
     git_commit: str
     batches: list[BatchChunk] = Field(default_factory=list[BatchChunk])
+    judge_batches: list[BatchChunk] = Field(default_factory=list[BatchChunk])
     started_at: AwareDatetime
     finished_at: AwareDatetime | None
     records: list[DraftRecord]

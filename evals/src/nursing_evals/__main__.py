@@ -1,4 +1,4 @@
-"""The command line: `python -m nursing_evals run --provider fake|replay ...`."""
+"""The command line: `python -m nursing_evals run ...` and `python -m nursing_evals resume <id>`."""
 
 import argparse
 import asyncio
@@ -23,9 +23,21 @@ def _parser() -> argparse.ArgumentParser:
     cmd.add_argument("--prompt", dest="prompt_version", default="fdar-v1")
     cmd.add_argument("--glossary", choices=["none", "whole", "retrieved"], default="none")
     cmd.add_argument("--repeats", type=int, default=1)
+    cmd.add_argument("--batch", action="store_true", help="send the drafts as a half-price batch")
+    cmd.add_argument(
+        "--latency-sample",
+        type=int,
+        default=0,
+        metavar="N",
+        help="draft only N notes, synchronously, to time them (its own arm, never with --batch)",
+    )
     cmd.add_argument("--cases", default="", help="comma-separated case ids, such as GC-01,GC-04")
     cmd.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     cmd.add_argument("--out", type=Path, default=RESULTS_DIR)
+    again = commands.add_parser("resume", help="finish a batched run that a chat left saved")
+    again.add_argument("run_id")
+    again.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
+    again.add_argument("--out", type=Path, default=RESULTS_DIR)
     return parser
 
 
@@ -34,10 +46,22 @@ def _fail(message: str) -> int:
     return 2
 
 
+_GUARDS = "live runs need the money guards"
+
+
+def _resume(args: argparse.Namespace) -> int:
+    if not (args.out / f"{args.run_id}.json").is_file():
+        return _fail(f"no saved run {args.run_id!r} in {args.out}")
+    # `batches.resume` does the work; it needs the live client, which waits for the money guards.
+    return _fail(_GUARDS)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "resume":
+        return _resume(args)
     if args.provider == "anthropic":
-        return _fail("live runs need the money guards")
+        return _fail(_GUARDS)
     if args.glossary == "retrieved" and args.provider != "replay":
         return _fail("the retrieved glossary arm needs a retriever; only a replay run can skip it")
     try:
@@ -48,10 +72,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             prompt_version=args.prompt_version,
             glossary=args.glossary,
             repeats=args.repeats,
+            batch=args.batch,
+            latency_sample=args.latency_sample,
             case_ids=tuple(c.strip() for c in args.cases.split(",") if c.strip()),
         )
     except ValueError as err:
         return _fail(f"bad settings: {err}")
+    if config.batch or config.latency_sample:
+        return _fail(_GUARDS)  # both need the live provider
     provider: EvalProvider = (
         EvalReplayProvider(args.recordings, config)
         if args.provider == "replay"

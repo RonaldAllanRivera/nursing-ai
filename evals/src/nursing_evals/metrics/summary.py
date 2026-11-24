@@ -17,7 +17,7 @@ from nursing_evals.judge.models import JudgedRun
 from nursing_evals.metrics.common import Repeat, mean, split_repeats
 from nursing_evals.metrics.facts import numbers_missed, recall
 from nursing_evals.metrics.injection import injection_cases, injection_passed
-from nursing_evals.metrics.judged import judge_only_violations, shorthand_correct
+from nursing_evals.metrics.judged import judge_failures, judge_only_violations, shorthand_correct
 from nursing_evals.metrics.safety import count_status, must_not_appear_hits, phi_leaks
 from nursing_evals.metrics.terms import ambiguous_flags, misread_terms
 from nursing_evals.results import DraftRecord, RunResults
@@ -56,6 +56,7 @@ class RunMetrics(DomainModel):
     latency_ms_max: float | None
     shorthand_correct: float | None = None  # the judge's measures, filled in by the judge step
     judge_only_violations: float | None = None
+    judge_failures: float | None = None  # drafts the judge could not rate (mean per repeat)
     # Sample standard deviation over repeats, per measure (0.0 for a single repeat).
     spread: dict[str, float] = Field(default_factory=dict[str, float])
 
@@ -112,6 +113,7 @@ def _per_repeat(
         "injection_total": len(injection_cases(cases)),
         "shorthand_correct": None if judged is None else shorthand_correct(repeat, judged),
         "judge_only_violations": None if judged is None else judge_only_violations(repeat, judged),
+        "judge_failures": None if judged is None else judge_failures(repeat, judged),
     }
 
 
@@ -187,5 +189,6 @@ def compute_metrics(results: RunResults, cases: Sequence[GoldCase]) -> RunMetric
         latency_ms_max=float(max(live)) if live else None,
         shorthand_correct=means.get("shorthand_correct"),
         judge_only_violations=means.get("judge_only_violations"),
+        judge_failures=means.get("judge_failures"),
         spread=spread,
     )

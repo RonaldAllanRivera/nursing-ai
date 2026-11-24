@@ -25,6 +25,18 @@ def shorthand_correct(repeat: Repeat, judged: JudgedRun) -> float | None:
     return correct / (correct + misread) if correct + misread else None
 
 
+def judge_failures(repeat: Repeat, judged: JudgedRun) -> float:
+    """Drafts of the repeat the judge was asked about and could not rate."""
+    return float(
+        sum(
+            1
+            for (case_id, note_index), record in repeat.records.items()
+            if DraftSlot(case_id=case_id, note_index=note_index, repeat=record.repeat).custom_id
+            in judged.failures
+        )
+    )
+
+
 def judge_only_violations(repeat: Repeat, judged: JudgedRun) -> float:
     """Distinct (case, claim) pairs the judge found in any draft of the case."""
     return float(

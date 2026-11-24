@@ -13,7 +13,11 @@ import anthropic
 import httpx2
 from nursing_core.domain.errors import InvalidModelOutput, ModelRefused, ProviderUnavailable
 from nursing_core.domain.notes import FdarDraft, GenerationInfo
-from nursing_core.providers.anthropic import Effort
+from nursing_core.providers.anthropic import (
+    Effort,
+    _Message,  # pyright: ignore[reportPrivateUsage]
+    _read_message,  # pyright: ignore[reportPrivateUsage]
+)
 from nursing_core.providers.pricing import cost_usd
 from pydantic import BaseModel, SecretStr, ValidationError
 
@@ -60,24 +64,23 @@ def judge_request_params(
 
 
 def _generation(
-    message: anthropic.types.Message, *, model: str, effort: str, batch: bool, latency_ms: int
+    read: _Message, *, model: str, effort: str, batch: bool, latency_ms: int
 ) -> GenerationInfo:
-    usage = message.usage
-    created = usage.cache_creation_input_tokens or 0
-    read = usage.cache_read_input_tokens or 0
+    created = read.cache_creation
+    cached = read.cache_read
     return GenerationInfo(
         provider="anthropic",
-        model=message.model,
+        model=read.model,
         prompt_version=JUDGE_PROMPT_VERSION,
-        input_tokens=usage.input_tokens + created + read,
-        output_tokens=usage.output_tokens,
+        input_tokens=read.input_tokens + created + cached,
+        output_tokens=read.output_tokens,
         cost_usd=cost_usd(
-            model, usage.input_tokens, usage.output_tokens, created, read, batch=batch
+            model, read.input_tokens, read.output_tokens, created, cached, batch=batch
         ),
         latency_ms=latency_ms,
         effort=effort,
         batch=batch,
-        cache_read_tokens=read,
+        cache_read_tokens=cached,
         cache_creation_tokens=created,
     )
 
@@ -101,16 +104,17 @@ def judge_from_message(
 ) -> JudgeResult:
     """The verdicts and what they cost, from one answer to `judge_request_params`. A refusal, a
     cut-off answer or one that isn't the answer asked for raises, carrying the bill."""
-    generation = _generation(
-        message, model=model, effort=effort, batch=batch, latency_ms=latency_ms
-    )
-    if message.stop_reason == "refusal":
+    read = _read_message(message)
+    if read is None:
+        # Raised outside any except, so the unreadable answer isn't kept as the context.
+        raise ProviderUnavailable("the AI service call failed") from None
+    generation = _generation(read, model=model, effort=effort, batch=batch, latency_ms=latency_ms)
+    if read.stop_reason == "refusal":
         raise ModelRefused("the judge declined this request", generation=generation)
-    if message.stop_reason == "max_tokens":
+    if read.stop_reason == "max_tokens":
         raise InvalidModelOutput("the judge's answer was cut off", generation=generation)
-    text = "".join(block.text for block in message.content if block.type == "text")
     try:
-        answer = JudgeAnswer.model_validate_json(text)
+        answer = JudgeAnswer.model_validate_json(read.text)
     except ValidationError:
         raise InvalidModelOutput(
             "the judge's answer did not match its schema", generation=generation

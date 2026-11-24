@@ -25,6 +25,13 @@ class JudgeResult(DomainModel):
     fingerprint: str | None = None
 
 
+class JudgeFailure(DomainModel):
+    """A draft the judge could not rate: why, and what the failed call cost (if it was billed)."""
+
+    reason: str
+    generation: GenerationInfo | None = None
+
+
 class JudgedRun(DomainModel):
     """The judge's verdicts for one run, keyed by the draft slot's custom id."""
 
@@ -33,12 +40,15 @@ class JudgedRun(DomainModel):
     prompt_version: str
     prompt_sha256: str
     verdicts: dict[str, JudgeResult] = Field(default_factory=dict[str, JudgeResult])
+    # Drafts the judge could not rate (never silently left out of the denominators).
+    failures: dict[str, JudgeFailure] = Field(default_factory=dict[str, JudgeFailure])
     # Judge scores are an AI's reading until a nurse has checked a sample of them.
     checked_by_nurse: Literal[False] = False
 
     @property
     def total_cost_usd(self) -> Decimal:
-        return sum(
-            (v.generation.cost_usd for v in self.verdicts.values() if v.generation is not None),
-            Decimal(0),
-        )
+        generations = [
+            *(v.generation for v in self.verdicts.values()),
+            *(f.generation for f in self.failures.values()),
+        ]
+        return sum((g.cost_usd for g in generations if g is not None), Decimal(0))
