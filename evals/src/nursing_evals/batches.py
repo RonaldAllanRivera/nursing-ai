@@ -899,7 +899,12 @@ async def judge_batch(
         )
         chunks = [list(c.custom_ids) for c in chunk_plan(whole, await ledger.cap_left())]
     plan = _plan(ids, chunks)
-    results = results.model_copy(update={"judge": None})
+    # Every planned draft starts as a failure that says it was never sent; a verdict or a later
+    # real failure replaces it, so a chunk that never runs can't drop out of the denominators.
+    placeholder = _not_sent_judged(
+        ids, "the run stopped before this draft's judge batch was created", empty
+    )
+    results = results.model_copy(update={"judge": placeholder})
     sent_expected = Decimal(0)
     stopped: str | None = None
     for position, group in enumerate(plan):
@@ -911,6 +916,8 @@ async def judge_batch(
                 hold_id = await ledger.hold(_worst_of(group, worst))
             except AiBudgetReached as err:
                 stopped = f"stopped: {err}"
+            except Exception as err:
+                stopped = f"stopped: the usage ledger failed ({type(err).__name__})"
         if stopped is not None:
             rest = [cid for later in plan[position:] for cid in later]
             results = results.model_copy(

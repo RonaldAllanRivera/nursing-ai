@@ -641,7 +641,10 @@ async def test_resume_finishes_a_pending_judge_batch(judged_case: GoldCase, tmp_
             sleep=_no_sleep,
         )
     path = next((tmp_path / "results").glob("*.json"))
-    assert load_results(path).judge is None
+    pending = load_results(path).judge
+    assert pending is not None  # every judged draft is already counted, as not yet judged
+    assert pending.verdicts == {}
+    assert all(f.reason.startswith("BatchNotSent: ") for f in pending.failures.values())
     client.crash_on_status = False
     done = await resume(
         results.run_id,
@@ -1651,3 +1654,98 @@ async def test_a_judge_stops_when_its_spend_passes_what_the_sent_chunks_were_exp
         "BatchNotSent: stopped: spend passed the estimate by half"
     ] * 2
     assert repo.holds == {}
+
+
+# a judge chunk that never ran still counts --------------------------------------------------
+
+
+def _second_hold_raises(repo: FakeUsageRepository, error: BaseException) -> None:
+    real = repo.hold
+    calls = 0
+
+    async def hold(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise error
+        return await real(*args, **kwargs)
+
+    repo.hold = hold  # type: ignore[method-assign]
+
+
+def _covered(results: RunResults, ids: list[str]) -> bool:
+    assert results.judge is not None
+    return all(cid in results.judge.verdicts or cid in results.judge.failures for cid in ids)
+
+
+@pytest.mark.asyncio
+async def test_a_judge_hold_that_fails_for_any_reason_stops_it_and_leaves_no_draft_uncounted(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ids = sorted(_judge_ids(judged_case))
+    ledger, repo = _money()
+    _second_hold_raises(repo, RuntimeError("the database went away"))
+    client = FakeBatchClient(_verdict)
+    judged = await judge_batch(
+        results,
+        [judged_case],
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        sleep=_no_sleep,
+        chunks=[ids[:2], ids[2:]],
+    )
+    assert len(client.created) == 1  # no hold, so nothing was sent for the second chunk
+    assert sorted(judged.verdicts) == ids[:2]
+    assert sorted(judged.failures) == ids[2:]
+    assert all(
+        f.reason.startswith("BatchNotSent: stopped: the usage ledger failed")
+        for f in judged.failures.values()
+    )
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.judge == judged
+    assert _covered(saved, ids)
+    metrics = compute_metrics(saved, [judged_case])
+    assert metrics.judge_failures == 1.0  # two failed drafts over two repeats
+
+
+@pytest.mark.asyncio
+async def test_a_judge_killed_between_chunks_leaves_every_draft_counted_and_resume_keeps_it(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ids = sorted(_judge_ids(judged_case))
+    ledger, repo = _money()
+    _second_hold_raises(repo, KeyboardInterrupt())  # the chat dies before the second create
+    client = FakeBatchClient(_verdict)
+    with pytest.raises(KeyboardInterrupt):
+        await judge_batch(
+            results,
+            [judged_case],
+            ledger=ledger,
+            client=client,
+            results_dir=tmp_path / "results",
+            sleep=_no_sleep,
+            chunks=[ids[:2], ids[2:]],
+        )
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert _covered(saved, ids)  # saved with the first intent: the rest hold a placeholder
+    assert saved.judge is not None
+    assert sorted(saved.judge.failures) == ids[2:]
+    assert saved.judge.failures[ids[2]].reason == (
+        "BatchNotSent: the run stopped before this draft's judge batch was created"
+    )
+    assert saved.judge.failures[ids[2]].generation is None
+    done = await resume(
+        saved.run_id,
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[judged_case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert _covered(done, ids)
+    assert compute_metrics(done, [judged_case]).judge_failures == 1.0
