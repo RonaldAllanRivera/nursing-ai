@@ -17,6 +17,7 @@ import {
   reasonFor,
   replaceAtSpan,
   replaceMeaning,
+  shortMeaning,
   shownStatus,
   spansFor,
   wordsAt,
@@ -761,5 +762,105 @@ describe("meaningChoices", () => {
         line({ text: "MS", ambiguous_terms: ["MS"], glossary_refs: [{ ...MS, meanings: [] }] }),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("shortMeaning", () => {
+  it("takes the meaning before its first bracket, trimmed", () => {
+    expect(shortMeaning("per rectum (given through the rectum)")).toBe("per rectum");
+    expect(shortMeaning("number (e.g. 'IVF #3' = the third bottle)")).toBe("number");
+    expect(shortMeaning("blood transfusion ('for BT', 'BT started')")).toBe("blood transfusion");
+    expect(shortMeaning("  dizziness ")).toBe("dizziness");
+  });
+  it("keeps a meaning that has no bracket, or that starts with one", () => {
+    expect(shortMeaning("mental status")).toBe("mental status");
+    expect(shortMeaning("(odd)")).toBe("(odd)");
+  });
+});
+
+describe("meaningChoices writes a short meaning and only settles the meaning", () => {
+  const PR: Ref = {
+    entry_id: "G010",
+    term: "PR",
+    meanings: ["per rectum (given through the rectum)", "pulse rate"],
+    entry_version: 1,
+    ambiguous: true,
+  };
+  const prLine = line({ text: "Given PR now.", ambiguous_terms: ["PR"], glossary_refs: [PR] });
+
+  it("inserts and labels the short meaning; the chip and the reason keep the full one", () => {
+    const [first] = meaningChoices(prLine);
+    expect(first).toMatchObject({
+      meaning: "per rectum",
+      label: "Per rectum",
+      text: "Given PR (per rectum) now.",
+    });
+    expect(first?.text).not.toContain("given through");
+    expect(glossaryChips(prLine)[0]?.text).toContain("per rectum (given through the rectum)");
+    expect(ambiguousReason(prLine)).toContain(
+      "per rectum (given through the rectum) or pulse rate",
+    );
+  });
+
+  it("gives buttons only to a pending line whose source was found", () => {
+    for (const status of ["number_mismatch", "summary", "no_source"] as const) {
+      expect(meaningChoices({ ...prLine, status })).toEqual([]);
+    }
+    for (const review of ["confirmed", "edited", "removed"] as const) {
+      expect(meaningChoices({ ...prLine, review })).toEqual([]);
+    }
+    expect(meaningChoices(prLine)).toHaveLength(2);
+  });
+
+  it("drops a choice that would take the line past 500 characters", () => {
+    // "pulse rate" adds 13 characters and "per rectum" adds 13 too: 487 + 3 = 490 fits, 495 + 3 does not.
+    const fits = meaningChoices({ ...prLine, text: `${"x".repeat(470)} PR` });
+    expect(fits.map((c) => c.meaning)).toEqual(["per rectum", "pulse rate"]);
+    expect(meaningChoices({ ...prLine, text: `${"x".repeat(490)} PR` })).toEqual([]);
+  });
+
+  it("treats a # next to a digit as a whole token, and leaves variants without buttons", () => {
+    const hash: Ref = {
+      ...PR,
+      entry_id: "G011",
+      term: "#",
+      meanings: ["number (e.g. 'IVF #3')", "pounds (weight)"],
+    };
+    const weight = line({ text: "wt 176# this AM", ambiguous_terms: ["#"], glossary_refs: [hash] });
+    expect(meaningChoices(weight).map((c) => c.text)).toEqual([
+      "wt 176# (number) this AM",
+      "wt 176# (pounds) this AM",
+    ]);
+    const bottle = line({ text: "IVF #3 on", ambiguous_terms: ["#"], glossary_refs: [hash] });
+    expect(meaningChoices(bottle)[1]?.text).toBe("IVF # (pounds) 3 on");
+    // The flagged term is the canonical one: a variant spelling in the text gets no buttons.
+    for (const text of ["ms reviewed", "M.S. reviewed"]) {
+      const variant = line({ text, ambiguous_terms: ["MS"], glossary_refs: [MS] });
+      expect(meaningChoices(variant)).toEqual([]);
+    }
+  });
+});
+
+describe("ambiguousFlag after the nurse acted", () => {
+  const base = line({
+    text: "HR 112 bpm after MS.",
+    ambiguous_terms: ["MS"],
+    glossary_refs: [MS],
+  });
+  it("stays beside 'Edited by you' while the text still holds the term as written", () => {
+    const edited = { ...base, review: "edited" as const };
+    expect(shownStatus(edited).label).toBe("Edited by you");
+    expect(ambiguousFlag(edited)).toBe("Ambiguous term — check");
+    expect(ambiguousFlag({ ...base, review: "confirmed" })).toBe("Ambiguous term — check");
+  });
+  it("goes once the term is gone, or she wrote its meaning after it, or she removed the line", () => {
+    expect(ambiguousFlag({ ...base, review: "edited", text: "HR 112 bpm." })).toBeNull();
+    expect(
+      ambiguousFlag({ ...base, review: "edited", text: "HR 112 bpm after MS (mental status)." }),
+    ).toBeNull();
+    expect(ambiguousFlag({ ...base, review: "removed" })).toBeNull();
+  });
+  it("does not change what needs review", () => {
+    expect(needsReview({ ...base, review: "edited" })).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ const HILO: Ref = {
 const MS: Ref = {
   entry_id: "G001",
   term: "MS",
-  meanings: ["morphine sulfate", "magnesium sulfate", "mental status"],
+  meanings: ["morphine sulfate", "magnesium sulfate", "mental status (how alert she is)"],
   entry_version: 1,
   ambiguous: true,
 };
@@ -53,7 +53,7 @@ function line(id: string, section: Line["section"], over: Partial<Line>): Line {
 
 const HR = quote("HR 112");
 
-/** The glossary draft, made from the shape of an existing mock note (`base`: demo patient A's). */
+/** The glossary draft, made from the shape of an existing mock note (`base`). */
 export function glossaryNote(base: Schemas["NoteOut"]): Schemas["NoteOut"] {
   const note = structuredClone(base);
   note.id = GLOSSARY_NOTE_ID;

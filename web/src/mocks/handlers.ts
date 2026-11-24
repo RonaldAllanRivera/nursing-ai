@@ -46,6 +46,7 @@ export function createHandlers(
   const { guard, session } = state;
   const polls = new Map<string, number>();
   const sent = new Map<string, { text: string; jobId: string }>();
+  const madeNotes = new Map<string, Schemas["NoteOut"]>();
 
   /**
    * The checks every write to a note makes, in the API's order: signed in (401), the CSRF token
@@ -74,7 +75,8 @@ export function createHandlers(
 
   /** The demo's own copy of a line: what "put back" returns it to. */
   function original(noteId: string, lineId: string) {
-    const note = source.notes[noteId];
+    // A note the mock made (the glossary draft) is not in the demo's own data: it keeps its first copy.
+    const note = source.notes[noteId] ?? madeNotes.get(noteId);
     return note ? linesInOrder(note.draft).find((l) => l.id === lineId) : undefined;
   }
 
@@ -201,7 +203,9 @@ export function createHandlers(
           const basis = job.note_id === null ? undefined : source.notes[job.note_id];
           if (basis) {
             data.jobs[made.id] = made;
-            data.notes[made.note_id ?? ""] = glossaryNote(basis);
+            const note = glossaryNote(basis);
+            data.notes[note.id] = note;
+            madeNotes.set(note.id, structuredClone(note));
             job = made;
           }
         }

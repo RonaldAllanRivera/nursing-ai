@@ -577,6 +577,43 @@ describe("the glossary draft", () => {
     expect(lines.some((l) => l.status === "source_found" && l.ambiguous_terms?.length)).toBe(true);
   });
 
+  it("has a meaning written like the seed's, with a bracketed explanation", async () => {
+    const { data } = await draftFrom(GLOSSARY_ROUGH_NOTE, "k-gloss-seed");
+    const meanings = (data?.draft.entries.flatMap((e) => e.data) ?? []).flatMap((l) =>
+      (l.glossary_refs ?? []).flatMap((r) => r.meanings),
+    );
+    expect(meanings.some((m) => m.includes(" ("))).toBe(true);
+  });
+
+  it("puts a line back as the AI wrote it, number status included", async () => {
+    const { data, response } = await draftFrom(GLOSSARY_ROUGH_NOTE, "k-gloss-undo");
+    const noteId = data?.id ?? "";
+    const etag = response.headers.get("ETag");
+    const lineOf = (note: typeof data) =>
+      note?.draft.entries
+        .flatMap((e) => e.data)
+        .find((l) => l.status !== "source_found" || l.review !== "pending");
+    expect(lineOf(data)?.id).toBe("g1-D2");
+    const patch = (
+      body: components["schemas"]["EditLine"] | components["schemas"]["RestoreLine"],
+      ifMatch: string | null,
+    ) =>
+      api.PATCH("/api/v1/notes/{note_id}/lines/{line_id}", {
+        params: { path: { note_id: noteId, line_id: "g1-D2" }, header: { "If-Match": ifMatch } },
+        body,
+      });
+    const edited = await patch({ action: "edit", text: "HR 112 bpm after MS." }, etag);
+    const d2 = (n: typeof data) =>
+      n?.draft.entries.flatMap((e) => e.data).find((l) => l.id === "g1-D2");
+    expect([d2(edited.data)?.review, d2(edited.data)?.status]).toEqual(["edited", "source_found"]);
+    const back = await patch({ action: "restore" }, edited.response.headers.get("ETag"));
+    expect([
+      d2(back.data)?.review,
+      d2(back.data)?.status,
+      d2(back.data)?.number_mismatches.length,
+    ]).toEqual(["pending", "number_mismatch", 1]);
+  });
+
   it("leaves every other rough note with the demo's own draft", async () => {
     const { data } = await draftFrom("pt c/o hilo since 2am", "k-plain");
     const lines = data?.draft.entries.flatMap((e) => [e.focus, ...e.data]) ?? [];

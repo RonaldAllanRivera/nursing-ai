@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Icon } from "../components/Icon";
 import { LineActions } from "./LineActions";
 import { AmbiguousFlag, GlossaryChip, LineMeanings } from "./GlossaryChip";
@@ -42,8 +43,10 @@ export function TraceCard({
   const shown = line ? shownStatus(line) : undefined;
   const quotes = line ? quoteSegments(line, noteText) : [];
   const chips = line ? glossaryChips(line) : [];
-  // The flag is for a line she has not settled: once she checks, edits or removes it, it is done.
-  const flag = line && line.review === "pending" ? ambiguousFlag(line) : null;
+  // A pending line has the flag; a checked or edited one keeps it while its text still holds the term.
+  const flag = line ? ambiguousFlag(line) : null;
+  // A meaning write is under way: the line's other buttons wait (two edits to one line must not run together).
+  const [meaningWriting, setMeaningWriting] = useState(false);
   const flagReason = line && flag ? ambiguousReason(line) : null;
   return (
     <aside
@@ -97,8 +100,19 @@ export function TraceCard({
               </ul>
             </>
           ) : null}
-          {actions && flag ? <LineMeanings key={`m-${line.id}`} line={line} {...actions} /> : null}
-          {actions ? <LineActions key={line.id} line={line} {...actions} /> : null}
+          {actions && flag ? (
+            <LineMeanings
+              key={`m-${line.id}`}
+              line={line}
+              {...actions}
+              onWriting={setMeaningWriting}
+            />
+          ) : null}
+          {actions ? (
+            <div inert={meaningWriting}>
+              <LineActions key={line.id} line={line} {...actions} />
+            </div>
+          ) : null}
         </div>
       ) : (
         <p className="trace-empty">

@@ -227,7 +227,8 @@ export function shownStatus(line: DraftLine): Shown {
  */
 export function needsReview(line: DraftLine): boolean {
   return (
-    line.review === "pending" && (line.status !== "source_found" || ambiguousFlag(line) !== null)
+    line.review === "pending" &&
+    (line.status !== "source_found" || (line.ambiguous_terms ?? []).length > 0)
   );
 }
 
@@ -255,9 +256,39 @@ export function glossaryChips(line: DraftLine): Chip[] {
   }));
 }
 
-/** Shown beside the status, never in place of it: a line can differ in a number and be ambiguous. */
+const AMBIGUOUS = "Ambiguous term — check";
+
+const WORDY = /[\p{L}\p{N}]/u;
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+/** The term as a whole word, as written (case-sensitive); a symbol edge such as # needs no boundary. */
+function termPattern(term: string, flags: string): RegExp {
+  const chars = Array.from(term);
+  const before = WORDY.test(chars[0] ?? "") ? "(?<![\\p{L}\\p{N}])" : "";
+  const after = WORDY.test(chars.at(-1) ?? "") ? "(?![\\p{L}\\p{N}])" : "";
+  return new RegExp(`${before}${escapeRegExp(term)}${after}`, `u${flags}`);
+}
+
+/** The term is in the text and the nurse has not written a bracketed meaning after it. */
+function termIsOpen(text: string, term: string): boolean {
+  return [...text.matchAll(termPattern(term, "g"))].some(
+    (m) => !text.startsWith(" (", m.index + m[0].length),
+  );
+}
+
+/**
+ * Shown beside the status, never in place of it: a line can differ in a number and be ambiguous.
+ * A pending line shows it; one she confirmed or edited keeps it while its text still holds the
+ * term as written with no meaning after it (information there, not a gate). A removed line has none.
+ */
 export function ambiguousFlag(line: DraftLine): string | null {
-  return (line.ambiguous_terms ?? []).length > 0 ? "Ambiguous term — check" : null;
+  const terms = line.ambiguous_terms ?? [];
+  if (terms.length === 0 || line.review === "removed") return null;
+  if (line.review === "pending") return AMBIGUOUS;
+  return terms.some((term) => termIsOpen(line.text, term)) ? AMBIGUOUS : null;
 }
 
 function refFor(line: DraftLine, term: string): GlossaryRef | undefined {
@@ -284,25 +315,29 @@ export function ambiguousReason(line: DraftLine): string | null {
     .join(" ");
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+/** The meaning before its first " (", trimmed: the seed explains a meaning in brackets, and that is not the nurse's wording. */
+export function shortMeaning(meaning: string): string {
+  const at = meaning.indexOf(" (");
+  return (at > 0 ? meaning.slice(0, at) : meaning).trim();
 }
 
 /**
- * The text with the first whole-word, case-sensitive occurrence of `term` followed by its
- * meaning in brackets; `null` when the term isn't in the text.
+ * The text with the first whole-word, case-sensitive occurrence of `term` followed by `meaning`
+ * in brackets; `null` when the term isn't in the text.
  */
 export function replaceMeaning(text: string, term: string, meaning: string): string | null {
-  const found = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, "u").exec(
-    text,
-  );
+  const found = termPattern(term, "").exec(text);
   if (!found) return null;
   const end = found.index + found[0].length;
-  return `${text.slice(0, end)} (${meaning})${text.slice(end)}`;
+  const rest = text.slice(end);
+  // A # glued to a digit ("#3"): keep the brackets from running into it.
+  const gap = /^[\p{L}\p{N}]/u.test(rest) ? " " : "";
+  return `${text.slice(0, end)} (${meaning})${gap}${rest}`;
 }
 
 export interface MeaningChoice {
   term: string;
+  /** The short meaning: what is written into the line, and what the button says. */
   meaning: string;
   /** The button's words: the meaning with a capital. */
   label: string;
@@ -310,14 +345,22 @@ export interface MeaningChoice {
   text: string;
 }
 
-/** One choice per meaning of each flagged term that is in the line's text; none when it isn't. */
+const MAX_LINE_LENGTH = 500;
+
+/**
+ * One choice per meaning of each flagged term that is in the line's text. Only a pending line
+ * whose source was found gets buttons: on any other line one click must not settle a different
+ * problem (she uses Edit line). A choice that would take the line past 500 characters is left out.
+ */
 export function meaningChoices(line: DraftLine): MeaningChoice[] {
+  if (line.review !== "pending" || line.status !== "source_found") return [];
   return (line.ambiguous_terms ?? []).flatMap((term) => {
     const ref = refFor(line, term);
     if (!ref) return [];
-    return ref.meanings.flatMap((meaning) => {
+    return ref.meanings.flatMap((full) => {
+      const meaning = shortMeaning(full);
       const text = replaceMeaning(line.text, term, meaning);
-      if (text === null) return [];
+      if (text === null || Array.from(text).length > MAX_LINE_LENGTH) return [];
       const label = meaning.charAt(0).toUpperCase() + meaning.slice(1);
       return [{ term, meaning, label, text }];
     });

@@ -177,6 +177,13 @@
     font-weight: 600;
     color: var(--review);
   }
+  .meaning-lead {
+    margin-top: var(--sp-4);
+    font-weight: 600;
+  }
+  .meaning-lead + .actions {
+    margin-top: var(--sp-2);
+  }
   /* A glossary entry that explained a word: ballpoint blue, with words, never a status. */
   .gloss-list {
     display: flex;

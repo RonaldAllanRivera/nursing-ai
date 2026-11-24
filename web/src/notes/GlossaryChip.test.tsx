@@ -1,8 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { AmbiguousFlag, GlossaryChip, MeaningButtons } from "./GlossaryChip";
+import { server } from "../test/setup";
+import { AmbiguousFlag, GlossaryChip, LineMeanings, MeaningButtons } from "./GlossaryChip";
 import type { DraftLine } from "./trace";
+import { useActOnLine } from "./writes";
 
 const MS = {
   entry_id: "G001",
@@ -94,5 +99,138 @@ describe("MeaningButtons", () => {
       />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("says in words what the buttons do", () => {
+    render(<MeaningButtons line={line} busy={false} onChoose={() => undefined} />);
+    expect(screen.getByText("Write the meaning into this line:")).toBeVisible();
+  });
+});
+
+describe("LineMeanings", () => {
+  const NOTE = "00000000-0000-4000-8000-0000000000aa";
+  const line: DraftLine = {
+    id: "g1-D3",
+    section: "data",
+    text: "MS reviewed with MD.",
+    ai_text: "MS reviewed with MD.",
+    status: "source_found",
+    review: "pending",
+    source_quotes: [],
+    number_mismatches: [],
+    ambiguous_terms: ["MS"],
+    glossary_refs: [MS],
+  };
+  const saved = { ...line, text: "MS (mental status) reviewed with MD.", review: "edited" };
+
+  function mount(extra?: ReactNode) {
+    const announce = vi.fn();
+    const onSettled = vi.fn();
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LineMeanings line={line} noteId={NOTE} announce={announce} onSettled={onSettled} />
+        {extra}
+      </QueryClientProvider>,
+    );
+    return { announce, onSettled };
+  }
+
+  it("sends the nurse's own edit, says so, and hands the focus back", async () => {
+    let body: unknown;
+    server.use(
+      http.patch("*/api/v1/notes/:id/lines/:lineId", async ({ request, params }) => {
+        body = await request.json();
+        expect(params["lineId"]).toBe("g1-D3");
+        return HttpResponse.json(
+          { id: NOTE, draft: { entries: [{ focus: saved, data: [], action: [], response: [] }] } },
+          { headers: { ETag: '"v2"' } },
+        );
+      }),
+    );
+    const { announce, onSettled } = mount();
+    await userEvent.click(screen.getByRole("button", { name: "Mental status" }));
+    await waitFor(() => {
+      expect(onSettled).toHaveBeenCalledWith("g1-D3");
+    });
+    expect(body).toEqual({ action: "edit", text: "MS (mental status) reviewed with MD." });
+    expect(announce).toHaveBeenCalledWith("Line saved with “MS” as mental status.");
+  });
+
+  it("shows why it failed and does not announce a save", async () => {
+    server.use(
+      http.patch("*/api/v1/notes/:id/lines/:lineId", () =>
+        HttpResponse.json({ code: "server_error" }, { status: 500 }),
+      ),
+    );
+    const { announce, onSettled } = mount();
+    await userEvent.click(screen.getByRole("button", { name: "Mental status" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That change was not saved");
+    expect(announce).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  it("is disabled while another write to the note is pending, and says it is saving", async () => {
+    server.use(
+      http.patch("*/api/v1/notes/:id/lines/:lineId", async () => {
+        await delay(150);
+        return HttpResponse.json({ code: "server_error" }, { status: 500 });
+      }),
+    );
+    function OtherWrite() {
+      const act = useActOnLine(NOTE);
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            act.mutate({ lineId: "g1-D1", body: { action: "confirm" } });
+          }}
+        >
+          Other write
+        </button>
+      );
+    }
+    const { announce } = mount(<OtherWrite />);
+    const choice = screen.getByRole("button", { name: "Mental status" });
+    expect(choice).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(screen.getByRole("button", { name: "Other write" }));
+    await waitFor(() => {
+      expect(choice).toHaveAttribute("aria-disabled", "true");
+    });
+    await userEvent.click(choice);
+    expect(announce).not.toHaveBeenCalled();
+    expect(screen.getByText("Saving…")).toHaveAttribute("aria-live", "polite");
+    await waitFor(() => {
+      expect(choice).not.toHaveAttribute("aria-disabled");
+    });
+  });
+
+  it("tells the card while its own write is pending", async () => {
+    server.use(
+      http.patch("*/api/v1/notes/:id/lines/:lineId", async () => {
+        await delay(100);
+        return HttpResponse.json({ code: "server_error" }, { status: 500 });
+      }),
+    );
+    const seen: boolean[] = [];
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LineMeanings
+          line={line}
+          noteId={NOTE}
+          announce={() => undefined}
+          onSettled={() => undefined}
+          onWriting={(writing) => seen.push(writing)}
+        />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Mental status" }));
+    await waitFor(() => {
+      expect(seen).toContain(true);
+    });
+    await waitFor(() => {
+      expect(seen.at(-1)).toBe(false);
+    });
   });
 });

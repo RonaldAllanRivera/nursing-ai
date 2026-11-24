@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { WriteProblem } from "./WriteProblem";
 import { meaningChoices, type Chip, type DraftLine, type MeaningChoice } from "./trace";
-import { useActOnLine } from "./writes";
+import { useActOnLine, useNoteWriting } from "./writes";
 
 /** One glossary entry that explained a word: "hilo = dizziness · glossary". Ballpoint blue, never a status. */
 export function GlossaryChip({ chip }: { chip: Chip }) {
@@ -49,8 +50,9 @@ export function MeaningButtons({
   const terms = [...new Set(choices.map((c) => c.term))];
   return (
     <>
+      <p className="meaning-lead">Write the meaning into this line:</p>
       {terms.map((term) => (
-        <div key={term} className="actions meanings" role="group" aria-label={`Meaning of ${term}`}>
+        <div key={term} className="actions" role="group" aria-label={`Meaning of ${term}`}>
           {choices
             .filter((c) => c.term === term)
             .map((choice) => (
@@ -79,18 +81,31 @@ export function LineMeanings({
   noteId,
   announce,
   onSettled,
+  onWriting,
 }: {
   line: DraftLine;
   noteId: string;
   announce: (message: string) => void;
   onSettled: (lineId: string) => void;
+  /** Told whether this component's own write is pending: the card holds the other buttons still meanwhile. */
+  onWriting?: (writing: boolean) => void;
 }) {
   const act = useActOnLine(noteId);
+  // Any write to the note (this one, or a button of the line's own actions) holds the choices
+  // still: two edits to one line must not run together, the second would undo the first.
+  const { writing } = useNoteWriting(noteId);
+  const pending = act.isPending;
+  useEffect(() => {
+    onWriting?.(pending);
+    return () => {
+      onWriting?.(false);
+    };
+  }, [pending, onWriting]);
   return (
-    <div aria-busy={act.isPending || undefined}>
+    <div aria-busy={writing || undefined}>
       <MeaningButtons
         line={line}
-        busy={act.isPending}
+        busy={writing || pending}
         onChoose={(choice) => {
           act.mutate(
             { lineId: line.id, body: { action: "edit", text: choice.text } },
@@ -113,7 +128,9 @@ export function LineMeanings({
           }}
         />
       ) : null}
-      {act.isPending ? <span className="sr-only">Saving…</span> : null}
+      <span aria-live="polite" className="sr-only">
+        {writing || pending ? "Saving…" : ""}
+      </span>
     </div>
   );
 }

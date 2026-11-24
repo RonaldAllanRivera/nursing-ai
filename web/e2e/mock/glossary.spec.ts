@@ -49,20 +49,28 @@ test("a line that differs in a number and has a two-meaning term shows both, and
   await expect(trace.getByRole("heading", { name: "Number differs" })).toBeVisible();
   await expect(trace.getByText("Ambiguous term — check")).toBeVisible();
   await expect(trace.getByText(/has more than one meaning in the glossary/)).toContainText(
-    "morphine sulfate, magnesium sulfate or mental status. Which did you mean?",
+    "morphine sulfate, magnesium sulfate or mental status (how alert she is). Which did you mean?",
   );
   await expect(
-    trace.getByText("MS = morphine sulfate or magnesium sulfate or mental status · glossary"),
+    trace.getByText(
+      "MS = morphine sulfate or magnesium sulfate or mental status (how alert she is) · glossary",
+    ),
   ).toBeVisible();
-  const group = trace.getByRole("group", { name: "Meaning of MS" });
-  await expect(group.getByRole("button")).toHaveText([
-    "Morphine sulfate",
-    "Magnesium sulfate",
-    "Mental status",
-  ]);
-  // Nothing was changed for her.
+  // One click must not settle a different problem: a line that also differs in a number has no
+  // meaning buttons (she uses Edit line); nothing was changed for her.
+  await expect(trace.getByRole("group", { name: "Meaning of MS" })).toHaveCount(0);
+  await expect(trace.getByRole("button", { name: "Edit line" })).toBeVisible();
   await expect(line(page, BOTH_LINE)).toContainText("HR 121 bpm after MS.");
   await shot(page, "glossary-both");
+  await noSidewaysScroll(page);
+  await expectNoViolationsDayAndNight(page);
+
+  // Fixing the number settles the number only: the flag stays beside "Edited by you".
+  await trace.getByRole("button", { name: "Use 112 from your note" }).click();
+  await expect(line(page, /^HR 112 bpm after MS/)).toContainText("Edited by you");
+  await expect(trace.getByRole("heading", { name: "Edited by you" })).toBeVisible();
+  await expect(trace.getByText("Ambiguous term — check")).toBeVisible();
+  await shot(page, "glossary-edited-flag");
   await noSidewaysScroll(page);
   await expectNoViolationsDayAndNight(page);
 });
@@ -79,6 +87,20 @@ test("by keyboard: reach the flagged line, read the flag, choose a meaning", asy
   await expect(card(page).getByText("Ambiguous term — check")).toBeVisible();
   await expect(card(page).getByRole("heading", { name: "Source found" })).toBeVisible();
   await shot(page, "glossary-flag");
+
+  // Small screen: the drawer scrolls, and the meaning group and the line's own actions can be reached in it.
+  const group = card(page).getByRole("group", { name: "Meaning of MS" });
+  await expect(group.getByRole("button")).toHaveText([
+    "Morphine sulfate",
+    "Magnesium sulfate",
+    "Mental status",
+  ]);
+  await group.scrollIntoViewIfNeeded();
+  await expect(card(page).getByText("Write the meaning into this line:")).toBeInViewport();
+  await expect(group).toBeInViewport();
+  const edit = card(page).getByRole("button", { name: "Edit line" });
+  await edit.scrollIntoViewIfNeeded();
+  await expect(edit).toBeInViewport();
 
   // The card comes before the draft in the page: shift-Tab back to the choice.
   const choice = card(page).getByRole("button", { name: "Mental status" });
