@@ -67,20 +67,51 @@ def is_title(text: str, token: Token) -> bool:
     return after is not None and (after.group("first") is None or after.group("first").isupper())
 
 
+def _letters(word: str) -> str:
+    return "".join(ch for ch in word if ch.isalpha())
+
+
+def _all_lowercase(word: str) -> bool:
+    """A form written in small letters ("pt") or with only a first capital ("Pt"), the ways a
+    plain word is written; "PT", "SpO2" and "c/O" are not."""
+    letters = _letters(word)
+    return (
+        bool(letters)
+        and letters != letters.upper()
+        and letters
+        in (
+            letters.lower(),
+            letters.capitalize(),
+        )
+    )
+
+
+def _all_capitals(word: str) -> bool:
+    """Two or more letters, all capitals ("PT", "C/O"); symbols and digits are not letters."""
+    letters = _letters(word)
+    return len(letters) >= 2 and letters == letters.upper() and letters != letters.lower()
+
+
 def find_form(text: str, tokens: Sequence[Token], form: str) -> list[tuple[int, int]]:
     """Where a glossary form (a term or variant) is written: the (start, end) of each match.
 
     `tokens` are `note_tokens(text)`. The form's tokens must follow one another with only
     whitespace between, so a placeholder or a comma in the way is not skipped. A match starting
-    on a title ("Ms. Villareal") is not a hit.
+    on a title ("Ms. Villareal") is not a hit. A form written in small letters (or with a first
+    capital: "pt", "Pt") does not match a word of two or more letters written in capitals only
+    ("PT" is not `pt`, "PA" is not Taglish `pa`) unless the glossary lists that capitals form.
     """
-    wanted = [normal_form(t.text) for t in note_tokens(form)]
+    form_tokens = note_tokens(form)
+    wanted = [normal_form(t.text) for t in form_tokens]
     if not wanted:
         return []
+    lowercase = [_all_lowercase(t.text) for t in form_tokens]
     spans: list[tuple[int, int]] = []
     for i in range(len(tokens) - len(wanted) + 1):
         run = tokens[i : i + len(wanted)]
         if [normal_form(t.text) for t in run] != wanted:
+            continue
+        if any(low and _all_capitals(t.text) for low, t in zip(lowercase, run, strict=True)):
             continue
         if any(text[a.end : b.start].strip() for a, b in pairwise(run)):
             continue

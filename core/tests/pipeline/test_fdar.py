@@ -36,7 +36,8 @@ from nursing_core.providers.fake import FakeProvider
 CASES = load_demo_cases()
 CASE_IDS = [case.key for case in CASES]
 # Line id -> (glossary entry ids, ambiguous terms) each demo draft gains from the packaged seed.
-# TSB (G029) is the one flag a demo draft gains.
+# TSB (G029) and POC (G097) are the flags the demo drafts gain; PT (physical therapy) is no
+# longer the patient (G002).
 DEMO_GLOSSARY_SNAPSHOT: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     "demo-1": {
         "e1-F": (["G001", "G045"], []),
@@ -53,9 +54,10 @@ DEMO_GLOSSARY_SNAPSHOT: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     },
     "demo-3": {
         "e1-F": (["G001"], []),
-        "e1-D1": (["G002", "G001"], []),
-        "e1-D2": (["G011", "G013"], []),
-        "e2-D1": (["G002"], []),
+        "e1-D1": (["G002", "G091", "G001"], []),
+        "e1-D2": (["G098", "G011", "G013"], []),
+        "e2-A1": (["G093"], []),
+        "e2-A2": (["G097"], ["POC"]),
     },
 }
 

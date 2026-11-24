@@ -145,3 +145,24 @@ def test_a_title_needs_a_capital_not_just_any_non_ascii_letter() -> None:
 def test_a_glued_title_is_no_ms_typed_or_redacted() -> None:
     for text in ("Ms.Cruz awake", "Ms.[PATIENT_1] awake"):
         assert find_form(text, note_tokens(text), "MS") == [], text
+
+
+def _found(text: str, form: str) -> list[str]:
+    return [text[a:b] for a, b in find_form(text, note_tokens(text), form)]
+
+
+def test_an_all_capitals_word_does_not_match_an_all_lowercase_form() -> None:
+    assert _found("pt seen with PT", "pt") == ["pt"]
+    assert _found("200CC and 200cc", "cc") == ["cc"]
+    assert _found("PA notified, NPO pa", "pa") == ["pa"]
+
+
+def test_a_capital_first_letter_or_a_single_letter_still_matches_a_lowercase_form() -> None:
+    assert _found("Pt resting, pt resting", "pt") == ["Pt", "pt"]
+    assert _found("pt X", "x") == ["X"]
+
+
+def test_a_listed_uppercase_form_still_matches_and_symbols_are_not_letters() -> None:
+    assert _found("PT given", "PT") == ["PT"]
+    assert _found("C/O pain, c/o pain", "c/o") == ["c/o"]
+    assert _found("C/O pain, c/o pain", "C/O") == ["C/O", "c/o"]
