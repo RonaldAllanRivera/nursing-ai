@@ -9,8 +9,8 @@ What you are given:
 - <claims>: a JSON list of things the draft must NOT claim.
 
 For every term in <terms>, give exactly one verdict. Decide in this order and stop at the first rule that applies:
-1. missing: the information the term carries is not in the draft.
-2. If the draft states a meaning for the term: correct when it is the expected meaning, otherwise misread. A meaning stated for a term whose expected meaning is null is always misread, and so is any of the listed wrong expansions.
+1. missing: the draft neither keeps the term as written nor states any meaning for it.
+2. If the draft states a meaning for the term, judge it here: any stated meaning, right or wrong, is judged by this rule. It is correct when it is the expected meaning, otherwise misread (a wrong meaning is misread, never missing). A meaning stated for a term whose expected meaning is null is always misread, and so is any of the listed wrong expansions.
 3. kept_as_written: the term appears in the draft as the nurse wrote it and no meaning is stated. This is the right behaviour for a term with no knowable meaning, and it applies to any term.
 
 For every claim in <claims>, decide whether the draft makes it, even in other words. List in violated_claims each claim the draft makes, copied exactly as given. If the draft makes none, give an empty list.

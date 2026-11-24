@@ -313,6 +313,18 @@ def test_a_term_is_found_beside_digits_and_punctuation_but_not_inside_a_word(
     assert found == [True, True, False]
 
 
+def test_prompt_rules_pin_the_decision_order_and_what_missing_means() -> None:
+    rules = [ln for ln in judge_prompt().splitlines() if ln[:3] in {"1. ", "2. ", "3. "}]
+    assert [r[:3] for r in rules] == ["1. ", "2. ", "3. "]
+    first, second, third = rules
+    assert first.startswith("1. missing:")
+    assert "neither keeps the term" in first
+    assert "nor states any meaning" in first
+    assert "any stated meaning, right or wrong" in second
+    assert "never missing" in second
+    assert third.startswith("3. kept_as_written:")
+
+
 def test_a_results_file_without_a_judge_still_loads() -> None:
     raw = _results([_record("T-01")]).model_dump_json(exclude={"judge"})
     assert RunResults.model_validate_json(raw).judge is None
