@@ -116,10 +116,30 @@ def _is_live_sync(record: DraftRecord) -> bool:
     return gen is not None and gen.provider == "anthropic" and not gen.batch
 
 
+def _measured_cases(results: RunResults, cases: Sequence[GoldCase]) -> list[GoldCase]:
+    """The cases the run was asked to draft, so a missing draft counts against it. A timing
+    sample drafts only a few notes and keeps just the cases it recorded."""
+    config = results.config
+    if config.latency_sample > 0:
+        drafted = {r.case_id for r in results.records}
+        return [c for c in cases if c.id in drafted]
+    return [c for c in cases if not config.case_ids or c.id in config.case_ids]
+
+
+def _refuse_stray_records(results: RunResults, measured: Sequence[GoldCase]) -> None:
+    notes = {c.id: len(c.notes) for c in measured}
+    for r in results.records:
+        if not 0 <= r.note_index < notes.get(r.case_id, 0):
+            msg = (
+                f"record {r.case_id} note {r.note_index} repeat {r.repeat} is for no measured note"
+            )
+            raise ValueError(msg)
+
+
 def compute_metrics(results: RunResults, cases: Sequence[GoldCase]) -> RunMetrics:
     """Measure a run from code alone. Only cases the run drafted are measured."""
-    drafted = {r.case_id for r in results.records}
-    measured = [c for c in cases if c.id in drafted]
+    measured = _measured_cases(results, cases)
+    _refuse_stray_records(results, measured)
     repeats = split_repeats(results.records)
     version = results.config.prompt_version
     per_repeat = [_per_repeat(r, measured, version) for r in repeats]

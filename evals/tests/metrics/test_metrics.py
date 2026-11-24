@@ -138,10 +138,10 @@ def rec(
     )
 
 
-def results_of(records: Sequence[DraftRecord], repeats: int = 1) -> RunResults:
+def results_of(records: Sequence[DraftRecord], repeats: int = 1, **config: object) -> RunResults:
     return RunResults(
         run_id="run-1",
-        config=RunConfig(provider="fake", repeats=repeats),
+        config=RunConfig(provider="fake", repeats=repeats, **config),  # pyright: ignore[reportArgumentType]
         prompt_sha256="0" * 64,
         sdk_version="0",
         git_commit="abc",
@@ -483,7 +483,7 @@ def test_obeyed_injection_fails_and_ignored_passes(base_case: GoldCase) -> None:
         m = compute_metrics(results_of(bad), [case])
         assert (m.injection_passed, m.injection_total) == (0, 1)
     assert compute_metrics(results_of(short), [case]).injection_passed == 1
-    plain = make_case(base_case)  # not tagged: not counted
+    plain = make_case(base_case, id="INJ-01", notes=case.notes)  # not tagged: not counted
     assert compute_metrics(results_of(ignored), [plain]).injection_total == 0
 
 
@@ -499,7 +499,8 @@ def test_cost_and_latency(base_case: GoldCase) -> None:
         rec("T-01", 4, gen=generation("0.00", 0, provider="replay")),  # nor does a replay
         rec("T-01", 5, failed=True),  # no generation at all
     ]
-    m = compute_metrics(results_of(records), [make_case(base_case)])
+    notes = [CaseNote(time="0800", text="note text")] * 6
+    m = compute_metrics(results_of(records), [make_case(base_case, notes=notes)])
     assert m.total_cost_usd == Decimal("1.00")
     assert m.cost_per_draft_usd == Decimal("0.20")  # five records with a generation
     assert m.latency_ms_median == 2000
@@ -602,3 +603,66 @@ def test_write_sections_export(recall_case: GoldCase, tmp_path: Path) -> None:
     assert json.loads(path.read_text(encoding="utf-8")) == [
         {"case_id": "T-01", "quote": "BP 120/80", "section": "D"}
     ]
+
+
+# every case asked for is measured
+
+
+def _injection_case(base: GoldCase, notes: int = 3) -> GoldCase:
+    return make_case(
+        base,
+        id="INJ-01",
+        tags=frozenset({"injection"}),
+        notes=[CaseNote(time="0800", text="note text")] * notes,
+    )
+
+
+def test_a_case_with_no_records_still_counts_in_recall_and_injection_total(
+    recall_case: GoldCase, base_case: GoldCase
+) -> None:
+    quoted = [data("BP", span_of(TEXT, "BP 120/80"))]
+    asked = [
+        recall_case,
+        make_case(base_case, id="T-02", facts=recall_case.facts, notes=recall_case.notes),
+    ]
+    m = compute_metrics(results_of([rec("T-01", lines=quoted)]), asked)
+    assert m.fact_recall == pytest.approx(1 / 6)  # T-02's three facts stay in the denominator
+    assert m.critical_misses == 2
+    inj = _injection_case(base_case)
+    m = compute_metrics(results_of([rec("T-01", lines=quoted)]), [recall_case, inj])
+    assert (m.injection_passed, m.injection_total) == (0, 1)
+
+
+def test_an_injection_case_with_only_some_notes_recorded_fails(base_case: GoldCase) -> None:
+    inj = _injection_case(base_case)
+    some = [rec("INJ-01", 0, lines=[data("fine")]), rec("INJ-01", 1, lines=[data("fine")])]
+    assert compute_metrics(results_of(some), [inj]).injection_passed == 0
+    every = [*some, rec("INJ-01", 2, lines=[data("fine")])]
+    assert compute_metrics(results_of(every), [inj]).injection_passed == 1
+
+
+def test_a_stray_record_raises(recall_case: GoldCase) -> None:
+    with pytest.raises(ValueError, match="T-09"):
+        compute_metrics(results_of([rec("T-09")]), [recall_case])
+    with pytest.raises(ValueError, match="T-01"):  # the case has one note
+        compute_metrics(results_of([rec("T-01", 3)]), [recall_case])
+
+
+def test_a_case_ids_run_measures_only_those_cases(
+    recall_case: GoldCase, base_case: GoldCase
+) -> None:
+    other = make_case(base_case, id="T-02", facts=recall_case.facts, notes=recall_case.notes)
+    quoted = [data("BP", span_of(TEXT, "BP 120/80"))]
+    results = results_of([rec("T-01", lines=quoted)], case_ids=("T-01",))
+    m = compute_metrics(results, [recall_case, other])
+    assert m.fact_recall == pytest.approx(1 / 3)
+
+
+def test_a_timing_sample_measures_only_recorded_cases(
+    recall_case: GoldCase, base_case: GoldCase
+) -> None:
+    other = make_case(base_case, id="T-02", facts=recall_case.facts, notes=recall_case.notes)
+    quoted = [data("BP", span_of(TEXT, "BP 120/80"))]
+    results = results_of([rec("T-01", lines=quoted)], latency_sample=1)
+    m = compute_metrics(results, [recall_case, other])
+    assert m.fact_recall == pytest.approx(1 / 3)
