@@ -1,5 +1,6 @@
 """The command line's live path, with every service replaced: no network, no database, no key."""
 
+import asyncio
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -349,3 +350,48 @@ def test_a_live_run_never_leaves_a_saved_run_to_be_overwritten(
     taken.write_text("{}", encoding="utf-8")
     assert main(_args(tmp_path, "--batch", "--approve-usd", "1")) == 2
     assert taken.read_text(encoding="utf-8") == "{}"
+
+
+_HAIKU = ["--model", "claude-haiku-5-5", "--repeats", "5", "--batch", "--judge"]
+
+
+async def _tight_cap() -> Decimal:
+    """A cap that holds the drafts but not even one judge call after them."""
+    from nursing_evals.cases import load_cases
+    from nursing_evals.money import chunk_plan, estimate
+
+    config = RunConfig(
+        provider="anthropic",
+        batch=True,
+        model="claude-haiku-5-5",
+        repeats=5,
+        case_ids=("GC-02",),
+    )
+    got = await estimate(config, load_cases(), judge=True)
+    assert got.judge is not None
+    cap = got.usd_expected + min(p.usd_worst for p in got.judge.items) - Decimal("0.000001")
+    chunk_plan(got, cap)  # the drafts fit
+    return cap
+
+
+def test_dry_run_refuses_a_judge_that_cannot_fit_after_the_drafts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in NAMES:
+        monkeypatch.delenv(name, raising=False)
+    cap = asyncio.run(_tight_cap())
+    assert main(_args(tmp_path, "--dry-run", "--cap-left", str(cap), *_HAIKU)) == 2
+    assert "judge" in capsys.readouterr().err
+
+
+def test_a_live_run_refuses_a_judge_that_cannot_fit_before_any_draft_is_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cap = asyncio.run(_tight_cap())
+    _live_env(monkeypatch, AI_MONTHLY_CAP_USD=str(cap))
+    services = _Services(monkeypatch)
+    assert main(_args(tmp_path, "--approve-usd", "1", *_HAIKU)) == 2
+    assert "judge" in capsys.readouterr().err
+    assert services.client.created == []
+    assert services.repo.log == []
+    assert not (tmp_path / "results").exists()

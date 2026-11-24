@@ -8,7 +8,7 @@ from uuid import UUID
 import nursing_evals.money as money
 import pytest
 from nursing_core.domain.errors import AiBudgetReached, BilledError, ModelRefused
-from nursing_core.domain.model_output import DraftRequest, ProviderResult
+from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.providers.anthropic import MAX_OUTPUT_TOKENS
 from nursing_core.providers.pricing import cost_usd
@@ -406,7 +406,7 @@ async def test_a_sync_run_stops_cleanly_when_a_hold_would_pass_the_cap(
 
 
 @pytest.mark.asyncio
-async def test_a_usage_table_that_fails_keeps_the_answers_cost_in_its_record(
+async def test_a_usage_table_that_fails_stops_the_run_and_keeps_the_answers_cost(
     gold: dict[str, GoldCase],
 ) -> None:
     ledger, repo = _ledger()
@@ -416,6 +416,127 @@ async def test_a_usage_table_that_fails_keeps_the_answers_cost_in_its_record(
 
     repo.record = broken  # type: ignore[method-assign]
     plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
-    done = await _sync(gold, _Billing(), ledger, plan)
-    assert all(r.failure and r.failure.startswith("LedgerWriteFailed") for r in done.records)
+    provider = _Billing()
+    done = await _sync(gold, provider, ledger, plan)
+    assert provider.calls == ["GC-02-n0-r1"]  # nothing is sent once a bill can't be written
+    assert (done.records[0].failure or "").startswith("LedgerWriteFailed")
+    assert done.records[0].generation == _generation("0.01")  # the first answer keeps its cost
+    for record in done.records[1:]:
+        assert (record.failure or "").startswith("NotSent: stopped:")
+        assert record.generation is None
+
+
+@pytest.mark.asyncio
+async def test_a_billed_failure_the_ledger_cannot_write_keeps_its_own_cost(
+    gold: dict[str, GoldCase],
+) -> None:
+    ledger, repo = _ledger()
+
+    async def broken(job_id: object, generation: object, at: object) -> None:
+        raise RuntimeError("the database went away")
+
+    repo.record = broken  # type: ignore[method-assign]
+    plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
+    provider = _Billing(fail=ModelRefused)
+    done = await _sync(gold, provider, ledger, plan)
+    assert provider.calls == ["GC-02-n0-r1"]
+    assert (done.records[0].failure or "").startswith("ModelRefused")  # not replaced
+    assert done.records[0].generation == _generation("0.01")
+    assert all((r.failure or "").startswith("NotSent: stopped:") for r in done.records[1:])
+
+
+@pytest.mark.asyncio
+async def test_no_draft_is_sent_when_the_hold_fails_for_any_reason(
+    gold: dict[str, GoldCase],
+) -> None:
+    ledger, repo = _ledger()
+
+    async def broken(*args: object, **kwargs: object) -> UUID:
+        raise RuntimeError("the database went away")
+
+    repo.hold = broken  # type: ignore[method-assign]
+    plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
+    provider = _Billing()
+    done = await _sync(gold, provider, ledger, plan)
+    assert provider.calls == []  # not even the drafts after the first
+    assert all((r.failure or "").startswith("NotSent: stopped:") for r in done.records)
+
+
+class _EmptyDraft:
+    """A billed answer the pipeline then rejects: a draft with no entries."""
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        return ProviderResult(output=ModelFdarDraft(entries=[]), generation=_generation("0.01"))
+
+
+@pytest.mark.asyncio
+async def test_a_billed_answer_the_pipeline_rejects_keeps_its_cost(
+    gold: dict[str, GoldCase],
+) -> None:
+    ledger, repo = _ledger()
+    plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
+    done = await _sync(gold, _EmptyDraft(), ledger, plan)
+    assert all((r.failure or "").startswith("InvalidModelOutput") for r in done.records)
     assert all(r.generation == _generation("0.01") for r in done.records)
+    assert len(repo.recorded) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_sync_run_stops_at_three_times_the_chunks_it_sent_not_the_whole_runs_estimate(
+    gold: dict[str, GoldCase],
+) -> None:
+    ledger, repo = _ledger()
+    # one chunk is expected at 0.01 and bills 0.03; the whole run (three chunks) is expected at
+    # 0.03, so the old rule (1.5 x 0.03 = 0.045) would have let the run go on
+    plan = _plan([["GC-02-n0-r1"], ["GC-02-n1-r1"], ["GC-02-n2-r1"]])
+    provider = _Billing(cost="0.03")
+    done = await _sync(gold, provider, ledger, plan)
+    assert provider.calls == ["GC-02-n0-r1"]
+    assert all(
+        r.failure == "NotSent: stopped: spend passed the estimate by half" for r in done.records[1:]
+    )
+    assert repo.holds == {}
+
+
+# the judge is chunked and checked up front like the drafts ----------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_haiku_five_repeat_judge_is_planned_in_several_chunks_that_each_fit() -> None:
+    config = _config(model=HAIKU, repeats=5, batch=True)
+    got = await estimate(config, load_cases(), judge=True)
+    assert got.judge is not None
+    assert got.judge.usd_worst > Decimal(5)  # as one hold it could never fit the cap
+    assert len(got.judge.items) == got.judge.calls
+    plan = money.judge_plan(got, Decimal(5))
+    assert len(plan) > 1
+    assert [cid for c in plan for cid in c.custom_ids] == [p.custom_id for p in got.judge.items]
+    before = got.usd_expected  # the drafts are paid first
+    for chunk in plan:
+        assert chunk.usd_worst <= Decimal(5) - before
+        before += chunk.usd_expected
+
+
+def _with_judge(drafts_expected: str, judge_worst: str, calls: int = 2) -> Estimate:
+    base = _priced(2, drafts_expected, "0.10")
+    items = tuple(Priced(f"j-n{i}-r1", Decimal("0.01"), Decimal(judge_worst)) for i in range(calls))
+    line = money.JudgeLine(
+        "claude-sonnet-5-5",
+        calls,
+        sum((p.usd_expected for p in items), Decimal(0)),
+        sum((p.usd_worst for p in items), Decimal(0)),
+        items,
+    )
+    return Estimate(base.calls, base.usd_expected, base.usd_worst, base.items, line)
+
+
+def test_a_judge_that_cannot_fit_after_the_drafts_is_refused_up_front() -> None:
+    ledger, _ = _ledger()
+    est = _with_judge("1.00", "1.00")  # the drafts are expected at 2.00; the cap leaves 4.00
+    guard_live(_config(), ai_mode="live", ledger=ledger, estimate=est, cap_left=Decimal(4))
+    est = _with_judge("1.00", "1.20")  # one judge call's worst case passes the 1.00 left
+    with pytest.raises(AiBudgetReached):
+        guard_live(_config(), ai_mode="live", ledger=ledger, estimate=est, cap_left=Decimal(3))
+    # without a judge the same drafts pass
+    plain = Estimate(est.calls, est.usd_expected, est.usd_worst, est.items)
+    guard_live(_config(), ai_mode="live", ledger=ledger, estimate=plain, cap_left=Decimal(3))

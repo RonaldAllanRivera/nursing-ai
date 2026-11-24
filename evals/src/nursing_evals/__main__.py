@@ -32,6 +32,7 @@ from nursing_evals.money import (
     describe,
     estimate,
     guard_live,
+    judge_plan,
 )
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider, RecordingProvider
 from nursing_evals.results import (
@@ -247,10 +248,11 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
         return 0
     try:
         chunks = chunk_plan(got, cap_left)
+        judge_chunks = judge_plan(got, cap_left)
     except AiBudgetReached as err:
         print(*describe(config, got, None), sep="\n")
         return _fail(f"refused: {err}")
-    print(*describe(config, got, chunks), sep="\n")
+    print(*describe(config, got, chunks, judge_chunks), sep="\n")
     return 0
 
 

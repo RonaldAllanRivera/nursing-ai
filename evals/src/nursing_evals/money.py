@@ -10,7 +10,7 @@ a half times the estimate stops before its next chunk.
 
 import json
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -72,6 +72,7 @@ class JudgeLine:
     calls: int
     usd_expected: Decimal
     usd_worst: Decimal
+    items: tuple[Priced, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -194,33 +195,53 @@ def _judge_schema_chars() -> int:
     return len(json.dumps(anthropic.transform_schema(JudgeAnswer), sort_keys=True))
 
 
+def price_judge_requests(
+    requests: Mapping[str, dict[str, Any]], model: str, *, batch: bool
+) -> tuple[Priced, ...]:
+    """Each judge request's expected and worst cost, from its own text."""
+    return tuple(
+        Priced(
+            custom_id,
+            cost_usd(model, request_tokens(params), _JUDGE_EXPECTED_OUTPUT, batch=batch),
+            cost_usd(model, request_tokens(params), MAX_JUDGE_TOKENS, batch=batch),
+        )
+        for custom_id, params in requests.items()
+    )
+
+
 def _judge_line(
     config: RunConfig, cases: Sequence[GoldCase], expected_output_tokens: int
 ) -> JudgeLine:
     chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
-    calls = 0
-    expected = worst = Decimal(0)
+    items: list[Priced] = []
     fixed = len(judge_prompt()) + _judge_schema_chars()
     # the draft the judge reads is about as long as a draft's answer
     draft_chars = round(expected_output_tokens * _CHARS_PER_TOKEN)
     for case in judged_cases(chosen):
-        for index, note in enumerate(case.notes):
-            asked = terms_in_note(case, index)
-            if not asked and not case.judge_only:
-                continue
-            extra = len(json.dumps([t.model_dump(mode="json") for t in asked])) + len(
-                json.dumps(case.judge_only)
-            )
-            tokens = text_tokens("x" * (fixed + len(note.text) + extra + draft_chars), JUDGE_MODEL)
-            calls += config.repeats
-            expected += (
-                cost_usd(JUDGE_MODEL, tokens, _JUDGE_EXPECTED_OUTPUT, batch=config.batch)
-                * config.repeats
-            )
-            worst += (
-                cost_usd(JUDGE_MODEL, tokens, MAX_JUDGE_TOKENS, batch=config.batch) * config.repeats
-            )
-    return JudgeLine(JUDGE_MODEL, calls, expected, worst)
+        for repeat in range(1, config.repeats + 1):
+            for index, note in enumerate(case.notes):
+                asked = terms_in_note(case, index)
+                if not asked and not case.judge_only:
+                    continue
+                extra = len(json.dumps([t.model_dump(mode="json") for t in asked])) + len(
+                    json.dumps(case.judge_only)
+                )
+                chars = fixed + len(note.text) + extra + draft_chars
+                tokens = text_tokens("x" * chars, JUDGE_MODEL)
+                items.append(
+                    Priced(
+                        f"{case.id}-n{index}-r{repeat}",
+                        cost_usd(JUDGE_MODEL, tokens, _JUDGE_EXPECTED_OUTPUT, batch=config.batch),
+                        cost_usd(JUDGE_MODEL, tokens, MAX_JUDGE_TOKENS, batch=config.batch),
+                    )
+                )
+    return JudgeLine(
+        JUDGE_MODEL,
+        len(items),
+        sum((p.usd_expected for p in items), Decimal(0)),
+        sum((p.usd_worst for p in items), Decimal(0)),
+        tuple(items),
+    )
 
 
 def _no_commit() -> str:
@@ -299,6 +320,24 @@ def chunk_plan(estimate: Estimate, cap_left: Decimal) -> list[Chunk]:
     return chunks
 
 
+def judge_plan(estimate: Estimate, cap_left: Decimal) -> list[Chunk]:
+    """The judge's chunks, planned as the drafts are, in what the cap leaves once the drafts are
+    paid (at their expected cost). Raises AiBudgetReached when even one call doesn't fit."""
+    if estimate.judge is None:
+        return []
+    judging = Estimate(
+        estimate.judge.calls,
+        estimate.judge.usd_expected,
+        estimate.judge.usd_worst,
+        estimate.judge.items,
+    )
+    try:
+        return chunk_plan(judging, cap_left - estimate.usd_expected)
+    except AiBudgetReached as err:
+        msg = f"the judge does not fit after the drafts: {err}"
+        raise AiBudgetReached(msg) from None
+
+
 def passed_the_estimate(billed: Decimal, expected: Decimal) -> bool:
     """The stop rule: the run has billed more than one and a half times what it was expected to."""
     return billed > expected * STOP_FACTOR
@@ -375,7 +414,9 @@ def guard_live(
         raise LiveRefused(msg)
     if ledger is None:
         raise LiveRefused("a live run needs a usage ledger to hold and record its spend")
-    return chunk_plan(estimate, cap_left)
+    chunks = chunk_plan(estimate, cap_left)
+    judge_plan(estimate, cap_left)  # a judge that can't fit is refused before any draft is sent
+    return chunks
 
 
 async def plan_run(
@@ -426,9 +467,11 @@ class HeldProvider:
         await self._release()
 
     async def _start(self, index: int) -> None:
+        """Begin a chunk: the chunk counts as open only once its hold is placed, so a draft is
+        never sent without one."""
         await self._release()
-        self._open = index
-        if passed_the_estimate(self.billed, self._plan.estimate.usd_expected):
+        sent = sum((c.usd_expected for c in self._plan.chunks[:index]), Decimal(0))
+        if passed_the_estimate(self.billed, sent):
             self._stopped = STOPPED
             raise NotSent(STOPPED)
         try:
@@ -436,6 +479,20 @@ class HeldProvider:
         except AiBudgetReached as err:
             self._stopped = f"stopped: {err}"
             raise NotSent(self._stopped) from None
+        except Exception as err:
+            self._stopped = f"stopped: the usage ledger failed ({type(err).__name__})"
+            raise NotSent(self._stopped) from None
+        self._open = index
+
+    async def _record(self, generation: GenerationInfo) -> bool:
+        """Write one bill; when the ledger can't, the run stops (nothing more is sent)."""
+        self.billed += generation.cost_usd
+        try:
+            await self._ledger.record(generation)
+        except Exception as err:
+            self._stopped = f"stopped: the usage ledger failed ({type(err).__name__})"
+            return False
+        return True
 
     async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
         if self._stopped is not None:
@@ -449,15 +506,11 @@ class HeldProvider:
             result = await self._inner.draft(slot, request)
         except BilledError as err:
             if err.generation is not None:
-                self.billed += err.generation.cost_usd
-                await self._ledger.record(err.generation)
+                await self._record(err.generation)  # a failed write keeps the error as it is
             raise
-        self.billed += result.generation.cost_usd
-        try:
-            await self._ledger.record(result.generation)
-        except Exception:
+        if not await self._record(result.generation):
             msg = "the answer was billed but could not be written to the usage table"
-            raise LedgerWriteFailed(msg, generation=result.generation) from None
+            raise LedgerWriteFailed(msg, generation=result.generation)
         return result
 
 
@@ -509,7 +562,12 @@ class FakeUsageRepository:
 # what the dry run prints --------------------------------------------------------------------------
 
 
-def describe(config: RunConfig, got: Estimate, chunks: Sequence[Chunk] | None) -> list[str]:
+def describe(
+    config: RunConfig,
+    got: Estimate,
+    chunks: Sequence[Chunk] | None,
+    judge_chunks: Sequence[Chunk] = (),
+) -> list[str]:
     """The estimate as lines to print: calls, expected and worst dollars, the judge apart, and the
     chunk plan (when there is a cap to plan against)."""
     kind = "batch (half price)" if config.batch else "synchronous"
@@ -533,5 +591,10 @@ def describe(config: RunConfig, got: Estimate, chunks: Sequence[Chunk] | None) -
             f"  chunk {i}: {len(c.custom_ids)} calls, expected ${c.usd_expected:.4f}, "
             f"held ${c.usd_worst:.4f}"
             for i, c in enumerate(chunks, start=1)
+        )
+        lines.extend(
+            f"  judge chunk {i}: {len(c.custom_ids)} calls, expected ${c.usd_expected:.4f}, "
+            f"held ${c.usd_worst:.4f}"
+            for i, c in enumerate(judge_chunks, start=1)
         )
     return lines

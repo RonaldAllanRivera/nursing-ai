@@ -31,7 +31,7 @@ from nursing_evals.echo import CapturingEcho
 from nursing_evals.judge.port import judge_run
 from nursing_evals.judge.replay import ReplayJudge
 from nursing_evals.metrics import compute_metrics
-from nursing_evals.money import FakeUsageRepository, UsageLedger, plan_run
+from nursing_evals.money import FakeUsageRepository, UsageLedger, estimate, plan_run
 from nursing_evals.recordings import recording_path
 from nursing_evals.results import DraftSlot, RunConfig, RunResults, load_results, save_results
 from nursing_evals.runner import plain, run
@@ -1429,3 +1429,225 @@ async def test_the_adapter_tells_a_refusal_from_a_create_that_may_have_happened(
     with pytest.raises(ProviderUnavailable) as caught:
         await client_for(broken).create([])
     assert not isinstance(caught.value, BatchNotCreated)
+
+
+# fix round: billed rejections, early stop, 5xx creates -------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_billed_answer_the_pipeline_rejects_is_recorded_in_a_batch(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    ledger, repo = _money()
+    empty = json.dumps({"entries": []})
+
+    def answer(custom_id: str, params: dict[str, Any]) -> BatchAnswer:
+        return _message(empty, output_tokens=30)
+
+    done = await _guarded(case, FakeBatchClient(answer), ledger, tmp_path)
+    assert all((r.failure or "").startswith("InvalidModelOutput") for r in done.records)
+    each = cost_usd(MODEL, 1000, 30, batch=True)
+    assert [r.generation.cost_usd for r in done.records if r.generation] == [each] * len(case.notes)
+    assert [g.cost_usd for g, _ in repo.recorded] == [each] * len(case.notes)
+
+
+@pytest.mark.asyncio
+async def test_a_batch_run_stops_at_three_times_what_the_sent_chunks_were_expected_to_cost(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = _ids(case)
+    ledger, repo = _money()
+    est = await estimate(_config(), [case])
+    first = est.items[0].usd_expected
+    out = next(
+        n
+        for n in range(1, 16_000)
+        if cost_usd(MODEL, 1000, n, batch=True) >= first * 3  # about three times the chunk's own
+    )
+    assert cost_usd(MODEL, 1000, out, batch=True) < est.usd_expected * Decimal("1.5")  # old rule
+
+    def over(custom_id: str, params: dict[str, Any]) -> BatchAnswer:
+        return _message(output_tokens=out)
+
+    client = FakeBatchClient(over)
+    done = await _guarded(case, client, ledger, tmp_path, chunks=[ids[:1], ids[1:3], ids[3:]])
+    assert len(client.created) == 1
+    stopped = [r for r in done.records if r.failure]
+    assert [r.note_index for r in stopped] == [1, 2, 3]
+    assert all("stopped: spend passed the estimate by half" in (r.failure or "") for r in stopped)
+    assert repo.holds == {}
+
+
+def _status_error(status: int) -> anthropic.APIStatusError:
+    request = httpx2.Request("POST", "https://example.invalid")
+    return anthropic.APIStatusError(
+        "no", response=httpx2.Response(status, request=request), body=None
+    )
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504, 529])
+@pytest.mark.asyncio
+async def test_a_server_error_on_create_may_have_made_a_batch_so_the_hold_stays(
+    gold: dict[str, GoldCase], tmp_path: Path, status: int
+) -> None:
+    case = gold["GC-02"]
+    ledger, repo = _money()
+    client = FakeBatchClient(_by_slot, fail_create_on=1, create_error=_status_error(status))
+    with pytest.raises(anthropic.APIStatusError):
+        await _guarded(case, client, ledger, tmp_path)
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.batches[0].batch_id is None  # the intent is kept
+    assert len(repo.holds) == 1  # and so is the hold
+    assert (saved.records[0].failure or "").startswith("BatchUnknown")
+
+
+@pytest.mark.parametrize("status", [400, 401, 413, 429])
+@pytest.mark.asyncio
+async def test_a_client_error_on_create_means_no_batch_so_the_hold_is_released(
+    gold: dict[str, GoldCase], tmp_path: Path, status: int
+) -> None:
+    case = gold["GC-02"]
+    ledger, repo = _money()
+    client = FakeBatchClient(_by_slot, fail_create_on=1, create_error=_status_error(status))
+    with pytest.raises(anthropic.APIStatusError):
+        await _guarded(case, client, ledger, tmp_path)
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.batches == []
+    assert repo.holds == {}
+    assert (saved.records[0].failure or "").startswith("BatchNotSent")
+
+
+@pytest.mark.parametrize("status", [500, 504, 529])
+@pytest.mark.asyncio
+async def test_the_adapter_does_not_call_a_server_error_a_refusal(status: int) -> None:
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        body = {"type": "error", "error": {"type": "api_error", "message": "x"}}
+        return httpx2.Response(status, json=body)
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(fail))
+    client = AnthropicBatchClient(
+        anthropic.AsyncAnthropic(api_key=KEY, max_retries=0, http_client=http)
+    )
+    with pytest.raises(ProviderUnavailable) as caught:
+        await client.create([])
+    assert not isinstance(caught.value, BatchNotCreated)
+
+
+# the judge in chunks -----------------------------------------------------------------------------
+
+
+def _judge_ids(case: GoldCase) -> list[str]:
+    return [f"{case.id}-n{n}-r{r}" for r in (1, 2) for n in range(len(case.notes))]
+
+
+@pytest.mark.asyncio
+async def test_a_judge_batch_runs_in_chunks_one_after_another_each_held(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ids = sorted(_judge_ids(judged_case))
+    ledger, repo = _money()
+    client = FakeBatchClient(_verdict)
+    judged = await judge_batch(
+        results,
+        [judged_case],
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        sleep=_no_sleep,
+        chunks=[ids[:2], ids[2:]],
+    )
+    kinds = [entry.split()[0] for entry in repo.log]
+    assert kinds == ["hold", "record", "record", "release", "hold", "record", "record", "release"]
+    assert [len(c) for c in client.created] == [2, 2]
+    assert sorted(judged.verdicts) == ids  # both chunks' verdicts, merged
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert [b.recorded for b in saved.judge_batches] == [True, True]
+    assert saved.judge == judged
+
+
+@pytest.mark.asyncio
+async def test_a_judge_chunk_that_does_not_fit_stops_the_judge_cleanly(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ids = sorted(_judge_ids(judged_case))
+    ledger, repo = _money()
+    client = FakeBatchClient(
+        _verdict, on_status=lambda _id: setattr(repo, "spent", Decimal("4.99"))
+    )
+    judged = await judge_batch(
+        results,
+        [judged_case],
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        sleep=_no_sleep,
+        chunks=[ids[:2], ids[2:]],
+    )
+    assert len(client.created) == 1
+    assert sorted(judged.verdicts) == ids[:2]
+    assert sorted(judged.failures) == ids[2:]
+    assert all(
+        f.reason.startswith("BatchNotSent: stopped: ") and "monthly AI cap" in f.reason
+        for f in judged.failures.values()
+    )
+    assert repo.holds == {}
+
+
+@pytest.mark.asyncio
+async def test_a_judge_create_that_may_have_happened_leaves_later_chunks_unsent(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ids = sorted(_judge_ids(judged_case))
+    ledger, repo = _money()
+    client = FakeBatchClient(_verdict, fail_create_on=2, create_error=_timeout())
+    with pytest.raises(anthropic.APITimeoutError):
+        await judge_batch(
+            results,
+            [judged_case],
+            ledger=ledger,
+            client=client,
+            results_dir=tmp_path / "results",
+            sleep=_no_sleep,
+            chunks=[ids[:2], ids[2:3], ids[3:]],
+        )
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert [b.batch_id for b in saved.judge_batches] == ["msgbatch_1", None]
+    assert len(repo.holds) == 1  # the first was released, the second is kept
+    assert saved.judge is not None
+    assert sorted(saved.judge.verdicts) == ids[:2]
+    assert "BatchUnknown" in saved.judge.failures[ids[2]].reason
+    assert saved.judge.failures[ids[3]].reason.startswith("BatchNotSent: ")
+
+
+@pytest.mark.asyncio
+async def test_a_judge_stops_when_its_spend_passes_what_the_sent_chunks_were_expected_to_cost(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ids = sorted(_judge_ids(judged_case))
+    ledger, repo = _money()
+
+    def costly(custom_id: str, params: dict[str, Any]) -> anthropic.types.Message:
+        answer = {"terms": [{"term": "c/o", "verdict": "correct"}], "violated_claims": []}
+        return _message(json.dumps(answer), model=SONNET, input_tokens=1000, output_tokens=3500)
+
+    client = FakeBatchClient(costly)
+    judged = await judge_batch(
+        results,
+        [judged_case],
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        sleep=_no_sleep,
+        chunks=[ids[:2], ids[2:]],
+    )
+    assert len(client.created) == 1
+    assert [judged.failures[c].reason for c in ids[2:]] == [
+        "BatchNotSent: stopped: spend passed the estimate by half"
+    ] * 2
+    assert repo.holds == {}

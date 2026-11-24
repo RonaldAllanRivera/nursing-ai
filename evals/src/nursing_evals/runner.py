@@ -333,6 +333,9 @@ async def _draft_all(
                     failure = f"{type(err).__name__}: {err}"
                     if isinstance(err, BilledError):
                         generation = err.generation
+                    if generation is None and bound.result is not None:
+                        # The provider answered and billed; the pipeline then rejected the draft.
+                        generation = bound.result.generation
                 records.append(
                     DraftRecord(
                         case_id=case.id,

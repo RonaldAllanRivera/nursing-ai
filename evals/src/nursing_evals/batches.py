@@ -29,12 +29,10 @@ from nursing_core.domain.model_output import DraftRequest, ProviderResult, reque
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import GlossaryRetriever
 from nursing_core.providers.anthropic import Effort, request_params, result_from_message
-from nursing_core.providers.pricing import cost_usd
 
 from nursing_evals.cases import GoldCase
 from nursing_evals.judge.anthropic import (
     JUDGE_MODEL,
-    MAX_JUDGE_TOKENS,
     judge_from_message,
     judge_request_params,
 )
@@ -42,11 +40,12 @@ from nursing_evals.judge.models import JUDGE_PROMPT_VERSION, JudgedRun, JudgeFai
 from nursing_evals.judge.port import judge_fingerprint, judge_prompt_sha256, judgeable
 from nursing_evals.money import (
     STOPPED,
+    Estimate,
     UsageLedger,
     chunk_plan,
     passed_the_estimate,
     price_collected,
-    request_tokens,
+    price_judge_requests,
 )
 from nursing_evals.recordings import RecordingProvider
 from nursing_evals.results import (
@@ -210,9 +209,12 @@ class AnthropicBatchClient:
     async def create(self, requests: Sequence[BatchRequest]) -> str:
         try:
             batch = await self._client.messages.batches.create(requests=cast("Any", list(requests)))
-        except anthropic.APIStatusError:
-            # The service answered and said no: no batch was made.
-            raise BatchNotCreated("the batch service refused the call") from None
+        except anthropic.APIStatusError as err:
+            if err.status_code < 500:
+                # The service answered and said no: no batch was made. A server error may have
+                # come after the batch was made, so it is treated like a timeout.
+                raise BatchNotCreated("the batch service refused the call") from None
+            raise ProviderUnavailable("the batch service call failed") from None
         except anthropic.APIError:
             # A timeout or a lost connection: the batch may exist all the same.
             raise ProviderUnavailable("the batch service call failed") from None
@@ -522,7 +524,9 @@ async def _finish_drafts(
 def _refused(err: BaseException) -> bool:
     """The service itself said no to the create, so no batch exists. Anything else (a timeout, a
     lost connection, a cancel) may have left a batch that is running and billing."""
-    return isinstance(err, BatchNotCreated | anthropic.APIStatusError)
+    if isinstance(err, anthropic.APIStatusError):
+        return err.status_code < 500  # a server error may have come after the batch was made
+    return isinstance(err, BatchNotCreated)
 
 
 def _worst_of(chunk_ids: Sequence[str], worst: Mapping[str, Decimal]) -> Decimal:
@@ -563,11 +567,12 @@ async def run_batch(
     ids = list(collector.requests)
     _check_ids(ids)
     worst: dict[str, Decimal] = {}
-    expected_total: Decimal | None = None
+    expected: dict[str, Decimal] = {}
+    sent_expected = Decimal(0)
     if ledger is not None:
         priced = price_collected(config, cases, collector.requests, expected_output_tokens)
         worst = {p.custom_id: p.usd_worst for p in priced.items}
-        expected_total = priced.usd_expected
+        expected = {p.custom_id: p.usd_expected for p in priced.items}
         if chunks is None:  # raises AiBudgetReached before anything is saved or sent
             chunks = [list(c.custom_ids) for c in chunk_plan(priced, await ledger.cap_left())]
     plan = _plan(ids, chunks)
@@ -583,9 +588,7 @@ async def run_batch(
     save_results(results, results_dir, new=True)
     stopped: str | None = None
     for position, group in enumerate(plan):
-        if ledger is not None and passed_the_estimate(
-            _billed(results.records), expected_total or Decimal(0)
-        ):
+        if ledger is not None and passed_the_estimate(_billed(results.records), sent_expected):
             stopped = STOPPED
         hold_id = None
         if stopped is None and ledger is not None:
@@ -650,6 +653,7 @@ async def run_batch(
             )
             save_results(results, results_dir)
             raise
+        sent_expected += sum((expected.get(cid, Decimal(0)) for cid in group), Decimal(0))
         batches = list(results.batches)
         batches[index] = intent.model_copy(update={"batch_id": batch_id})
         results = results.model_copy(update={"batches": batches})
@@ -761,12 +765,59 @@ def _unknown_judged(chunk: BatchChunk) -> JudgedRun:
     )
 
 
+def _merge(base: JudgedRun | None, add: JudgedRun) -> JudgedRun:
+    """One judgement from the judge's chunks: a verdict replaces an earlier failure of its draft."""
+    if base is None:
+        return add
+    verdicts = {**base.verdicts, **add.verdicts}
+    failures = {c: f for c, f in {**base.failures, **add.failures}.items() if c not in verdicts}
+    return base.model_copy(update={"verdicts": verdicts, "failures": failures})
+
+
+def _not_sent_judged(ids: Sequence[str], reason: str, like: JudgedRun) -> JudgedRun:
+    failures = {cid: JudgeFailure(reason=f"BatchNotSent: {reason}") for cid in ids}
+    return like.model_copy(update={"verdicts": {}, "failures": failures})
+
+
+def _judge_billed(judged: JudgedRun | None) -> Decimal:
+    return judged.total_cost_usd if judged is not None else Decimal(0)
+
+
 async def _bill_judged(ledger: UsageLedger | None, judged: JudgedRun) -> None:
     if ledger is None:
         return
     for item in (*judged.verdicts.values(), *judged.failures.values()):
         if item.generation is not None:
             await ledger.record(item.generation)
+
+
+async def _settle_judge_chunk(
+    results: RunResults,
+    index: int,
+    cases: Sequence[GoldCase],
+    *,
+    client: BatchClient,
+    ledger: UsageLedger | None,
+    results_dir: Path,
+    sleep: Sleep,
+    poll_interval: float,
+) -> RunResults:
+    chunk = results.judge_batches[index]
+    if chunk.batch_id is None:  # an intent whose create may have happened: the hold stays
+        judged = _unknown_judged(chunk)
+    else:
+        await _wait(client, chunk.batch_id, sleep, poll_interval)
+        judged = _judged(results, chunk, cases, await client.results(chunk.batch_id))
+        await _bill_judged(ledger, judged)
+        if ledger is not None and chunk.hold_id is not None:
+            await ledger.release(chunk.hold_id)
+    batches = list(results.judge_batches)
+    batches[index] = chunk.model_copy(update={"recorded": True})
+    results = results.model_copy(
+        update={"judge": _merge(results.judge, judged), "judge_batches": batches}
+    )
+    save_results(results, results_dir)
+    return results
 
 
 async def _finish_judge(
@@ -782,18 +833,16 @@ async def _finish_judge(
     for index, chunk in enumerate(results.judge_batches):
         if chunk.recorded:
             continue
-        if chunk.batch_id is None:  # an intent whose create may have happened: the hold stays
-            judged = _unknown_judged(chunk)
-        else:
-            await _wait(client, chunk.batch_id, sleep, poll_interval)
-            judged = _judged(results, chunk, cases, await client.results(chunk.batch_id))
-            await _bill_judged(ledger, judged)
-            if ledger is not None and chunk.hold_id is not None:
-                await ledger.release(chunk.hold_id)
-        batches = list(results.judge_batches)
-        batches[index] = chunk.model_copy(update={"recorded": True})
-        results = results.model_copy(update={"judge": judged, "judge_batches": batches})
-        save_results(results, results_dir)
+        results = await _settle_judge_chunk(
+            results,
+            index,
+            cases,
+            client=client,
+            ledger=ledger,
+            results_dir=results_dir,
+            sleep=sleep,
+            poll_interval=poll_interval,
+        )
     return results
 
 
@@ -804,90 +853,126 @@ async def judge_batch(
     client: BatchClient,
     results_dir: Path,
     ledger: UsageLedger | None = None,
+    chunks: Sequence[Sequence[str]] | None = None,
     model: str = JUDGE_MODEL,
     effort: Effort = "medium",
     sleep: Sleep = asyncio.sleep,
     poll_interval: float = POLL_INTERVAL_S,
 ) -> JudgedRun:
-    """Judge every draft `judge_run` would, in one batch at half price. The batch is held, as a
-    draft chunk is, before it is created and its intent is saved first; the id is saved before
-    polling and the judgement once it is read."""
+    """Judge every draft `judge_run` would, in batches at half price, planned and run like the
+    drafts: chunks that each fit the cap, one after another, each held before it is created (its
+    intent saved first), recorded and released, and stopped when the spend passes the estimate by
+    half. The id is saved before polling and each chunk's verdicts once they are read."""
     if ledger is None:
         raise ValueError("a judge batch is live: it needs a usage ledger to hold its spend")
     items = judgeable(results, cases)
     ids = [slot.custom_id for _, slot, _ in items]
     _check_ids(ids)
-    if not items:
-        empty = JudgedRun(
-            model=model,
-            effort=effort,
-            prompt_version=JUDGE_PROMPT_VERSION,
-            prompt_sha256=judge_prompt_sha256(),
-        )
-        save_results(results.model_copy(update={"judge": empty}), results_dir)
-        return empty
-    requests = [
-        BatchRequest(
-            custom_id=slot.custom_id,
-            params=judge_request_params(case, slot.note_index, draft, model=model, effort=effort),
-        )
-        for case, slot, draft in items
-    ]
-    worst = sum(
-        (
-            cost_usd(model, request_tokens(r["params"]), MAX_JUDGE_TOKENS, batch=True)
-            for r in requests
-        ),
-        Decimal(0),
-    )
-    hold_id = await ledger.hold(worst)  # a cap that can't take it stops here, nothing is sent
-    intent = BatchChunk(
-        custom_ids=ids,
-        hold_id=hold_id,
-        request_sha256={
-            slot.custom_id: judge_fingerprint(case, slot.note_index, draft)
-            for case, slot, draft in items
-        },
+    empty = JudgedRun(
         model=model,
         effort=effort,
         prompt_version=JUDGE_PROMPT_VERSION,
         prompt_sha256=judge_prompt_sha256(),
     )
-    index = len(results.judge_batches)
-    pending = results.model_copy(update={"judge_batches": [*results.judge_batches, intent]})
-    save_results(pending, results_dir)
-    try:
-        batch_id = await client.create(requests)
-    except BaseException as err:
-        if _refused(err):
-            await ledger.release(hold_id)
-            gone = pending.model_copy(update={"judge_batches": pending.judge_batches[:index]})
-            save_results(gone, results_dir)
-        else:
-            unknown = intent.model_copy(update={"recorded": True})
-            saved = pending.model_copy(
-                update={
-                    "judge_batches": [*pending.judge_batches[:index], unknown],
-                    "judge": _unknown_judged(intent),
-                }
+    if not items:
+        save_results(results.model_copy(update={"judge": empty}), results_dir)
+        return empty
+    requests = {
+        slot.custom_id: judge_request_params(
+            case, slot.note_index, draft, model=model, effort=effort
+        )
+        for case, slot, draft in items
+    }
+    fingerprints = {
+        slot.custom_id: judge_fingerprint(case, slot.note_index, draft)
+        for case, slot, draft in items
+    }
+    priced = price_judge_requests(requests, model, batch=True)
+    expected = {p.custom_id: p.usd_expected for p in priced}
+    worst = {p.custom_id: p.usd_worst for p in priced}
+    if chunks is None:  # raises AiBudgetReached before anything is saved or sent
+        whole = Estimate(
+            len(priced),
+            sum(expected.values(), Decimal(0)),
+            sum(worst.values(), Decimal(0)),
+            priced,
+        )
+        chunks = [list(c.custom_ids) for c in chunk_plan(whole, await ledger.cap_left())]
+    plan = _plan(ids, chunks)
+    results = results.model_copy(update={"judge": None})
+    sent_expected = Decimal(0)
+    stopped: str | None = None
+    for position, group in enumerate(plan):
+        if passed_the_estimate(_judge_billed(results.judge), sent_expected):
+            stopped = STOPPED
+        hold_id = None
+        if stopped is None:
+            try:
+                hold_id = await ledger.hold(_worst_of(group, worst))
+            except AiBudgetReached as err:
+                stopped = f"stopped: {err}"
+        if stopped is not None:
+            rest = [cid for later in plan[position:] for cid in later]
+            results = results.model_copy(
+                update={"judge": _merge(results.judge, _not_sent_judged(rest, stopped, empty))}
             )
-            save_results(saved, results_dir)
-        raise
-    batches = list(pending.judge_batches)
-    batches[index] = intent.model_copy(update={"batch_id": batch_id})
-    pending = pending.model_copy(update={"judge_batches": batches})
-    save_results(pending, results_dir)
-    done = await _finish_judge(
-        pending,
-        cases,
-        client=client,
-        ledger=ledger,
-        results_dir=results_dir,
-        sleep=sleep,
-        poll_interval=poll_interval,
-    )
-    assert done.judge is not None  # noqa: S101 - the chunk was just made, so it was read
-    return done.judge
+            save_results(results, results_dir)
+            break
+        intent = BatchChunk(
+            custom_ids=group,
+            hold_id=hold_id,
+            request_sha256={cid: fingerprints[cid] for cid in group},
+            model=model,
+            effort=effort,
+            prompt_version=JUDGE_PROMPT_VERSION,
+            prompt_sha256=judge_prompt_sha256(),
+        )
+        index = len(results.judge_batches)
+        results = results.model_copy(update={"judge_batches": [*results.judge_batches, intent]})
+        save_results(results, results_dir)  # the intent is on disk before the create
+        try:
+            batch_id = await client.create(
+                [BatchRequest(custom_id=cid, params=requests[cid]) for cid in group]
+            )
+        except BaseException as err:
+            reason = str(err) or type(err).__name__
+            later = [cid for rest in plan[position + 1 :] for cid in rest]
+            if _refused(err):
+                if hold_id is not None:
+                    await ledger.release(hold_id)
+                batches = results.judge_batches[:index]
+                lost = _not_sent_judged([*group, *later], reason, empty)
+            else:
+                batches = [
+                    *results.judge_batches[:index],
+                    intent.model_copy(update={"recorded": True}),
+                ]
+                lost = _merge(
+                    _unknown_judged(intent),
+                    _not_sent_judged(later, f"an earlier batch: {reason}", empty),
+                )
+            results = results.model_copy(
+                update={"judge_batches": batches, "judge": _merge(results.judge, lost)}
+            )
+            save_results(results, results_dir)
+            raise
+        sent_expected += sum((expected[cid] for cid in group), Decimal(0))
+        batches = list(results.judge_batches)
+        batches[index] = intent.model_copy(update={"batch_id": batch_id})
+        results = results.model_copy(update={"judge_batches": batches})
+        save_results(results, results_dir)  # the id is safe on disk before anything polls
+        results = await _settle_judge_chunk(
+            results,
+            index,
+            cases,
+            client=client,
+            ledger=ledger,
+            results_dir=results_dir,
+            sleep=sleep,
+            poll_interval=poll_interval,
+        )
+    assert results.judge is not None  # noqa: S101 - at least one chunk was sent or refused
+    return results.judge
 
 
 async def resume(
