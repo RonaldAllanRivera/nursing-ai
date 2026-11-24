@@ -1,6 +1,8 @@
 """What a run keeps: its settings, one record per draft, and the file they are saved in."""
 
+import os
 import re
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal, Self
@@ -73,7 +75,9 @@ class DraftRecord(DomainModel):
 class BatchChunk(DomainModel):
     """One batch of a run; a large run is split into several."""
 
-    batch_id: str
+    # None while the chunk is only an intent: saved before the batch is created, and still None
+    # if the service's answer to the create never reached us.
+    batch_id: str | None = None
     custom_ids: list[str]
     hold_id: UUID | None = None
     recorded: bool = False
@@ -114,10 +118,24 @@ def make_run_id(config: RunConfig, started_at: datetime) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "-", raw)
 
 
-def save_results(results: RunResults, directory: Path = RESULTS_DIR) -> Path:
+def save_results(results: RunResults, directory: Path = RESULTS_DIR, *, new: bool = False) -> Path:
+    """Write the file whole or not at all (a temporary file, then a rename). `new=True` is the
+    first save of a run: it refuses to replace a run that is already saved, whose batch ids a
+    second run with the same id would lose."""
     path = directory / f"{results.run_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(results.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    if new and path.exists():
+        msg = f"a run named {results.run_id} is already saved in {directory}"
+        raise FileExistsError(msg)
+    text = results.model_dump_json(indent=2) + "\n"
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{results.run_id}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
+        raise
     return path
 
 

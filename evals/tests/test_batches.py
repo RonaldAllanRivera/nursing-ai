@@ -4,7 +4,7 @@ clock. Nothing here reaches the network, the Batches API or a model."""
 import asyncio
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -12,13 +12,15 @@ from typing import Any
 import anthropic
 import httpx2
 import pytest
-from nursing_core.domain.errors import ProviderUnavailable
+from nursing_core.domain.errors import AiBudgetReached, ProviderUnavailable
 from nursing_core.providers.anthropic import AnthropicProvider, request_params
 from nursing_core.providers.pricing import cost_usd
 from nursing_evals.__main__ import main
 from nursing_evals.batches import (
     AnthropicBatchClient,
+    BatchAnswer,
     BatchFailure,
+    BatchNotCreated,
     FakeBatchClient,
     judge_batch,
     resume,
@@ -29,8 +31,9 @@ from nursing_evals.echo import CapturingEcho
 from nursing_evals.judge.port import judge_run
 from nursing_evals.judge.replay import ReplayJudge
 from nursing_evals.metrics import compute_metrics
+from nursing_evals.money import FakeUsageRepository, UsageLedger, plan_run
 from nursing_evals.recordings import recording_path
-from nursing_evals.results import DraftSlot, RunConfig, RunResults, load_results
+from nursing_evals.results import DraftSlot, RunConfig, RunResults, load_results, save_results
 from nursing_evals.runner import plain, run
 from pydantic import SecretStr
 
@@ -54,6 +57,10 @@ DRAFT_JSON = json.dumps(
 
 def _clock() -> datetime:
     return NOW
+
+
+def _ledger() -> UsageLedger:
+    return UsageLedger(FakeUsageRepository(), Decimal(5), _clock)
 
 
 def _commit() -> str:
@@ -116,6 +123,7 @@ async def _batch(
     return await run_batch(
         config,
         cases,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -290,6 +298,7 @@ async def test_a_request_that_changed_since_it_was_sent_is_a_failed_record(
     client.crash_on_status = False
     done = await resume(
         saved.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -343,6 +352,7 @@ async def test_resume_finishes_a_saved_batch(gold: dict[str, GoldCase], tmp_path
     client.crash_on_status = False  # a later chat picks it up
     done = await resume(
         saved.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -361,6 +371,7 @@ async def test_resume_finishes_a_saved_batch(gold: dict[str, GoldCase], tmp_path
     ).is_file()
     again = await resume(
         saved.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -404,6 +415,7 @@ async def test_polling_waits_with_the_injected_sleep(
     await run_batch(
         _config(),
         [gold["GC-02"]],
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "r",
         recordings_dir=tmp_path / "rec",
@@ -450,13 +462,15 @@ def test_cli_batch_and_timing_runs_wait_for_the_money_guards(
 
 
 def test_cli_resume_needs_a_saved_run_and_the_money_guards(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    for name in ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     assert main(["resume", "no-such-run", "--out", str(tmp_path)]) == 2
     assert "no saved run" in capsys.readouterr().err
     (tmp_path / "a-run.json").write_text("{}", encoding="utf-8")
     assert main(["resume", "a-run", "--out", str(tmp_path)]) == 2
-    assert "money guards" in capsys.readouterr().err
+    assert "AI_MONTHLY_CAP_USD" in capsys.readouterr().err  # it names what is missing
 
 
 # the timing sample -------------------------------------------------------------------------------
@@ -487,12 +501,17 @@ async def test_latency_from_a_fake_clock(gold: dict[str, GoldCase]) -> None:
         clock=clock,
     )
     config = RunConfig(provider="anthropic", latency_sample=3)
+    cases = [gold["GC-01"], gold["GC-02"]]
+    ledger = _ledger()
+    plan = await plan_run(config, cases, cap_left=Decimal(5))
     results = await run(
         config,
-        [gold["GC-01"], gold["GC-02"]],
+        cases,
         provider=plain(provider),
         clock=_clock,
         git_commit=_commit,
+        ledger=ledger,
+        plan=plan,
     )
     assert len(bodies) == 3  # only the sample is drafted, never the whole set
     assert all(r.failure is None for r in results.records)
@@ -549,6 +568,7 @@ async def test_judge_batch_prices_at_half(judged_case: GoldCase, tmp_path: Path)
     judged = await judge_batch(
         results,
         [judged_case],
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         sleep=_no_sleep,
@@ -591,6 +611,7 @@ async def test_judge_batch_failures_are_kept_with_their_bill(
     judged = await judge_batch(
         results,
         [judged_case],
+        ledger=_ledger(),
         client=FakeBatchClient(answer, omit=frozenset({"T-01-n1-r2"})),
         results_dir=tmp_path / "results",
         sleep=_no_sleep,
@@ -614,6 +635,7 @@ async def test_resume_finishes_a_pending_judge_batch(judged_case: GoldCase, tmp_
         await judge_batch(
             results,
             [judged_case],
+            ledger=_ledger(),
             client=client,
             results_dir=tmp_path / "results",
             sleep=_no_sleep,
@@ -623,6 +645,7 @@ async def test_resume_finishes_a_pending_judge_batch(judged_case: GoldCase, tmp_
     client.crash_on_status = False
     done = await resume(
         results.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -763,19 +786,22 @@ async def test_a_chunk_that_was_never_sent_leaves_not_sent_records(
     ids = [
         DraftSlot(case_id=case.id, note_index=i, repeat=1).custom_id for i in range(len(case.notes))
     ]
-    client = FakeBatchClient(_by_slot, fail_create_on=2)
-    with pytest.raises(ProviderUnavailable):
+    # the service answered and refused: no second batch exists
+    client = FakeBatchClient(_by_slot, fail_create_on=2, create_error=BatchNotCreated("refused"))
+    with pytest.raises(BatchNotCreated):
         await _batch(_config(), [case], client, tmp_path, chunks=[ids[:1], ids[1:3], ids[3:]])
     path = next((tmp_path / "results").glob("*.json"))
     saved = load_results(path)
     assert [b.custom_ids for b in saved.batches] == [ids[:1]]
     assert saved.finished_at is None
-    unsent = {r.note_index: r for r in saved.records}
+    assert [b.recorded for b in saved.batches] == [True]  # the first chunk was settled first
+    unsent = {r.note_index: r for r in saved.records if r.failure is not None}
     assert sorted(unsent) == [1, 2, 3]  # the second and third chunk, none dropped
     assert all((r.failure or "").startswith("BatchNotSent: ") for r in unsent.values())
     assert all(r.draft is None and r.generation is None for r in unsent.values())
     done = await resume(
         saved.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -796,7 +822,12 @@ async def test_a_judge_answer_for_a_changed_draft_keeps_its_cost(
     client = FakeBatchClient(_verdict, crash_on_status=True)
     with pytest.raises(RuntimeError):
         await judge_batch(
-            results, [judged_case], client=client, results_dir=tmp_path / "results", sleep=_no_sleep
+            results,
+            [judged_case],
+            ledger=_ledger(),
+            client=client,
+            results_dir=tmp_path / "results",
+            sleep=_no_sleep,
         )
     path = next((tmp_path / "results").glob("*.json"))
     saved = load_results(path)
@@ -809,6 +840,7 @@ async def test_a_judge_answer_for_a_changed_draft_keeps_its_cost(
     client.crash_on_status = False
     done = await resume(
         results.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -837,13 +869,19 @@ async def test_judge_verdicts_keep_the_prompt_they_were_asked_with(
     client = FakeBatchClient(_verdict, crash_on_status=True)
     with pytest.raises(RuntimeError):
         await judge_batch(
-            results, [judged_case], client=client, results_dir=tmp_path / "results", sleep=_no_sleep
+            results,
+            [judged_case],
+            ledger=_ledger(),
+            client=client,
+            results_dir=tmp_path / "results",
+            sleep=_no_sleep,
         )
     client.crash_on_status = False
     monkeypatch.setattr(batches_module, "judge_prompt_sha256", lambda: "f" * 64)
     monkeypatch.setattr(replay_module, "judge_prompt_sha256", lambda: "f" * 64)
     done = await resume(
         results.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -880,6 +918,7 @@ async def test_a_retrieved_arm_needs_its_retriever_to_run_and_to_resume(
     with pytest.raises(ValueError, match="retriever"):
         await resume(
             run_id,
+            ledger=_ledger(),
             client=crashing,
             results_dir=tmp_path / "results",
             recordings_dir=tmp_path / "recordings",
@@ -909,9 +948,21 @@ async def test_a_run_stopped_between_creates_is_not_finished_with_drafts_missing
     saved = load_results(path)
     assert saved.planned_ids == ids  # the whole plan was saved before the first create
     assert saved.finished_at is None
+    # A chat killed outright leaves neither the intent nor the records the handler wrote: take
+    # them out, as a kill between the first batch and the second would have left the file.
+    first_chunk = saved.batches[0]
+    killed = saved.model_copy(
+        update={
+            "batches": [first_chunk],
+            "records": [r for r in saved.records if r.note_index == 0],
+        }
+    )
+    save_results(killed, tmp_path / "results")
+    saved = killed
     client.fail_create_on = None
     done = await resume(
         saved.run_id,
+        ledger=_ledger(),
         client=client,
         results_dir=tmp_path / "results",
         recordings_dir=tmp_path / "recordings",
@@ -939,6 +990,7 @@ async def test_resume_with_cases_that_cannot_make_a_planned_draft_refuses(
     with pytest.raises(ValueError, match="GC-02-n0-r1"):
         await resume(
             run_id,
+            ledger=_ledger(),
             client=client,
             results_dir=tmp_path / "results",
             recordings_dir=tmp_path / "recordings",
@@ -949,3 +1001,431 @@ async def test_resume_with_cases_that_cannot_make_a_planned_draft_refuses(
     after = load_results(path)
     assert after.finished_at is None
     assert [b.recorded for b in after.batches] == [False]
+
+
+# money: holds, records, intents and the stop rule ------------------------------------------------
+
+
+def _money(spent: str = "0") -> tuple[UsageLedger, FakeUsageRepository]:
+    repo = FakeUsageRepository(Decimal(spent))
+    return UsageLedger(repo, Decimal(5), _clock), repo
+
+
+def _timeout() -> anthropic.APITimeoutError:
+    return anthropic.APITimeoutError(request=httpx2.Request("POST", "https://example.invalid"))
+
+
+def _ids(case: GoldCase) -> list[str]:
+    return [
+        DraftSlot(case_id=case.id, note_index=i, repeat=1).custom_id for i in range(len(case.notes))
+    ]
+
+
+class _Spy(FakeBatchClient):
+    """Looks at the money and the saved file at the moment each batch is created."""
+
+    def __init__(
+        self,
+        repo: FakeUsageRepository,
+        results_dir: Path,
+        on_status: Callable[[str], None] | None = None,
+    ) -> None:
+        super().__init__(_by_slot, on_status=on_status)
+        self.repo = repo
+        self.results_dir = results_dir
+        self.at_create: list[tuple[int, RunResults]] = []
+
+    async def create(self, requests: Any) -> str:
+        saved = load_results(next(self.results_dir.glob("*.json")))
+        self.at_create.append((len(self.repo.holds), saved))
+        return await super().create(requests)
+
+
+async def _guarded(
+    case: GoldCase,
+    client: FakeBatchClient,
+    ledger: UsageLedger,
+    tmp_path: Path,
+    **kwargs: Any,
+) -> RunResults:
+    return await run_batch(
+        _config(),
+        [case],
+        client=client,
+        ledger=ledger,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        sleep=_no_sleep,
+        clock=_clock,
+        git_commit=_commit,
+        **kwargs,
+    )
+
+
+@pytest.mark.asyncio
+async def test_hold_released_when_batch_results_are_recorded(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    ledger, repo = _money()
+    during: list[int] = []
+    client = _Spy(repo, tmp_path / "results", on_status=lambda _id: during.append(len(repo.holds)))
+    done = await _guarded(case, client, ledger, tmp_path)
+    held, saved = client.at_create[0]
+    assert held == 1  # the chunk's worst case is held before the batch is created
+    assert saved.batches[0].batch_id is None  # ... and the chunk is saved as an intent first
+    assert saved.batches[0].hold_id is not None
+    assert saved.batches[0].custom_ids == _ids(case)
+    assert set(saved.batches[0].request_sha256) == set(_ids(case))
+    assert during
+    assert all(n == 1 for n in during)  # held while the batch runs
+    assert repo.holds == {}  # released once the results were recorded
+    assert repo.ttls == [timedelta(hours=26)]
+    assert repo.log[0].startswith("hold ")
+    assert repo.log[-1] == "release"
+    assert all(entry.startswith("record") for entry in repo.log[1:-1])
+    assert done.batches[0].hold_id is not None
+    assert done.batches[0].batch_id == "msgbatch_1"
+
+
+@pytest.mark.asyncio
+async def test_batch_answers_are_recorded_at_the_batch_price(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    ledger, repo = _money()
+    done = await _guarded(case, FakeBatchClient(_by_slot), ledger, tmp_path)
+    each = [cost_usd(MODEL, 1000, 10 * i + 1, batch=True) for i in range(len(case.notes))]
+    assert [g.cost_usd for g, _ in repo.recorded] == each
+    assert all(g.batch for g, _ in repo.recorded)
+    assert all(at == NOW for _, at in repo.recorded)
+    assert sum(r.generation.cost_usd for r in done.records if r.generation) == sum(each)
+
+
+@pytest.mark.asyncio
+async def test_chunks_are_held_and_released_one_after_another(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = _ids(case)
+    ledger, repo = _money()
+    await _guarded(case, FakeBatchClient(_by_slot), ledger, tmp_path, chunks=[ids[:2], ids[2:]])
+    kinds = [entry.split()[0] for entry in repo.log]
+    rest = len(ids) - 2
+    assert kinds == ["hold", "record", "record", "release", "hold", *["record"] * rest, "release"]
+
+
+@pytest.mark.asyncio
+async def test_billed_failures_are_recorded_too(gold: dict[str, GoldCase], tmp_path: Path) -> None:
+    case = gold["GC-02"]
+    ledger, repo = _money()
+
+    def answer(custom_id: str, params: dict[str, Any]) -> BatchAnswer:
+        if custom_id.endswith("n0-r1"):
+            return BatchFailure("errored", "overloaded_error")  # never billed
+        if custom_id.endswith("n1-r1"):
+            return _message("not json", output_tokens=40)  # billed, and unusable
+        return _message(output_tokens=20)
+
+    done = await _guarded(case, FakeBatchClient(answer), ledger, tmp_path)
+    assert done.records[0].generation is None
+    assert (done.records[1].failure or "").startswith("InvalidModelOutput")
+    assert [g.output_tokens for g, _ in repo.recorded] == [40, 20]  # the failure and the good one
+    assert all(g.batch for g, _ in repo.recorded)
+
+
+@pytest.mark.asyncio
+async def test_a_live_batch_cannot_start_without_its_ledger(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    client = FakeBatchClient(_by_slot)
+    with pytest.raises(ValueError, match="ledger"):
+        await run_batch(
+            _config(),
+            [gold["GC-02"]],
+            client=client,
+            results_dir=tmp_path / "r",
+            recordings_dir=tmp_path / "rec",
+        )
+    assert client.created == []
+    assert not (tmp_path / "r").exists()
+
+
+@pytest.mark.asyncio
+async def test_a_batch_that_cannot_fit_the_cap_is_refused_before_anything_is_saved(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    ledger, _ = _money(spent="4.999")
+    client = FakeBatchClient(_by_slot)
+    with pytest.raises(AiBudgetReached):
+        await _guarded(gold["GC-02"], client, ledger, tmp_path)
+    assert client.created == []
+    assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.asyncio
+async def test_a_run_never_replaces_a_saved_run_with_the_same_id(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    ledger, _ = _money()
+    await _guarded(case, FakeBatchClient(_by_slot), ledger, tmp_path)
+    again = FakeBatchClient(_by_slot)
+    with pytest.raises(FileExistsError):
+        await _guarded(case, again, ledger, tmp_path)
+    assert again.created == []
+
+
+@pytest.mark.asyncio
+async def test_a_create_the_service_refused_releases_its_hold(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = _ids(case)
+    ledger, repo = _money()
+    client = FakeBatchClient(_by_slot, fail_create_on=2, create_error=BatchNotCreated("refused"))
+    with pytest.raises(BatchNotCreated):
+        await _guarded(case, client, ledger, tmp_path, chunks=[ids[:1], ids[1:]])
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert [b.custom_ids for b in saved.batches] == [ids[:1]]  # the refused chunk is not kept
+    assert repo.holds == {}
+    unsent = [r for r in saved.records if r.failure]
+    assert [r.note_index for r in unsent] == [1, 2, 3]
+    assert all((r.failure or "").startswith("BatchNotSent: ") for r in unsent)
+
+
+@pytest.mark.parametrize("error", [_timeout(), asyncio.CancelledError(), RuntimeError("?")])
+@pytest.mark.asyncio
+async def test_a_create_that_may_have_happened_keeps_its_intent_and_its_hold(
+    gold: dict[str, GoldCase], tmp_path: Path, error: BaseException
+) -> None:
+    case = gold["GC-05"]
+    ids = _ids(case)
+    ledger, repo = _money()
+    client = FakeBatchClient(_by_slot, fail_create_on=2, create_error=error)
+    with pytest.raises(type(error)):
+        await _guarded(case, client, ledger, tmp_path, chunks=[ids[:1], ids[1:3], ids[3:]])
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    pending = saved.batches[1]
+    assert pending.batch_id is None
+    assert pending.custom_ids == ids[1:3]
+    assert pending.hold_id in repo.holds  # the money stays reserved
+    assert len(repo.holds) == 1  # the first chunk's hold was released; this one is kept
+    by_note = {r.note_index: (r.failure or "") for r in saved.records}
+    assert by_note[1].startswith("BatchUnknown: the outcome of this draft's batch is unknown")
+    assert "Anthropic Console" in by_note[2]
+    assert by_note[3].startswith("BatchNotSent: ")
+
+
+@pytest.mark.asyncio
+async def test_resume_does_not_retry_an_intent_and_does_not_release_its_hold(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    ids = _ids(case)
+    ledger, repo = _money()
+    client = FakeBatchClient(_by_slot, fail_create_on=1, create_error=_timeout())
+    with pytest.raises(anthropic.APITimeoutError):
+        await _guarded(case, client, ledger, tmp_path)
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    # a chat killed outright leaves the intent but not what the handler wrote
+    killed = saved.model_copy(
+        update={
+            "records": [],
+            "batches": [saved.batches[0].model_copy(update={"recorded": False})],
+        }
+    )
+    save_results(killed, tmp_path / "results")
+    done = await resume(
+        saved.run_id,
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert client.created == []  # nothing was created again
+    assert [(r.note_index, (r.failure or "")[:12]) for r in done.records] == [
+        (i, "BatchUnknown") for i in range(len(ids))
+    ]
+    assert len(repo.holds) == 1  # the hold stays until its own expiry
+    assert done.finished_at == NOW
+    assert all(r.draft is None and r.generation is None for r in done.records)
+
+
+@pytest.mark.asyncio
+async def test_a_run_stops_before_the_next_chunk_when_spend_passes_the_estimate_by_half(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = _ids(case)
+    ledger, repo = _money()
+
+    def costly(custom_id: str, params: dict[str, Any]) -> anthropic.types.Message:
+        return _message(input_tokens=1000, output_tokens=15_000)  # far over the expected answer
+
+    client = FakeBatchClient(costly)
+    done = await _guarded(case, client, ledger, tmp_path, chunks=[ids[:1], ids[1:3], ids[3:]])
+    assert len(client.created) == 1  # no second batch
+    assert [b.custom_ids for b in done.batches] == [ids[:1]]
+    stopped = [r for r in done.records if r.failure]
+    assert [r.note_index for r in stopped] == [1, 2, 3]
+    assert all(
+        r.failure == "BatchNotSent: stopped: spend passed the estimate by half" for r in stopped
+    )
+    assert repo.holds == {}  # the later chunks' holds were never taken
+    assert [e.split()[0] for e in repo.log] == ["hold", "record", "release"]
+    assert done.finished_at == NOW  # every planned draft has a record
+
+
+@pytest.mark.asyncio
+async def test_a_run_stops_cleanly_when_a_later_hold_would_pass_the_cap(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = _ids(case)
+    ledger, repo = _money()
+    # something else spends most of what is left once the first chunk is out
+    client = FakeBatchClient(_by_slot, on_status=lambda _id: setattr(repo, "spent", Decimal("4.9")))
+    done = await _guarded(case, client, ledger, tmp_path, chunks=[ids[:1], ids[1:]])
+    assert len(client.created) == 1
+    later = [r for r in done.records if r.failure]
+    assert [r.note_index for r in later] == [1, 2, 3]
+    assert all("monthly AI cap" in (r.failure or "") for r in later)
+    assert all((r.failure or "").startswith("BatchNotSent: stopped: ") for r in later)
+    assert done.finished_at == NOW
+
+
+@pytest.mark.asyncio
+async def test_resume_of_a_run_that_holds_money_needs_the_ledger(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    ledger, _ = _money()
+    client = FakeBatchClient(_by_slot, crash_on_status=True)
+    with pytest.raises(RuntimeError):
+        await _guarded(case, client, ledger, tmp_path)
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    client.crash_on_status = False
+    with pytest.raises(ValueError, match="ledger"):
+        await resume(
+            saved.run_id,
+            client=client,
+            results_dir=tmp_path / "results",
+            recordings_dir=tmp_path / "recordings",
+            cases=[case],
+            sleep=_no_sleep,
+            clock=_clock,
+        )
+    # with the ledger it finishes, records the answers and lets go of the hold
+    hold_id = saved.batches[0].hold_id
+    assert hold_id is not None
+    repo = FakeUsageRepository()
+    repo.holds[hold_id] = Decimal(1)
+    done = await resume(
+        saved.run_id,
+        ledger=UsageLedger(repo, Decimal(5), _clock),
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert done.finished_at == NOW
+    assert repo.holds == {}
+    assert len(repo.recorded) == len(case.notes)
+
+
+@pytest.mark.asyncio
+async def test_a_judge_batch_is_held_recorded_and_released(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ledger, repo = _money()
+    during: list[int] = []
+    client = FakeBatchClient(_verdict, on_status=lambda _id: during.append(len(repo.holds)))
+    judged = await judge_batch(
+        results,
+        [judged_case],
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        sleep=_no_sleep,
+    )
+    assert during == [1, 1]
+    assert repo.holds == {}
+    assert len(repo.recorded) == len(judged.verdicts) == 4
+    assert all(g.batch and g.model == SONNET for g, _ in repo.recorded)
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.judge_batches[0].hold_id is not None
+
+
+@pytest.mark.asyncio
+async def test_a_judge_batch_needs_its_ledger_and_the_cap(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    client = FakeBatchClient(_verdict)
+    with pytest.raises(ValueError, match="ledger"):
+        await judge_batch(results, [judged_case], client=client, results_dir=tmp_path / "results")
+    full, _ = _money(spent="4.9999")
+    with pytest.raises(AiBudgetReached):
+        await judge_batch(
+            results, [judged_case], ledger=full, client=client, results_dir=tmp_path / "results"
+        )
+    assert client.created == []
+
+
+@pytest.mark.asyncio
+async def test_a_judge_create_that_may_have_happened_keeps_its_hold(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    ledger, repo = _money()
+    client = FakeBatchClient(_verdict, fail_create_on=1, create_error=_timeout())
+    with pytest.raises(anthropic.APITimeoutError):
+        await judge_batch(
+            results, [judged_case], ledger=ledger, client=client, results_dir=tmp_path / "results"
+        )
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.judge_batches[0].batch_id is None
+    assert len(repo.holds) == 1
+    assert saved.judge is not None
+    assert all("BatchUnknown" in f.reason for f in saved.judge.failures.values())
+    # a refusal from the service, in contrast, frees the money
+    _, repo2 = _money()
+    refused = FakeBatchClient(_verdict, fail_create_on=1, create_error=BatchNotCreated("no"))
+    with pytest.raises(BatchNotCreated):
+        await judge_batch(
+            results,
+            [judged_case],
+            ledger=UsageLedger(repo2, Decimal(5), _clock),
+            client=refused,
+            results_dir=tmp_path / "other",
+        )
+    assert repo2.holds == {}
+
+
+@pytest.mark.asyncio
+async def test_the_adapter_tells_a_refusal_from_a_create_that_may_have_happened() -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        body = {"type": "error", "error": {"type": "invalid_request_error", "message": "no"}}
+        return httpx2.Response(400, json=body)
+
+    def broken(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("gone", request=request)
+
+    def client_for(handler: Callable[[httpx2.Request], httpx2.Response]) -> AnthropicBatchClient:
+        http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+        return AnthropicBatchClient(
+            anthropic.AsyncAnthropic(api_key=KEY, max_retries=0, http_client=http)
+        )
+
+    with pytest.raises(BatchNotCreated):
+        await client_for(refuse).create([])
+    with pytest.raises(ProviderUnavailable) as caught:
+        await client_for(broken).create([])
+    assert not isinstance(caught.value, BatchNotCreated)

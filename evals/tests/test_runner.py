@@ -154,7 +154,7 @@ async def test_replay_run_over_recordings_costs_nothing(
     gold_cases: dict[str, GoldCase], tmp_path: Path
 ) -> None:
     cases = [gold_cases["GC-01"]]
-    live = RunConfig(provider="anthropic")
+    live = RunConfig(provider="fake")  # a costly stand-in; the recording path doesn't name it
     recorder = RecordingProvider(_Costly(), tmp_path, live)
     first = await _go(live, cases, recorder)
     assert sum(r.generation.cost_usd for r in first.records if r.generation) > 0
@@ -393,10 +393,14 @@ def test_cli_fake_run_writes_a_results_file(
     assert str(files[0]) in out
 
 
-def test_cli_refuses_a_live_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    code = main(["run", "--provider", "anthropic", "--out", str(tmp_path)])
+def test_cli_refuses_a_live_run_without_its_environment(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    code = main(["run", "--provider", "anthropic", "--approve-usd", "1", "--out", str(tmp_path)])
     assert code != 0
-    assert "live runs need the money guards" in capsys.readouterr().err
+    assert "ANTHROPIC_API_KEY" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 

@@ -10,7 +10,7 @@ import subprocess
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Protocol, cast
+from typing import TYPE_CHECKING, Final, Protocol, cast
 
 import anthropic
 from nursing_core.demo import DEMO_FACILITIES
@@ -37,6 +37,9 @@ from nursing_evals.results import (
     RunResults,
     make_run_id,
 )
+
+if TYPE_CHECKING:
+    from nursing_evals.money import RunPlan, UsageLedger
 
 FIXTURES_DIR: Final = Path(__file__).resolve().parents[2] / "fixtures"
 
@@ -193,6 +196,40 @@ def _output_text(result: ProviderResult) -> str:
     return "\n".join(part for line in lines for part in (line.text, *line.source_quotes))
 
 
+class Collected(Exception):
+    """A collecting provider stops each draft here, once its request is kept."""
+
+
+class Collector:
+    """An eval provider that only keeps each request (by custom id) and stops the draft: running
+    the pipeline with it shows what a run would send, without sending anything."""
+
+    def __init__(self) -> None:
+        self.requests: dict[str, DraftRequest] = {}
+        self.slots: dict[str, DraftSlot] = {}
+        self.repeated: list[str] = []
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        if slot.custom_id in self.requests:
+            self.repeated.append(slot.custom_id)
+        self.requests[slot.custom_id] = request
+        self.slots[slot.custom_id] = slot
+        raise Collected
+
+
+def need_retriever(
+    config: RunConfig, cases: Sequence[GoldCase], retriever: GlossaryRetriever | None
+) -> None:
+    """A retrieved arm builds its requests with the retriever; without one the glossary would
+    silently go missing and the requests would not be the ones that were sent."""
+    if config.glossary != "retrieved" or retriever is not None:
+        return
+    chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
+    if any(c.glossary_fixture is None for c in chosen):
+        msg = "a retrieved glossary arm needs its retriever, here and when it is resumed"
+        raise ValueError(msg)
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -220,6 +257,49 @@ async def run(
     retriever: GlossaryRetriever | None = None,
     clock: Callable[[], datetime] = _now,
     git_commit: Callable[[], str] = _git_commit,
+    ledger: "UsageLedger | None" = None,
+    plan: "RunPlan | None" = None,
+) -> RunResults:
+    """Draft every note of every case. A synchronous live run (the `anthropic` provider, not a
+    batch) must come with the usage ledger and the plan its estimate made: each chunk of the plan
+    is held before it is sent and each billed answer is recorded as it arrives. A batch's own
+    passes only build or read requests, so they need neither."""
+    live = config.provider == "anthropic" and not config.batch
+    if live and (ledger is None or plan is None):
+        msg = "a live run needs a usage ledger and its plan, so its spend is held and recorded"
+        raise ValueError(msg)
+    if ledger is None or plan is None:
+        return await _draft_all(config, cases, provider, retriever, clock, git_commit)
+    held = ledger.held(provider, plan)
+    try:
+        return await _draft_all(config, cases, held, retriever, clock, git_commit)
+    finally:
+        await held.close()
+
+
+async def collect(
+    config: RunConfig,
+    cases: Sequence[GoldCase],
+    retriever: GlossaryRetriever | None = None,
+    *,
+    clock: Callable[[], datetime] = _now,
+    git_commit: Callable[[], str] = _git_commit,
+) -> tuple[Collector, RunResults]:
+    """Build every request the run would send, and send none: the pipeline runs with a provider
+    that keeps each request and stops. Also gives the run's results so far (a draft that failed
+    before it made a request keeps its failure)."""
+    collector = Collector()
+    first = await _draft_all(config, cases, collector, retriever, clock, git_commit)
+    return collector, first
+
+
+async def _draft_all(
+    config: RunConfig,
+    cases: Sequence[GoldCase],
+    provider: EvalProvider,
+    retriever: GlossaryRetriever | None,
+    clock: Callable[[], datetime],
+    git_commit: Callable[[], str],
 ) -> RunResults:
     started = clock()
     chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]

@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from nursing_core.domain.errors import ReplayMissing
+from nursing_core.domain.errors import BilledError, ReplayMissing
 from nursing_core.domain.facility import Locale, NoteFormat
 from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
@@ -167,3 +167,24 @@ async def test_recording_provider_saves_every_answer(tmp_path: Path) -> None:
     assert capture.calls == [(SLOT, request)]
     saved = recording_path(tmp_path, config, SLOT)
     assert json.loads(saved.read_text(encoding="utf-8"))["result"] == result.model_dump(mode="json")
+
+
+class _Billed:
+    """An eval provider whose answer was billed."""
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        return await _result(request)
+
+
+@pytest.mark.asyncio
+async def test_a_recording_that_cannot_be_saved_still_carries_the_answers_cost(
+    tmp_path: Path,
+) -> None:
+    blocked = tmp_path / "recordings"
+    blocked.write_text("a file where a folder should be", encoding="utf-8")
+    recorder = RecordingProvider(_Billed(), blocked, RunConfig(provider="anthropic"))
+    with pytest.raises(BilledError) as caught:
+        await recorder.draft(SLOT, _request())
+    assert caught.value.generation == generation()
+    assert type(caught.value).__name__ == "RecordingNotSaved"
+    assert str(blocked) not in str(caught.value)  # no path in the message

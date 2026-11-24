@@ -3,9 +3,11 @@
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from nursing_evals.results import (
+    BatchChunk,
     DraftRecord,
     DraftSlot,
     RunConfig,
@@ -117,3 +119,49 @@ def test_results_round_trip_through_a_file(tmp_path: Path) -> None:
     assert path == directory / "r1.json"
     assert load_results(path) == results
     assert path.read_text(encoding="utf-8").endswith("\n")
+
+
+def _empty(run_id: str = "r1", **changes: object) -> RunResults:
+    return RunResults(
+        run_id=run_id,
+        config=_config(),
+        prompt_sha256="a" * 64,
+        sdk_version="1.2.3",
+        git_commit="abc",
+        started_at=NOW,
+        finished_at=None,
+        records=[],
+    ).model_copy(update=changes)
+
+
+def test_a_failed_save_leaves_the_earlier_file_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = _empty(planned_ids=["a-n0-r1"])
+    path = save_results(first, tmp_path)
+
+    def broken(src: object, dst: object) -> None:
+        raise OSError("the disk went away")
+
+    monkeypatch.setattr("os.replace", broken)
+    with pytest.raises(OSError, match="disk"):
+        save_results(_empty(planned_ids=["a-n0-r1", "a-n1-r1"]), tmp_path)
+    monkeypatch.undo()
+    assert load_results(path) == first  # still the earlier, whole file
+    assert [p.name for p in tmp_path.iterdir()] == ["r1.json"]  # no half-written file is left
+
+
+def test_a_new_run_never_overwrites_a_saved_one(tmp_path: Path) -> None:
+    save_results(_empty(), tmp_path, new=True)
+    with pytest.raises(FileExistsError, match="r1"):
+        save_results(_empty(planned_ids=["x-n0-r1"]), tmp_path, new=True)
+    assert load_results(tmp_path / "r1.json").planned_ids == []
+    save_results(_empty(planned_ids=["x-n0-r1"]), tmp_path)  # a later save of the same run is fine
+
+
+def test_a_chunk_can_be_a_pending_intent_with_no_batch_id(tmp_path: Path) -> None:
+    pending = BatchChunk(custom_ids=["a-n0-r1"], hold_id=UUID(int=7))
+    assert pending.batch_id is None
+    results = _empty(batches=[pending])
+    path = save_results(results, tmp_path)
+    assert load_results(path).batches[0].batch_id is None

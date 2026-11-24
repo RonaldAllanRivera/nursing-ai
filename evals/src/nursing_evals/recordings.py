@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
-from nursing_core.domain.errors import ReplayMissing
+from nursing_core.domain.errors import BilledError, ReplayMissing
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
 from nursing_core.prompts import prompt_sha256
 
@@ -20,6 +20,10 @@ if TYPE_CHECKING:
 
 RECORDINGS_DIR: Final = Path(__file__).resolve().parents[2] / "recordings"
 _GLOSSARY_FIELDS: Final = ("glossary", "glossary_whole")
+
+
+class RecordingNotSaved(BilledError):
+    """An answer was billed but its recording could not be written; it carries its cost."""
 
 
 def recording_path(root: Path, config: RunConfig, slot: DraftSlot) -> Path:
@@ -96,5 +100,10 @@ class RecordingProvider:
 
     async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
         result = await self.inner.draft(slot, request)
-        save_eval_recording(self.root, self.config, slot, request, result)
+        try:
+            save_eval_recording(self.root, self.config, slot, request, result)
+        except Exception as err:
+            # The answer was billed: its cost goes with the failure, so it is still counted.
+            msg = f"the answer could not be saved as a recording ({type(err).__name__})"
+            raise RecordingNotSaved(msg, generation=result.generation) from None
         return result

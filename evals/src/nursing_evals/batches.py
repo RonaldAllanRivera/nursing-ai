@@ -19,20 +19,35 @@ import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, Literal, Protocol, TypedDict, cast
 
 import anthropic
-from nursing_core.domain.errors import BilledError, ProviderUnavailable
+from nursing_core.domain.errors import AiBudgetReached, BilledError, ProviderUnavailable
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import GlossaryRetriever
 from nursing_core.providers.anthropic import Effort, request_params, result_from_message
+from nursing_core.providers.pricing import cost_usd
 
 from nursing_evals.cases import GoldCase
-from nursing_evals.judge.anthropic import JUDGE_MODEL, judge_from_message, judge_request_params
+from nursing_evals.judge.anthropic import (
+    JUDGE_MODEL,
+    MAX_JUDGE_TOKENS,
+    judge_from_message,
+    judge_request_params,
+)
 from nursing_evals.judge.models import JUDGE_PROMPT_VERSION, JudgedRun, JudgeFailure, JudgeResult
 from nursing_evals.judge.port import judge_fingerprint, judge_prompt_sha256, judgeable
+from nursing_evals.money import (
+    STOPPED,
+    UsageLedger,
+    chunk_plan,
+    passed_the_estimate,
+    price_collected,
+    request_tokens,
+)
 from nursing_evals.recordings import RecordingProvider
 from nursing_evals.results import (
     BatchChunk,
@@ -43,7 +58,13 @@ from nursing_evals.results import (
     load_results,
     save_results,
 )
-from nursing_evals.runner import _git_commit, _now, run  # pyright: ignore[reportPrivateUsage]
+from nursing_evals.runner import (
+    _git_commit,  # pyright: ignore[reportPrivateUsage]
+    _now,  # pyright: ignore[reportPrivateUsage]
+    collect,
+    need_retriever,
+    run,
+)
 
 BatchStatus = Literal["in_progress", "canceling", "ended"]
 POLL_INTERVAL_S: Final = 60.0
@@ -97,6 +118,11 @@ class BatchCanceled(BatchResultError): ...
 
 
 class BatchMissing(BatchResultError): ...
+
+
+class BatchNotCreated(ProviderUnavailable):
+    """The service refused to create the batch, so none exists. Any other create failure may
+    have left a batch that is running."""
 
 
 class BatchRequestChanged(BatchResultError, BilledError):
@@ -184,7 +210,11 @@ class AnthropicBatchClient:
     async def create(self, requests: Sequence[BatchRequest]) -> str:
         try:
             batch = await self._client.messages.batches.create(requests=cast("Any", list(requests)))
+        except anthropic.APIStatusError:
+            # The service answered and said no: no batch was made.
+            raise BatchNotCreated("the batch service refused the call") from None
         except anthropic.APIError:
+            # A timeout or a lost connection: the batch may exist all the same.
             raise ProviderUnavailable("the batch service call failed") from None
         return batch.id
 
@@ -220,26 +250,8 @@ class AnthropicBatchClient:
 # the two passes ------------------------------------------------------
 
 
-class _Collected(Exception):
-    """Pass 1 stops each draft here, once its request is kept."""
-
-
 class _NotThisChunk(Exception):
     """Pass 2 skips the drafts that belong to another chunk."""
-
-
-class _Collector:
-    def __init__(self) -> None:
-        self.requests: dict[str, DraftRequest] = {}
-        self.slots: dict[str, DraftSlot] = {}
-        self.repeated: list[str] = []
-
-    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
-        if slot.custom_id in self.requests:
-            self.repeated.append(slot.custom_id)
-        self.requests[slot.custom_id] = request
-        self.slots[slot.custom_id] = slot
-        raise _Collected
 
 
 def _digest(request: DraftRequest, config: RunConfig) -> str:
@@ -298,12 +310,17 @@ def _bill_draft(
         return None
 
 
-def _not_sent(slot: DraftSlot, reason: str) -> DraftRecord:
+UNKNOWN: Final = (
+    "the outcome of this draft's batch is unknown; check the Anthropic Console's batches"
+)
+
+
+def _failed(slot: DraftSlot, kind: str, reason: str) -> DraftRecord:
     return DraftRecord(
         case_id=slot.case_id,
         note_index=slot.note_index,
         repeat=slot.repeat,
-        failure=f"BatchNotSent: {reason}",
+        failure=f"{kind}: {reason}",
         draft=None,
         checklist=[],
         generation=None,
@@ -320,26 +337,13 @@ def _mark_unsent(results: RunResults, cases: Sequence[GoldCase]) -> RunResults:
     if not lost:
         return results
     reason = "the run stopped before this draft's batch was created"
-    records = [_not_sent(_slot_of(cid), reason) for cid in lost]
+    records = [_failed(_slot_of(cid), "BatchNotSent", reason) for cid in lost]
     return results.model_copy(update={"records": _ordered([*results.records, *records], cases)})
 
 
 def _slot_of(custom_id: str) -> DraftSlot:
     head, note, repeat = custom_id.rsplit("-", 2)
     return DraftSlot(case_id=head, note_index=int(note[1:]), repeat=int(repeat[1:]))
-
-
-def _need_retriever(
-    config: RunConfig, cases: Sequence[GoldCase], retriever: GlossaryRetriever | None
-) -> None:
-    """A retrieved arm builds its requests with the retriever; without one the glossary would
-    silently go missing and the requests would not be the ones that were sent."""
-    if config.glossary != "retrieved" or retriever is not None:
-        return
-    chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
-    if any(c.glossary_fixture is None for c in chosen):
-        msg = "a retrieved glossary arm needs its retriever, here and when it is resumed"
-        raise ValueError(msg)
 
 
 def _record_id(record: DraftRecord) -> str:
@@ -414,11 +418,77 @@ async def _record_chunk(
     return [r for r in again.records if _record_id(r) in mine]
 
 
+async def _bill(ledger: UsageLedger | None, records: Sequence[DraftRecord]) -> None:
+    """Every billed result goes in the usage table: the good answers and the failures that were
+    billed too, each at its batch price."""
+    if ledger is None:
+        return
+    for record in records:
+        if record.generation is not None:
+            await ledger.record(record.generation)
+
+
+def _billed(records: Sequence[DraftRecord]) -> Decimal:
+    return sum((r.generation.cost_usd for r in records if r.generation is not None), Decimal(0))
+
+
+async def _settle_chunk(
+    results: RunResults,
+    index: int,
+    cases: Sequence[GoldCase],
+    *,
+    client: BatchClient,
+    ledger: UsageLedger | None,
+    results_dir: Path,
+    recordings_dir: Path,
+    retriever: GlossaryRetriever | None,
+    sleep: Sleep,
+    poll_interval: float,
+) -> RunResults:
+    """Wait for one chunk's batch, record its answers (in the file, in the usage table), then let
+    go of its hold. A chunk that is still an intent has no batch id: the service may or may not
+    have made the batch, so each draft says its outcome is unknown and the hold stays."""
+    chunk = results.batches[index]
+    if chunk.batch_id is None:
+        fresh = [_failed(_slot_of(cid), "BatchUnknown", UNKNOWN) for cid in chunk.custom_ids]
+    else:
+        await _wait(client, chunk.batch_id, sleep, poll_interval)
+        answers = await client.results(chunk.batch_id)
+        fresh = await _record_chunk(results, chunk, answers, cases, retriever, recordings_dir)
+        absent = [cid for cid in chunk.custom_ids if cid not in {_record_id(r) for r in fresh}]
+        if absent:
+            msg = f"these cases can't make the planned draft {absent[0]!r}: nothing was recorded"
+            raise ValueError(msg)
+        await _bill(ledger, fresh)
+        if ledger is not None and chunk.hold_id is not None:
+            await ledger.release(chunk.hold_id)
+    mine = set(chunk.custom_ids)
+    kept = [r for r in results.records if _record_id(r) not in mine]
+    batches = list(results.batches)
+    batches[index] = chunk.model_copy(update={"recorded": True})
+    results = results.model_copy(
+        update={"records": _ordered([*kept, *fresh], cases), "batches": batches}
+    )
+    save_results(results, results_dir)
+    return results
+
+
+def _need_ledger(results: RunResults, ledger: UsageLedger | None) -> None:
+    """A saved run that holds money can't be finished without the ledger that releases it."""
+    if ledger is not None:
+        return
+    chunks = [*results.batches, *results.judge_batches]
+    if any(c.hold_id is not None and c.batch_id is not None and not c.recorded for c in chunks):
+        msg = "this run holds money against the monthly cap: give the usage ledger to finish it"
+        raise ValueError(msg)
+
+
 async def _finish_drafts(
     results: RunResults,
     cases: Sequence[GoldCase],
     *,
     client: BatchClient,
+    ledger: UsageLedger | None,
     results_dir: Path,
     recordings_dir: Path,
     retriever: GlossaryRetriever | None,
@@ -429,28 +499,34 @@ async def _finish_drafts(
     for index, chunk in enumerate(results.batches):
         if chunk.recorded:
             continue
-        await _wait(client, chunk.batch_id, sleep, poll_interval)
-        answers = await client.results(chunk.batch_id)
-        fresh = await _record_chunk(results, chunk, answers, cases, retriever, recordings_dir)
-        absent = [cid for cid in chunk.custom_ids if cid not in {_record_id(r) for r in fresh}]
-        if absent:
-            msg = f"these cases can't make the planned draft {absent[0]!r}: nothing was recorded"
-            raise ValueError(msg)
-        mine = set(chunk.custom_ids)
-        kept = [r for r in results.records if _record_id(r) not in mine]
-        batches = list(results.batches)
-        batches[index] = chunk.model_copy(update={"recorded": True})
-        results = results.model_copy(
-            update={"records": _ordered([*kept, *fresh], cases), "batches": batches}
+        results = await _settle_chunk(
+            results,
+            index,
+            cases,
+            client=client,
+            ledger=ledger,
+            results_dir=results_dir,
+            recordings_dir=recordings_dir,
+            retriever=retriever,
+            sleep=sleep,
+            poll_interval=poll_interval,
         )
-        # EV5: the chunk's money hold is settled here, after its answers are recorded.
-        save_results(results, results_dir)
     have = {_record_id(r) for r in results.records}
     complete = all(cid in have for cid in results.planned_ids)
     if results.finished_at is None and complete and all(b.recorded for b in results.batches):
         results = results.model_copy(update={"finished_at": clock()})
         save_results(results, results_dir)
     return results
+
+
+def _refused(err: BaseException) -> bool:
+    """The service itself said no to the create, so no batch exists. Anything else (a timeout, a
+    lost connection, a cancel) may have left a batch that is running and billing."""
+    return isinstance(err, BatchNotCreated | anthropic.APIStatusError)
+
+
+def _worst_of(chunk_ids: Sequence[str], worst: Mapping[str, Decimal]) -> Decimal:
+    return sum((worst[cid] for cid in chunk_ids), Decimal(0))
 
 
 async def run_batch(
@@ -460,28 +536,40 @@ async def run_batch(
     client: BatchClient,
     results_dir: Path,
     recordings_dir: Path,
+    ledger: UsageLedger | None = None,
     retriever: GlossaryRetriever | None = None,
     chunks: Sequence[Sequence[str]] | None = None,
+    expected_output_tokens: int | None = None,
     sleep: Sleep = asyncio.sleep,
     poll_interval: float = POLL_INTERVAL_S,
     clock: Callable[[], datetime] = _now,
     git_commit: Callable[[], str] = _git_commit,
 ) -> RunResults:
     """Draft every note of every case through one batch per chunk (one chunk of everything by
-    default). The results file is saved after each batch is created, before any polling."""
+    default), one chunk after another. With a ledger (a live run needs one) each chunk's worst case
+    is held before its batch is created and let go once its answers are recorded; the run stops
+    before a chunk when the money is short or the spend has passed the estimate by half. The
+    results file keeps each chunk as an intent before its create, and its batch id after."""
     if not config.batch:
         msg = "run_batch needs a config with batch=True"
         raise ValueError(msg)
-    _need_retriever(config, cases, retriever)
-    collector = _Collector()
-    first = await run(
-        config, cases, provider=collector, retriever=retriever, clock=clock, git_commit=git_commit
-    )
+    if config.provider == "anthropic" and ledger is None:
+        raise ValueError("a live batch run needs a usage ledger to hold and record its spend")
+    need_retriever(config, cases, retriever)
+    collector, first = await collect(config, cases, retriever, clock=clock, git_commit=git_commit)
     if collector.repeated:
         msg = f"custom id {collector.repeated[0]!r} is used twice in one batch"
         raise ValueError(msg)
     ids = list(collector.requests)
     _check_ids(ids)
+    worst: dict[str, Decimal] = {}
+    expected_total: Decimal | None = None
+    if ledger is not None:
+        priced = price_collected(config, cases, collector.requests, expected_output_tokens)
+        worst = {p.custom_id: p.usd_worst for p in priced.items}
+        expected_total = priced.usd_expected
+        if chunks is None:  # raises AiBudgetReached before anything is saved or sent
+            chunks = [list(c.custom_ids) for c in chunk_plan(priced, await ledger.cap_left())]
     plan = _plan(ids, chunks)
     # Drafts that failed before any request was made keep their failure; the rest wait for answers.
     results = first.model_copy(
@@ -491,43 +579,98 @@ async def run_batch(
             "planned_ids": ids,
         }
     )
-    save_results(results, results_dir)  # the plan is on disk before anything is created
+    # the plan is on disk before anything is created; a second run with this id can't replace it
+    save_results(results, results_dir, new=True)
+    stopped: str | None = None
     for position, group in enumerate(plan):
-        try:
-            # EV5: the chunk's money hold is placed here, before the batch is created.
-            requests = [
-                BatchRequest(
-                    custom_id=cid,
-                    params=request_params(
-                        collector.requests[cid], model=config.model, effort=config.effort
-                    ),
-                )
-                for cid in group
-            ]
-            batch_id = await client.create(requests)
-        except Exception as err:
-            # This chunk and every later one will never be sent: say so in a record per draft,
-            # so none is dropped and the run can't look finished.
-            reason = str(err) or type(err).__name__
+        if ledger is not None and passed_the_estimate(
+            _billed(results.records), expected_total or Decimal(0)
+        ):
+            stopped = STOPPED
+        hold_id = None
+        if stopped is None and ledger is not None:
+            try:
+                hold_id = await ledger.hold(_worst_of(group, worst))
+            except AiBudgetReached as err:
+                stopped = f"stopped: {err}"
+        if stopped is not None:
             unsent = [
-                _not_sent(collector.slots[cid], reason) for rest in plan[position:] for cid in rest
+                _failed(collector.slots[cid], "BatchNotSent", stopped)
+                for rest in plan[position:]
+                for cid in rest
             ]
             results = results.model_copy(
                 update={"records": _ordered([*results.records, *unsent], cases)}
             )
             save_results(results, results_dir)
-            raise
-        chunk = BatchChunk(
-            batch_id=batch_id,
+            break
+        requests = [
+            BatchRequest(
+                custom_id=cid,
+                params=request_params(
+                    collector.requests[cid], model=config.model, effort=config.effort
+                ),
+            )
+            for cid in group
+        ]
+        intent = BatchChunk(
             custom_ids=group,
+            hold_id=hold_id,
             request_sha256={cid: _digest(collector.requests[cid], config) for cid in group},
         )
-        results = results.model_copy(update={"batches": [*results.batches, chunk]})
+        index = len(results.batches)
+        results = results.model_copy(update={"batches": [*results.batches, intent]})
+        save_results(results, results_dir)  # the intent is on disk before the create
+        try:
+            batch_id = await client.create(requests)
+        except BaseException as err:
+            reason = str(err) or type(err).__name__
+            later = [cid for rest in plan[position + 1 :] for cid in rest]
+            if _refused(err):
+                # No batch exists: let go of the money, and say none of these were sent.
+                if ledger is not None and hold_id is not None:
+                    await ledger.release(hold_id)
+                batches = results.batches[:index]
+                lost = [
+                    _failed(collector.slots[c], "BatchNotSent", reason) for c in [*group, *later]
+                ]
+            else:
+                # The batch may exist: keep the intent and its hold (the hold's own expiry frees
+                # the money), and say the outcome of these drafts is unknown.
+                batches = [*results.batches[:index], intent.model_copy(update={"recorded": True})]
+                lost = [
+                    *(_failed(collector.slots[c], "BatchUnknown", UNKNOWN) for c in group),
+                    *(
+                        _failed(collector.slots[c], "BatchNotSent", f"an earlier batch: {reason}")
+                        for c in later
+                    ),
+                ]
+            results = results.model_copy(
+                update={"batches": batches, "records": _ordered([*results.records, *lost], cases)}
+            )
+            save_results(results, results_dir)
+            raise
+        batches = list(results.batches)
+        batches[index] = intent.model_copy(update={"batch_id": batch_id})
+        results = results.model_copy(update={"batches": batches})
         save_results(results, results_dir)  # the id is safe on disk before anything polls
+        results = await _settle_chunk(
+            results,
+            index,
+            cases,
+            client=client,
+            ledger=ledger,
+            results_dir=results_dir,
+            recordings_dir=recordings_dir,
+            retriever=retriever,
+            sleep=sleep,
+            poll_interval=poll_interval,
+        )
     return await _finish_drafts(
         results,
         cases,
         client=client,
+        ledger=ledger,
         results_dir=results_dir,
         recordings_dir=recordings_dir,
         retriever=retriever,
@@ -606,11 +749,32 @@ def _judged(
     )
 
 
+def _unknown_judged(chunk: BatchChunk) -> JudgedRun:
+    """A judge batch whose create may or may not have happened: every verdict is unknown."""
+    reason = f"BatchUnknown: {UNKNOWN}"
+    return JudgedRun(
+        model=chunk.model or JUDGE_MODEL,
+        effort=chunk.effort or "medium",
+        prompt_version=chunk.prompt_version or JUDGE_PROMPT_VERSION,
+        prompt_sha256=chunk.prompt_sha256 or judge_prompt_sha256(),
+        failures={cid: JudgeFailure(reason=reason) for cid in chunk.custom_ids},
+    )
+
+
+async def _bill_judged(ledger: UsageLedger | None, judged: JudgedRun) -> None:
+    if ledger is None:
+        return
+    for item in (*judged.verdicts.values(), *judged.failures.values()):
+        if item.generation is not None:
+            await ledger.record(item.generation)
+
+
 async def _finish_judge(
     results: RunResults,
     cases: Sequence[GoldCase],
     *,
     client: BatchClient,
+    ledger: UsageLedger | None,
     results_dir: Path,
     sleep: Sleep,
     poll_interval: float,
@@ -618,8 +782,14 @@ async def _finish_judge(
     for index, chunk in enumerate(results.judge_batches):
         if chunk.recorded:
             continue
-        await _wait(client, chunk.batch_id, sleep, poll_interval)
-        judged = _judged(results, chunk, cases, await client.results(chunk.batch_id))
+        if chunk.batch_id is None:  # an intent whose create may have happened: the hold stays
+            judged = _unknown_judged(chunk)
+        else:
+            await _wait(client, chunk.batch_id, sleep, poll_interval)
+            judged = _judged(results, chunk, cases, await client.results(chunk.batch_id))
+            await _bill_judged(ledger, judged)
+            if ledger is not None and chunk.hold_id is not None:
+                await ledger.release(chunk.hold_id)
         batches = list(results.judge_batches)
         batches[index] = chunk.model_copy(update={"recorded": True})
         results = results.model_copy(update={"judge": judged, "judge_batches": batches})
@@ -633,13 +803,17 @@ async def judge_batch(
     *,
     client: BatchClient,
     results_dir: Path,
+    ledger: UsageLedger | None = None,
     model: str = JUDGE_MODEL,
     effort: Effort = "medium",
     sleep: Sleep = asyncio.sleep,
     poll_interval: float = POLL_INTERVAL_S,
 ) -> JudgedRun:
-    """Judge every draft `judge_run` would, in one batch at half price. The batch id is saved in
-    the results file before polling, and the judgement is saved there once it is read."""
+    """Judge every draft `judge_run` would, in one batch at half price. The batch is held, as a
+    draft chunk is, before it is created and its intent is saved first; the id is saved before
+    polling and the judgement once it is read."""
+    if ledger is None:
+        raise ValueError("a judge batch is live: it needs a usage ledger to hold its spend")
     items = judgeable(results, cases)
     ids = [slot.custom_id for _, slot, _ in items]
     _check_ids(ids)
@@ -659,10 +833,17 @@ async def judge_batch(
         )
         for case, slot, draft in items
     ]
-    batch_id = await client.create(requests)
-    chunk = BatchChunk(
-        batch_id=batch_id,
+    worst = sum(
+        (
+            cost_usd(model, request_tokens(r["params"]), MAX_JUDGE_TOKENS, batch=True)
+            for r in requests
+        ),
+        Decimal(0),
+    )
+    hold_id = await ledger.hold(worst)  # a cap that can't take it stops here, nothing is sent
+    intent = BatchChunk(
         custom_ids=ids,
+        hold_id=hold_id,
         request_sha256={
             slot.custom_id: judge_fingerprint(case, slot.note_index, draft)
             for case, slot, draft in items
@@ -672,12 +853,35 @@ async def judge_batch(
         prompt_version=JUDGE_PROMPT_VERSION,
         prompt_sha256=judge_prompt_sha256(),
     )
-    pending = results.model_copy(update={"judge_batches": [*results.judge_batches, chunk]})
+    index = len(results.judge_batches)
+    pending = results.model_copy(update={"judge_batches": [*results.judge_batches, intent]})
+    save_results(pending, results_dir)
+    try:
+        batch_id = await client.create(requests)
+    except BaseException as err:
+        if _refused(err):
+            await ledger.release(hold_id)
+            gone = pending.model_copy(update={"judge_batches": pending.judge_batches[:index]})
+            save_results(gone, results_dir)
+        else:
+            unknown = intent.model_copy(update={"recorded": True})
+            saved = pending.model_copy(
+                update={
+                    "judge_batches": [*pending.judge_batches[:index], unknown],
+                    "judge": _unknown_judged(intent),
+                }
+            )
+            save_results(saved, results_dir)
+        raise
+    batches = list(pending.judge_batches)
+    batches[index] = intent.model_copy(update={"batch_id": batch_id})
+    pending = pending.model_copy(update={"judge_batches": batches})
     save_results(pending, results_dir)
     done = await _finish_judge(
         pending,
         cases,
         client=client,
+        ledger=ledger,
         results_dir=results_dir,
         sleep=sleep,
         poll_interval=poll_interval,
@@ -693,21 +897,25 @@ async def resume(
     results_dir: Path,
     recordings_dir: Path,
     cases: Sequence[GoldCase],
+    ledger: UsageLedger | None = None,
     retriever: GlossaryRetriever | None = None,
     sleep: Sleep = asyncio.sleep,
     poll_interval: float = POLL_INTERVAL_S,
     clock: Callable[[], datetime] = _now,
 ) -> RunResults:
     """Finish a saved run: every draft chunk, then any judge batch, that is not yet recorded.
-    Give it the same cases, and the same retriever, as the run had."""
+    Give it the same cases, and the same retriever, as the run had. A chunk that is still only an
+    intent is not retried: its drafts say their outcome is unknown and its hold stays."""
     results = load_results(results_dir / f"{run_id}.json")
+    _need_ledger(results, ledger)
     if not all(b.recorded for b in results.batches):
-        _need_retriever(results.config, cases, retriever)
+        need_retriever(results.config, cases, retriever)
     results = _mark_unsent(results, cases)
     results = await _finish_drafts(
         results,
         cases,
         client=client,
+        ledger=ledger,
         results_dir=results_dir,
         recordings_dir=recordings_dir,
         retriever=retriever,
@@ -719,6 +927,7 @@ async def resume(
         results,
         cases,
         client=client,
+        ledger=ledger,
         results_dir=results_dir,
         sleep=sleep,
         poll_interval=poll_interval,
