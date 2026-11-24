@@ -5,7 +5,6 @@ so a Message Batches run can send the same bytes and price each answer at the ba
 SDK's own retries are off. This lane's tests never reach the network.
 """
 
-import json
 from collections import Counter
 from time import perf_counter
 from typing import Any, cast
@@ -20,7 +19,12 @@ from pydantic import BaseModel, SecretStr, ValidationError
 
 from nursing_evals.cases import GoldCase
 from nursing_evals.judge.models import JUDGE_PROMPT_VERSION, JudgeResult, TermVerdict
-from nursing_evals.judge.port import judge_prompt, terms_in_note
+from nursing_evals.judge.port import (
+    judge_prompt,
+    judge_prompt_sha256,
+    judge_user_content,
+    terms_in_note,
+)
 from nursing_evals.results import DraftSlot
 
 JUDGE_MODEL = "claude-sonnet-5-5"
@@ -32,26 +36,6 @@ class JudgeAnswer(BaseModel):
 
     terms: list[TermVerdict]
     violated_claims: list[str]
-
-
-def _data(value: object) -> str:
-    """JSON text that can't close the tag around it: `<` and `>` are escaped."""
-    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
-
-
-def _user_content(case: GoldCase, note_index: int, draft: FdarDraft) -> str:
-    asked = [
-        {"term": t.term, "expected_meaning": t.meaning, "wrong_expansions": t.wrong}
-        for t in terms_in_note(case, note_index)
-    ]
-    return "\n".join(
-        [
-            f"<note>\n{_data(case.notes[note_index].text)}\n</note>",
-            f"<draft>\n{_data([ln.text for ln in draft.lines()])}\n</draft>",
-            f"<terms>\n{_data(asked)}\n</terms>",
-            f"<claims>\n{_data(case.judge_only)}\n</claims>",
-        ]
-    )
 
 
 def judge_request_params(
@@ -67,7 +51,7 @@ def judge_request_params(
         "model": model,
         "max_tokens": MAX_JUDGE_TOKENS,
         "system": judge_prompt(),
-        "messages": [{"role": "user", "content": _user_content(case, note_index, draft)}],
+        "messages": [{"role": "user", "content": judge_user_content(case, note_index, draft)}],
         "output_config": {
             "effort": effort,
             "format": {"type": "json_schema", "schema": anthropic.transform_schema(JudgeAnswer)},
@@ -152,7 +136,10 @@ class AnthropicJudge:
     ) -> None:
         cost_usd(model, 0, 0)  # an unknown model fails here, not on the first draft
         self.model = model
-        self.effort: Effort = effort
+        self.effort: str = effort
+        self.prompt_version = JUDGE_PROMPT_VERSION
+        self.prompt_sha256 = judge_prompt_sha256()
+        self._effort: Effort = effort
         extra: dict[str, Any] = {} if http_client is None else {"http_client": http_client}
         self._client = anthropic.AsyncAnthropic(
             api_key=api_key.get_secret_value(), max_retries=0, **extra
@@ -160,7 +147,7 @@ class AnthropicJudge:
 
     async def judge(self, case: GoldCase, slot: DraftSlot, draft: FdarDraft) -> JudgeResult:
         params = judge_request_params(
-            case, slot.note_index, draft, model=self.model, effort=self.effort
+            case, slot.note_index, draft, model=self.model, effort=self._effort
         )
         started = perf_counter()
         try:
@@ -173,7 +160,7 @@ class AnthropicJudge:
             case,
             slot.note_index,
             model=self.model,
-            effort=self.effort,
+            effort=self._effort,
             batch=False,
             latency_ms=round((perf_counter() - started) * 1000),
         )

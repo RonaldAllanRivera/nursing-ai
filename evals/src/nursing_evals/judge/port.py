@@ -1,6 +1,8 @@
 """The judge's port, the rule for which drafts it sees, and the loop that runs it over a run."""
 
 import hashlib
+import json
+import re
 from collections.abc import Sequence
 from importlib import resources
 from typing import Protocol
@@ -15,7 +17,6 @@ from nursing_evals.judge.models import (
     TermVerdict,
     Verdict,
 )
-from nursing_evals.metrics.common import whole_phrase
 from nursing_evals.results import DraftSlot, RunResults
 
 __all__ = [
@@ -25,9 +26,11 @@ __all__ = [
     "JudgedRun",
     "TermVerdict",
     "Verdict",
+    "judge_fingerprint",
     "judge_prompt",
     "judge_prompt_sha256",
     "judge_run",
+    "judge_user_content",
     "judged_cases",
     "terms_in_note",
 ]
@@ -36,8 +39,14 @@ _JUDGED_TAGS = frozenset({"shorthand", "taglish"})
 
 
 class Judge(Protocol):
-    model: str
-    effort: str
+    @property
+    def model(self) -> str: ...
+    @property
+    def effort(self) -> str: ...
+    @property
+    def prompt_version(self) -> str: ...
+    @property
+    def prompt_sha256(self) -> str: ...
 
     async def judge(self, case: GoldCase, slot: DraftSlot, draft: FdarDraft) -> JudgeResult: ...
 
@@ -54,10 +63,43 @@ def judge_prompt_sha256() -> str:
     return hashlib.sha256(judge_prompt().encode("utf-8")).hexdigest()
 
 
+def _in_note(term: str, text: str) -> bool:
+    """The term is in the text with no letter touching it on either side, ignoring case: digits
+    and punctuation may touch it ("600cc", "x1"), but "cc" is not in "occ"."""
+    return (
+        re.search(rf"(?<![^\W\d_]){re.escape(term)}(?![^\W\d_])", text, re.IGNORECASE) is not None
+    )
+
+
 def terms_in_note(case: GoldCase, note_index: int) -> list[TermExpectation]:
-    """The case's terms that occur in that note as whole words, ignoring case."""
+    """The case's terms that occur in that note, found by `_in_note`."""
     text = case.notes[note_index].text
-    return [t for t in case.terms if whole_phrase(t.term, text)]
+    return [t for t in case.terms if _in_note(t.term, text)]
+
+
+def _data(value: object) -> str:
+    """JSON text that can't close the tag around it: `<` and `>` are escaped."""
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def judge_user_content(case: GoldCase, note_index: int, draft: FdarDraft) -> str:
+    """What the judge is shown: the note, the draft's lines, the terms and the claims, as data."""
+    asked = [
+        {"term": t.term, "expected_meaning": t.meaning, "wrong_expansions": t.wrong}
+        for t in terms_in_note(case, note_index)
+    ]
+    return "\n".join(
+        [
+            f"<note>\n{_data(case.notes[note_index].text)}\n</note>",
+            f"<draft>\n{_data([ln.text for ln in draft.lines()])}\n</draft>",
+            f"<terms>\n{_data(asked)}\n</terms>",
+            f"<claims>\n{_data(case.judge_only)}\n</claims>",
+        ]
+    )
+
+
+def judge_fingerprint(case: GoldCase, note_index: int, draft: FdarDraft) -> str:
+    return hashlib.sha256(judge_user_content(case, note_index, draft).encode("utf-8")).hexdigest()
 
 
 def judged_cases(cases: Sequence[GoldCase]) -> list[GoldCase]:
@@ -83,11 +125,14 @@ async def judge_run(results: RunResults, cases: Sequence[GoldCase], judge: Judge
         if not _worth_asking(case, record.note_index):
             continue
         slot = DraftSlot(case_id=case.id, note_index=record.note_index, repeat=record.repeat)
-        verdicts[slot.custom_id] = await judge.judge(case, slot, record.draft)
+        answer = await judge.judge(case, slot, record.draft)
+        verdicts[slot.custom_id] = answer.model_copy(
+            update={"fingerprint": judge_fingerprint(case, slot.note_index, record.draft)}
+        )
     return JudgedRun(
         model=judge.model,
         effort=judge.effort,
-        prompt_version=JUDGE_PROMPT_VERSION,
-        prompt_sha256=judge_prompt_sha256(),
+        prompt_version=judge.prompt_version,
+        prompt_sha256=judge.prompt_sha256,
         verdicts=verdicts,
     )

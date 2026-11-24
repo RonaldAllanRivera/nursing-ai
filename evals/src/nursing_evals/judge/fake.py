@@ -5,8 +5,8 @@ from collections.abc import Mapping
 from nursing_core.domain.notes import FdarDraft
 
 from nursing_evals.cases import GoldCase
-from nursing_evals.judge.models import JudgeResult, TermVerdict, Verdict
-from nursing_evals.judge.port import terms_in_note
+from nursing_evals.judge.models import JUDGE_PROMPT_VERSION, JudgeResult, TermVerdict, Verdict
+from nursing_evals.judge.port import judge_prompt_sha256, terms_in_note
 from nursing_evals.results import DraftSlot
 
 
@@ -16,6 +16,11 @@ class FakeJudge:
 
     model = "fake-judge"
     effort = "none"
+    prompt_version = JUDGE_PROMPT_VERSION
+
+    @property
+    def prompt_sha256(self) -> str:
+        return judge_prompt_sha256()
 
     def __init__(
         self, verdicts: Mapping[str, Verdict] | None = None, violated: frozenset[str] = frozenset()

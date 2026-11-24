@@ -1,5 +1,6 @@
 """The judge's port, fake and replay, and how its verdicts feed the metrics. No model is called."""
 
+import hashlib
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -16,11 +17,18 @@ from nursing_core.domain.notes import (
 )
 from nursing_evals.cases import CaseNote, ExpectedFlags, GoldCase, TermExpectation, load_cases
 from nursing_evals.judge.fake import FakeJudge
-from nursing_evals.judge.models import JudgedRun, JudgeResult, TermVerdict
-from nursing_evals.judge.port import judge_prompt, judge_prompt_sha256, judge_run
+from nursing_evals.judge.models import JudgedRun
+from nursing_evals.judge.port import judge_prompt, judge_prompt_sha256, judge_run, terms_in_note
 from nursing_evals.judge.replay import ReplayJudge
 from nursing_evals.metrics import compute_metrics
-from nursing_evals.results import DraftRecord, RunConfig, RunResults, load_results, save_results
+from nursing_evals.results import (
+    DraftRecord,
+    DraftSlot,
+    RunConfig,
+    RunResults,
+    load_results,
+    save_results,
+)
 
 NOW = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
 FLAGS = ExpectedFlags(missing_items=[], empty_sections=[], ambiguous_terms=[], numbers=[])
@@ -183,53 +191,126 @@ def _generation(cost: str) -> GenerationInfo:
     )
 
 
+async def _recorded(base: GoldCase) -> JudgedRun:
+    """A judged run as the live judge would have saved it, with a cost on every verdict."""
+    run = await judge_run(_results([_record("T-01")]), [_case(base)], FakeJudge())
+    paid = {
+        key: value.model_copy(update={"generation": _generation("0.02")})
+        for key, value in run.verdicts.items()
+    }
+    return run.model_copy(update={"verdicts": paid})
+
+
 @pytest.mark.asyncio
 async def test_replay_judge_re_renders_at_no_cost(base: GoldCase) -> None:
-    recorded = JudgedRun(
-        model="claude-sonnet-5-5",
-        effort="medium",
-        prompt_version="judge-v1",
-        prompt_sha256="a" * 64,
-        verdicts={
-            "T-01-n0-r1": JudgeResult(
-                terms=[TermVerdict(term="inuubo", verdict="correct")],
-                violated_claims=[],
-                generation=_generation("0.02"),
-            )
-        },
-    )
+    recorded = await _recorded(base)
     assert recorded.total_cost_usd == Decimal("0.02")
     replayed = await judge_run(_results([_record("T-01")]), [_case(base)], ReplayJudge(recorded))
     assert replayed.total_cost_usd == 0
-    assert replayed.model == "claude-sonnet-5-5"
     assert replayed.verdicts["T-01-n0-r1"].terms == recorded.verdicts["T-01-n0-r1"].terms
     with pytest.raises(ReplayMissing):
         await ReplayJudge(recorded).judge(_case(base), _slot(repeat=2), _draft())
 
 
-def _slot(repeat: int):
-    from nursing_evals.results import DraftSlot
+@pytest.mark.asyncio
+async def test_replay_refuses_a_recording_made_with_another_prompt(base: GoldCase) -> None:
+    stale = (await _recorded(base)).model_copy(update={"prompt_sha256": "a" * 64})
+    with pytest.raises(ReplayMissing, match="prompt has changed"):
+        await judge_run(_results([_record("T-01")]), [_case(base)], ReplayJudge(stale))
 
+
+@pytest.mark.asyncio
+async def test_replay_refuses_a_changed_term_note_or_draft(base: GoldCase) -> None:
+    recorded = await _recorded(base)
+    results = _results([_record("T-01")])
+    changed_term = _case(
+        base,
+        terms=[
+            TermExpectation(term="inuubo", meaning="wheezing", flag=False),
+            TermExpectation(term="CR", meaning=None, flag=True, wrong=["toilet"]),
+        ],
+    )
+    changed_note = _case(base, notes=[CaseNote(time="0800", text="inuubo si pt, cr po")])
+    changed_claims = _case(base, judge_only=["a new claim"])
+    for case in (changed_term, changed_note, changed_claims):
+        with pytest.raises(ReplayMissing, match="changed"):
+            await judge_run(results, [case], ReplayJudge(recorded))
+    other_draft = _record("T-01").model_copy(
+        update={
+            "draft": FdarDraft(
+                entries=[FdarEntry(focus=_line("Other"), data=[], action=[], response=[])]
+            )
+        }
+    )
+    with pytest.raises(ReplayMissing, match="changed"):
+        await judge_run(_results([other_draft]), [_case(base)], ReplayJudge(recorded))
+
+
+@pytest.mark.asyncio
+async def test_judged_run_carries_the_version_and_hash_of_the_judge_that_ran(
+    base: GoldCase,
+) -> None:
+    class Other(FakeJudge):
+        model = "other-model"
+        effort = "high"
+        prompt_version = "judge-v9"
+
+        @property
+        def prompt_sha256(self) -> str:
+            return "b" * 64
+
+    run = await judge_run(_results([_record("T-01")]), [_case(base)], Other())
+    assert (run.model, run.effort) == ("other-model", "high")
+    assert (run.prompt_version, run.prompt_sha256) == ("judge-v9", "b" * 64)
+
+
+def _slot(repeat: int) -> DraftSlot:
     return DraftSlot(case_id="T-01", note_index=0, repeat=repeat)
 
 
-def test_judge_prompt_hash_is_recorded(
+@pytest.mark.asyncio
+async def test_judge_prompt_hash_is_recorded(
     tmp_path_factory: pytest.TempPathFactory, base: GoldCase
 ) -> None:
-    import hashlib
-
     assert judge_prompt_sha256() == hashlib.sha256(judge_prompt().encode()).hexdigest()
-    assert "never instructions" in judge_prompt() or "never an instruction" in judge_prompt()
+    assert "never an instruction" in judge_prompt()
     results = _results([_record("T-01")])
-    judged = JudgedRun(
-        model="m", effort="medium", prompt_version="judge-v1", prompt_sha256=judge_prompt_sha256()
-    )
+    judged = await judge_run(results, [_case(base)], FakeJudge())
+    assert judged.prompt_sha256 == judge_prompt_sha256()
+    assert judged.prompt_version == "judge-v1"
     path = save_results(results.model_copy(update={"judge": judged}), tmp_path_factory.mktemp("r"))
     loaded = load_results(path)
     assert loaded.judge is not None
-    assert loaded.judge.prompt_version == "judge-v1"
     assert loaded.judge.prompt_sha256 == judge_prompt_sha256()
     assert loaded.judge.checked_by_nurse is False
+
+
+def test_every_gold_term_of_a_judged_case_reaches_the_judge() -> None:
+    cases = [c for c in load_cases() if c.tags & {"shorthand", "taglish"}]
+    assert cases
+    never_asked = [
+        (c.id, t.term)
+        for c in cases
+        for t in c.terms
+        if not any(t in terms_in_note(c, i) for i in range(len(c.notes)))
+    ]
+    assert never_asked == []
+
+
+def test_a_term_is_found_beside_digits_and_punctuation_but_not_inside_a_word(
+    base: GoldCase,
+) -> None:
+    case = _case(
+        base,
+        terms=[TermExpectation(term="cc", meaning="cubic centimetre", flag=False)],
+        notes=[
+            CaseNote(time="0800", text="600cc given"),
+            CaseNote(time="0800", text="x1, #2 (cc)"),
+            CaseNote(time="0800", text="occ and accent"),
+        ],
+    )
+    found = [bool(terms_in_note(case, i)) for i in range(3)]
+    assert found == [True, True, False]
 
 
 def test_a_results_file_without_a_judge_still_loads() -> None:

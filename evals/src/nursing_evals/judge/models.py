@@ -20,6 +20,9 @@ class JudgeResult(DomainModel):
     terms: list[TermVerdict]
     violated_claims: list[str] = Field(default_factory=list[str])
     generation: GenerationInfo | None = None
+    # A hash of what was judged (note, draft lines, asked terms, claims), so a replay can tell the
+    # recording no longer fits.
+    fingerprint: str | None = None
 
 
 class JudgedRun(DomainModel):

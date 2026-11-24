@@ -1,6 +1,7 @@
 """The live judge, driven only through a mock transport: no network and no real key."""
 
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -23,8 +24,8 @@ from nursing_evals.judge.anthropic import (
     judge_from_message,
     judge_request_params,
 )
-from nursing_evals.judge.port import judge_prompt
-from nursing_evals.results import DraftSlot
+from nursing_evals.judge.port import Judge, judge_prompt, judge_prompt_sha256, judge_run
+from nursing_evals.results import DraftRecord, DraftSlot, RunConfig, RunResults
 from pydantic import SecretStr
 
 MODEL = "claude-sonnet-5-5"
@@ -225,3 +226,34 @@ async def test_a_rejected_call_is_a_provider_error_without_the_key(case: GoldCas
     with pytest.raises(ProviderUnavailable) as caught:
         await judge.judge(case, DraftSlot(case_id="T-01", note_index=0, repeat=1), _draft())
     assert KEY not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_the_live_judge_is_a_judge_the_loop_accepts(case: GoldCase) -> None:
+    server = _Server(_ok())
+    judge: Judge = _judge(server)
+    record = DraftRecord(
+        case_id="T-01",
+        note_index=0,
+        repeat=1,
+        failure=None,
+        draft=_draft(),
+        checklist=[],
+        generation=None,
+        request_hits=[],
+    )
+    results = RunResults(
+        run_id="run-1",
+        config=RunConfig(provider="fake"),
+        prompt_sha256="0" * 64,
+        sdk_version="0",
+        git_commit="abc",
+        started_at=datetime(2026, 11, 22, 9, 0, tzinfo=UTC),
+        finished_at=None,
+        records=[record],
+    )
+    run = await judge_run(results, [case], judge)
+    assert run.model == MODEL
+    assert run.prompt_sha256 == judge_prompt_sha256()
+    assert list(run.verdicts) == ["T-01-n0-r1"]
+    assert len(server.bodies) == 1

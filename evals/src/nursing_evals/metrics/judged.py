@@ -14,7 +14,10 @@ def _verdicts_of(repeat: Repeat, judged: JudgedRun):
 
 
 def shorthand_correct(repeat: Repeat, judged: JudgedRun) -> float | None:
-    """correct / (correct + misread) over the repeat's verdicts; None when neither was given."""
+    """correct / (correct + misread) over the repeat's verdicts; None when neither was given.
+
+    This is the accuracy of the meanings a draft stated. A term kept as written or left out of the
+    draft is in neither count."""
     correct = misread = 0
     for _, result in _verdicts_of(repeat, judged):
         correct += sum(1 for t in result.terms if t.verdict == "correct")
