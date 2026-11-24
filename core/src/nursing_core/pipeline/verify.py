@@ -9,8 +9,8 @@ written with no unit is: "PO intake 8." is flagged for the note's "8 oz", "IVF 1
 and "Paracetamol 2." for "2 tabs", while "PO intake 8 mL." is flagged for its unit. It passes
 when a note number of its value (one that writes a unit, else any) has no unit ("UO 200"), a unit
 that is no dose, volume, drop or count unit ("T 37.8 C", "HR 88 bpm", "Wt 60 kg"), a
-concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own rate ("IVF 100
-mL/hr" for "IVF 100/hr."). A word whose number can't be compared by
+concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own rate
+("IVF 100 mL/hr" for "IVF 100/hr."). A word whose number can't be compared by
 value ("q4h", "D5W", "two") must appear whole in a found quote. A frequency ("daily", "every
 day", "twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a
 found quote, and a frequency belongs to the number nearest before it in its clause (else the
@@ -41,7 +41,8 @@ A number's label is the word right before it, or a two-word label from the table
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
 ("HR: ~88", "HR (>100)"), and past a joining word ("is", "was", "at", "of": "HR is 88"). "At" is
 read past only when the number after it is a value: for a clock time ("0600", "2400", "10:30",
-"2pm") or a number with a dose, volume, drop or oxygen-flow unit ("2L"), and for a joining word
+"2pm") or a number with a dose, volume, drop or oxygen-flow unit ("2L"; a count unit is a dose
+but never a setting, so "at 2 tabs" is the dose given at that point), and for a joining word
 with no label before it ("at 0800"), the word is itself the label. Labels are read only in the
 quotes, from the last few characters before the number.
 
@@ -108,6 +109,7 @@ from nursing_core.domain.units import (
 )
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
+    COUNT_UNITS,
     FrequencyMeaning,
     NumberValue,
     WrittenFrequency,
@@ -327,11 +329,17 @@ class _Read:
     at_is_value: bool  # whether an "at" before it is read past ("HR at 88" but not "at 0600")
 
 
+def _is_setting(unit: WrittenUnit) -> bool:
+    """Whether a number with this unit is a setting ("2L"): a dose, volume or drop unit, but
+    never a count ("at 2 tabs" is the dose given at that point)."""
+    return unit.compared is not None and unit.compared not in COUNT_UNITS
+
+
 def _at_is_value(text: str, written: str, span: Span, unit: WrittenUnit | None) -> bool:
     """Whether an "at" before a number is read past: not before a clock time ("0600", "10:30",
     "2pm") or a setting, a number with a dose, volume, drop or oxygen-flow unit ("2L")."""
     return not (
-        (unit is not None and unit.compared is not None)
+        (unit is not None and _is_setting(unit))
         or _CLOCK_DIGITS.fullmatch(written)
         or _CLOCK_AFTER.match(text, span.end)
     )
@@ -365,7 +373,7 @@ def _starts_the_next_reading(
     if not without_at and not _label_after(text, start, span.start, past_at=True):
         return False
     read = unit()
-    if read is not None and read.compared is not None:
+    if read is not None and _is_setting(read):
         return False
     return without_at or _at_is_value(text, written, span, read)
 

@@ -2368,10 +2368,15 @@ def test_unitless_number_against_a_dose_or_volume_is_flagged() -> None:
         line = _check(note, text, [note])
         assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
         assert _unit_findings(line) == [expected], (note, text)
-    note = prepare("IVF 1 L")
-    line = _check("IVF 1 L", "IVF 1.", ["IVF 1 L"])
-    fixed = recheck_line(line, "IVF 1 L.", note, PH)
-    assert fixed.status is LineStatus.SOURCE_FOUND
+    for note_text, text in (("IVF 1 L", "IVF 1."), ("heparin 1000 units/hr", "Heparin 1000/hr.")):
+        line = _check(note_text, text, [note_text])
+        [finding] = line.number_mismatches
+        assert finding.note_text is not None
+        fixed_text = (
+            text[: finding.draft_span.start] + finding.note_text + text[finding.draft_span.end :]
+        )
+        fixed = recheck_line(line, fixed_text, prepare(note_text), PH)
+        assert fixed.status is LineStatus.SOURCE_FOUND, fixed_text
     for note_text, text in (
         ("UO 200 mL", "UO 200."),
         ("IVF 100 mL/hr", "IVF 100/hr."),
@@ -2422,3 +2427,20 @@ def test_labs_and_concentrations_exempt() -> None:
         assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, text
     line = _check("Hgb 12 g/dL", "Hgb 12 g.", ["Hgb 12 g/dL"])
     assert line.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_count_unit_is_a_dose_never_a_setting() -> None:
+    for note, text in (
+        ("paracetamol 1 tab, ibuprofen 2 tabs", "Paracetamol at 2 tabs."),
+        ("salbutamol 2 puffs q4h, budesonide 4 puffs BID", "Salbutamol at 4 puffs q4h."),
+        ("paracetamol at 1 tab, ibuprofen at 2 tabs", "Paracetamol 2 tabs."),
+        ("paracetamol 1 tab, ibuprofen 2 tabs", "Paracetamol x2tabs."),
+        ("HR 88, paracetamol 2 tabs", "HR at 2 tabs."),
+    ):
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("paracetamol at 2 tabs", "Paracetamol at 2 tabs."),
+        ("paracetamol x2tabs", "Paracetamol x2tabs."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)

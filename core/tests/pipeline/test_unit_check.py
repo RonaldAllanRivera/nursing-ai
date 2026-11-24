@@ -704,3 +704,11 @@ def test_count_units_are_compared_units() -> None:
     assert amp is not None
     assert amp.compared == "amp"
     assert _written("HR 88 drops to 60", "88") is None
+
+
+def test_a_count_unit_glued_to_a_letter_and_digits_is_a_word() -> None:
+    assert numbers_in("x2tabs") == []
+    assert [word for word, _ in words_with_numbers("x2tabs")] == ["x2tabs"]
+    glued = _written("2tabs", "2")
+    assert glued is not None
+    assert glued.compared == "tab"

@@ -9,9 +9,12 @@ converts units. It only reads the few spellings below, so a unit the nurse didn'
 told apart from one she did.
 
 A count unit is a dose unit like the others and is kept by meaning: tab ("tab", "tabs", "tablet",
-"tablets"), cap ("cap", "caps", "capsule", "capsules"), puff, sachet, supp ("supp", "supps",
-"suppository", "suppositories"), amp ("amp", "amps", "ampule", "ampoule", with their plurals),
-vial and patch ("patch", "patches"). "drop" and "drops" are no unit ("HR 88 drops to 60").
+"tablets"), cap ("cap", "caps", "capsule", "capsules"), puff ("puff", "puffs"), sachet
+("sachet", "sachets"), supp ("supp", "supps", "suppository", "suppositories"), amp ("amp",
+"amps", "ampule", "ampules", "ampoule", "ampoules"), vial ("vial", "vials") and patch ("patch",
+"patches"). A count is a dose but never a setting, and it never makes digits after a letter a
+number: "at 2 tabs" is the dose given at that point, and "x2tabs" is a word. "drop" and "drops"
+are no unit ("HR 88 drops to 60").
 A dose, volume or drop unit followed by "/" (spaces around it are fine) or "per" and a
 denominator is a rate: "units/hr" and "units per hour" are units per hour, "mcg / kg / min" is mcg
 per kg per minute, and "15 mg/week" is mg per week. Only a closed set counts as a denominator: a
@@ -236,6 +239,9 @@ _COMPARED_UNITS = {
     **dict.fromkeys(("vial", "vials"), "vial"),
     **dict.fromkeys(("patch", "patches"), "patch"),
 }
+# The keys of the count units: doses, never settings, and no unit that makes digits after a
+# letter a number ("x2tabs" is a word).
+COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of
 # them ("HR121bpm") leaves the digits a number, and a note number followed by one has a unit.
 _UNIT_SPELLINGS = frozenset(
@@ -244,6 +250,9 @@ _UNIT_SPELLINGS = frozenset(
     | {"bpm", "cpm", "mmhg", "lpm", "gtts", "kcal", "cm", "mm"}
     | {"degf", "degc", "fahrenheit", "celsius", "kilogram", "kilograms", "pound", "pounds"}
 )
+_GLUED_UNIT_SPELLINGS = _UNIT_SPELLINGS - {
+    spelling for spelling, key in _COMPARED_UNITS.items() if key in COUNT_UNITS
+}
 # The only words that count as a denominator after "/" or "per", compared by meaning. Any other
 # word ends the unit with no rate.
 _DENOMINATORS = {
@@ -447,7 +456,7 @@ def _in_a_word(text: str, start: int, end: int) -> bool:
     if start == 0 or not text[start - 1].isalpha() or not _WHOLE_NUMBER.fullmatch(text[start:end]):
         return False
     letters = _LETTERS.match(text[end : end + _WINDOW].translate(_LOOKALIKE_TABLE))
-    return letters is not None and letters.group().casefold() not in _UNIT_SPELLINGS
+    return letters is not None and letters.group().casefold() not in _GLUED_UNIT_SPELLINGS
 
 
 def number_value(token: str) -> NumberValue:
