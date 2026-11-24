@@ -135,10 +135,11 @@ async def test_top_k_caps_the_entries_that_may_reach_the_prompt(engine: AsyncEng
     misspelt = [entry(f"G{n:03d}", term, "m") for n, term in ((10, "alpaca"), (11, "bravado"))]
     entries = [*misspelt, entry("G012", "charlotte", "m")]
     found = await retriever(await load(engine, entries), entries, top_k=2).retrieve(
-        "alpacca bravvado charlotee", Locale.EN_PH
+        "alpacca bravvado charlottte", Locale.EN_PH
     )
     prompt_ready = [m for m in found if m.legs - {"vector"}]
-    assert len(prompt_ready) == 2
+    assert all("trigram" in m.legs for m in prompt_ready)
+    assert sorted(m.entry.id for m in prompt_ready) == ["G010", "G012"]  # bravado is cut
     assert all("exact" not in m.legs for m in found)
 
 
@@ -277,3 +278,7 @@ async def test_exact_hits_ignore_min_fused_but_the_rest_obey_it(engine: AsyncEng
     assert [m.entry.id for m in strict] == ["G001"]
     relaxed = await retriever(repo, entries, min_fused=0.0).retrieve("pt nahihillo", Locale.EN_PH)
     assert [m.entry.id for m in relaxed] == ["G001"]
+    # A trigram-only entry is dropped when its fused score is under the threshold.
+    assert (
+        await retriever(repo, entries, min_fused=1.0).retrieve("pt nahihillo", Locale.EN_PH) == []
+    )

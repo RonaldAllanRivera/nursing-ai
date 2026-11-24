@@ -91,8 +91,10 @@ def test_other_writings_are_ms(text: str) -> None:
     assert len(find_form(text, tokens, "MS")) == 1
 
 
-# Notes as the gold cases write them (quoted exactly): glued units, full stops without a space,
-# question marks.
+# Fragments quoted exactly from the gold cases: "level 600cc, infusing", "IVF PNSS 1L lvl 300cc",
+# "02sat 96% RA", "di nagsuka.BP 100/60", "@ bedside.02 sat 95%RA". Made up from their patterns:
+# the abbreviations with stops, the "?!" and quote marks, and the POD2 line (the gold note has
+# "POD2." in a longer sentence).
 def test_a_number_glued_to_a_unit_splits_there() -> None:
     assert words("level 600cc, infusing") == ["level", "600", "cc", "infusing"]
     assert words("IVF PNSS 1L lvl 300cc") == ["IVF", "PNSS", "1", "L", "lvl", "300", "cc"]
@@ -138,3 +140,8 @@ def test_a_title_needs_a_capital_not_just_any_non_ascii_letter() -> None:
     assert not is_title("Ms. ñora", note_tokens("Ms. ñora")[0])
     assert is_title("Ms. Ñora", note_tokens("Ms. Ñora")[0])
     assert is_title("Ms.Cruz", note_tokens("Ms.Cruz")[0])
+
+
+def test_a_glued_title_is_no_ms_typed_or_redacted() -> None:
+    for text in ("Ms.Cruz awake", "Ms.[PATIENT_1] awake"):
+        assert find_form(text, note_tokens(text), "MS") == [], text

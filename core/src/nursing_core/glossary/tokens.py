@@ -35,7 +35,7 @@ _TOKEN = re.compile(
 )
 _TITLE = re.compile(r"Ms\.?")
 # After the title: a stop or space, then a placeholder or the first letter of a word.
-_AFTER_TITLE = re.compile(rf"(?:\.\s*|\s+)(?:{PLACEHOLDER.pattern}|(?P<first>\S))")
+_AFTER_TITLE = re.compile(rf"(?:\.\s*|\s+|(?<=\.)\s*)(?:{PLACEHOLDER.pattern}|(?P<first>\S))")
 
 
 @dataclass(frozen=True)
