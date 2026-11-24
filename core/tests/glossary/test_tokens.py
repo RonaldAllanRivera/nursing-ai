@@ -4,6 +4,7 @@ import re
 
 import pytest
 from nursing_core.demo import load_demo_cases
+from nursing_core.glossary.seed import load_glossary
 from nursing_core.glossary.tokens import (
     PLACEHOLDER,
     find_form,
@@ -88,3 +89,52 @@ def test_other_writings_are_ms(text: str) -> None:
     tokens = note_tokens(text)
     assert not is_title(text, tokens[0])
     assert len(find_form(text, tokens, "MS")) == 1
+
+
+# Notes as the gold cases write them (quoted exactly): glued units, full stops without a space,
+# question marks.
+def test_a_number_glued_to_a_unit_splits_there() -> None:
+    assert words("level 600cc, infusing") == ["level", "600", "cc", "infusing"]
+    assert words("IVF PNSS 1L lvl 300cc") == ["IVF", "PNSS", "1", "L", "lvl", "300", "cc"]
+    assert words("02sat 96% RA") == ["02", "sat", "96%", "RA"]
+
+
+def test_a_full_stop_between_words_with_no_space_splits_there() -> None:
+    assert words("di nagsuka.BP 100/60") == ["di", "nagsuka", "BP", "100/60"]
+    assert words("@ bedside.02 sat 95%RA") == ["@", "bedside", "02", "sat", "95%", "RA"]
+
+
+def test_abbreviations_and_decimals_with_stops_stay_whole() -> None:
+    assert words("M.S. N.P.O. c.c. BT 37.2") == ["M.S.", "N.P.O.", "c.c.", "BT", "37.2"]
+
+
+def test_question_and_exclamation_marks_and_quotes_are_separators() -> None:
+    assert words('MS? "PR" ok!') == ["MS", "PR", "ok"]
+    text = "MS?"
+    assert find_form(text, note_tokens(text), "MS") == [(0, 2)]
+
+
+def test_letters_then_digits_do_not_split_so_pod2_is_a_known_miss() -> None:
+    assert words("Tatay Romy POD2. SpO2 97%") == ["Tatay", "Romy", "POD2.", "SpO2", "97%"]
+    text = "POD2."
+    assert find_form(text, note_tokens(text), "POD") == []  # known miss; "POD1" is a variant
+
+
+def test_parenthesised_signs_stay_whole_and_a_bare_dash_is_not_one() -> None:
+    assert words("(-) flatus, (+) BM") == ["(-)", "flatus", "(+)", "BM"]
+    text = "wala - flatus, + flatus x1"
+    tokens = note_tokens(text)
+    assert find_form(text, tokens, "(-)") == []
+    assert find_form(text, tokens, "+") == [(15, 16)]
+
+
+def test_every_seed_form_is_found_in_itself() -> None:
+    for entry in load_glossary().terms:
+        for form in entry.forms:
+            assert find_form(form, note_tokens(form), form), form
+
+
+def test_a_title_needs_a_capital_not_just_any_non_ascii_letter() -> None:
+    assert not is_title("Ms. ñora", note_tokens("Ms. ñora")[0])
+    assert is_title("Ms. Ñora", note_tokens("Ms. Ñora")[0])
+    assert is_title("Ms.Cruz", note_tokens("Ms.Cruz")[0])

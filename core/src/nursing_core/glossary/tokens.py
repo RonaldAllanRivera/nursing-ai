@@ -1,8 +1,10 @@
 """The one tokenizer: a note (or a glossary form) as tokens with offsets, and matching a form.
 
 Tokens are runs of non-space characters, except that `#` and `@` are tokens of their own (so
-"176#" is "176", "#"), a number glued to `%` ends there ("95%RA" is "95%", "RA"), and brackets,
-commas, semicolons and parentheses are not part of a word. `c/o`, `U/O` and `SpO2` stay whole.
+"176#" is "176", "#"), digits glued to letters split there ("600cc" is "600", "cc"; "95%RA" is
+"95%", "RA"; "SpO2" and "POD2" stay whole), a full stop between words written together splits
+them ("nagsuka.BP"), "(-)" and "(+)" are whole tokens, and brackets, commas, semicolons,
+parentheses, quotes, `?` and `!` are not part of a word. `c/o`, `U/O` and `SpO2` stay whole.
 Redaction placeholders (`[PATIENT_1]`) are not tokens: they never match anything.
 
 Words are compared with `normal_form` (case-folded, no trailing full stop or colon). A glossary
@@ -20,14 +22,20 @@ from nursing_core.domain.glossary import normal_form
 # Shaped like `nursing_core.pipeline.redact` makes them; a test pins the two together.
 PLACEHOLDER = re.compile(r"\[[A-Z_]+_\d+\]")
 
+# A full stop splits two words written together ("nagsuka.BP", "bedside.02"): it follows two or
+# more letters and is followed by a letter or digit. "M.S.", "N.P.O.", "c.c." and "37.2" stay whole.
+_SPLIT_STOP = r"(?<=[^\W\d_]{2})\.(?=[^\W_])"
 _TOKEN = re.compile(
     rf"(?P<placeholder>{PLACEHOLDER.pattern})"
+    r"|(?P<sign>\([-+]\))"  # "(-)" and "(+)" are whole, like "c/o"; a bare dash is no token
     r"|(?P<symbol>[#@])"
     r"|(?P<percent>\d[\d.]*%)"
-    r"|(?P<word>[^\s#@,;()\[\]]+)"
+    r"|(?P<unit>\d+(?=[^\W\d_]))"  # "300cc" is "300", "cc"; "SpO2" (letters first) is whole
+    rf'|(?P<word>(?:(?!{_SPLIT_STOP})[^\s#@,;()\[\]?!"])+)'
 )
 _TITLE = re.compile(r"Ms\.?")
-_AFTER_TITLE = re.compile(rf"\s+(?:{PLACEHOLDER.pattern}|[^\W\d_a-z])")  # [^\W\d_a-z]: a capital
+# After the title: a stop or space, then a placeholder or the first letter of a word.
+_AFTER_TITLE = re.compile(rf"(?:\.\s*|\s+)(?:{PLACEHOLDER.pattern}|(?P<first>\S))")
 
 
 @dataclass(frozen=True)
@@ -53,7 +61,10 @@ def is_title(text: str, token: Token) -> bool:
     a redaction placeholder: "Ms. Villareal", "Ms. [PATIENT_1]". "MS", "ms" and "Ms. given" are
     not titles.
     """
-    return bool(_TITLE.fullmatch(token.text) and _AFTER_TITLE.match(text, token.end))
+    if not _TITLE.fullmatch(token.text):
+        return False
+    after = _AFTER_TITLE.match(text, token.end)
+    return after is not None and (after.group("first") is None or after.group("first").isupper())
 
 
 def find_form(text: str, tokens: Sequence[Token], form: str) -> list[tuple[int, int]]:

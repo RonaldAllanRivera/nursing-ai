@@ -4,10 +4,14 @@
 - trigram: a word in the note spelt like a term or variant (misspellings, "nahihillo");
 - vector: a sentence of the note close in meaning to an entry (cosine distance).
 
+`top_k` caps the entries that may reach the prompt: those with an exact, variant or trigram hit.
 Every exact hit is returned whatever `top_k` says, because dropping an ambiguous abbreviation the
-nurse actually wrote is the one mistake this search must not make. The other entries fill the
-list up to `top_k` by fused rank. An entry only the vector leg found is returned with
-`legs == {"vector"}`: the caller decides what to do with it.
+nurse actually wrote is the one mistake this search must not make; they come first. Then come the
+best other entries with a trigram hit, by fused score, until the prompt-ready entries number
+`top_k`. An entry only the vector leg found (`legs == {"vector"}`) is returned for measurement, at
+its fused place, but only when it ranks above the last prompt-ready entry returned: it reorders the
+list and never displaces a prompt-ready entry. Entries below `min_fused` are dropped, exact hits
+excepted.
 """
 
 import re
@@ -108,13 +112,21 @@ class HybridRetriever:
                 spans=tuple(spans.get(entry_id, ())),
             )
 
+        # Exact hits first, whatever top_k says. Then the other prompt-ready entries (a trigram
+        # hit) by fused score until prompt-ready entries number top_k. A vector-only entry is
+        # returned only when it ranks above the last of those: it can reorder, never displace.
         result = [match(i, s) for i, s in fused if i in spans]
-        for entry_id, score in fused:
-            if len(result) >= self._top_k:
+        budget = self._top_k - len(result)
+        rest = [match(i, s) for i, s in fused if i not in spans and s >= self._min_fused]
+        taken = end = 0
+        for position, candidate in enumerate(rest):
+            if candidate.legs.isdisjoint(("exact", "trigram")):  # vector only
+                continue
+            if taken >= budget:
                 break
-            if entry_id not in spans and score >= self._min_fused:
-                result.append(match(entry_id, score))
-        return result
+            taken += 1
+            end = position + 1
+        return result + rest[:end]
 
 
 def _exact_spans(

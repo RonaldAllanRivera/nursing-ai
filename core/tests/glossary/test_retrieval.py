@@ -106,47 +106,80 @@ async def test_misspelt_variant_found_by_trigram(engine: AsyncEngine) -> None:
 
 @pytest.mark.asyncio
 async def test_short_tokens_are_never_trigram_matched(engine: AsyncEngine) -> None:
-    entries = [BP, RR]
-    found = by_id(
-        await retriever(await load(engine, entries), entries).retrieve("BR given", Locale.EN_PH)
+    # similarity('ivf', 'ivf #2') is 0.667: without the length floor a bare "IVF" would
+    # trigram-match the "IVF #2" entry.
+    entries = [IVF, BP]
+    found = await retriever(await load(engine, entries), entries).retrieve(
+        "IVF running", Locale.EN_PH
     )
-    assert all("trigram" not in m.legs for m in found.values())
+    assert all("trigram" not in m.legs for m in found)
 
 
 @pytest.mark.asyncio
 async def test_ambiguous_term_flagged_past_top_k(engine: AsyncEngine) -> None:
-    others = [entry(f"G{n:03d}", f"AA{n}", "m") for n in range(10, 20)]
-    entries = [MS, *others]
-    note = "MS " + " ".join(e.term for e in others)
+    others = [entry(f"G{n:03d}", f"AA{n}", "m") for n in range(10, 15)]
+    entries = [NAHIHILO, MS, *others]
+    note = " ".join(e.term for e in others) + " nahihillo MS"  # MS last, after top_k exact hits
     found = await retriever(await load(engine, entries), entries, top_k=3).retrieve(
         note, Locale.EN_PH
     )
-    assert len(found) == 11  # every exact hit, whatever top_k says
+    assert len(found) == 6  # every exact hit (5 + MS), whatever top_k says; the rest don't fit
     ms = by_id(found)["G002"]
     assert ms.entry.is_ambiguous_for(Locale.EN_PH)
-    assert ms.spans == ((0, 2),)
+    assert ms.spans == ((note.index("MS"), len(note)),)
+    assert "G001" not in by_id(found)
 
 
 @pytest.mark.asyncio
-async def test_the_rest_stop_at_top_k_and_below_min_fused(engine: AsyncEngine) -> None:
-    entries = [NAHIHILO, BP, RR, HR, MS, IVF]
-    repo = await load(engine, entries)
-    note = "pt nahihilo today"
-    capped = await retriever(repo, entries, top_k=3).retrieve(note, Locale.EN_PH)
-    assert len(capped) == 3
-    assert capped[0].entry.id == "G001"
-    strict = await retriever(repo, entries, top_k=8, min_fused=1.0).retrieve(note, Locale.EN_PH)
-    assert [m.entry.id for m in strict] == ["G001"]  # exact hits ignore min_fused
+async def test_top_k_caps_the_entries_that_may_reach_the_prompt(engine: AsyncEngine) -> None:
+    misspelt = [entry(f"G{n:03d}", term, "m") for n, term in ((10, "alpaca"), (11, "bravado"))]
+    entries = [*misspelt, entry("G012", "charlotte", "m")]
+    found = await retriever(await load(engine, entries), entries, top_k=2).retrieve(
+        "alpacca bravvado charlotee", Locale.EN_PH
+    )
+    prompt_ready = [m for m in found if m.legs - {"vector"}]
+    assert len(prompt_ready) == 2
+    assert all("exact" not in m.legs for m in found)
 
 
 @pytest.mark.asyncio
-async def test_a_vector_only_hit_says_so(engine: AsyncEngine) -> None:
+async def test_vector_only_hits_never_push_out_a_trigram_hit(engine: AsyncEngine) -> None:
+    exact = [entry("G010", "AAAA", "m"), entry("G011", "BBBB", "m")]
+    fillers = [
+        entry(f"G{n:03d}", f"zzq{n}", "pt nahihillo cold sweats AAAA BBBB") for n in range(20, 26)
+    ]
+    entries = [NAHIHILO, *exact, *fillers]
+    found = await retriever(await load(engine, entries), entries, top_k=3).retrieve(
+        "pt nahihillo cold sweats AAAA BBBB", Locale.EN_PH
+    )
+    by = by_id(found)
+    assert {"G010", "G011"} <= by.keys()
+    assert "trigram" in by["G001"].legs  # kept: top_k = 2 exact + this one
+    vector_only = [m for m in found if not m.legs - {"vector"}]
+    assert vector_only  # measured, at their fused place...
+    ids = [m.entry.id for m in found]
+    assert all(ids.index(m.entry.id) < ids.index("G001") for m in vector_only)  # ...above it
+
+
+@pytest.mark.asyncio
+async def test_an_exact_hit_comes_first_even_when_outscored(engine: AsyncEngine) -> None:
+    entries = [NAHIHILO, HR, BP]
+    found = await retriever(await load(engine, entries), entries).retrieve(
+        "pt nahihillo HR", Locale.EN_PH
+    )
+    assert found[0].entry.id == "G005"
+    assert found[0].score < max(m.score for m in found[1:])
+
+
+@pytest.mark.asyncio
+async def test_a_note_with_no_prompt_ready_hit_returns_nothing_to_reorder(
+    engine: AsyncEngine,
+) -> None:
     entries = [NAHIHILO, BP, RR, HR]
     found = await retriever(await load(engine, entries), entries).retrieve(
         "completely unrelated words here", Locale.EN_PH
     )
-    assert found
-    assert all(m.legs == {"vector"} for m in found)
+    assert found == []
 
 
 @pytest.mark.asyncio
@@ -233,3 +266,14 @@ async def test_an_entry_the_seed_lacks_keeps_the_default_flag(engine: AsyncEngin
 
 def test_min_fused_is_provisional_until_the_eval_measures_it() -> None:
     assert MIN_FUSED == 0.0
+
+
+@pytest.mark.asyncio
+async def test_exact_hits_ignore_min_fused_but_the_rest_obey_it(engine: AsyncEngine) -> None:
+    entries = [NAHIHILO, BP, RR, HR, MS, IVF]
+    repo = await load(engine, entries)
+    note = "pt nahihilo today, nahihillo"
+    strict = await retriever(repo, entries, min_fused=1.0).retrieve(note, Locale.EN_PH)
+    assert [m.entry.id for m in strict] == ["G001"]
+    relaxed = await retriever(repo, entries, min_fused=0.0).retrieve("pt nahihillo", Locale.EN_PH)
+    assert [m.entry.id for m in relaxed] == ["G001"]
