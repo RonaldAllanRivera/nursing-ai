@@ -13,9 +13,11 @@ from nursing_core.clock import FixedClock
 from nursing_core.demo import load_demo_cases
 from nursing_core.domain.errors import AiBudgetReached
 from nursing_core.domain.facility import Locale, NoteFormat
+from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import DraftRequest
 from nursing_core.prompts import FDAR_PROMPT_VERSION, load_prompt
 from nursing_core.providers import anthropic as provider
+from nursing_core.providers.anthropic import user_content
 from nursing_core.providers.fake import FakeProvider
 from nursing_core.providers.pricing import cost_usd
 from nursing_core.storage.repositories import PgUsageRepository
@@ -102,3 +104,34 @@ async def test_the_guard_holds_the_worst_case_for_its_job() -> None:
     await _guard(cap, holds, job_id).draft_fdar(_request())
 
     assert holds.held == [(job_id, _estimate(budget.SCHEMA_CHARS), cap, NOW)]
+
+
+@pytest.mark.asyncio
+async def test_budget_counts_the_glossary_block() -> None:
+    entries = [
+        GlossaryContext(
+            term="MS", meanings=("morphine sulfate", "magnesium sulfate"), ambiguous=True
+        ),
+        GlossaryContext(term="c/o", meanings=("complains of",), ambiguous=False),
+    ]
+    with_glossary = _request().model_copy(update={"prompt_version": "fdar-v2", "glossary": entries})
+    without = with_glossary.model_copy(update={"glossary": []})
+    block = cast(list[dict[str, str]], user_content(with_glossary))[0]["text"]
+    base = len(load_prompt("fdar-v2")) + len(with_glossary.redacted_text) + budget.SCHEMA_CHARS
+
+    async def held(request: DraftRequest) -> Decimal:
+        holds = _Holds()
+        guard = BudgetGuard(
+            FakeProvider(load_demo_cases()[0].model_output),
+            cast(PgUsageRepository, holds),
+            FixedClock(NOW),
+            Decimal(5),
+            MODEL,
+        )
+        await guard.draft_fdar(request)
+        return holds.held[0][1]
+
+    plain, glossed = await held(without), await held(with_glossary)
+    assert plain == cost_usd(MODEL, base, provider.MAX_OUTPUT_TOKENS)
+    assert glossed == cost_usd(MODEL, base + len(block), provider.MAX_OUTPUT_TOKENS)
+    assert glossed > plain

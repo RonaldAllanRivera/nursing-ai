@@ -1,9 +1,12 @@
 """Turn a rough note into a checked FDAR draft and its missing-items checklist."""
 
 from collections.abc import Sequence
+from functools import cache
 
 from nursing_core.domain import DomainModel
 from nursing_core.domain.errors import InvalidModelOutput, PhiLeak
+from nursing_core.domain.facility import Locale
+from nursing_core.domain.glossary import GlossaryContext, GlossaryEntry, GlossaryFile
 from nursing_core.domain.model_output import DraftRequest, ModelLine
 from nursing_core.domain.notes import (
     ChecklistItem,
@@ -15,12 +18,15 @@ from nursing_core.domain.notes import (
     RoughNote,
 )
 from nursing_core.domain.patient import PatientRecord
+from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline.checklist import missing_items_checklist
+from nursing_core.pipeline.glossary_flags import annotate_glossary
 from nursing_core.pipeline.redact import mentions_identity, redact, restore
 from nursing_core.pipeline.text import prepare
 from nursing_core.pipeline.verify import check_line
-from nursing_core.ports import LlmProvider
-from nursing_core.prompts import FDAR_PROMPT_VERSION
+from nursing_core.ports import GlossaryRetriever, LlmProvider
+from nursing_core.prompts import FDAR_PROMPT_VERSION, GLOSSARY_PROMPTS
+from nursing_core.providers.anthropic import user_content
 
 
 class PipelineResult(DomainModel):
@@ -29,23 +35,65 @@ class PipelineResult(DomainModel):
     generation: GenerationInfo
 
 
+@cache
+def _packaged_glossary() -> GlossaryFile:
+    """The seed, read once per process: the annotation and the whole-glossary arm both use it."""
+    return load_glossary()
+
+
+def _context(entry: GlossaryEntry, locale: Locale) -> GlossaryContext:
+    return GlossaryContext(
+        term=entry.term,
+        meanings=tuple(m.text for m in entry.meanings_for(locale)),
+        ambiguous=entry.is_ambiguous_for(locale),
+    )
+
+
+async def _glossary_for_request(
+    redacted_text: str,
+    locale: Locale,
+    retriever: GlossaryRetriever | None,
+    glossary_whole: bool,
+) -> list[GlossaryContext]:
+    """What the model is shown. The search runs on the redacted text only; only a hit with an
+    exact, variant or trigram leg goes in, never one only the vector leg found."""
+    if retriever is not None and glossary_whole:
+        raise ValueError("a draft takes its glossary from one source: a search or the whole file")
+    if retriever is not None:
+        matches = await retriever.retrieve(redacted_text, locale)
+        return [_context(m.entry, locale) for m in matches if m.legs & {"exact", "trigram"}]
+    if glossary_whole:
+        return [_context(e, locale) for e in _packaged_glossary().terms if e.meanings_for(locale)]
+    return []
+
+
 async def run_fdar_pipeline(
     note: RoughNote,
     patient: PatientRecord,
     earlier_shift_notes: Sequence[RoughNote],
     provider: LlmProvider,
     prompt_version: str = FDAR_PROMPT_VERSION,
+    *,
+    retriever: GlossaryRetriever | None = None,
+    glossary_whole: bool = False,
 ) -> PipelineResult:
     redacted = redact(note.text, patient.identity)
     # Redaction leaves no known identifier by construction; this guards the live provider anyway.
     if mentions_identity(redacted.text, patient.identity):
         raise PhiLeak("a known identifier was left in the note after redaction")
+    locale = patient.facility.locale
     request = DraftRequest(
         redacted_text=redacted.text,
         note_format=note.note_format,
-        locale=patient.facility.locale,
+        locale=locale,
         prompt_version=prompt_version,
+        glossary=await _glossary_for_request(redacted.text, locale, retriever, glossary_whole),
+        glossary_whole=glossary_whole,
     )
+    if prompt_version in GLOSSARY_PROMPTS or request.glossary or glossary_whole:
+        # A bad request (frame tags in a v2 note, a glossary on v1) fails here, before any
+        # provider or budget hold is touched.
+        user_content(request)
     result = await provider.draft_fdar(request)
     if not result.output.entries:
         raise InvalidModelOutput("the model returned a draft with no entries")
@@ -59,7 +107,8 @@ async def run_fdar_pipeline(
                 "source_quotes": [restore(q, redacted.mapping) for q in line.source_quotes],
             }
         )
-        return check_line(line_id, section, restored, source, patient.facility.units)
+        checked_line = check_line(line_id, section, restored, source, patient.facility.units)
+        return annotate_glossary(checked_line, note.text, _packaged_glossary(), locale)
 
     def section_lines(
         n: int, code: str, section: FdarSection, lines: list[ModelLine]

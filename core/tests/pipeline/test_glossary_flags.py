@@ -1,0 +1,216 @@
+"""The glossary annotation: which entries a line's quotes hold, and which terms have two meanings.
+
+Real tokenizer and the real packaged seed; the notes are SYNTHETIC lines from the gold cases.
+"""
+
+import pytest
+from nursing_core.domain.facility import Locale
+from nursing_core.domain.glossary import GlossaryEntry, GlossaryFile
+from nursing_core.domain.notes import (
+    DraftLine,
+    FdarSection,
+    LineReview,
+    LineStatus,
+    SourceQuote,
+    Span,
+)
+from nursing_core.glossary.seed import load_glossary
+from nursing_core.pipeline.glossary_flags import annotate_glossary
+
+SEED = load_glossary()
+
+
+def _line(
+    note: str,
+    *quotes: str,
+    status: LineStatus = LineStatus.SOURCE_FOUND,
+    spans: dict[str, tuple[int, int] | None] | None = None,
+) -> DraftLine:
+    """A checked line whose quotes sit where `note.find` puts them (or where `spans` says)."""
+    found: list[SourceQuote] = []
+    for quote in quotes:
+        where = (spans or {}).get(quote, (note.index(quote), note.index(quote) + len(quote)))
+        found.append(
+            SourceQuote(
+                text=quote, span=None if where is None else Span(start=where[0], end=where[1])
+            )
+        )
+    return DraftLine(
+        id="e1-D1",
+        section=FdarSection.DATA,
+        text="x",
+        ai_text="x",
+        status=status,
+        review=LineReview.PENDING,
+        source_quotes=found,
+        number_mismatches=[],
+    )
+
+
+def _annotate(note: str, *quotes: str, locale: Locale = Locale.EN_PH) -> DraftLine:
+    return annotate_glossary(_line(note, *quotes), note, SEED, locale)
+
+
+def _ids(line: DraftLine) -> list[str]:
+    return [ref.entry_id for ref in line.glossary_refs]
+
+
+def test_ms_in_a_quote_flags_the_line_ambiguous() -> None:
+    note = "MS given IVTT as ordered."  # gold case GC-04
+    line = _annotate(note, "MS given IVTT as ordered")
+    assert line.ambiguous_terms == ["MS"]
+    assert "G033" in _ids(line)
+
+
+def test_ms_flagged_in_both_locales() -> None:
+    note = "MS given IVTT as ordered."
+    for locale in Locale:
+        assert _annotate(note, "MS given", locale=locale).ambiguous_terms == ["MS"]
+
+
+def test_a_title_before_a_name_is_not_ms() -> None:
+    note = "Ms. Villareal awake, calm."  # gold case GC-01
+    line = _annotate(note, "Ms. Villareal awake")
+    assert line.glossary_refs == []
+    assert line.ambiguous_terms == []
+
+
+def test_flag_survives_a_longer_name_before_the_term() -> None:
+    # The quote sits far into the typed note, after a name much longer than any placeholder.
+    note = "Maria Clara Villareal-Santos y de la Cruz c/o pain 6/10. MS given IVTT as ordered."
+    assert _annotate(note, "MS given IVTT").ambiguous_terms == ["MS"]
+    # ... and a quote that begins with the long name still finds the term at its end.
+    quote = "Maria Clara Villareal-Santos y de la Cruz MS"
+    assert _annotate(quote + " given", quote).ambiguous_terms == ["MS"]
+
+
+def test_only_the_quotes_span_is_searched() -> None:
+    note = "MS given IVTT as ordered. Pain 3/10."
+    assert _annotate(note, "Pain 3/10").glossary_refs == []
+    unfound = annotate_glossary(
+        _line(note, "MS given", spans={"MS given": None}), note, SEED, Locale.EN_PH
+    )
+    assert (unfound.glossary_refs, unfound.ambiguous_terms) == ([], [])
+
+
+def test_pr_flagged_as_a_route_not_before_its_number() -> None:
+    before_number = _annotate("BP 120/80, PR 88, RR 20", "BP 120/80, PR 88, RR 20")
+    assert {"G010", "G011"} <= set(_ids(before_number))  # still explained
+    assert before_number.ambiguous_terms == []
+    route = _annotate("Paracetamol supp 1 PR given", "Paracetamol supp 1 PR given")
+    assert route.ambiguous_terms == ["PR"]
+    # the rule reads the whole note: the quote may stop right after the term
+    assert _annotate("PR 88 noted", "PR").ambiguous_terms == []
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "SpO2 95% RA",
+        "SpO2 98% @ RA, comfortable",  # gold case GC-03
+        "SpO2 95%RA",  # gold case GC-05, glued
+    ],
+)
+def test_ra_after_an_spo2_value_not_flagged(note: str) -> None:
+    line = _annotate(note, note)
+    assert "G014" in _ids(line)
+    assert line.ambiguous_terms == []
+
+
+def test_ra_elsewhere_is_flagged() -> None:
+    assert _annotate("pt on RA since morning", "pt on RA").ambiguous_terms == ["RA"]
+
+
+def test_siya_never_flagged() -> None:
+    line = _annotate("sabi nya nahihilo siya", "nahihilo siya")
+    assert "G071" in _ids(line)
+    assert next(r for r in line.glossary_refs if r.entry_id == "G071").ambiguous is True
+    assert line.ambiguous_terms == []
+
+
+def test_ref_snapshot_keeps_meaning_and_version() -> None:
+    entry = next(e for e in SEED.terms if e.id == "G033")
+    line = _annotate("MS given IVTT as ordered.", "MS given")
+    ref = next(r for r in line.glossary_refs if r.entry_id == "G033")
+    assert ref.term == "MS"
+    assert ref.entry_version == entry.version
+    assert ref.ambiguous is True
+    assert ref.meanings == tuple(m.text for m in entry.meanings_for(Locale.EN_PH))
+    assert "morphine sulfate" in ref.meanings
+
+
+def test_ambiguous_flag_leaves_the_status_alone() -> None:
+    note = "MS given IVTT as ordered."
+    for status in LineStatus:
+        before = _line(note, "MS given", status=status)
+        after = annotate_glossary(before, note, SEED, Locale.EN_PH)
+        assert after.status is status
+        assert after.model_copy(update={"glossary_refs": [], "ambiguous_terms": []}) == before
+
+
+def test_one_ref_per_entry_in_order_of_first_appearance() -> None:
+    note = "RR 20, MS given. MS again, c/o pain"
+    line = _annotate(note, "RR 20, MS given", "MS again")
+    ids = _ids(line)
+    assert ids.index("G011") < ids.index("G033")
+    assert ids.count("G033") == 1
+    assert line.ambiguous_terms == ["MS"]
+
+
+def _entry(*meanings: object, flag: str = "always") -> GlossaryEntry:
+    return GlossaryEntry.model_validate(
+        {
+            "id": "G900",
+            "term": "zork",
+            "type": "shorthand",
+            "meanings": list(meanings),
+            "example": "zork noted",
+            "ambiguous": len(meanings) > 1,
+            "flag": flag,
+        }
+    )
+
+
+def test_an_entry_with_no_meaning_for_the_locale_is_skipped() -> None:
+    glossary = GlossaryFile(
+        version="t",
+        review_status="ai_reviewed",
+        terms=(_entry({"text": "a thing", "regions": ["en-US"]}),),
+    )
+    line = _line("zork noted", "zork noted")
+    assert annotate_glossary(line, "zork noted", glossary, Locale.EN_PH).glossary_refs == []
+    us = annotate_glossary(line, "zork noted", glossary, Locale.EN_US)
+    assert [r.entry_id for r in us.glossary_refs] == ["G900"]
+
+
+def test_a_term_is_ambiguous_only_where_two_meanings_apply() -> None:
+    glossary = GlossaryFile(
+        version="t",
+        review_status="ai_reviewed",
+        terms=(_entry("a thing", {"text": "another thing", "regions": ["en-US"]}),),
+    )
+    line = _line("zork noted", "zork noted")
+    ph = annotate_glossary(line, "zork noted", glossary, Locale.EN_PH)
+    us = annotate_glossary(line, "zork noted", glossary, Locale.EN_US)
+    assert (ph.glossary_refs[0].ambiguous, ph.ambiguous_terms) == (False, [])
+    assert (us.glossary_refs[0].ambiguous, us.ambiguous_terms) == (True, ["zork"])
+
+
+def test_annotation_tokenizes_the_note_once_per_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nursing_core.glossary import tokens
+    from nursing_core.pipeline import glossary_flags
+
+    calls: list[str] = []
+    real = tokens.note_tokens
+
+    def counting(text: str) -> list[tokens.Token]:
+        calls.append(text)
+        return real(text)
+
+    monkeypatch.setattr(glossary_flags, "note_tokens", counting)  # pyright: ignore[reportPrivateImportUsage]
+    note = "unique note text for the count: RR 20, MS given. MS again"
+    first = _line(note, "RR 20, MS given")
+    second = _line(note, "MS again")
+    annotate_glossary(first, note, SEED, Locale.EN_PH)
+    annotate_glossary(second, note, SEED, Locale.EN_PH)
+    assert calls.count(note) == 1
