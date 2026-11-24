@@ -33,7 +33,6 @@ def test_hash_after_a_number_is_pounds_but_ivf_hash_3_is_not() -> None:
 def test_numbers_in_finds_decimals_and_numbers_inside_words() -> None:
     assert numbers_in("D5LR x4, SpO2 95%, BP 90/60, T 37.9") == [
         ("4", Span(start=6, end=7)),
-        ("2", Span(start=12, end=13)),
         ("95", Span(start=14, end=16)),
         ("90/60", Span(start=22, end=27)),
         ("37.9", Span(start=31, end=35)),
@@ -118,7 +117,7 @@ def test_digits_with_letters_on_both_sides_are_part_of_a_word() -> None:
 
 
 def test_digits_at_the_end_of_a_word_stay_numbers() -> None:
-    assert _tokens("HR120 BT37.4 SpO2 x4 5HR") == ["120", "37.4", "2", "4", "5"]
+    assert _tokens("HR120 BT37.4 SpO2 x4 5HR") == ["120", "37.4", "4", "5"]
 
 
 def _unit_end(text: str, number: str) -> tuple[Ucum, int] | None:
@@ -155,7 +154,7 @@ def test_digits_between_a_label_and_a_unit_are_a_number() -> None:
         "20",
         "12",
     ]
-    assert _tokens("SpO2 HR120 x4 W80KG") == ["2", "120", "4", "80"]
+    assert _tokens("SpO2 HR120 x4 W80KG") == ["120", "4", "80"]
 
 
 def test_whole_digits_with_letters_that_are_not_a_unit_are_a_word() -> None:
@@ -712,3 +711,17 @@ def test_a_count_unit_glued_to_a_letter_and_digits_is_a_word() -> None:
     glued = _written("2tabs", "2")
     assert glued is not None
     assert glued.compared == "tab"
+
+
+def test_a_gas_names_digit_belongs_to_the_word() -> None:
+    assert numbers_in("SpO2 95%") == [("95", Span(start=5, end=7))]
+    assert words_with_numbers("SpO2 95%") == [("SpO2", Span(start=0, end=4))]
+    assert numbers_in("PaO2/FiO2 300") == [("300", Span(start=10, end=13))]
+    assert numbers_in("RR20") == [("20", Span(start=2, end=4))]
+    assert numbers_in("O2 2L") == [("2", Span(start=3, end=4))]
+    assert _tokens("O2 1/2 L, CO2 45, etCO2 38, SaO2 98") == ["1/2", "45", "38", "98"]
+    assert _tokens("O2sat 95, xO2 3, O22 4, O2. 5") == ["95", "2", "3", "22", "4", "5"]
+    assert words_with_numbers("D5W O2sat") == [
+        ("D5W", Span(start=0, end=3)),
+        ("O2sat", Span(start=4, end=9)),
+    ]

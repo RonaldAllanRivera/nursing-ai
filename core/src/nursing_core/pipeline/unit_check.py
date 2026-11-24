@@ -4,9 +4,14 @@ A number is read with its context: ".5" is 0.5, a number with thousands separato
 one number, numbers joined by "/" ("1/2", "90/60") are one group, a vulgar fraction ("½") is the
 group it stands for, and a whole number with a proper fraction ("1½", "1 1/2", "1 and ½",
 "1 & 1/2") is one mixed number. Whole digits after a letter and followed by letters that are not a
-unit ("D5LR", "q4h") belong to a word; "HR121bpm" and "BT37.9C" keep their numbers. The code never
-converts units. It only reads the few spellings below, so a unit the nurse didn't write can be
-told apart from one she did.
+unit ("D5LR", "q4h") belong to a word; "HR121bpm" and "BT37.9C" keep their numbers.
+The digit that ends a gas name written as one word (o2, co2, spo2, sao2, fio2, pao2, paco2,
+etco2, svo2, scvo2, in any case) belongs to the word: "SpO2 95%" has only the number 95, and
+"SpO2" is a word to find whole, like "D5W". The name must stand alone, with no letter or digit
+right before it and none right after its digit ("O2sat" and "xO2" are read as any other glued
+digits are), and its digit never starts a "/" group or a mixed number ("PaO2/FiO2 300",
+"O2 1/2 L"). The code never converts units. It only reads the few spellings below, so a unit the
+nurse didn't write can be told apart from one she did.
 
 A count unit is a dose unit like the others and is kept by meaning: tab ("tab", "tabs", "tablet",
 "tablets"), cap ("cap", "caps", "capsule", "capsules"), puff ("puff", "puffs"), sachet
@@ -111,6 +116,10 @@ _MIXED_PARTS = re.compile(
 _WHOLE_NUMBER = re.compile(r"\d+")
 _LETTERS = re.compile(r"[^\W\d_]+")
 _WORD = re.compile(r"[^\W_]+")
+# A gas name written as one word, up to and including its digit. The digit is the last character.
+_GAS_NAME = re.compile(
+    r"(?<![^\W_])(?:o2|co2|spo2|sao2|fio2|pao2|paco2|etco2|svo2|scvo2)(?![^\W_])", re.IGNORECASE
+)
 # An ounce spelling after "fl" or "fluid", past a "." and spaces or a line break: "fl. oz",
 # "fluid ounces".
 _FLUID_OUNCE = re.compile(r"\.?\s*(?:ozs?|ounces?)", re.IGNORECASE)
@@ -433,13 +442,16 @@ def _scan(text: str) -> tuple[list[tuple[str, Span]], list[int]]:
     """The numbers in `text`, and where each run of digits that belongs to a word starts."""
     numbers: list[tuple[str, Span]] = []
     in_words: list[int] = []
+    gas_digits = {gas.end() - 1 for gas in _GAS_NAME.finditer(text)}
     position = 0
     while match := _NUMBER.search(text, position):
         start, end = match.span()
-        if match.group("mixed") and not _proper_mixed(match.group()):
+        if start in gas_digits:
+            end = start + 1
+        elif match.group("mixed") and not _proper_mixed(match.group()):
             end = start + next(i for i, char in enumerate(match.group()) if not char.isdecimal())
         position = end
-        if _in_a_word(text, start, end):
+        if start in gas_digits or _in_a_word(text, start, end):
             in_words.append(start)
         else:
             numbers.append((text[start:end], Span(start=start, end=end)))

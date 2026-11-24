@@ -761,7 +761,7 @@ def test_each_spelling_of_a_label_keeps_its_value_and_a_swap_is_flagged() -> Non
         ("RR 22 HR 110", "Respiratory rate 22, pulse 110.", "Resp rate 110, pulse 22."),
         ("resp 18 pulse 72", "RR 18, HR 72.", "RR 72, HR 18."),
         ("BP 120/80 HR 88", "Blood pressure 120/80, pulse 88.", "Blood pressure 88, pulse 120/80."),
-        ("O2 sat 95 HR 88", "SpO2 95, heart rate 88.", "SpO2 88, heart rate 95."),
+        ("SpO2 95 HR 88", "SpO2 95, heart rate 88.", "SpO2 88, heart rate 95."),
         ("sats 95 HR 88", "Oxygen saturation 95, HR 88.", "Oxygen saturation 88, HR 95."),
         ("I 1200 O 800", "Intake 1200 mL, output 800 mL.", "Intake 800 mL, output 1200 mL."),
         ("UO 300 IN 500", "Urine output 300 mL, intake 500 mL.", "Urine output 500 mL, in 300."),
@@ -782,7 +782,7 @@ def test_a_two_word_label_names_its_measure() -> None:
         ("HR 110 RR 22", "Resp rate 22.", "Resp rate 110."),
         ("HR 110 RR 22", "Respiratory rate 22.", "Respiratory rate 110."),
         ("BP 120/80 HR 88", "Blood pressure 120/80.", "Blood pressure 88."),
-        ("SpO2 95 HR 88", "O2 sat 95.", "O2 sat 88."),
+        ("SpO2 95 HR 88", "SpO2 95.", "SpO2 88."),
         ("SpO2 95 HR 88", "Oxygen saturation 95.", "Oxygen saturation 88."),
         ("UO 300 IN 500", "Urine output 300 mL.", "Urine output 500 mL."),
         ("CBG 180 HR 88", "Blood sugar 180.", "Blood sugar 88."),
@@ -1828,7 +1828,7 @@ def test_a_dose_then_a_or_an_and_a_period_before_a_time_word_is_no_frequency() -
 
 
 def test_a_count_then_a_slash_and_a_period_is_checked_as_a_frequency() -> None:
-    # The "2" of "SpO2" can't make "2x/day" pass for a once-daily dose.
+    # A gas name beside the dose can't make "2x/day" pass for a once-daily dose.
     note = "SpO2 95%, metformin 500 mg daily"
     assert _frequency_findings(note, "Metformin 500 mg 2x/day.") == [
         ("2x/day", Span(start=17, end=23))
@@ -2444,3 +2444,22 @@ def test_a_count_unit_is_a_dose_never_a_setting() -> None:
         ("paracetamol x2tabs", "Paracetamol x2tabs."),
     ):
         assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_gas_name_digit_is_not_a_number() -> None:
+    line = _check("SpO2 95%", "Paracetamol 2 tabs given.", ["SpO2 95%"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert _kinds(line) == [MismatchKind.VALUE]
+    assert line.number_mismatches[0].draft_text == "2"
+    for note, text in (("O2 2L", "UO 2."), ("SpO2 94% on O2 2L", "UO 2.")):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("SpO2 95%", "SpO2 95%."),
+        ("SpO2 95% on O2 2L", "SpO2 95% on O2 2 L."),
+        ("FiO2 40%", "FiO2 40%."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    line = _check("O2 sat 95%", "SpO2 95%.", ["O2 sat 95%"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert _kinds(line) == [MismatchKind.VALUE]
+    assert line.number_mismatches[0].draft_text == "SpO2"
