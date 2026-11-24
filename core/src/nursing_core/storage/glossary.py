@@ -16,9 +16,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import bindparam, delete, func, select, text
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.types import Text
 
 from nursing_core.domain.glossary import GlossaryEntry, GlossaryMeaning, normal_form
 from nursing_core.glossary.seed import load_glossary
@@ -118,8 +119,68 @@ class PgGlossaryRepository:
             }
 
     async def entries(self) -> list[GlossaryEntry]:
-        """Every stored entry, in id order."""
+        """Every stored entry, in id order. The `flag` rule isn't stored, so each entry has the
+        default flag; read the flags from the packaged seed."""
         return [stored.entry for stored in (await self.stored()).values()]
+
+    async def trigram_scores(
+        self, words: Sequence[str], minimum: float, ids: Sequence[str]
+    ) -> dict[str, float]:
+        """For each entry among `ids`, its best `pg_trgm` similarity to any of `words` (already
+        case-folded), measured against each form (term or variant) separately; entries scoring
+        under `minimum` are left out. One round trip for every word and every form."""
+        if not words or not ids:
+            return {}
+        query = text(
+            """
+            SELECT g.id AS id, max(similarity(lower(rtrim(f.form, '.:')), w.word)) AS score
+            FROM glossary_entry g
+            CROSS JOIN LATERAL unnest(array_append(g.variants, g.term)) AS f(form)
+            CROSS JOIN unnest(:words) AS w(word)
+            WHERE g.id = ANY(:ids)
+            GROUP BY g.id
+            HAVING max(similarity(lower(rtrim(f.form, '.:')), w.word)) >= :minimum
+            """
+        ).bindparams(
+            bindparam("words", type_=ARRAY(Text)),
+            bindparam("ids", type_=ARRAY(Text)),
+        )
+        async with self._engine.connect() as conn:
+            result = await conn.execute(
+                query, {"words": list(words), "ids": list(ids), "minimum": minimum}
+            )
+            return {row.id: float(row.score) for row in result}
+
+    async def vector_distances(
+        self, vectors: Sequence[Sequence[float]], per_vector: int, ids: Sequence[str]
+    ) -> dict[str, float]:
+        """For each query vector, its `per_vector` nearest entries among `ids` by cosine distance
+        (pgvector `<=>`); an entry's value is its smallest distance over all the vectors."""
+        if not vectors or not ids:
+            return {}
+        query = text(
+            """
+            SELECT near.id AS id, min(near.distance) AS distance
+            FROM unnest(:vectors) AS q(v)
+            CROSS JOIN LATERAL (
+                SELECT g.id AS id, g.embedding <=> CAST(q.v AS vector) AS distance
+                FROM glossary_entry g
+                WHERE g.id = ANY(:ids)
+                ORDER BY distance, g.id
+                LIMIT :per_vector
+            ) AS near
+            GROUP BY near.id
+            """
+        ).bindparams(
+            bindparam("vectors", type_=ARRAY(Text)),
+            bindparam("ids", type_=ARRAY(Text)),
+        )
+        literals = ["[" + ",".join(repr(float(x)) for x in v) + "]" for v in vectors]
+        async with self._engine.connect() as conn:
+            result = await conn.execute(
+                query, {"vectors": literals, "ids": list(ids), "per_vector": per_vector}
+            )
+            return {row.id: float(row.distance) for row in result}
 
     async def count(self) -> int:
         async with self._engine.connect() as conn:
