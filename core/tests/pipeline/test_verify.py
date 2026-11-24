@@ -2659,3 +2659,37 @@ def test_a_comparator_word_after_an_arrow_is_not_the_numbers_label() -> None:
     assert _check(note, "HR 100.", [note]).status is LineStatus.NUMBER_MISMATCH
     note = "HR 88 -> at least 100"
     assert _check(note, "HR ≥100.", [note]).status is LineStatus.SOURCE_FOUND
+
+
+def test_ounce_spellings_keep_their_unit() -> None:
+    for written in ("8 ozs", "8 fl ounces", "8 fl ounce", "8 fluid ounces", "8 fl. oz", "8 fl\noz"):
+        note = f"PO intake {written}"
+        drafted = _check(note, "PO intake 8 mL.", [note])
+        assert drafted.status is LineStatus.NUMBER_MISMATCH, written
+        [mismatch] = drafted.number_mismatches
+        assert (mismatch.kind, mismatch.note_text) == (MismatchKind.UNIT, written), written
+        assert _check(note, "PO intake 8 oz.", [note]).status is LineStatus.SOURCE_FOUND, written
+        assert _check(note, "PO intake 8.", [note]).status is LineStatus.NUMBER_MISMATCH, written
+
+
+def test_respiration_label_forms_pair_with_rr() -> None:
+    note = "HR 88 RR 20"
+    for spelled in ("Respiration rate", "Resps", "Respiration", "Respirations"):
+        drafted = _check(note, f"{spelled} 88.", [note])
+        assert drafted.status is LineStatus.NUMBER_MISMATCH, spelled
+        [mismatch] = drafted.number_mismatches
+        assert (mismatch.kind, mismatch.note_text) == (MismatchKind.VALUE, "20"), spelled
+    for spelled in ("Respiration rate", "Resps"):
+        assert _check(note, f"{spelled} 20.", [note]).status is LineStatus.SOURCE_FOUND, spelled
+
+
+def test_equals_less_than_comparator_is_read() -> None:
+    note = "HR =<100"
+    drafted = _check(note, "HR 100.", [note])
+    assert drafted.status is LineStatus.NUMBER_MISMATCH
+    [mismatch] = drafted.number_mismatches
+    assert mismatch.note_text == "=<100"
+    for faithful in ("HR <=100.", "HR ≤100.", "HR =<100."):
+        assert _check(note, faithful, [note]).status is LineStatus.SOURCE_FOUND, faithful
+    assert _check(note, "HR <100.", [note]).status is LineStatus.NUMBER_MISMATCH
+    assert _check(note, "Temp 100.", [note]).status is LineStatus.NUMBER_MISMATCH

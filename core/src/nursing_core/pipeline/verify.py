@@ -76,23 +76,23 @@ only under other measures of the table is a swap too ("Temp 88." for "HR 88 RR 2
 value offers the note number of its label, else of its measure, when there is one, but none when
 a quoted number of the line's value has no label of the table ("HR 110." for "HR was 88, now
 110"): the line may mean that reading, and a one-click fix would write an older one over it. A
-comparator (">", "<", ">=", "<=", "≥", "≤") right before a number belongs to it, even when it
-stands before the quote starts, and is compared by meaning (">=" is "≥"); an arrow ("->", "-->",
-"=>") and "~" are not comparators. A line number whose value matches must carry the comparator,
-or none, of a note number of that value: "HR 100" for "HR >100" is flagged, naming ">100".
-A comparator word is read like the symbol, by meaning, in any case ("Above", "AT LEAST"), wherever
-a symbol is read: before a number, after an arrow ("HR 88 -> above 100") and between a label and
-its number ("HR is above 100"), where it is never taken for a label. "above", "over", "greater
-than" and "more than" are ">"; "below", "under" and "less than" are "<"; "at least" and "greater
-than or equal to" are "≥"; "at most" and "less than or equal to" are "≤". "no" or "not" right
-before one turns it round ("no more than 100" is "≤100"). Only "over" has an exception: right
-after a number, or a number and the unit read after it, it is no comparator ("120 over 80",
-"1 L over 8 hrs"); after a label or any other word it is one ("RR 20 HR over 100"). A finding
-names the note's comparator as typed ("above 100"). A wrong value's finding starts at the line
-number's own comparator and names the note number with its comparator too ("HR <20." for "HR
->100, RR 20" names ">100"), so replacing one with the other writes "HR >100.". A comparator
-finding names no note number when another quoted number of the line's value has no label of
-the table ("HR 100." for "HR was >100, now 100"), as a value finding does not either.
+comparator (">", "<", ">=", "<=", "=<", "≥", "≤") right before a number belongs to it, even when
+it stands before the quote starts, and is compared by meaning (">=" is "≥", "=<" is "≤"); an
+arrow ("->", "-->", "=>") and "~" are not comparators. A line number whose value matches must
+carry the comparator, or none, of a note number of that value: "HR 100" for "HR >100" is
+flagged, naming ">100". A comparator word is read like the symbol, by meaning, in any case
+("Above", "AT LEAST"), wherever a symbol is read: before a number, after an arrow ("HR 88 ->
+above 100") and between a label and its number ("HR is above 100"), where it is never taken
+for a label. "above", "over", "greater than" and "more than" are ">"; "below", "under" and
+"less than" are "<"; "at least" and "greater than or equal to" are "≥"; "at most" and "less than or
+equal to" are "≤". "no" or "not" right before one turns it round ("no more than 100" is "≤100").
+Only "over" has an exception: right after a number, or a number and the unit read after it, it is no
+comparator ("120 over 80", "1 L over 8 hrs"); after a label or any other word it is one ("RR 20 HR
+over 100"). A finding names the note's comparator as typed ("above 100"). A wrong value's finding
+starts at the line number's own comparator and names the note number with its comparator too ("HR
+<20." for "HR >100, RR 20" names ">100"), so replacing one with the other writes "HR >100.". A
+comparator finding names no note number when another quoted number of the line's value has no label
+of the table ("HR 100." for "HR was >100, now 100"), as a value finding does not either.
 """
 
 import re
@@ -135,8 +135,9 @@ from nursing_core.pipeline.unit_check import (
     written_unit,
 )
 
-# A comparator symbol; the "-" and "=" keep "->", "-->" and "=>" arrows out.
-_COMPARATOR_SYMBOL = r"(?<![-=])(?:>=|<=|≥|≤|>|<)"
+# A comparator symbol; the "-" and "=" keep "->", "-->" and "=>" arrows out. "=<" is a symbol of
+# its own, written the other way round from "<=".
+_COMPARATOR_SYMBOL = r"(?:=<|(?<![-=])(?:>=|<=|≥|≤|>|<))"
 # A comparator word, in any case, whole and with spaces or tabs inside it, "no" or "not" right
 # before it turning it round ("no more than"). The longer words come first.
 _COMPARATOR_WORD = (
@@ -161,13 +162,14 @@ _JOINING_WORD = (
     r"(?:[ \t]+(?:is|was|of)(?![^\W_]))?",
     r"(?:[ \t]+(?:is|was|at|of)(?![^\W_]))?",
 )
-# What else may stand there, each part optional and in this order: one ":" or "=", one "~" or "(",
-# a comparator, with spaces or tabs between any of them. No part starts with what another part or
+# What else may stand there, each part optional and in this order: one ":" or "=" (an "=" that
+# starts "=<" is the comparator's), one "~" or "(", a comparator, with spaces or tabs between
+# any of them. No part starts with what another part or
 # a space starts with, so the parts are read once, whole ("(?>"), and a long run of spaces that
 # is not followed by the number fails at once.
 _JOINERS = (
     r"(?>"
-    r"[ \t]*[:=]?"  # "HR: 88"
+    r"[ \t]*(?::|=(?!<))?"  # "HR: 88"
     r"[ \t]*[~(]?"  # "HR ~88", "HR (88)"
     rf"[ \t]*(?:{_COMPARATOR})?"  # "HR >100"
     r"[ \t]*)$"
@@ -564,8 +566,8 @@ def _number_before(text: str, end: int) -> bool:
 def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
     """The comparator right before a number that starts at `end`: its meaning and its start.
 
-    ">=" and "<=" mean "≥" and "≤"; a word means what it says ("above" is ">", "at least" is "≥"),
-    turned round by a "no" or "not" before it ("no more than" is "≤"). A word right after a
+    ">=" means "≥", "<=" and "=<" mean "≤"; a word means what it says ("above" is ">", "at least"
+    is "≥"), turned round by a "no" or "not" before it ("no more than" is "≤"). A word right after a
     number ("120 over 80") is no comparator.
     """
     low = max(0, end - _LOOK_BACK)
@@ -574,8 +576,8 @@ def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
         return None
     start = low + match.start(1)
     typed = " ".join(match.group(1).casefold().split())
-    if typed[0] in "<>≤≥":
-        return {">=": "≥", "<=": "≤"}.get(typed, typed), start
+    if typed[0] in "<>≤≥=":
+        return {">=": "≥", "<=": "≤", "=<": "≤"}.get(typed, typed), start
     if typed == "over" and _number_before(text, start):
         return None
     negated = typed.startswith(("no ", "not "))

@@ -1,5 +1,7 @@
 """Finding numbers in a line and reading the unit written right after one."""
 
+import re
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -7,6 +9,7 @@ from nursing_core.domain.notes import Span
 from nursing_core.domain.units import Ucum
 from nursing_core.pipeline.unit_check import (
     WrittenUnit,
+    _meaning,  # pyright: ignore[reportPrivateUsage]
     bare_rate_end_after,
     frequencies_in,
     number_value,
@@ -731,3 +734,19 @@ def test_a_decimal_after_a_gas_name_digit_is_a_number() -> None:
     assert numbers_in("O2.5L") == [(".5", Span(start=2, end=4))]
     assert number_value(".5") == number_value("0.5")
     assert numbers_in("pO2 95") == [("95", Span(start=4, end=6))]
+
+
+def test_unknown_period_never_defaults_to_daily() -> None:
+    with pytest.raises(ValueError, match="without a reading"):
+        _meaning(re.match("q", "q"))  # pyright: ignore[reportArgumentType]
+    for written in (
+        "every other night",
+        "every shift",
+        "hourly",
+        "nightly",
+        "twice a week",
+        "once a month",
+    ):
+        found = frequencies_in(written)
+        assert found, written
+        assert all(f.meaning[1] != "day" for f in found), written
