@@ -2289,3 +2289,30 @@ def test_a_line_frequency_cut_off_from_its_dose_still_has_an_owner() -> None:
     assert _check(note, "MTX 15 mg PO, daily.", [note]).status is LineStatus.SOURCE_FOUND
     line = _check("MTX 15 mg weekly", "Given weekly.", ["MTX 15 mg weekly"], own=True)
     assert line.status is LineStatus.SUMMARY
+
+
+def test_a_line_copied_from_the_note_keeps_a_frequency_cut_off_from_its_dose() -> None:
+    for note in (
+        "BP 90/60, HR 110, VS monitored hourly",
+        "HR 88. Repositioned every shift",
+        "Insulin 4 units SC given, STAT",
+        "T 38.5 C, paracetamol given PRN",
+        "Given paracetamol 500mg/tab, 1 tab PO, PRN for fever",
+        "MTX 15 mg PO, daily",
+        "Furosemide 40 mg IV; BID",
+    ):
+        assert _check(note, note, [note]).status is LineStatus.SOURCE_FOUND, note
+        assert _check(note, f"{note}.", [note]).status is LineStatus.SOURCE_FOUND, note
+    note = "BP 90/60, HR 110, VS monitored hourly"
+    line = _check(note, "VS monitored hourly, HR 110.", [note], own=True)
+    assert line.status is LineStatus.SUMMARY
+
+
+def test_a_dose_less_drug_never_lends_its_frequency_to_another_dose() -> None:
+    note = "MTX 15 mg weekly, folic acid daily"
+    for text in ("MTX 15 mg daily.", "MTX 15 mg, daily."):
+        _flagged_on(note, text, [note], "daily")
+    note = "MTX 15 mg weekly, folic acid 1 mg PO, daily"
+    _flagged_on(note, "MTX 15 mg, daily.", [note], "daily")
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    _flagged_on(note, "MTX 15 mg PO, daily.", [note], "daily")
