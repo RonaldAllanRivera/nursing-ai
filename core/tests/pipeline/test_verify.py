@@ -2303,9 +2303,12 @@ def test_a_line_copied_from_the_note_keeps_a_frequency_cut_off_from_its_dose() -
     ):
         assert _check(note, note, [note]).status is LineStatus.SOURCE_FOUND, note
         assert _check(note, f"{note}.", [note]).status is LineStatus.SOURCE_FOUND, note
+    note = "MTX 15 mg PO daily"
+    assert _check(note, "MTX 15 mg PO, daily.", [note]).status is LineStatus.SOURCE_FOUND
+    # A reordered line is not a copy: its number now sits on the other side of the frequency.
     note = "BP 90/60, HR 110, VS monitored hourly"
     line = _check(note, "VS monitored hourly, HR 110.", [note], own=True)
-    assert line.status is LineStatus.SUMMARY
+    assert line.status is LineStatus.NUMBER_MISMATCH
 
 
 def test_a_dose_less_drug_never_lends_its_frequency_to_another_dose() -> None:
@@ -2316,3 +2319,27 @@ def test_a_dose_less_drug_never_lends_its_frequency_to_another_dose() -> None:
     _flagged_on(note, "MTX 15 mg, daily.", [note], "daily")
     note = "MTX 15 mg weekly, folic acid 1 mg daily"
     _flagged_on(note, "MTX 15 mg PO, daily.", [note], "daily")
+
+
+def test_a_drug_without_a_dose_before_a_bare_frequency_is_not_a_copy() -> None:
+    for note, text, quotes in (
+        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg, daily.", None),
+        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg PO, daily.", None),
+        (
+            "MTX 15 mg weekly, folic acid PO, daily",
+            "MTX 15 mg, daily.",
+            ["MTX 15 mg weekly", "folic acid PO, daily"],
+        ),
+        ("MTX 15 mg weekly. Folic acid PO, daily", "MTX 15 mg PO, daily.", None),
+        ("MTX 15 mg weekly, folic acid, daily", "MTX 15 mg, daily.", None),
+        ("Furosemide 40 mg IV given. KCl PO, BID", "Furosemide 40 mg IV, BID.", None),
+        (
+            "Heparin 5,000 units SC q8h. Folic acid PO, daily",
+            "Heparin 5,000 units SC, daily.",
+            None,
+        ),
+        ("Folic acid PO, daily, MTX 15 mg weekly", "MTX 15 mg, daily.", None),
+        ("MTX 15 mg PO. Folic acid PO. Given daily", "MTX 15 mg PO. Given daily.", None),
+    ):
+        line = _check(note, text, quotes or [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)

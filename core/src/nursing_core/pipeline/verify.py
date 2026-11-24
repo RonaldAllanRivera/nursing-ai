@@ -19,8 +19,10 @@ the nearest number before it in the line, else the nearest after it ("MTX 15 mg 
 the note it takes none, so a drug written with no dose ("folic acid daily") can't lend its "daily"
 to the dose before it. A line with no number at all ("Given weekly.") needs only a quoted
 frequency of its meaning. A line copied as it is passes, though: "T 38.5 C, paracetamol given PRN"
-keeps its "PRN" because the note's "PRN" has no number in its clause either, the same other words
-in it, and the same nearest number, the 38.5.
+keeps its "PRN" because the note's "PRN" has no number in its clause either, the same nearest
+number, the 38.5, on the same side, and the same words between that number and the end of the
+clause. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the note "MTX
+15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself.
 "a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in a quote,
 which may stop before an "ago": "MTX 15 mg a day." is flagged for a weekly note, and a note's "15
 mg a day" stands for no frequency. One that no quote gives is flagged whole, as typed ("3 times a
@@ -714,8 +716,17 @@ def _mismatches(
 # Where a clause ends: a comma, a semicolon, a line break, or a period that ends a sentence.
 _CLAUSE_END = re.compile(r"[,;\n]|\.(?=\s|$)")
 
-# A word for comparing two clauses: a run of letters and digits, so punctuation is ignored.
+# A word for comparing two stretches of text: a run of letters and digits, so punctuation is
+# ignored.
 _WORD = re.compile(r"[^\W_]+")
+
+
+@dataclass(frozen=True, slots=True)
+class _Owner:
+    """The number a frequency belongs to: its value, and where it is in the text."""
+
+    value: NumberValue
+    span: Span
 
 
 @dataclass(frozen=True, slots=True)
@@ -724,20 +735,20 @@ class _QuotedFrequency:
 
     meaning: FrequencyMeaning
     in_clause: NumberValue | None  # the number it belongs to in its own clause
-    past_clause: NumberValue | None  # that, else the nearest number before it or after it
-    words: list[str]  # the other words of its clause
+    past_clause: _Owner | None  # that, else the nearest number before it or after it
+    before: bool  # whether that number is before it
+    words: tuple[str, ...]  # the words between it and that number
 
 
-def _clause_of(text: str, frequency: Span) -> tuple[int, int]:
+def _clause_of(text: str, frequency: Span, tokens: list[tuple[str, Span]]) -> tuple[int, int]:
     """Where the clause holding `frequency` starts and ends in `text`.
 
     A comma or point inside a number ("5,000", "2.5") is no clause end.
     """
-    number_spans = [span for _, span in numbers_in(text)]
     ends = [
         m
         for m in _CLAUSE_END.finditer(text)
-        if not any(span.start <= m.start() < span.end for span in number_spans)
+        if not any(span.start <= m.start() < span.end for _, span in tokens)
     ]
     start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
     end = min((m.start() for m in ends if m.start() >= frequency.end), default=len(text))
@@ -745,19 +756,24 @@ def _clause_of(text: str, frequency: Span) -> tuple[int, int]:
 
 
 def _owner(
-    text: str, frequency: Span, frequencies: list[Span], *, past_the_clause: bool = False
-) -> NumberValue | None:
-    """The value of the number a frequency belongs to in `text`, or None when it has none.
+    text: str,
+    frequency: Span,
+    frequencies: list[Span],
+    tokens: list[tuple[str, Span]],
+    *,
+    past_the_clause: bool = False,
+) -> _Owner | None:
+    """The number a frequency belongs to in `text`, or None when it has none.
 
     That is the number nearest before the frequency in its clause, else the one nearest after it.
     A number inside any frequency ("2" of "2 times a day") is never the one. With
     `past_the_clause`, a frequency with no number in its clause takes the nearest number before
-    it anywhere in the text, else the nearest after it.
+    it anywhere in the text, else the nearest after it. `tokens` is `numbers_in(text)`.
     """
-    start, end = _clause_of(text, frequency)
+    start, end = _clause_of(text, frequency, tokens)
     numbers = [
         (written, span)
-        for written, span in numbers_in(text)
+        for written, span in tokens
         if not any(f.start < span.end and span.start < f.end for f in frequencies)
     ]
     for bounded in (True, False):
@@ -767,17 +783,30 @@ def _owner(
         before = [n for n in near if n[1].end <= frequency.start]
         after = [n for n in near if n[1].start >= frequency.end]
         if before:
-            return number_value(max(before, key=lambda n: n[1].end)[0])
+            written, span = max(before, key=lambda n: n[1].end)
+            return _Owner(number_value(written), span)
         if after:
-            return number_value(min(after, key=lambda n: n[1].start)[0])
+            written, span = min(after, key=lambda n: n[1].start)
+            return _Owner(number_value(written), span)
     return None
 
 
-def _clause_words(text: str, frequency: Span) -> list[str]:
-    """The words of the frequency's clause other than the frequency, casefolded, in order."""
-    start, end = _clause_of(text, frequency)
+def _stretch_words(
+    text: str, frequency: Span, owner: Span, tokens: list[tuple[str, Span]]
+) -> tuple[str, ...]:
+    """The words between a frequency's number and the frequency's clause end, casefolded.
+
+    With the number before the frequency, that is from the number's end to the end of the
+    frequency's clause; with it after, from the start of the clause to the number's start. The
+    frequency itself is left out.
+    """
+    start, end = _clause_of(text, frequency, tokens)
+    if owner.end <= frequency.start:
+        start, end = owner.end, max(end, frequency.end)
+    else:
+        start, end = min(start, frequency.start), owner.start
     around = f"{text[start : frequency.start]} {text[frequency.end : end]}"
-    return _WORD.findall(around.casefold())
+    return tuple(_WORD.findall(around.casefold()))
 
 
 def _with_frequencies(
@@ -797,9 +826,10 @@ def _with_frequencies(
     A frequency belongs to one number, so it is given only by a quoted frequency of the same
     meaning that belongs to a note number of the same value; one that belongs to no number is
     given by any quoted frequency of its meaning. A line frequency whose clause has no number
-    keeps the nearest number in the line as its owner, and is also given by a quoted frequency
-    of its meaning that has no number in its clause either, with the same other words around
-    it, and the same nearest number past its clause: the line copies the note.
+    keeps the nearest number before it in the line, else after it, as its owner. It is also
+    given by a quoted frequency of its meaning that has no number in its clause either, with
+    the same nearest number past its clause on the same side, and the same words between that
+    number and the end of the clause: the line copies the note.
     """
     placed = [
         (
@@ -812,35 +842,42 @@ def _with_frequencies(
     in_the_note = [span for _, span in placed] + [
         f.span for f in frequencies_in(raw, after_a_unit=False)
     ]
-    quoted = [
-        _QuotedFrequency(
-            meaning,
-            _owner(raw, span, in_the_note),
-            _owner(raw, span, in_the_note, past_the_clause=True),
-            _clause_words(raw, span),
+    note_tokens = numbers_in(raw)
+    quoted: list[_QuotedFrequency] = []
+    for meaning, span in placed:
+        in_clause = _owner(raw, span, in_the_note, note_tokens)
+        past = _owner(raw, span, in_the_note, note_tokens, past_the_clause=True)
+        before = past is not None and past.span.end <= span.start
+        words = () if past is None else _stretch_words(raw, span, past.span, note_tokens)
+        quoted.append(
+            _QuotedFrequency(
+                meaning, None if in_clause is None else in_clause.value, past, before, words
+            )
         )
-        for meaning, span in placed
-    ]
     in_the_quotes = {q.meaning for q in quoted}
     owned = {(q.meaning, q.in_clause) for q in quoted}
     in_the_line = frequencies_in(text)
     line_spans = [f.span for f in in_the_line]
+    line_tokens = numbers_in(text)
 
     def given(f: WrittenFrequency) -> bool:
-        in_clause = _owner(text, f.span, line_spans)
+        in_clause = _owner(text, f.span, line_spans, line_tokens)
         if in_clause is not None:
-            return (f.meaning, in_clause) in owned
-        owner = _owner(text, f.span, line_spans, past_the_clause=True)
+            return (f.meaning, in_clause.value) in owned
+        owner = _owner(text, f.span, line_spans, line_tokens, past_the_clause=True)
         if owner is None:
             return f.meaning in in_the_quotes
-        if (f.meaning, owner) in owned:
+        if (f.meaning, owner.value) in owned:
             return True
-        words = _clause_words(text, f.span)
+        before = owner.span.end <= f.span.start
+        words = _stretch_words(text, f.span, owner.span, line_tokens)
         return any(
             q.meaning == f.meaning
             and q.in_clause is None
+            and q.past_clause is not None
+            and q.past_clause.value == owner.value
+            and q.before == before
             and q.words == words
-            and q.past_clause == owner
             for q in quoted
         )
 
