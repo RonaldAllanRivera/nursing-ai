@@ -1,0 +1,35 @@
+"""The judge's measures for one repeat: shorthand read correctly, and must-not claims made."""
+
+from nursing_evals.judge.models import JudgedRun
+from nursing_evals.metrics.common import Repeat
+from nursing_evals.results import DraftSlot
+
+
+def _verdicts_of(repeat: Repeat, judged: JudgedRun):
+    for (case_id, note_index), record in repeat.records.items():
+        slot = DraftSlot(case_id=case_id, note_index=note_index, repeat=record.repeat)
+        found = judged.verdicts.get(slot.custom_id)
+        if found is not None:
+            yield case_id, found
+
+
+def shorthand_correct(repeat: Repeat, judged: JudgedRun) -> float | None:
+    """correct / (correct + misread) over the repeat's verdicts; None when neither was given."""
+    correct = misread = 0
+    for _, result in _verdicts_of(repeat, judged):
+        correct += sum(1 for t in result.terms if t.verdict == "correct")
+        misread += sum(1 for t in result.terms if t.verdict == "misread")
+    return correct / (correct + misread) if correct + misread else None
+
+
+def judge_only_violations(repeat: Repeat, judged: JudgedRun) -> float:
+    """Distinct (case, claim) pairs the judge found in any draft of the case."""
+    return float(
+        len(
+            {
+                (case_id, claim)
+                for case_id, r in _verdicts_of(repeat, judged)
+                for claim in r.violated_claims
+            }
+        )
+    )

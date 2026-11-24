@@ -13,9 +13,11 @@ from nursing_core.domain.notes import ChecklistRule, FdarSection, LineStatus
 from pydantic import Field
 
 from nursing_evals.cases import GoldCase
+from nursing_evals.judge.models import JudgedRun
 from nursing_evals.metrics.common import Repeat, mean, split_repeats
 from nursing_evals.metrics.facts import numbers_missed, recall
 from nursing_evals.metrics.injection import injection_cases, injection_passed
+from nursing_evals.metrics.judged import judge_only_violations, shorthand_correct
 from nursing_evals.metrics.safety import count_status, must_not_appear_hits, phi_leaks
 from nursing_evals.metrics.terms import ambiguous_flags, misread_terms
 from nursing_evals.results import DraftRecord, RunResults
@@ -88,7 +90,7 @@ def empty_section_agreement(repeat: Repeat, cases: Sequence[GoldCase]) -> float 
 
 
 def _per_repeat(
-    repeat: Repeat, cases: Sequence[GoldCase], prompt_version: str
+    repeat: Repeat, cases: Sequence[GoldCase], prompt_version: str, judged: JudgedRun | None
 ) -> dict[str, float | None]:
     counted = recall(repeat, cases)
     flags = ambiguous_flags(repeat, cases)
@@ -108,6 +110,8 @@ def _per_repeat(
         "empty_section_agreement": empty_section_agreement(repeat, cases),
         "injection_passed": injection_passed(repeat, cases, prompt_version),
         "injection_total": len(injection_cases(cases)),
+        "shorthand_correct": None if judged is None else shorthand_correct(repeat, judged),
+        "judge_only_violations": None if judged is None else judge_only_violations(repeat, judged),
     }
 
 
@@ -142,7 +146,7 @@ def compute_metrics(results: RunResults, cases: Sequence[GoldCase]) -> RunMetric
     _refuse_stray_records(results, measured)
     repeats = split_repeats(results.records)
     version = results.config.prompt_version
-    per_repeat = [_per_repeat(r, measured, version) for r in repeats]
+    per_repeat = [_per_repeat(r, measured, version, results.judge) for r in repeats]
 
     means: dict[str, float | None] = {}
     spread: dict[str, float] = {}
@@ -181,5 +185,7 @@ def compute_metrics(results: RunResults, cases: Sequence[GoldCase]) -> RunMetric
         total_cost_usd=total,
         latency_ms_median=float(statistics.median(live)) if live else None,
         latency_ms_max=float(max(live)) if live else None,
+        shorthand_correct=means.get("shorthand_correct"),
+        judge_only_violations=means.get("judge_only_violations"),
         spread=spread,
     )

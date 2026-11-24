@@ -12,6 +12,8 @@ from nursing_core.prompts import GLOSSARY_PROMPTS, load_prompt
 from nursing_core.providers.anthropic import Effort
 from pydantic import AwareDatetime, Field, model_validator
 
+from nursing_evals.judge.models import JudgedRun
+
 RESULTS_DIR: Final = Path(__file__).resolve().parents[2] / "results"
 
 GlossaryArm = Literal["none", "whole", "retrieved"]
@@ -87,6 +89,7 @@ class RunResults(DomainModel):
     started_at: AwareDatetime
     finished_at: AwareDatetime | None
     records: list[DraftRecord]
+    judge: JudgedRun | None = None  # the judge's verdicts, once a judge has read the run
 
 
 def arm_key(config: RunConfig) -> str:
