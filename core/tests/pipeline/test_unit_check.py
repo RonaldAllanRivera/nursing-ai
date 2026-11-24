@@ -591,7 +591,6 @@ def test_a_or_an_and_a_period_is_no_frequency_after_anything_but_a_dose_with_no_
         "fever for a day",
         "HR 88 a day",
         "15 a day",
-        "2 tabs a day",
         "1000 units an hour",
         "1 mg a minute",
         "15 mg/kg a day",
@@ -599,6 +598,7 @@ def test_a_or_an_and_a_period_is_no_frequency_after_anything_but_a_dose_with_no_
         "15 mg per day",
     ):
         assert frequencies_in(text) == [], text
+    assert [f.meaning for f in frequencies_in("6 tabs a day")] == [(1, "day")]
     rate = _written("15 mg per day", "15")
     assert rate is not None
     assert rate.rate == ("day",)
@@ -678,7 +678,7 @@ def test_each_adverb_is_read_alone_and_after_once_or_twice() -> None:
 
 
 def test_a_or_an_and_a_period_reads_only_the_unit_of_the_number_right_before_it() -> None:
-    text = ", ".join(f"{i} mg" for i in range(200)) + " a day, 3 tabs a week, 1 L a shift"
+    text = ", ".join(f"{i} mg" for i in range(200)) + " a day, 3 pts a week, 1 L a shift"
     calls = 0
 
     def counting(raw: str, span: Span) -> WrittenUnit | None:
@@ -694,3 +694,13 @@ def test_a_or_an_and_a_period_reads_only_the_unit_of_the_number_right_before_it(
         ("a shift", (1, "shift")),
     ]
     assert calls == 3
+
+
+def test_count_units_are_compared_units() -> None:
+    tabs = _written("2 tabs", "2")
+    assert tabs is not None
+    assert tabs.compared == "tab"
+    amp = _written("1 amp", "1")
+    assert amp is not None
+    assert amp.compared == "amp"
+    assert _written("HR 88 drops to 60", "88") is None

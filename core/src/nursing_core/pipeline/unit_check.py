@@ -8,6 +8,10 @@ unit ("D5LR", "q4h") belong to a word; "HR121bpm" and "BT37.9C" keep their numbe
 converts units. It only reads the few spellings below, so a unit the nurse didn't write can be
 told apart from one she did.
 
+A count unit is a dose unit like the others and is kept by meaning: tab ("tab", "tabs", "tablet",
+"tablets"), cap ("cap", "caps", "capsule", "capsules"), puff, sachet, supp ("supp", "supps",
+"suppository", "suppositories"), amp ("amp", "amps", "ampule", "ampoule", with their plurals),
+vial and patch ("patch", "patches"). "drop" and "drops" are no unit ("HR 88 drops to 60").
 A dose, volume or drop unit followed by "/" (spaces around it are fine) or "per" and a
 denominator is a rate: "units/hr" and "units per hour" are units per hour, "mcg / kg / min" is mcg
 per kg per minute, and "15 mg/week" is mg per week. Only a closed set counts as a denominator: a
@@ -222,6 +226,15 @@ _COMPARED_UNITS = {
     "gtt": "gtt",
     "gtts": "gtt",
     **dict.fromkeys(("oz", "ozs", "ounce", "ounces"), "oz"),
+    # Count units. "drop" and "drops" are left out: "HR 88 drops to 60" is a word.
+    **dict.fromkeys(("tab", "tabs", "tablet", "tablets"), "tab"),
+    **dict.fromkeys(("cap", "caps", "capsule", "capsules"), "cap"),
+    **dict.fromkeys(("puff", "puffs"), "puff"),
+    **dict.fromkeys(("sachet", "sachets"), "sachet"),
+    **dict.fromkeys(("supp", "supps", "suppository", "suppositories"), "supp"),
+    **dict.fromkeys(("amp", "amps", "ampule", "ampules", "ampoule", "ampoules"), "amp"),
+    **dict.fromkeys(("vial", "vials"), "vial"),
+    **dict.fromkeys(("patch", "patches"), "patch"),
 }
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of
 # them ("HR121bpm") leaves the digits a number, and a note number followed by one has a unit.

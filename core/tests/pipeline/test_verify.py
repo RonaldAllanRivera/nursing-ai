@@ -1426,10 +1426,12 @@ def test_a_rate_after_the_lines_number_is_clean_where_the_note_has_none_or_agree
         ("RR 18/min", "RR 18."),
         ("heparin 1000/hr", "Heparin 1000/hr."),
         ("heparin 1000/hr", "Heparin 1000 per hour."),
-        ("heparin 1000 units/hr", "Heparin 1000/hr."),
         ("heparin 1000", "Heparin 1000/hr."),
     ]:
         assert _rate_status(note, text).status is LineStatus.SOURCE_FOUND, (note, text)
+    # A line number with no unit is mL, so it can't drop the note's "units".
+    line = _rate_status("heparin 1000 units/hr", "Heparin 1000/hr.")
+    assert line.status is LineStatus.NUMBER_MISMATCH
 
 
 def test_a_rate_the_note_writes_elsewhere_for_the_same_value_does_not_excuse_a_dropped_rate() -> (
@@ -1460,10 +1462,13 @@ def test_the_rate_check_stays_clean_for_vitals_and_agreeing_rates() -> None:
         ("RR 18/min", "RR 18."),
         ("heparin 1000", "Heparin 1000/hr."),
         ("IVF 100/hr then 100/min", "Running 100/min."),
-        ("O2 2 lpm", "O2 2/min."),
-        ("dopamine 5 mcg/kg/min", "Dopamine 5/kg/min."),
     ]:
         assert _rate_status(note, text).status is LineStatus.SOURCE_FOUND, (note, text)
+    # A bare "5/kg/min" is mL per kg per minute, not the note's mcg.
+    line = _rate_status("dopamine 5 mcg/kg/min", "Dopamine 5/kg/min.")
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # A bare "2/min" is mL per minute, not the note's litres per minute.
+    assert _rate_status("O2 2 lpm", "O2 2/min.").status is LineStatus.NUMBER_MISMATCH
     only_urine = _check("IVF 100/hr. Urine 100", "Urine 100.", ["Urine 100"])
     assert only_urine.status is LineStatus.SOURCE_FOUND
     only_urine = _check("IVF 100/hr. Urine 100", "Urine 100 mL.", ["Urine 100"])
@@ -2343,3 +2348,77 @@ def test_a_drug_without_a_dose_before_a_bare_frequency_is_not_a_copy() -> None:
     ):
         line = _check(note, text, quotes or [note])
         assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+def _unit_findings(line: DraftLine) -> list[tuple[str, str | None]]:
+    return [
+        (m.draft_text, m.note_text) for m in line.number_mismatches if m.kind is MismatchKind.UNIT
+    ]
+
+
+def test_unitless_number_against_a_dose_or_volume_is_flagged() -> None:
+    for note, text, expected in (
+        ("IVF 1 L", "IVF 1.", ("1", "1 L")),
+        ("MTX 15 mg weekly", "MTX 15 a day.", ("15", "15 mg")),
+        ("PO intake 8 oz", "PO intake 8.", ("8", "8 oz")),
+        ("heparin 1000 units/hr", "Heparin 1000/hr.", ("1000/hr", "1000 units/hr")),
+        ("IVF 100 mL/hr", "IVF 100.", ("100", "100 mL/hr")),
+        ("D5W 1 L @ 100 mL/hr", "IVF 1.", ("1", "1 L")),
+    ):
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+        assert _unit_findings(line) == [expected], (note, text)
+    note = prepare("IVF 1 L")
+    line = _check("IVF 1 L", "IVF 1.", ["IVF 1 L"])
+    fixed = recheck_line(line, "IVF 1 L.", note, PH)
+    assert fixed.status is LineStatus.SOURCE_FOUND
+    for note_text, text in (
+        ("UO 200 mL", "UO 200."),
+        ("IVF 100 mL/hr", "IVF 100/hr."),
+        ("UO 200", "UO 200."),
+        ("T 37.8 C", "T 37.8."),
+        ("HR 88 bpm", "HR 88."),
+        ("Wt 60 kg", "Wt 60."),
+        ("BP 120/80 mmHg", "BP 120/80."),
+        ("pain 6/10", "Pain 6/10."),
+    ):
+        assert _check(note_text, text, [note_text]).status is LineStatus.SOURCE_FOUND, text
+
+
+def test_tab_count_against_a_dose_is_flagged() -> None:
+    line = _check("paracetamol 2 mg", "Paracetamol 2 tabs.", ["paracetamol 2 mg"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert _unit_findings(line) == [("2 tabs", "2 mg")]
+    note = "paracetamol 2 tabs given"
+    for text, status in (
+        ("Paracetamol 2 tabs.", LineStatus.SOURCE_FOUND),
+        ("Paracetamol 2 tablets.", LineStatus.SOURCE_FOUND),
+        ("Paracetamol 2 caps.", LineStatus.NUMBER_MISMATCH),
+        ("Paracetamol 2.", LineStatus.NUMBER_MISMATCH),
+    ):
+        assert _check(note, text, [note]).status is status, text
+    assert _unit_findings(_check(note, "Paracetamol 2 caps.", [note])) == [("2 caps", "2 tabs")]
+    assert _unit_findings(_check(note, "Paracetamol 2.", [note])) == [("2", "2 tabs")]
+    line = _check("MTX 6 tabs weekly", "MTX 6 tabs a day.", ["MTX 6 tabs weekly"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [(m.kind, m.draft_text) for m in line.number_mismatches] == [
+        (MismatchKind.VALUE, "a day")
+    ]
+    note = "salbutamol 2 puffs"
+    assert _check(note, "Salbutamol 2 puffs.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "Salbutamol 2 mg.", [note]).status is LineStatus.NUMBER_MISMATCH
+    note = "paracetamol 2 given"
+    assert _check(note, "Paracetamol 2 tabs given.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_labs_and_concentrations_exempt() -> None:
+    for note, text in (
+        ("K 3.5 mmol/L", "K 3.5."),
+        ("Hgb 12 g/dL", "Hgb 12."),
+        ("CBG 120 mg/dL", "CBG 120."),
+        ("Na 135 mEq/L", "Na 135."),
+        ("K 3.5", "K 3.5."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, text
+    line = _check("Hgb 12 g/dL", "Hgb 12 g.", ["Hgb 12 g/dL"])
+    assert line.status is LineStatus.NUMBER_MISMATCH

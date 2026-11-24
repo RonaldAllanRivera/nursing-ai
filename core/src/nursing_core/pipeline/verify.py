@@ -4,8 +4,13 @@ Numbers are read from the note as typed, never from the normalised matching text
 the matcher folds (a typed "½", say) can't make a number appear that the nurse didn't write. A
 number counts for a quote when it overlaps the quote and is compared whole; labels are read only
 inside the quote, and a unit is read right after the number even past the quote's end. A line
-number written with no unit is never checked for one: "PO intake 8." passes for the note's
-"8 oz", while "PO intake 8 mL." is flagged for its unit. A word whose number can't be compared by
+number written with no unit is read as the facility's default volume, mL, as a note number
+written with no unit is: "PO intake 8." is flagged for the note's "8 oz", "IVF 1." for "IVF 1 L"
+and "Paracetamol 2." for "2 tabs", while "PO intake 8 mL." is flagged for its unit. It passes
+when a note number of its value (one that writes a unit, else any) has no unit ("UO 200"), a unit
+that is no dose, volume, drop or count unit ("T 37.8 C", "HR 88 bpm", "Wt 60 kg"), a
+concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own rate ("IVF 100
+mL/hr" for "IVF 100/hr."). A word whose number can't be compared by
 value ("q4h", "D5W", "two") must appear whole in a found quote. A frequency ("daily", "every
 day", "twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a
 found quote, and a frequency belongs to the number nearest before it in its clause (else the
@@ -577,6 +582,23 @@ def _same_unit(drafted: WrittenUnit, note: _NoteNumber, units: UnitDefaults) -> 
     return True
 
 
+def _unitless_fits(rate: tuple[str, ...], note: _NoteNumber) -> bool:
+    """Whether a line number written with no unit, and this rate, can be this note number.
+
+    A line number with no unit is read as the facility's default volume, mL, as a note's bare
+    number is. It fits a note number that writes no unit, one whose unit is no dose, volume, drop
+    or count unit ("37.8 C", "88 bpm", "60 kg"), a concentration (a unit per a volume: "12 g/dL",
+    "3.5 mmol/L"), or mL with the same rate as the line number ("100 mL/hr" for "100/hr"). "1 L",
+    "15 mg", "8 oz" and "2 tabs" are other units, so "1.", "15.", "8." and "2." don't fit them.
+    """
+    written = note.unit
+    if written is None or written.compared is None:
+        return True
+    if written.rate in (("dl",), ("l",), ("ml",)):
+        return True
+    return written.compared == "ml" and written.rate == rate
+
+
 def _note_rate(note: _NoteNumber) -> tuple[str, ...]:
     """The rate a note number is written with, after its unit or straight after the number."""
     return note.bare_rate if note.unit is None else note.unit.rate
@@ -693,7 +715,9 @@ def _mismatches(
             end = drafted.end
             dropped = bool(rated) and drafted.compared is not None and not drafted.rate
         if not dropped and (
-            drafted is None or any(_same_unit(drafted, n, units) for n in candidates)
+            any(_unitless_fits(read.bare_rate, n) for n in candidates)
+            if drafted is None
+            else any(_same_unit(drafted, n, units) for n in candidates)
         ):
             continue
         line_rate = read.bare_rate if drafted is None else drafted.rate
