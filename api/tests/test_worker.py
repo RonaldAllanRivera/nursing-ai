@@ -835,6 +835,8 @@ async def test_a_v2_note_with_frame_tags_ends_as_a_failed_job_without_a_provider
         job = await app.state.notes.get_job(job_id)
     assert (job.status, job.failure) == (JobStatus.FAILED, JobFailure.PROVIDER_ERROR)
     assert spy.requests == []
+    # the search ran, so the pipeline reached the request build before it refused
+    assert retriever.asked != []
 
 
 def _retrieval_settings(**values: object) -> Settings:

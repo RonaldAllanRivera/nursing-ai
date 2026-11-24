@@ -15,7 +15,7 @@ from nursing_core.domain.notes import (
     Span,
 )
 from nursing_core.glossary.seed import load_glossary
-from nursing_core.pipeline.glossary_flags import annotate_glossary
+from nursing_core.pipeline.glossary_flags import annotate_glossary, typed_note
 
 SEED = load_glossary()
 
@@ -75,7 +75,7 @@ def test_a_title_before_a_name_is_not_ms() -> None:
     assert line.ambiguous_terms == []
 
 
-def test_flag_survives_a_longer_name_before_the_term() -> None:
+def test_a_long_typed_name_before_the_term_keeps_the_spans_true() -> None:
     # The quote sits far into the typed note, after a name much longer than any placeholder.
     note = "Maria Clara Villareal-Santos y de la Cruz c/o pain 6/10. MS given IVTT as ordered."
     assert _annotate(note, "MS given IVTT").ambiguous_terms == ["MS"]
@@ -157,11 +157,18 @@ def test_one_ref_per_entry_in_order_of_first_appearance() -> None:
     assert line.ambiguous_terms == ["MS"]
 
 
-def _entry(*meanings: object, flag: str = "always") -> GlossaryEntry:
+def _entry(
+    *meanings: object,
+    flag: str = "always",
+    entry_id: str = "G900",
+    term: str = "zork",
+    variants: tuple[str, ...] = (),
+) -> GlossaryEntry:
     return GlossaryEntry.model_validate(
         {
-            "id": "G900",
-            "term": "zork",
+            "id": entry_id,
+            "variants": variants,
+            "term": term,
             "type": "shorthand",
             "meanings": list(meanings),
             "example": "zork noted",
@@ -208,9 +215,52 @@ def test_annotation_tokenizes_the_note_once_per_draft(monkeypatch: pytest.Monkey
         return real(text)
 
     monkeypatch.setattr(glossary_flags, "note_tokens", counting)  # pyright: ignore[reportPrivateImportUsage]
-    note = "unique note text for the count: RR 20, MS given. MS again"
-    first = _line(note, "RR 20, MS given")
-    second = _line(note, "MS again")
-    annotate_glossary(first, note, SEED, Locale.EN_PH)
-    annotate_glossary(second, note, SEED, Locale.EN_PH)
-    assert calls.count(note) == 1
+    note = "RR 20, MS given. MS again"
+    typed = typed_note(note)
+    for quote in ("RR 20, MS given", "MS again"):
+        annotate_glossary(_line(note, quote), note, SEED, Locale.EN_PH, typed=typed)
+    assert calls == [note]
+    # Nothing is kept between drafts: each one tokenizes its own note.
+    annotate_glossary(_line(note, "MS again"), note, SEED, Locale.EN_PH)
+    assert calls == [note, note]
+
+
+@pytest.mark.parametrize(
+    ("note", "quote", "entry", "terms"),
+    [
+        ("Pain 8/10, given MS.", "given MS", "G033", ["MS"]),
+        ("Paracetamol supp given PR.", "Paracetamol supp given PR", "G010", ["PR"]),
+        ("pt on RA.", "pt on RA", "G014", ["RA"]),
+        ("MS: given IVTT", "MS", "G033", ["MS"]),
+    ],
+)
+def test_a_term_just_before_a_full_stop_or_colon_is_found(
+    note: str, quote: str, entry: str, terms: list[str]
+) -> None:
+    line = _annotate(note, quote)
+    assert entry in _ids(line)
+    assert line.ambiguous_terms == terms
+
+
+def test_two_entries_on_the_same_span_do_not_crash() -> None:
+    glossary = GlossaryFile(
+        version="t",
+        review_status="ai_reviewed",
+        terms=(
+            _entry("one thing", "two things"),
+            _entry("another", entry_id="G901", term="zork2", variants=("zork",)),
+        ),
+    )
+    line = annotate_glossary(_line("zork noted", "zork"), "zork noted", glossary, Locale.EN_PH)
+    assert sorted(_ids(line)) == ["G900", "G901"]
+
+
+def test_ms_before_the_patients_name_is_a_title_even_with_a_lowercase_particle() -> None:
+    note = "Ms. dela Cruz awake, calm."
+    quote = "Ms. dela Cruz awake"
+    assert _annotate(note, quote).ambiguous_terms == ["MS"]  # the typed text alone can't tell
+    named = annotate_glossary(_line(note, quote), note, SEED, Locale.EN_PH, names=["dela Cruz"])
+    assert (named.glossary_refs, named.ambiguous_terms) == ([], [])
+    other = "Ms. delacruzado awake"
+    still = annotate_glossary(_line(other, other), other, SEED, Locale.EN_PH, names=["dela Cruz"])
+    assert still.ambiguous_terms == ["MS"]

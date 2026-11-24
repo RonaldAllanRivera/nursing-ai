@@ -29,7 +29,7 @@ from nursing_core.domain.patient import PatientIdentity, PatientRecord, PatientS
 from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline import fdar
 from nursing_core.pipeline.fdar import PipelineResult, run_fdar_pipeline
-from nursing_core.pipeline.redact import Redacted
+from nursing_core.pipeline.redact import Redacted, redact
 from nursing_core.prompts import FDAR_PROMPT_VERSION
 from nursing_core.providers.fake import FakeProvider
 
@@ -555,3 +555,51 @@ async def test_glossary_never_supports_a_number() -> None:
         without.draft.entries[0].data[0].status,
         without.draft.entries[0].data[0].number_mismatches,
     )
+
+
+def _busy() -> str:
+    return "BP 120/80, PR 88, RR 20, T 37.2, SpO2 95% RA, c/o pain, IVF #2, U/O 300cc, NPO, BM x1"
+
+
+@pytest.mark.asyncio
+async def test_flag_survives_a_longer_name_before_the_term() -> None:
+    """Names redaction shortens to a placeholder, a search that fills its top-k with other
+    entries: the flag still lands, because it reads the typed note and the quote's true span."""
+    case = CASES[0]
+    identity = case.patient
+    name = f"{identity.given_name} {identity.family_name}"
+    text = f"{name} c/o pain 6/10. {_busy()}. MS given IVTT as ordered."
+    redacted = redact(text, identity)
+    placeholder = next(iter(redacted.mapping))
+    through_ms = redacted.text[
+        redacted.text.index(placeholder) : redacted.text.index("MS given") + len("MS given")
+    ]
+    lines = [
+        ModelLine(text="a", source_quotes=["MS given IVTT"], own_wording=False),
+        ModelLine(text="b", source_quotes=[through_ms], own_wording=False),
+    ]
+    others = ["G001", "G002", "G003", "G004", "G005", "G006", "G007", "G008"]
+    retriever = _Retriever(*(_match(i, "exact") for i in others))
+    provider = _Capturing(FakeProvider(_output(_entry(data=lines)), identity))
+    result = await run_fdar_pipeline(
+        _note(case, text=text), _patient(case), [], provider, "fdar-v2", retriever=retriever
+    )
+    assert "MS" not in [c.term for c in provider.requests[0].glossary]  # not among the hits
+    first, second = result.draft.entries[0].data
+    assert first.ambiguous_terms == ["MS"]
+    assert "MS" in second.ambiguous_terms
+    assert [q.span is not None for q in second.source_quotes] == [True]
+
+
+@pytest.mark.asyncio
+async def test_a_title_before_the_patients_name_with_a_lowercase_particle_is_not_ms() -> None:
+    case = CASES[0]
+    identity = case.patient.model_copy(update={"given_name": "Rosa", "family_name": "dela Cruz"})
+    patient = _patient(case).model_copy(update={"identity": identity})
+    note = _note(case, text="Ms. dela Cruz awake, calm.")
+    line = ModelLine(text="Awake.", source_quotes=["Ms. dela Cruz awake"], own_wording=False)
+    result = await run_fdar_pipeline(
+        note, patient, [], FakeProvider(_output(_entry(data=[line])), identity)
+    )
+    checked = result.draft.entries[0].data[0]
+    assert (checked.glossary_refs, checked.ambiguous_terms) == ([], [])

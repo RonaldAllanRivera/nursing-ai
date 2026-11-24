@@ -6,8 +6,8 @@ A flagged term changes nothing else: the line keeps its status, and nothing is e
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import lru_cache
 
 from nursing_core.domain.facility import Locale
 from nursing_core.domain.glossary import GlossaryEntry, GlossaryFile, GlossaryRef
@@ -19,8 +19,9 @@ _VALUE_PERCENT = re.compile(r"\d[\d.]*%")
 
 
 @dataclass(frozen=True)
-class _Note:
-    """The typed note tokenized once, with where each token starts and ends."""
+class TypedNote:
+    """The typed note tokenized once, with where each token starts and ends. One draft builds one
+    (nothing is cached across drafts: the text holds the patient's names)."""
 
     text: str
     tokens: tuple[Token, ...]
@@ -28,10 +29,9 @@ class _Note:
     index_by_end: dict[int, int]
 
 
-@lru_cache(maxsize=8)
-def _tokenized(text: str) -> _Note:
+def typed_note(text: str) -> TypedNote:
     tokens = tuple(note_tokens(text))
-    return _Note(
+    return TypedNote(
         text,
         tokens,
         {t.start: i for i, t in enumerate(tokens)},
@@ -39,7 +39,7 @@ def _tokenized(text: str) -> _Note:
     )
 
 
-def _flagged(entry: GlossaryEntry, note: _Note, start: int, end: int) -> bool:
+def _flagged(entry: GlossaryEntry, note: TypedNote, start: int, end: int) -> bool:
     """Does the flag rule say to flag this hit? The rules read the neighbours in the whole note."""
     first, last = note.index_by_start[start], note.index_by_end[end]
     match entry.flag:
@@ -57,29 +57,57 @@ def _flagged(entry: GlossaryEntry, note: _Note, start: int, end: int) -> bool:
             return True
 
 
+def _title_before_name(note: TypedNote, end: int, names: Sequence[str]) -> bool:
+    """Is this "Ms"/"Ms." hit (ending at `end`) a title before one of the patient's names? The
+    redacted note shows "Ms. [PATIENT_1]"; the typed one can't tell by case ("Ms. dela Cruz")."""
+    rest = note.text[end:].lstrip(".").lstrip()
+    return any(
+        re.match(rf"{re.escape(name)}(?![^\W\d_])", rest, re.IGNORECASE) for name in names if name
+    )
+
+
 def annotate_glossary(
-    line: DraftLine, note_text: str, glossary: GlossaryFile, locale: Locale
+    line: DraftLine,
+    note_text: str,
+    glossary: GlossaryFile,
+    locale: Locale,
+    *,
+    names: Sequence[str] = (),
+    typed: TypedNote | None = None,
 ) -> DraftLine:
     """The line with `glossary_refs` and `ambiguous_terms` filled from its found source quotes.
 
     An entry counts when one of its forms is written inside a quote's span in `note_text`; a title
-    ("Ms. Villareal") is not MS, and an entry with no meaning for the locale is left out.
+    ("Ms. Villareal", or "Ms." before one of `names`, the patient's own) is not MS, and an entry
+    with no meaning for the locale is left out. `typed` is `typed_note(note_text)`, built once per
+    draft by the caller; without it the note is tokenized here.
     """
-    note = _tokenized(note_text)
+    note = typed if typed is not None else typed_note(note_text)
     entries = [e for e in glossary.terms if e.meanings_for(locale)]
     refs: dict[str, GlossaryRef] = {}
     ambiguous: list[str] = []
     for quote in line.source_quotes:
         if quote.span is None:
             continue
-        inside = [t for t in note.tokens if t.start >= quote.span.start and t.end <= quote.span.end]
+        # A token ends inside the quote when its word does: a full stop or colon the quote stops
+        # short of ("given MS" for "given MS.") doesn't push it out.
+        inside = [
+            t
+            for t in note.tokens
+            if t.start >= quote.span.start and t.start + len(t.text.rstrip(".:")) <= quote.span.end
+        ]
         hits = sorted(
-            (start, end, entry)
-            for entry in entries
-            for form in entry.forms
-            for start, end in find_form(note.text, inside, form)
+            (
+                (start, end, entry)
+                for entry in entries
+                for form in entry.forms
+                for start, end in find_form(note.text, inside, form)
+            ),
+            key=lambda hit: (hit[0], hit[1]),
         )
         for start, end, entry in hits:
+            if note.text[start:end] in ("Ms", "Ms.") and _title_before_name(note, end, names):
+                continue
             if entry.id not in refs:
                 refs[entry.id] = GlossaryRef(
                     entry_id=entry.id,

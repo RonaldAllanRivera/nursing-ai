@@ -20,7 +20,7 @@ from nursing_core.domain.notes import (
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline.checklist import missing_items_checklist
-from nursing_core.pipeline.glossary_flags import annotate_glossary
+from nursing_core.pipeline.glossary_flags import annotate_glossary, typed_note
 from nursing_core.pipeline.redact import mentions_identity, redact, restore
 from nursing_core.pipeline.text import prepare
 from nursing_core.pipeline.verify import check_line
@@ -99,6 +99,13 @@ async def run_fdar_pipeline(
         raise InvalidModelOutput("the model returned a draft with no entries")
 
     source = prepare(note.text)
+    typed = typed_note(note.text)  # tokenized once for the whole draft
+    identity = patient.identity
+    names = [
+        *filter(None, (identity.given_name, identity.middle_name, identity.family_name)),
+        *identity.nicknames,
+        *(relative.name for relative in identity.relatives),
+    ]
 
     def checked(line_id: str, section: FdarSection, line: ModelLine) -> DraftLine:
         restored = line.model_copy(
@@ -108,7 +115,9 @@ async def run_fdar_pipeline(
             }
         )
         checked_line = check_line(line_id, section, restored, source, patient.facility.units)
-        return annotate_glossary(checked_line, note.text, _packaged_glossary(), locale)
+        return annotate_glossary(
+            checked_line, note.text, _packaged_glossary(), locale, names=names, typed=typed
+        )
 
     def section_lines(
         n: int, code: str, section: FdarSection, lines: list[ModelLine]
