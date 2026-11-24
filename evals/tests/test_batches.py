@@ -1,6 +1,7 @@
 """Batched runs and the timing sample, driven by a fake batch client, a mock transport and a fake
 clock. Nothing here reaches the network, the Batches API or a model."""
 
+import asyncio
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -887,3 +888,64 @@ async def test_a_retrieved_arm_needs_its_retriever_to_run_and_to_resume(
             clock=_clock,
         )
     assert not (tmp_path / "recordings").exists()  # no pass 2 ran
+
+
+# fix round 2 -------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_run_stopped_between_creates_is_not_finished_with_drafts_missing(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = [
+        DraftSlot(case_id=case.id, note_index=i, repeat=1).custom_id for i in range(len(case.notes))
+    ]
+    # Ctrl-C under asyncio.run: not an Exception, so no error handler of ours runs.
+    client = FakeBatchClient(_by_slot, fail_create_on=2, create_error=asyncio.CancelledError())
+    with pytest.raises(asyncio.CancelledError):
+        await _batch(_config(), [case], client, tmp_path, chunks=[ids[:1], ids[1:3], ids[3:]])
+    path = next((tmp_path / "results").glob("*.json"))
+    saved = load_results(path)
+    assert saved.planned_ids == ids  # the whole plan was saved before the first create
+    assert saved.finished_at is None
+    client.fail_create_on = None
+    done = await resume(
+        saved.run_id,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    keys = [(r.note_index, r.failure is None) for r in done.records]
+    assert keys == [(0, True)] + [(i, False) for i in (1, 2, 3)]  # one record per planned id
+    assert all((r.failure or "").startswith("BatchNotSent: ") for r in done.records[1:])
+    assert done.finished_at == NOW
+
+
+@pytest.mark.asyncio
+async def test_resume_with_cases_that_cannot_make_a_planned_draft_refuses(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    client = FakeBatchClient(_by_slot, crash_on_status=True)
+    with pytest.raises(RuntimeError):
+        await _batch(_config(), [case], client, tmp_path)
+    path = next((tmp_path / "results").glob("*.json"))
+    run_id = load_results(path).run_id
+    client.crash_on_status = False
+    with pytest.raises(ValueError, match="GC-02-n0-r1"):
+        await resume(
+            run_id,
+            client=client,
+            results_dir=tmp_path / "results",
+            recordings_dir=tmp_path / "recordings",
+            cases=[],
+            sleep=_no_sleep,
+            clock=_clock,
+        )
+    after = load_results(path)
+    assert after.finished_at is None
+    assert [b.recorded for b in after.batches] == [False]

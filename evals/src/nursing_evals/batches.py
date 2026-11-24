@@ -131,7 +131,9 @@ class FakeBatchClient:
         on_status: Callable[[str], None] | None = None,
         polls_before_ended: int = 1,
         fail_create_on: int | None = None,
+        create_error: BaseException | None = None,
     ) -> None:
+        self.create_error = create_error
         self.fail_create_on = fail_create_on
         self.answer = answer
         self.order = order
@@ -145,7 +147,7 @@ class FakeBatchClient:
 
     async def create(self, requests: Sequence[BatchRequest]) -> str:
         if self.fail_create_on == len(self.created) + 1:
-            raise ProviderUnavailable("the batch service call failed")
+            raise self.create_error or ProviderUnavailable("the batch service call failed")
         self.created.append(list(requests))
         batch_id = f"msgbatch_{len(self.created)}"
         self._polls[batch_id] = 0
@@ -309,6 +311,24 @@ def _not_sent(slot: DraftSlot, reason: str) -> DraftRecord:
     )
 
 
+def _mark_unsent(results: RunResults, cases: Sequence[GoldCase]) -> RunResults:
+    """A planned draft in no saved batch and with no record was never sent (the run was stopped
+    between two creates): it gets a BatchNotSent record, so each planned id ends with one."""
+    sent = {cid for b in results.batches for cid in b.custom_ids}
+    have = {_record_id(r) for r in results.records}
+    lost = [cid for cid in results.planned_ids if cid not in sent and cid not in have]
+    if not lost:
+        return results
+    reason = "the run stopped before this draft's batch was created"
+    records = [_not_sent(_slot_of(cid), reason) for cid in lost]
+    return results.model_copy(update={"records": _ordered([*results.records, *records], cases)})
+
+
+def _slot_of(custom_id: str) -> DraftSlot:
+    head, note, repeat = custom_id.rsplit("-", 2)
+    return DraftSlot(case_id=head, note_index=int(note[1:]), repeat=int(repeat[1:]))
+
+
 def _need_retriever(
     config: RunConfig, cases: Sequence[GoldCase], retriever: GlossaryRetriever | None
 ) -> None:
@@ -412,6 +432,10 @@ async def _finish_drafts(
         await _wait(client, chunk.batch_id, sleep, poll_interval)
         answers = await client.results(chunk.batch_id)
         fresh = await _record_chunk(results, chunk, answers, cases, retriever, recordings_dir)
+        absent = [cid for cid in chunk.custom_ids if cid not in {_record_id(r) for r in fresh}]
+        if absent:
+            msg = f"these cases can't make the planned draft {absent[0]!r}: nothing was recorded"
+            raise ValueError(msg)
         mine = set(chunk.custom_ids)
         kept = [r for r in results.records if _record_id(r) not in mine]
         batches = list(results.batches)
@@ -421,7 +445,9 @@ async def _finish_drafts(
         )
         # EV5: the chunk's money hold is settled here, after its answers are recorded.
         save_results(results, results_dir)
-    if results.finished_at is None and all(b.recorded for b in results.batches):
+    have = {_record_id(r) for r in results.records}
+    complete = all(cid in have for cid in results.planned_ids)
+    if results.finished_at is None and complete and all(b.recorded for b in results.batches):
         results = results.model_copy(update={"finished_at": clock()})
         save_results(results, results_dir)
     return results
@@ -462,8 +488,10 @@ async def run_batch(
         update={
             "records": [r for r in first.records if _record_id(r) not in collector.requests],
             "finished_at": None,
+            "planned_ids": ids,
         }
     )
+    save_results(results, results_dir)  # the plan is on disk before anything is created
     for position, group in enumerate(plan):
         try:
             # EV5: the chunk's money hold is placed here, before the batch is created.
@@ -675,6 +703,7 @@ async def resume(
     results = load_results(results_dir / f"{run_id}.json")
     if not all(b.recorded for b in results.batches):
         _need_retriever(results.config, cases, retriever)
+    results = _mark_unsent(results, cases)
     results = await _finish_drafts(
         results,
         cases,

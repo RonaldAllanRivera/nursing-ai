@@ -93,6 +93,8 @@ class RunResults(DomainModel):
     prompt_sha256: str
     sdk_version: str
     git_commit: str
+    # Every draft a batched run planned to send, saved before the first batch is created.
+    planned_ids: list[str] = Field(default_factory=list[str])
     batches: list[BatchChunk] = Field(default_factory=list[BatchChunk])
     judge_batches: list[BatchChunk] = Field(default_factory=list[BatchChunk])
     started_at: AwareDatetime
