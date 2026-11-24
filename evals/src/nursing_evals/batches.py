@@ -25,6 +25,7 @@ from typing import Any, Final, Literal, Protocol, TypedDict, cast
 import anthropic
 from nursing_core.domain.errors import BilledError, ProviderUnavailable
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
+from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import GlossaryRetriever
 from nursing_core.providers.anthropic import Effort, request_params, result_from_message
 
@@ -98,7 +99,8 @@ class BatchCanceled(BatchResultError): ...
 class BatchMissing(BatchResultError): ...
 
 
-class BatchRequestChanged(BatchResultError): ...
+class BatchRequestChanged(BatchResultError, BilledError):
+    """Carries the cost of the answer it could not use."""
 
 
 _FAILURES: Final[dict[str, type[BatchResultError]]] = {
@@ -128,7 +130,9 @@ class FakeBatchClient:
         crash_on_status: bool = False,
         on_status: Callable[[str], None] | None = None,
         polls_before_ended: int = 1,
+        fail_create_on: int | None = None,
     ) -> None:
+        self.fail_create_on = fail_create_on
         self.answer = answer
         self.order = order
         self.omit = omit
@@ -140,6 +144,8 @@ class FakeBatchClient:
         self._rng = random.Random(7)  # noqa: S311 - a test shuffle, not a secret
 
     async def create(self, requests: Sequence[BatchRequest]) -> str:
+        if self.fail_create_on == len(self.created) + 1:
+            raise ProviderUnavailable("the batch service call failed")
         self.created.append(list(requests))
         batch_id = f"msgbatch_{len(self.created)}"
         self._polls[batch_id] = 0
@@ -223,12 +229,14 @@ class _NotThisChunk(Exception):
 class _Collector:
     def __init__(self) -> None:
         self.requests: dict[str, DraftRequest] = {}
+        self.slots: dict[str, DraftSlot] = {}
         self.repeated: list[str] = []
 
     async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
         if slot.custom_id in self.requests:
             self.repeated.append(slot.custom_id)
         self.requests[slot.custom_id] = request
+        self.slots[slot.custom_id] = slot
         raise _Collected
 
 
@@ -253,7 +261,10 @@ class _Answers:
         if cid not in self._chunk.custom_ids:
             raise _NotThisChunk
         if _digest(request, self._config) != self._chunk.request_sha256.get(cid):
-            raise BatchRequestChanged("the request is not the one the batch was sent")
+            billed = _bill_draft(request, self._answers.get(cid), self._config)
+            raise BatchRequestChanged(
+                "the request is not the one the batch was sent", generation=billed
+            )
         answer = self._answers.get(cid)
         if answer is None:
             raise BatchMissing("the batch ended without an answer for this draft")
@@ -267,6 +278,48 @@ class _Answers:
             latency_ms=0,  # a batch has no waiting time worth timing
             batch=True,
         )
+
+
+def _bill_draft(
+    request: DraftRequest, answer: BatchAnswer | None, config: RunConfig
+) -> GenerationInfo | None:
+    """What a succeeded answer cost, even when it can't be used; None when nothing was billed."""
+    if not isinstance(answer, anthropic.types.Message):
+        return None
+    try:
+        return result_from_message(
+            request, answer, model=config.model, effort=config.effort, latency_ms=0, batch=True
+        ).generation
+    except BilledError as err:
+        return err.generation
+    except Exception:
+        return None
+
+
+def _not_sent(slot: DraftSlot, reason: str) -> DraftRecord:
+    return DraftRecord(
+        case_id=slot.case_id,
+        note_index=slot.note_index,
+        repeat=slot.repeat,
+        failure=f"BatchNotSent: {reason}",
+        draft=None,
+        checklist=[],
+        generation=None,
+        request_hits=[],
+    )
+
+
+def _need_retriever(
+    config: RunConfig, cases: Sequence[GoldCase], retriever: GlossaryRetriever | None
+) -> None:
+    """A retrieved arm builds its requests with the retriever; without one the glossary would
+    silently go missing and the requests would not be the ones that were sent."""
+    if config.glossary != "retrieved" or retriever is not None:
+        return
+    chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
+    if any(c.glossary_fixture is None for c in chosen):
+        msg = "a retrieved glossary arm needs its retriever, here and when it is resumed"
+        raise ValueError(msg)
 
 
 def _record_id(record: DraftRecord) -> str:
@@ -393,6 +446,7 @@ async def run_batch(
     if not config.batch:
         msg = "run_batch needs a config with batch=True"
         raise ValueError(msg)
+    _need_retriever(config, cases, retriever)
     collector = _Collector()
     first = await run(
         config, cases, provider=collector, retriever=retriever, clock=clock, git_commit=git_commit
@@ -410,18 +464,31 @@ async def run_batch(
             "finished_at": None,
         }
     )
-    for group in plan:
-        # EV5: the chunk's money hold is placed here, before the batch is created.
-        requests = [
-            BatchRequest(
-                custom_id=cid,
-                params=request_params(
-                    collector.requests[cid], model=config.model, effort=config.effort
-                ),
+    for position, group in enumerate(plan):
+        try:
+            # EV5: the chunk's money hold is placed here, before the batch is created.
+            requests = [
+                BatchRequest(
+                    custom_id=cid,
+                    params=request_params(
+                        collector.requests[cid], model=config.model, effort=config.effort
+                    ),
+                )
+                for cid in group
+            ]
+            batch_id = await client.create(requests)
+        except Exception as err:
+            # This chunk and every later one will never be sent: say so in a record per draft,
+            # so none is dropped and the run can't look finished.
+            reason = str(err) or type(err).__name__
+            unsent = [
+                _not_sent(collector.slots[cid], reason) for rest in plan[position:] for cid in rest
+            ]
+            results = results.model_copy(
+                update={"records": _ordered([*results.records, *unsent], cases)}
             )
-            for cid in group
-        ]
-        batch_id = await client.create(requests)
+            save_results(results, results_dir)
+            raise
         chunk = BatchChunk(
             batch_id=batch_id,
             custom_ids=group,
@@ -450,6 +517,22 @@ def _failure(reason: str, err: Exception | None = None) -> JudgeFailure:
     return JudgeFailure(reason=reason, generation=generation)
 
 
+def _bill_judge(
+    answer: BatchAnswer | None, case: GoldCase, slot: DraftSlot, model: str, effort: str
+) -> GenerationInfo | None:
+    """What a succeeded judge answer cost, even when it can't be used."""
+    if not isinstance(answer, anthropic.types.Message):
+        return None
+    try:
+        return judge_from_message(
+            answer, case, slot.note_index, model=model, effort=effort, batch=True
+        ).generation
+    except BilledError as err:
+        return err.generation
+    except Exception:
+        return None
+
+
 def _judged(
     results: RunResults,
     chunk: BatchChunk,
@@ -468,7 +551,10 @@ def _judged(
         fingerprint = judge_fingerprint(case, slot.note_index, draft)
         answer = answers.get(cid)
         if fingerprint != chunk.request_sha256.get(cid):
-            failures[cid] = _failure("JudgeChanged: what was judged is not what was sent")
+            billed = _bill_judge(answer, case, slot, model, effort)
+            failures[cid] = JudgeFailure(
+                reason="JudgeChanged: what was judged is not what was sent", generation=billed
+            )
         elif answer is None:
             failures[cid] = _failure("BatchMissing: the batch ended without an answer")
         elif isinstance(answer, BatchFailure):
@@ -485,8 +571,8 @@ def _judged(
     return JudgedRun(
         model=model,
         effort=effort,
-        prompt_version=JUDGE_PROMPT_VERSION,
-        prompt_sha256=judge_prompt_sha256(),
+        prompt_version=chunk.prompt_version or JUDGE_PROMPT_VERSION,
+        prompt_sha256=chunk.prompt_sha256 or judge_prompt_sha256(),  # as sent, not as read
         verdicts=verdicts,
         failures=failures,
     )
@@ -555,6 +641,8 @@ async def judge_batch(
         },
         model=model,
         effort=effort,
+        prompt_version=JUDGE_PROMPT_VERSION,
+        prompt_sha256=judge_prompt_sha256(),
     )
     pending = results.model_copy(update={"judge_batches": [*results.judge_batches, chunk]})
     save_results(pending, results_dir)
@@ -585,6 +673,8 @@ async def resume(
     """Finish a saved run: every draft chunk, then any judge batch, that is not yet recorded.
     Give it the same cases, and the same retriever, as the run had."""
     results = load_results(results_dir / f"{run_id}.json")
+    if not all(b.recorded for b in results.batches):
+        _need_retriever(results.config, cases, retriever)
     results = await _finish_drafts(
         results,
         cases,

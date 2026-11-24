@@ -83,6 +83,8 @@ class BatchChunk(DomainModel):
     # A judge batch also keeps who judged it.
     model: str | None = None
     effort: str | None = None
+    prompt_version: str | None = None
+    prompt_sha256: str | None = None  # the judge prompt the batch was sent with
 
 
 class RunResults(DomainModel):

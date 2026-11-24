@@ -13,6 +13,7 @@ import httpx2
 import pytest
 from nursing_core.domain.errors import ProviderUnavailable
 from nursing_core.providers.anthropic import AnthropicProvider, request_params
+from nursing_core.providers.pricing import cost_usd
 from nursing_evals.__main__ import main
 from nursing_evals.batches import (
     AnthropicBatchClient,
@@ -297,6 +298,9 @@ async def test_a_request_that_changed_since_it_was_sent_is_a_failed_record(
     )
     by_note = {r.note_index: r for r in done.records}
     assert (by_note[0].failure or "").startswith("BatchRequestChanged: ")
+    assert by_note[0].generation is not None  # the answer was billed, so its cost is kept
+    assert by_note[0].generation.cost_usd == cost_usd(MODEL, 1000, 1, batch=True)
+    assert by_note[0].generation.batch
     assert by_note[1].failure is None
 
 
@@ -745,3 +749,141 @@ def test_the_fake_client_is_a_batch_client() -> None:
 
 
 _Answer = Callable[[str, dict[str, Any]], anthropic.types.Message | BatchFailure]
+
+
+# fix round 1 -------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_chunk_that_was_never_sent_leaves_not_sent_records(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-05"]
+    ids = [
+        DraftSlot(case_id=case.id, note_index=i, repeat=1).custom_id for i in range(len(case.notes))
+    ]
+    client = FakeBatchClient(_by_slot, fail_create_on=2)
+    with pytest.raises(ProviderUnavailable):
+        await _batch(_config(), [case], client, tmp_path, chunks=[ids[:1], ids[1:3], ids[3:]])
+    path = next((tmp_path / "results").glob("*.json"))
+    saved = load_results(path)
+    assert [b.custom_ids for b in saved.batches] == [ids[:1]]
+    assert saved.finished_at is None
+    unsent = {r.note_index: r for r in saved.records}
+    assert sorted(unsent) == [1, 2, 3]  # the second and third chunk, none dropped
+    assert all((r.failure or "").startswith("BatchNotSent: ") for r in unsent.values())
+    assert all(r.draft is None and r.generation is None for r in unsent.values())
+    done = await resume(
+        saved.run_id,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert sorted(r.note_index for r in done.records) == list(range(len(case.notes)))
+    assert done.records[0].failure is None  # the chunk that was sent is recorded
+    assert done.finished_at == NOW
+
+
+@pytest.mark.asyncio
+async def test_a_judge_answer_for_a_changed_draft_keeps_its_cost(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path)
+    client = FakeBatchClient(_verdict, crash_on_status=True)
+    with pytest.raises(RuntimeError):
+        await judge_batch(
+            results, [judged_case], client=client, results_dir=tmp_path / "results", sleep=_no_sleep
+        )
+    path = next((tmp_path / "results").glob("*.json"))
+    saved = load_results(path)
+    chunk = saved.judge_batches[0]
+    forged = {**chunk.request_sha256, "T-01-n0-r1": "0" * 64}
+    saved = saved.model_copy(
+        update={"judge_batches": [chunk.model_copy(update={"request_sha256": forged})]}
+    )
+    path.write_text(saved.model_dump_json(), encoding="utf-8")
+    client.crash_on_status = False
+    done = await resume(
+        results.run_id,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[judged_case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert done.judge is not None
+    failure = done.judge.failures["T-01-n0-r1"]
+    assert failure.reason.startswith("JudgeChanged: ")
+    assert failure.generation is not None
+    assert failure.generation.cost_usd == cost_usd(SONNET, 1000, 200, batch=True)
+
+
+@pytest.mark.asyncio
+async def test_judge_verdicts_keep_the_prompt_they_were_asked_with(
+    judged_case: GoldCase, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import nursing_evals.batches as batches_module
+    import nursing_evals.judge.replay as replay_module
+    from nursing_core.domain.errors import ReplayMissing
+    from nursing_evals.judge.port import judge_prompt_sha256
+
+    asked_with = judge_prompt_sha256()
+    results = await _draft_results(judged_case, tmp_path)
+    client = FakeBatchClient(_verdict, crash_on_status=True)
+    with pytest.raises(RuntimeError):
+        await judge_batch(
+            results, [judged_case], client=client, results_dir=tmp_path / "results", sleep=_no_sleep
+        )
+    client.crash_on_status = False
+    monkeypatch.setattr(batches_module, "judge_prompt_sha256", lambda: "f" * 64)
+    monkeypatch.setattr(replay_module, "judge_prompt_sha256", lambda: "f" * 64)
+    done = await resume(
+        results.run_id,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[judged_case],
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert done.judge is not None
+    assert done.judge.prompt_sha256 == asked_with  # not the prompt of the day it was read
+    with pytest.raises(ReplayMissing):
+        ReplayJudge(done.judge)
+
+
+class _NoMatches:
+    async def retrieve(self, redacted_text: str, locale: object) -> list[Any]:
+        return []
+
+
+@pytest.mark.asyncio
+async def test_a_retrieved_arm_needs_its_retriever_to_run_and_to_resume(
+    gold: dict[str, GoldCase], tmp_path: Path
+) -> None:
+    case = gold["GC-02"]
+    config = _config(prompt_version="fdar-v2", glossary="retrieved")
+    client = FakeBatchClient(_by_slot)
+    with pytest.raises(ValueError, match="retriever"):
+        await _batch(config, [case], client, tmp_path)
+    assert client.created == []
+    crashing = FakeBatchClient(_by_slot, crash_on_status=True)
+    with pytest.raises(RuntimeError):
+        await _batch(config, [case], crashing, tmp_path, retriever=_NoMatches())
+    run_id = load_results(next((tmp_path / "results").glob("*.json"))).run_id
+    crashing.crash_on_status = False
+    with pytest.raises(ValueError, match="retriever"):
+        await resume(
+            run_id,
+            client=crashing,
+            results_dir=tmp_path / "results",
+            recordings_dir=tmp_path / "recordings",
+            cases=[case],
+            sleep=_no_sleep,
+            clock=_clock,
+        )
+    assert not (tmp_path / "recordings").exists()  # no pass 2 ran
