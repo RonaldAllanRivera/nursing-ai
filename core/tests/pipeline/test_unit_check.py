@@ -725,3 +725,9 @@ def test_a_gas_names_digit_belongs_to_the_word() -> None:
         ("D5W", Span(start=0, end=3)),
         ("O2sat", Span(start=4, end=9)),
     ]
+
+
+def test_a_decimal_after_a_gas_name_digit_is_a_number() -> None:
+    assert numbers_in("O2.5L") == [(".5", Span(start=2, end=4))]
+    assert number_value(".5") == number_value("0.5")
+    assert numbers_in("pO2 95") == [("95", Span(start=4, end=6))]

@@ -11,7 +11,7 @@ when a note number of its value (one that writes a unit, else any) has no unit (
 that is no dose, volume, drop or count unit ("T 37.8 C", "HR 88 bpm", "Wt 60 kg"), a
 concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own rate
 ("IVF 100 mL/hr" for "IVF 100/hr."). A word whose number can't be compared by
-value ("q4h", "D5W", "two") must appear whole in a found quote. A frequency ("daily", "every
+value ("q4h", "D5W", "SpO2", "two") must appear whole in a found quote. A frequency ("daily", "every
 day", "twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a
 found quote, and a frequency belongs to the number nearest before it in its clause (else the
 nearest after it; a clause ends at a comma, a semicolon, a line break or a sentence's period),
@@ -58,7 +58,7 @@ ending where a run ends (below), as in "HR 88->110 - MD notified" and "HR 88->11
 Then a label of the table of measures (one word or two, read as any label is) that the joiners
 above and a number follow starts the next reading and is nothing ("HR 88->110 RR 20", "HR 88->110
 resp rate 20", "HR 88->110 - RR 20"), unless it is glued to that number (a letter right before
-it: "O2", "RR20") or that number is a setting, written with a dose, volume, drop or oxygen-flow
+it: "RR20", "O2L") or that number is a setting, written with a dose, volume, drop or oxygen-flow
 unit ("sat 2L"). Anything else is the run of characters glued there or after spaces (of any kind
 but a line break), up to a space, a line break, ",", ";", ")", an arrow or a "." that ends a
 sentence (one followed by a space, a line break or the end): "°" for "38.5°", "*C" for "38.5*C",
@@ -207,6 +207,26 @@ _MEASURES = {
     **dict.fromkeys(("i", "in", "intake"), "intake"),
     **dict.fromkeys(("o", "out", "output", "uo", "urine output"), "output"),
     **dict.fromkeys(("wt", "weight"), "weight"),
+    # A gas name that measures something is a measure of its own, so a value the quotes give
+    # only under "O2 2L" is never "UO 2".
+    **{
+        gas: gas
+        for gas in (
+            "o2",
+            "fio2",
+            "pao2",
+            "paco2",
+            "sao2",
+            "svo2",
+            "scvo2",
+            "etco2",
+            "co2",
+            "po2",
+            "pco2",
+            "pvo2",
+            "petco2",
+        )
+    },
     **dict.fromkeys(("cbg", "rbs", "fbs", "glucose", "blood sugar"), "glucose"),
 }
 
@@ -361,8 +381,8 @@ def _starts_the_next_reading(
     """Whether all that is written from `start` to the next number is a label of the measures
     table and the joiners before that number ("HR 88->110 RR 20", "110 resp rate is 20").
 
-    The label is looked for as far back as any label is, and is not glued to the number ("O2",
-    "RR20"). The number is no setting, written with a dose, volume, drop or oxygen-flow unit
+    The label is looked for as far back as any label is, and is not glued to the number ("RR20",
+    "O2L"). The number is no setting, written with a dose, volume, drop or oxygen-flow unit
     ("sat 2L"), and an "at" there is read past only when the number is a value. `unit` reads the
     number's unit, only once the label is found.
     """

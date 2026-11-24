@@ -2463,3 +2463,44 @@ def test_gas_name_digit_is_not_a_number() -> None:
     assert line.status is LineStatus.NUMBER_MISMATCH
     assert _kinds(line) == [MismatchKind.VALUE]
     assert line.number_mismatches[0].draft_text == "SpO2"
+
+
+def test_a_decimal_point_right_after_a_gas_name_digit_is_a_decimal() -> None:
+    for note, text in (
+        ("O2.5L", "O2 5 L."),
+        ("on O2.5 lpm", "On O2 5 lpm."),
+        ("O2.5L NC", "On 5 L O2."),
+        ("FiO2.4", "FiO2 4."),
+        ("FiO2.40", "FiO2 40%."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    assert _check("O2.5L", "O2 0.5 L.", ["O2.5L"]).status is LineStatus.SOURCE_FOUND
+
+
+def test_a_gas_name_that_measures_something_is_a_measure_of_its_own() -> None:
+    for note, text in (
+        ("O2 5L", "UO 5 L."),
+        ("FiO2 40%, O2 2L", "UO 40."),
+        ("O2 2L, FiO2 40%", "Output 40 mL."),
+        ("PaO2/FiO2 300; O2 2L SpO2 95", "UO 300."),
+        ("pO2 95", "UO 2."),
+        ("HR 120 -> 94 O2 2L", "HR 94."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("O2 2L", "O2 2 L."),
+        ("SpO2 95% on O2 2L", "SpO2 95% on O2 2 L."),
+        ("FiO2 40%", "FiO2 40%."),
+        ("HR 120 -> 94 SpO2 98%", "HR 94."),
+        ("HR 88->110 O2 sat 95", "HR 110."),
+        ("spo2 95", "SpO2 95%."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    note = "sats 95 on O2, HR 88"
+    assert _check(note, "O2 sat 95.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "O2 sat 88.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_gas_word_outside_the_found_quotes_is_flagged() -> None:
+    line = _check("SpO2 95%, HR 88", "SpO2 95%, HR 88.", ["HR 88"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
