@@ -1,7 +1,16 @@
 import { Icon } from "../components/Icon";
 import { LineActions } from "./LineActions";
+import { AmbiguousFlag, GlossaryChip, LineMeanings } from "./GlossaryChip";
 import { Segments } from "./Segments";
-import { quoteSegments, reasonFor, shownStatus, type DraftLine } from "./trace";
+import {
+  ambiguousFlag,
+  ambiguousReason,
+  glossaryChips,
+  quoteSegments,
+  reasonFor,
+  shownStatus,
+  type DraftLine,
+} from "./trace";
 
 /**
  * "Where the selected line came from". Under the note on a wide screen; on a small one a bottom
@@ -32,6 +41,10 @@ export function TraceCard({
 }) {
   const shown = line ? shownStatus(line) : undefined;
   const quotes = line ? quoteSegments(line, noteText) : [];
+  const chips = line ? glossaryChips(line) : [];
+  // The flag is for a line she has not settled: once she checks, edits or removes it, it is done.
+  const flag = line && line.review === "pending" ? ambiguousFlag(line) : null;
+  const flagReason = line && flag ? ambiguousReason(line) : null;
   return (
     <aside
       id="trace"
@@ -50,11 +63,15 @@ export function TraceCard({
           <p className="trace-line">
             <q>{line.text}</q>
           </p>
-          <h2 className={`trace-status tone-${shown.tone}`}>
-            <Icon name={shown.icon} />
-            {shown.label}
-          </h2>
+          <div className="trace-status-row">
+            <h2 className={`trace-status tone-${shown.tone}`}>
+              <Icon name={shown.icon} />
+              {shown.label}
+            </h2>
+            {flag ? <AmbiguousFlag text={flag} /> : null}
+          </div>
           <p className="trace-reason">{reasonFor(line)}</p>
+          {flagReason ? <p className="trace-reason amb-reason">{flagReason}</p> : null}
           <h3>From your note</h3>
           {quotes.length > 0 ? (
             <ul className="quotes">
@@ -70,6 +87,17 @@ export function TraceCard({
               No words in your note match this line.
             </p>
           )}
+          {chips.length > 0 ? (
+            <>
+              <h3>Glossary used</h3>
+              <ul className="gloss-list">
+                {chips.map((chip) => (
+                  <GlossaryChip key={chip.key} chip={chip} />
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {actions && flag ? <LineMeanings key={`m-${line.id}`} line={line} {...actions} /> : null}
           {actions ? <LineActions key={line.id} line={line} {...actions} /> : null}
         </div>
       ) : (

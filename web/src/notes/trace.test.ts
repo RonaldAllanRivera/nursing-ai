@@ -3,15 +3,20 @@ import type { components } from "../api/schema";
 import { demoApi } from "../mocks/demo-api";
 import {
   actionsFor,
+  ambiguousFlag,
+  ambiguousReason,
   answerText,
+  glossaryChips,
   lineSegments,
   linesInOrder,
+  meaningChoices,
   needsReview,
   nextLineNeedingReview,
   noteMarks,
   quoteSegments,
   reasonFor,
   replaceAtSpan,
+  replaceMeaning,
   shownStatus,
   spansFor,
   wordsAt,
@@ -610,5 +615,151 @@ describe("withoutRemoved", () => {
         .filter((l) => l.id !== target.id)
         .map((l) => l.id),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Glossary: chips, the ambiguous flag, its reason and the meaning buttons.
+
+type Ref = NonNullable<Line["glossary_refs"]>[number];
+const MS: Ref = {
+  entry_id: "G001",
+  term: "MS",
+  meanings: ["morphine sulfate", "magnesium sulfate", "mental status"],
+  entry_version: 1,
+  ambiguous: true,
+};
+const HILO: Ref = {
+  entry_id: "G002",
+  term: "hilo",
+  meanings: ["dizziness"],
+  entry_version: 1,
+  ambiguous: false,
+};
+
+describe("glossaryChips", () => {
+  it("is empty when the line has no refs, or an old draft has none at all", () => {
+    expect(glossaryChips(line())).toEqual([]);
+    expect(glossaryChips(line({ glossary_refs: [] }))).toEqual([]);
+  });
+
+  it("makes one chip per ref, in ref order, in the spec's words", () => {
+    const chips = glossaryChips(line({ glossary_refs: [HILO, MS] }));
+    expect(chips.map((c) => c.text)).toEqual([
+      "hilo = dizziness · glossary",
+      "MS = morphine sulfate or magnesium sulfate or mental status · glossary",
+    ]);
+    expect(chips.map((c) => c.term)).toEqual(["hilo", "MS"]);
+  });
+
+  it("lists every meaning of an ambiguous entry and never picks one", () => {
+    const [chip] = glossaryChips(line({ glossary_refs: [MS] }));
+    expect(chip?.meanings).toEqual(MS.meanings);
+    for (const meaning of MS.meanings) expect(chip?.text).toContain(meaning);
+  });
+});
+
+describe("ambiguousFlag", () => {
+  it("is null with no ambiguous terms, or on an old draft", () => {
+    expect(ambiguousFlag(line())).toBeNull();
+    expect(ambiguousFlag(line({ ambiguous_terms: [] }))).toBeNull();
+  });
+  it("says what it is when a term has two meanings", () => {
+    expect(ambiguousFlag(line({ ambiguous_terms: ["MS"] }))).toBe("Ambiguous term — check");
+  });
+  it("is not a status: the line keeps the one the code found", () => {
+    const flagged = line({ status: "number_mismatch", ambiguous_terms: ["MS"] });
+    expect(shownStatus(flagged).label).toBe("Number differs");
+    expect(ambiguousFlag(flagged)).not.toBeNull();
+  });
+});
+
+describe("ambiguousReason", () => {
+  it("names the term and every meaning, and asks which she meant", () => {
+    const reason = ambiguousReason(line({ ambiguous_terms: ["MS"], glossary_refs: [MS] }));
+    expect(reason).toBe(
+      "“MS” has more than one meaning in the glossary: morphine sulfate, magnesium sulfate or mental status. Which did you mean?",
+    );
+  });
+  it("never says the AI chose a meaning", () => {
+    const reason = ambiguousReason(line({ ambiguous_terms: ["MS"], glossary_refs: [MS] })) ?? "";
+    expect(reason).not.toMatch(/\bAI\b|chose|picked|expanded/i);
+  });
+  it("still asks when the ref is missing, and is null with no flag", () => {
+    expect(ambiguousReason(line({ ambiguous_terms: ["MS"] }))).toBe(
+      "“MS” has more than one meaning. Which did you mean?",
+    );
+    expect(ambiguousReason(line())).toBeNull();
+  });
+  it("covers two terms", () => {
+    const other: Ref = {
+      ...MS,
+      entry_id: "G009",
+      term: "PR",
+      meanings: ["per rectum", "pulse rate"],
+    };
+    const reason = ambiguousReason(
+      line({ ambiguous_terms: ["MS", "PR"], glossary_refs: [MS, other] }),
+    );
+    expect(reason).toContain("“MS” has more than one meaning");
+    expect(reason).toContain(
+      "“PR” has more than one meaning in the glossary: per rectum or pulse rate.",
+    );
+  });
+});
+
+describe("needsReview and the ambiguous flag", () => {
+  const flagged = line({ ambiguous_terms: ["MS"] });
+  it("counts a pending line with an ambiguous term even when its source was found", () => {
+    expect(needsReview(flagged)).toBe(true);
+  });
+  it("no longer counts it once she confirmed, edited or removed it", () => {
+    for (const review of ["confirmed", "edited", "removed"] as const) {
+      expect(needsReview({ ...flagged, review })).toBe(false);
+    }
+  });
+  it("joins the next-line navigation", () => {
+    const draft = draftOf(line({ id: "a" }), { ...flagged, id: "b" }, line({ id: "c" }));
+    expect(nextLineNeedingReview(draft, "a")?.id).toBe("b");
+  });
+});
+
+describe("meaningChoices", () => {
+  const base = line({
+    text: "Gave MS at 0400. MS again.",
+    ambiguous_terms: ["MS"],
+    glossary_refs: [MS],
+  });
+  it("is one choice per meaning, each replacing the first whole-word occurrence", () => {
+    const choices = meaningChoices(base);
+    expect(choices.map((c) => c.meaning)).toEqual(MS.meanings);
+    expect(choices.map((c) => c.label)).toEqual([
+      "Morphine sulfate",
+      "Magnesium sulfate",
+      "Mental status",
+    ]);
+    expect(choices[0]?.text).toBe("Gave MS (morphine sulfate) at 0400. MS again.");
+    expect(choices[2]?.text).toBe("Gave MS (mental status) at 0400. MS again.");
+    expect(choices[0]?.term).toBe("MS");
+  });
+  it("is case-sensitive and whole-word", () => {
+    expect(replaceMeaning("Seen by Ms Cruz, EMS arrived", "MS", "mental status")).toBeNull();
+    expect(replaceMeaning("ms noted", "MS", "mental status")).toBeNull();
+    expect(replaceMeaning("MSO4 given", "MS", "mental status")).toBeNull();
+    expect(replaceMeaning("EMS then MS.", "MS", "mental status")).toBe(
+      "EMS then MS (mental status).",
+    );
+    expect(replaceMeaning("pt c/o hilo", "c/o", "complains of")).toBe("pt c/o (complains of) hilo");
+  });
+  it("shows no buttons when the term is not in the line's text", () => {
+    expect(meaningChoices({ ...base, text: "Gave morphine." })).toEqual([]);
+  });
+  it("has none when nothing is flagged or the ref has no meanings", () => {
+    expect(meaningChoices(line({ glossary_refs: [MS] }))).toEqual([]);
+    expect(
+      meaningChoices(
+        line({ text: "MS", ambiguous_terms: ["MS"], glossary_refs: [{ ...MS, meanings: [] }] }),
+      ),
+    ).toEqual([]);
   });
 });

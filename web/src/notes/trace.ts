@@ -221,9 +221,107 @@ export function shownStatus(line: DraftLine): Shown {
   }
 }
 
-/** A line needs the nurse while her review is pending and the code did not find its source. */
+/**
+ * A line needs the nurse while her review is pending and either the code did not find its source
+ * or a term in it has two meanings. (The server's sign gate does not count the second one.)
+ */
 export function needsReview(line: DraftLine): boolean {
-  return line.review === "pending" && line.status !== "source_found";
+  return (
+    line.review === "pending" && (line.status !== "source_found" || ambiguousFlag(line) !== null)
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The glossary: which entry explained a word, and a term with two meanings.
+
+type GlossaryRef = NonNullable<DraftLine["glossary_refs"]>[number];
+
+export interface Chip {
+  /** The glossary entry (a key for React). */
+  key: string;
+  term: string;
+  meanings: string[];
+  /** "hilo = dizziness · glossary" */
+  text: string;
+}
+
+/** One chip per glossary entry that explained a word in this line. Several meanings are all listed. */
+export function glossaryChips(line: DraftLine): Chip[] {
+  return (line.glossary_refs ?? []).map((ref) => ({
+    key: ref.entry_id,
+    term: ref.term,
+    meanings: ref.meanings,
+    text: `${ref.term} = ${ref.meanings.join(" or ")} · glossary`,
+  }));
+}
+
+/** Shown beside the status, never in place of it: a line can differ in a number and be ambiguous. */
+export function ambiguousFlag(line: DraftLine): string | null {
+  return (line.ambiguous_terms ?? []).length > 0 ? "Ambiguous term — check" : null;
+}
+
+function refFor(line: DraftLine, term: string): GlossaryRef | undefined {
+  return (line.glossary_refs ?? []).find((r) => r.term === term && r.meanings.length > 0);
+}
+
+/** "a", "a or b", "a, b or c". */
+function either(items: string[]): string {
+  const last = items.at(-1) ?? "";
+  return items.length < 2 ? last : `${items.slice(0, -1).join(", ")} or ${last}`;
+}
+
+/** Names each flagged term and its meanings, and asks which she meant. It never says one was chosen. */
+export function ambiguousReason(line: DraftLine): string | null {
+  const terms = line.ambiguous_terms ?? [];
+  if (terms.length === 0) return null;
+  return terms
+    .map((term) => {
+      const ref = refFor(line, term);
+      return ref
+        ? `“${term}” has more than one meaning in the glossary: ${either(ref.meanings)}. Which did you mean?`
+        : `“${term}” has more than one meaning. Which did you mean?`;
+    })
+    .join(" ");
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+/**
+ * The text with the first whole-word, case-sensitive occurrence of `term` followed by its
+ * meaning in brackets; `null` when the term isn't in the text.
+ */
+export function replaceMeaning(text: string, term: string, meaning: string): string | null {
+  const found = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, "u").exec(
+    text,
+  );
+  if (!found) return null;
+  const end = found.index + found[0].length;
+  return `${text.slice(0, end)} (${meaning})${text.slice(end)}`;
+}
+
+export interface MeaningChoice {
+  term: string;
+  meaning: string;
+  /** The button's words: the meaning with a capital. */
+  label: string;
+  /** The line's text with this meaning written in by the nurse's own edit. */
+  text: string;
+}
+
+/** One choice per meaning of each flagged term that is in the line's text; none when it isn't. */
+export function meaningChoices(line: DraftLine): MeaningChoice[] {
+  return (line.ambiguous_terms ?? []).flatMap((term) => {
+    const ref = refFor(line, term);
+    if (!ref) return [];
+    return ref.meanings.flatMap((meaning) => {
+      const text = replaceMeaning(line.text, term, meaning);
+      if (text === null) return [];
+      const label = meaning.charAt(0).toUpperCase() + meaning.slice(1);
+      return [{ term, meaning, label, text }];
+    });
+  });
 }
 
 /** Every line in the order the form shows them: each entry's focus, then its D, A and R lines. */

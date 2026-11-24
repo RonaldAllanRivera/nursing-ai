@@ -3,6 +3,7 @@ import type { components } from "../api/schema";
 import { demoApi } from "./demo-api";
 import { createDrafts, dressed, draftAgainRoute, queuedView } from "./draftJobs";
 import type { MockOptions } from "./options";
+import { GLOSSARY_ROUGH_NOTE, glossaryJob, glossaryNote } from "./fixtures/glossary";
 import { problem } from "./problems";
 import { createSession } from "./session";
 import { facilityRoutes } from "./facilityRoutes";
@@ -194,6 +195,16 @@ export function createHandlers(
       if (!earlier) {
         // The `failDraft` option swaps this one save's job for a failed one.
         job = drafts.jobFor(job);
+        // The one rough note the glossary specs save drafts to a note whose lines carry refs.
+        if (body.text.trim() === GLOSSARY_ROUGH_NOTE) {
+          const made = glossaryJob(job);
+          const basis = job.note_id === null ? undefined : source.notes[job.note_id];
+          if (basis) {
+            data.jobs[made.id] = made;
+            data.notes[made.note_id ?? ""] = glossaryNote(basis);
+            job = made;
+          }
+        }
         drafts.authors.set(job.rough_note_id, current.user_id);
         sent.set(key, { text: body.text, jobId: job.id });
       }
