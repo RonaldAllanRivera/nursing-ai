@@ -47,7 +47,8 @@ export function TraceCard({
   const flag = line ? ambiguousFlag(line) : null;
   // A meaning write is under way: the line's other buttons wait (two edits to one line must not run together).
   const [meaningWriting, setMeaningWriting] = useState(false);
-  const flagReason = line && flag ? ambiguousReason(line) : null;
+  // Without actions (a signed or discarded note) the meanings are named, and no question is asked.
+  const flagReason = line && flag ? ambiguousReason(line, { ask: actions !== undefined }) : null;
   return (
     <aside
       id="trace"
@@ -102,7 +103,8 @@ export function TraceCard({
           ) : null}
           {actions && flag ? (
             <LineMeanings
-              key={`m-${line.id}`}
+              // A later save that changes the line starts it afresh, so an old error goes with it.
+              key={`m-${line.id}-${line.review}-${line.text}`}
               line={line}
               {...actions}
               onWriting={setMeaningWriting}

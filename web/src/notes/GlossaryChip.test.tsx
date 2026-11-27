@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { server } from "../test/setup";
 import { AmbiguousFlag, GlossaryChip, LineMeanings, MeaningButtons } from "./GlossaryChip";
 import type { DraftLine } from "./trace";
+import { TraceCard } from "./TraceCard";
 import { useActOnLine } from "./writes";
 
 const MS = {
@@ -232,5 +233,68 @@ describe("LineMeanings", () => {
     await waitFor(() => {
       expect(seen.at(-1)).toBe(false);
     });
+  });
+});
+
+describe("TraceCard with a two-meaning term", () => {
+  const NOTE = "00000000-0000-4000-8000-0000000000bb";
+  const TEXT = "MS reviewed with MD.";
+  const flagged: DraftLine = {
+    id: "t1-D3",
+    section: "data",
+    text: TEXT,
+    ai_text: TEXT,
+    status: "source_found",
+    review: "pending",
+    source_quotes: [],
+    number_mismatches: [],
+    ambiguous_terms: ["MS"],
+    glossary_refs: [MS],
+  };
+  const actions = { noteId: NOTE, announce: () => undefined, onSettled: () => undefined };
+
+  function card(line: DraftLine, withActions: boolean, client: QueryClient) {
+    return (
+      <QueryClientProvider client={client}>
+        <TraceCard
+          line={line}
+          noteText={TEXT}
+          open
+          onClose={() => undefined}
+          actions={withActions ? actions : undefined}
+        />
+      </QueryClientProvider>
+    );
+  }
+
+  it("asks which meaning she meant only where she can act on the line", () => {
+    const client = new QueryClient();
+    const { rerender } = render(card(flagged, false, client));
+    // A signed or discarded note: the meanings, and no question with nothing to do.
+    expect(screen.getByText(/has more than one meaning/)).toHaveTextContent(
+      "“MS” has more than one meaning in the glossary: morphine sulfate or mental status.",
+    );
+    expect(screen.queryByText(/Which did you mean\?/)).toBeNull();
+    rerender(card(flagged, true, client));
+    expect(screen.getByText(/has more than one meaning/)).toHaveTextContent(
+      "morphine sulfate or mental status. Which did you mean?",
+    );
+  });
+
+  it("clears a failed meaning write once a later save changes the line", async () => {
+    server.use(
+      http.patch("*/api/v1/notes/:id/lines/:lineId", () =>
+        HttpResponse.json({ code: "server_error" }, { status: 500 }),
+      ),
+    );
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const { rerender } = render(card(flagged, true, client));
+    await userEvent.click(screen.getByRole("button", { name: "Mental status" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That change was not saved");
+    // She then confirmed the wording with the line's own button: the flag stays (MS is still
+    // open in the text), and the old error must not.
+    rerender(card({ ...flagged, review: "confirmed" }, true, client));
+    expect(screen.getByText("Ambiguous term — check")).toBeInTheDocument();
+    expect(screen.queryByText(/That change was not saved/)).toBeNull();
   });
 });

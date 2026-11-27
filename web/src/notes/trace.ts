@@ -301,16 +301,24 @@ function either(items: string[]): string {
   return items.length < 2 ? last : `${items.slice(0, -1).join(", ")} or ${last}`;
 }
 
-/** Names each flagged term and its meanings, and asks which she meant. It never says one was chosen. */
-export function ambiguousReason(line: DraftLine): string | null {
+/**
+ * Names each flagged term and its meanings and, when she can act on the line (`ask`), asks which
+ * she meant: a signed or discarded note has nothing to do, so there it only names them. It never
+ * says one was chosen.
+ */
+export function ambiguousReason(
+  line: DraftLine,
+  { ask = true }: { ask?: boolean } = {},
+): string | null {
   const terms = line.ambiguous_terms ?? [];
   if (terms.length === 0) return null;
+  const question = ask ? " Which did you mean?" : "";
   return terms
     .map((term) => {
       const ref = refFor(line, term);
       return ref
-        ? `“${term}” has more than one meaning in the glossary: ${either(ref.meanings)}. Which did you mean?`
-        : `“${term}” has more than one meaning. Which did you mean?`;
+        ? `“${term}” has more than one meaning in the glossary: ${either(ref.meanings)}.${question}`
+        : `“${term}” has more than one meaning.${question}`;
     })
     .join(" ");
 }

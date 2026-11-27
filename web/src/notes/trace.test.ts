@@ -692,6 +692,16 @@ describe("ambiguousReason", () => {
     );
     expect(ambiguousReason(line())).toBeNull();
   });
+  it("keeps the meanings and drops the question on a line she can't act on", () => {
+    expect(
+      ambiguousReason(line({ ambiguous_terms: ["MS"], glossary_refs: [MS] }), { ask: false }),
+    ).toBe(
+      "“MS” has more than one meaning in the glossary: morphine sulfate, magnesium sulfate or mental status.",
+    );
+    expect(ambiguousReason(line({ ambiguous_terms: ["MS"] }), { ask: false })).toBe(
+      "“MS” has more than one meaning.",
+    );
+  });
   it("covers two terms", () => {
     const other: Ref = {
       ...MS,
