@@ -2693,3 +2693,33 @@ def test_equals_less_than_comparator_is_read() -> None:
         assert _check(note, faithful, [note]).status is LineStatus.SOURCE_FOUND, faithful
     assert _check(note, "HR <100.", [note]).status is LineStatus.NUMBER_MISMATCH
     assert _check(note, "Temp 100.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_more_frequency_forms() -> None:
+    for text in (
+        "MTX 15 mg q day.",
+        "MTX 15 mg x2 daily.",
+        "MTX 15 mg once/day.",
+        "MTX 15 mg 2x/d.",
+        "MTX 15 mg every second day.",
+        "MTX 15 mg every morning.",
+    ):
+        note = "MTX 15 mg weekly"
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, text
+    for note, text in (
+        ("MTX 15 mg every other day", "MTX 15 mg every second day."),
+        ("metformin 500 mg 2x daily", "Metformin 500 mg x2 daily."),
+        ("MTX 15 mg 1x/wk", "MTX 15 mg weekly."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    for note, text in (
+        ("metformin 500 mg x2 daily", "Metformin 500 mg daily."),
+        ("metformin 500 mg daily", "Metformin 500 mg every morning."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+def test_a_day_before_breakfast_is_a_frequency() -> None:
+    note = "metformin 500 mg weekly"
+    line = _check(note, "Metformin 500 mg a day before breakfast.", [note])
+    assert line.status is LineStatus.NUMBER_MISMATCH

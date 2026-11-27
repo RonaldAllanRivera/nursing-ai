@@ -1,5 +1,6 @@
 """Finding numbers in a line and reading the unit written right after one."""
 
+import inspect
 import re
 
 import pytest
@@ -486,7 +487,10 @@ def test_frequency_words_are_no_longer_words_with_a_number_in_them() -> None:
 
 
 def _meanings(text: str) -> list[tuple[str, tuple[int, int], object]]:
-    return [(f.text, (f.span.start, f.span.end), f.meaning) for f in frequencies_in(text)]
+    return [
+        (f.text, (f.span.start, f.span.end), f.meaning)
+        for f in frequencies_in(text, after_a_unit=True)
+    ]
 
 
 def test_frequencies_are_read_with_their_span_and_meaning() -> None:
@@ -500,9 +504,11 @@ def test_frequencies_are_read_with_their_span_and_meaning() -> None:
 
 
 def test_the_longest_reading_wins_left_to_right() -> None:
-    assert [f.text for f in frequencies_in("once daily")] == ["once daily"]
-    assert [f.text for f in frequencies_in("every other day")] == ["every other day"]
-    assert [f.text for f in frequencies_in("3 times a day, then daily")] == [
+    assert [f.text for f in frequencies_in("once daily", after_a_unit=True)] == ["once daily"]
+    assert [f.text for f in frequencies_in("every other day", after_a_unit=True)] == [
+        "every other day"
+    ]
+    assert [f.text for f in frequencies_in("3 times a day, then daily", after_a_unit=True)] == [
         "3 times a day",
         "daily",
     ]
@@ -510,7 +516,7 @@ def test_the_longest_reading_wins_left_to_right() -> None:
 
 def test_synonyms_have_equal_meanings() -> None:
     def one(text: str) -> object:
-        [found] = frequencies_in(text)
+        [found] = frequencies_in(text, after_a_unit=True)
         return found.meaning
 
     assert len({one(t) for t in ("daily", "every day", "everyday", "each day", "once a day")}) == 1
@@ -525,7 +531,7 @@ def test_synonyms_have_equal_meanings() -> None:
 
 def test_a_frequency_needs_whole_words_and_a_count_or_period() -> None:
     for text in ("dailies", "weekday", "everything", "vomited once", "15 mg per day", "15 mg/day"):
-        assert frequencies_in(text) == [], text
+        assert frequencies_in(text, after_a_unit=True) == [], text
 
 
 def test_a_count_before_every_or_each_is_read_as_a_count() -> None:
@@ -544,9 +550,9 @@ def test_a_count_before_every_each_or_every_other_takes_the_same_periods_as_with
         ("twice every other week", (0, 22), (2, "other week"))
     ]
     assert _meanings("every other day") == [("every other day", (0, 15), (1, "other day"))]
-    [counted] = frequencies_in("2 times every other day")
-    [plain] = frequencies_in("every other day")
-    [every] = frequencies_in("2 times every day")
+    [counted] = frequencies_in("2 times every other day", after_a_unit=True)
+    [plain] = frequencies_in("every other day", after_a_unit=True)
+    [every] = frequencies_in("2 times every day", after_a_unit=True)
     assert len({counted.meaning, plain.meaning, every.meaning}) == 3
 
 
@@ -558,7 +564,10 @@ def test_every_connector_takes_every_period_with_and_without_a_count() -> None:
         for connector in ("a", "an", "per"):
             assert _only_meaning(f"2 times {connector} {period}") == (2, period)
             assert _only_meaning(f"once {connector} {period}") == (1, period)
-            assert frequencies_in(f"{connector} {period}") == [], (connector, period)
+            assert frequencies_in(f"{connector} {period}", after_a_unit=True) == [], (
+                connector,
+                period,
+            )
         assert _only_meaning(f"every other {period}") == (1, f"other {period}")
         assert _only_meaning(f"3x every other {period}") == (3, f"other {period}")
     assert _only_meaning("2 times everyday") == (2, "day")
@@ -568,7 +577,7 @@ def test_every_connector_takes_every_period_with_and_without_a_count() -> None:
 
 
 def _only_meaning(text: str) -> object:
-    [found] = frequencies_in(text)
+    [found] = frequencies_in(text, after_a_unit=True)
     assert found.text == text
     return found.meaning
 
@@ -599,8 +608,8 @@ def test_a_or_an_and_a_period_is_no_frequency_after_anything_but_a_dose_with_no_
         "15 mg a days",
         "15 mg per day",
     ):
-        assert frequencies_in(text) == [], text
-    assert [f.meaning for f in frequencies_in("6 tabs a day")] == [(1, "day")]
+        assert frequencies_in(text, after_a_unit=True) == [], text
+    assert [f.meaning for f in frequencies_in("6 tabs a day", after_a_unit=True)] == [(1, "day")]
     rate = _written("15 mg per day", "15")
     assert rate is not None
     assert rate.rate == ("day",)
@@ -619,7 +628,7 @@ def test_a_or_an_and_a_period_before_a_time_word_says_when_not_how_often() -> No
         "15 mg a day\nAGO",
         "15 mg an day   Before",
     ):
-        assert frequencies_in(text) == [], text
+        assert frequencies_in(text, after_a_unit=True) == [], text
     # Only a whole time word right after the period, past spaces or a line break, stops it.
     for text in (
         "15 mg a day.",
@@ -629,7 +638,7 @@ def test_a_or_an_and_a_period_before_a_time_word_says_when_not_how_often() -> No
         "15 mg a day lately",
         "15 mg a day-ago",
     ):
-        assert [f.meaning for f in frequencies_in(text)] == [(1, "day")], text
+        assert [f.meaning for f in frequencies_in(text, after_a_unit=True)] == [(1, "day")], text
 
 
 def test_a_quote_is_read_without_a_or_an_and_a_period_after_a_unit() -> None:
@@ -640,7 +649,7 @@ def test_a_quote_is_read_without_a_or_an_and_a_period_after_a_unit() -> None:
         "2x/day",
         "every day",
     ]
-    assert [f.text for f in frequencies_in(text)] == [
+    assert [f.text for f in frequencies_in(text, after_a_unit=True)] == [
         "a day",
         "daily",
         "once a day",
@@ -659,7 +668,7 @@ def test_a_count_then_a_slash_and_a_period_is_a_counted_frequency() -> None:
         assert _only_meaning(f"twice/{period}") == (2, period)
     assert _only_meaning("2x/day") == _only_meaning("2 times/day") == _only_meaning("twice a day")
     # With no count before it, "/" and a period is a rate, not a frequency.
-    assert frequencies_in("15 mg/day") == []
+    assert frequencies_in("15 mg/day", after_a_unit=True) == []
     rate = _written("15 mg/day", "15")
     assert rate is not None
     assert rate.rate == ("day",)
@@ -690,7 +699,7 @@ def test_a_or_an_and_a_period_reads_only_the_unit_of_the_number_right_before_it(
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("nursing_core.pipeline.unit_check.written_unit", counting)
-        found = frequencies_in(text)
+        found = frequencies_in(text, after_a_unit=True)
     assert [(f.text, f.meaning) for f in found] == [
         ("a day", (1, "day")),
         ("a shift", (1, "shift")),
@@ -747,6 +756,63 @@ def test_unknown_period_never_defaults_to_daily() -> None:
         "twice a week",
         "once a month",
     ):
-        found = frequencies_in(written)
+        found = frequencies_in(written, after_a_unit=True)
         assert found, written
         assert all(f.meaning[1] != "day" for f in found), written
+
+
+def test_more_frequency_forms() -> None:
+    for text, meaning in (
+        ("2x/d", (2, "day")),
+        ("2x/wk", (2, "week")),
+        ("2x/wks", (2, "week")),
+        ("2x/mo", (2, "month")),
+        ("2x/hr", (2, "hour")),
+        ("2x/h", (2, "hour")),
+        ("twice/wk", (2, "week")),
+        ("once/day", (1, "day")),
+        ("once / d", (1, "day")),
+        ("q day", (1, "day")),
+        ("qday", (1, "day")),
+        ("q week", (1, "week")),
+        ("q night", (1, "night")),
+        ("q shift", (1, "shift")),
+        ("x2 daily", (2, "day")),
+        ("x 2 daily", (2, "day")),
+        ("x2/day", (2, "day")),
+        ("x2 a day", (2, "day")),
+        ("every morning", (1, "morning")),
+        ("each morning", (1, "morning")),
+        ("every evening", (1, "evening")),
+        ("each evening", (1, "evening")),
+        ("QD", ("abbreviation", "qd")),
+    ):
+        assert _only_meaning(text) == meaning, text
+    assert _only_meaning("every second day") == _only_meaning("every other day")
+    assert _only_meaning("every second night") == _only_meaning("every other night")
+    for text in ("ambulated x2", "x2tabs", "x2 tabs", "q4h", "15 mg/d", "15 mg/day", "15 mg/wk"):
+        assert frequencies_in(text, after_a_unit=True) == [], text
+    assert _only_meaning("every morning") != _only_meaning("every day")
+
+
+def test_a_day_before_breakfast_is_a_frequency() -> None:
+    for text in (
+        "500 mg a day before breakfast",
+        "500 mg a day before lunch",
+        "500 mg a day before  dinner",
+        "500 mg a day before supper",
+        "500 mg a day before meals",
+        "500 mg a day before food",
+        "500 mg a day before bed",
+        "500 mg a day before bedtime",
+        "500 mg a day before sleep",
+    ):
+        assert [f.meaning for f in frequencies_in(text, after_a_unit=True)] == [(1, "day")], text
+    for text in ("15 mg a day before", "15 mg a day before the scan", "15 mg a day ago"):
+        assert frequencies_in(text, after_a_unit=True) == [], text
+
+
+def test_after_a_unit_has_no_default() -> None:
+    parameter = inspect.signature(frequencies_in).parameters["after_a_unit"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is inspect.Parameter.empty

@@ -976,7 +976,7 @@ def _with_frequencies(
         )
     in_the_quotes = {q.meaning for q in quoted}
     owned = {(q.meaning, q.in_clause) for q in quoted}
-    in_the_line = frequencies_in(text)
+    in_the_line = frequencies_in(text, after_a_unit=True)
     line_spans = [f.span for f in in_the_line]
     line_tokens = numbers_in(text)
 
