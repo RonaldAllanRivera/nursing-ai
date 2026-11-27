@@ -199,7 +199,8 @@ _CLOCK_AFTER = re.compile(r"(?::\d\d|[ \t]*[ap]\.?m(?![^\W_]))", re.IGNORECASE)
 _CLOCK_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d|2400")
 # A trend word, whole and not glued to what comes before it: "now", "then" or "later", after
 # spaces and an optional ",". It joins two numbers as an arrow does and is never a number's own
-# label; between a label and its number it is read past like "is" ("HR now 110").
+# label; between a label and its number it is read past like "is" ("HR now 110"). It has no case
+# flag of its own: every pattern that embeds it is compiled IGNORECASE.
 _TREND = r"[ \t]*,?[ \t]*(?<![^\W_])(?:now|then|later)(?![^\W_])"
 # The same words alone, for telling that a label word is one.
 _TREND_WORDS = frozenset(("now", "then", "later"))
@@ -434,7 +435,8 @@ def _label_after(text: str, start: int, end: int, past_at: bool) -> str | None:
 
 
 # The measures a number is written with a dose, volume or weight unit after ("UO 200 mL", "CBG 120
-# mg/dL"), so a unit there is no setting; after any other measure a setting unit is one.
+# mg/dL"), so a unit there is no setting; after any other measure a setting unit is one. A litre
+# or "lpm" stays a setting after every label.
 _MEASURES_WRITTEN_WITH_VOLUMES = frozenset(("intake", "output", "weight", "glucose"))
 
 
@@ -502,8 +504,7 @@ def _reads(
     `tokens` are all the numbers of the text, so what follows the last one read is seen too, up
     to the next number. A label there is looked for only when the last one comes right after an
     arrow or trend word, the only case where what follows it is compared (`_labels`), and only
-    then is the
-    next number's unit read.
+    then is the next number's unit read.
     """
     stop = len(tokens) if stop is None else stop
     units = [written_unit(text, span) for _, span in tokens[first:stop]]
@@ -574,22 +575,25 @@ def _label_before(text: str, past_at: bool) -> str | None:
 def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | None]:
     """The label of each number that starts at or after `start`, by where it starts, in one pass.
 
-    Labels are read only after `start`. A number with no label of its own, written right after
-    an arrow or a trend word ("HR 88->110", "HR 88, now 110": with only spaces, the arrow or the
-    word (and its "," before it) and its own comparator after the previous
-    number and its unit), takes the previous number's label when the two are written alike: both
-    "/" groups or neither, and the same written right after each (see `_written_after`).
+    Labels are read only after `start`. A number written right after an arrow or a trend word
+    ("HR 88->110", "HR 88, now 110": only spaces, the arrow or the word with its "," before it, and
+    its own comparator between the previous number with its unit and this one) has no label of its
+    own, whatever is written before it ("HR 88 bpm then 110 bpm"). It takes the previous number's
+    label when the two are written alike: both "/" groups or neither, and the same written right
+    after each (see `_written_after`).
     """
     labels: dict[int, str | None] = {}
     previous: tuple[str | None, _Read] | None = None
     for read in reads:
         if read.span.start < start:
             continue
-        label = _label_before(_look_back(text, start, read.span.start), read.at_is_value)
-        if label is None and previous is not None and read.alike is not None:
+        label: str | None = None
+        if previous is not None and _ARROW.fullmatch(text, previous[1].end, read.span.start):
             before, last = previous
-            if last.alike == read.alike and _ARROW.fullmatch(text, last.end, read.span.start):
+            if read.alike is not None and last.alike == read.alike:
                 label = before
+        else:
+            label = _label_before(_look_back(text, start, read.span.start), read.at_is_value)
         labels[read.span.start] = label
         previous = (label, read)
     return labels

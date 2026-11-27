@@ -2790,3 +2790,21 @@ def test_a_line_arrow_takes_the_label_of_a_note_number_with_none() -> None:
     assert _check("HR 88, later 110", "HR 88 -> 110.", ["HR 88, later 110"]).status is (
         LineStatus.SOURCE_FOUND
     )
+
+
+def test_a_unit_before_a_trend_word_is_no_label_for_the_next_number() -> None:
+    for note, text in (
+        ("HR 88 bpm then 110 bpm", "RR 110 bpm."),
+        ("UO 200 mL then 50 mL, RR 22", "HR 50 mL."),
+        ("Wt 60 kg later 58 kg, RR 22", "T 58 kg."),
+        ("T 38.5 C then 37.8 C, HR 110", "RR 37.8 C."),
+    ):
+        status = _check(note, text, [note]).status
+        assert status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("HR 88 bpm then 110 bpm", "HR 110 bpm."),
+        ("UO 200 mL then 50 mL, RR 22", "UO 50 mL."),
+        ("Wt 60 kg later 58 kg, RR 22", "Wt 58 kg."),
+        ("T 38.5 C then 37.8 C, HR 110", "T 37.8 C."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
