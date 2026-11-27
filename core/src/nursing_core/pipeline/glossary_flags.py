@@ -10,12 +10,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from nursing_core.domain.facility import Locale
-from nursing_core.domain.glossary import GlossaryEntry, GlossaryFile, GlossaryRef
+from nursing_core.domain.glossary import GlossaryEntry, GlossaryFile, GlossaryRef, normal_form
 from nursing_core.domain.notes import DraftLine
 from nursing_core.glossary.tokens import Token, find_form, note_tokens
 
 _NUMBER = re.compile(r"\d[\d.,/]*")
 _VALUE_PERCENT = re.compile(r"\d[\d.]*%")
+_INITIAL = re.compile(r"[^\W\d_]\.")  # one letter and a full stop: "T."
 
 
 @dataclass(frozen=True)
@@ -57,13 +58,33 @@ def _flagged(entry: GlossaryEntry, note: TypedNote, start: int, end: int) -> boo
             return True
 
 
+# The name checks below are plain string tests, never a pattern built from a name: `re` keeps
+# every pattern it compiles in a process-wide cache, where a patient's name would outlive the draft.
+
+
 def _title_before_name(note: TypedNote, end: int, names: Sequence[str]) -> bool:
     """Is this "Ms"/"Ms." hit (ending at `end`) a title before one of the patient's names? The
-    redacted note shows "Ms. [PATIENT_1]"; the typed one can't tell by case ("Ms. dela Cruz")."""
-    rest = note.text[end:].lstrip(".").lstrip()
-    return any(
-        re.match(rf"{re.escape(name)}(?![^\W\d_])", rest, re.IGNORECASE) for name in names if name
-    )
+    redacted note shows "Ms. [PATIENT_1]"; the typed one can't tell by case ("Ms. dela Cruz").
+    The name must be whole: "dela Cruz" is in "dela Cruz awake", not in "dela Cruzado"."""
+    rest = note.text[end:].lstrip(".").lstrip().casefold()
+    for name in names:
+        wanted = name.casefold()
+        if wanted and rest.startswith(wanted) and not rest[len(wanted) : len(wanted) + 1].isalpha():
+            return True
+    return False
+
+
+def _middle_initial(note: TypedNote, start: int, end: int, names: Sequence[str]) -> bool:
+    """Is this hit a middle initial: one letter and a full stop ("T.") directly before a word that
+    begins one of the patient's names? That covers "Juan T. Santos" (between two parts of the
+    name) and "T. Santos". "T 37.4" and "T. 37.4" stay the vital sign."""
+    if not _INITIAL.fullmatch(note.text, start, end):
+        return False
+    after = note.index_by_end[end] + 1
+    if after >= len(note.tokens) or note.text[end : note.tokens[after].start].strip():
+        return False
+    word = normal_form(note.tokens[after].text)
+    return any(normal_form(name.split()[0]) == word for name in names if name.split())
 
 
 def annotate_glossary(
@@ -78,9 +99,10 @@ def annotate_glossary(
     """The line with `glossary_refs` and `ambiguous_terms` filled from its found source quotes.
 
     An entry counts when one of its forms is written inside a quote's span in `note_text`; a title
-    ("Ms. Villareal", or "Ms." before one of `names`, the patient's own) is not MS, and an entry
-    with no meaning for the locale is left out. `typed` is `typed_note(note_text)`, built once per
-    draft by the caller; without it the note is tokenized here.
+    ("Ms. Villareal", or "Ms." before one of `names`, the patient's own) is not MS, a middle
+    initial ("Juan T. Santos": "T." before a word that begins one of `names`) is not T, and an
+    entry with no meaning for the locale is left out. `typed` is `typed_note(note_text)`, built
+    once per draft by the caller; without it the note is tokenized here.
     """
     note = typed if typed is not None else typed_note(note_text)
     entries = [e for e in glossary.terms if e.meanings_for(locale)]
@@ -107,6 +129,8 @@ def annotate_glossary(
         )
         for start, end, entry in hits:
             if note.text[start:end] in ("Ms", "Ms.") and _title_before_name(note, end, names):
+                continue
+            if _middle_initial(note, start, end, names):
                 continue
             if entry.id not in refs:
                 refs[entry.id] = GlossaryRef(

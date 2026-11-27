@@ -608,3 +608,22 @@ async def test_a_title_before_the_patients_name_with_a_lowercase_particle_is_not
     )
     checked = result.draft.entries[0].data[0]
     assert (checked.glossary_refs, checked.ambiguous_terms) == ([], [])
+
+
+@pytest.mark.asyncio
+async def test_a_middle_initial_in_the_patients_name_is_not_temperature() -> None:
+    case = CASES[0]
+    identity = case.patient.model_copy(update={"given_name": "Juan", "family_name": "Santos"})
+    patient = _patient(case).model_copy(update={"identity": identity})
+    note = _note(case, text="Juan T. Santos c/o pain. T 37.8 at 0800.")
+    lines = [
+        ModelLine(text="Has pain.", source_quotes=["Juan T. Santos c/o pain"], own_wording=False),
+        ModelLine(text="Temperature taken.", source_quotes=["T 37.8"], own_wording=True),
+    ]
+    result = await run_fdar_pipeline(
+        note, patient, [], FakeProvider(_output(_entry(data=lines)), identity)
+    )
+    named, vital = result.draft.entries[0].data
+    assert [q.span is not None for q in named.source_quotes] == [True]
+    assert [r.entry_id for r in named.glossary_refs] == ["G001"]  # c/o, and no "T = temperature"
+    assert "G098" in [r.entry_id for r in vital.glossary_refs]  # the vital sign still is

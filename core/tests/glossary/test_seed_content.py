@@ -181,6 +181,20 @@ def test_a_philippine_only_meaning_is_not_shown_on_a_us_ward() -> None:
     assert any("comfort room" in m for m in _meanings("CR", Locale.EN_PH))
 
 
+def test_for_states_its_scope_first_and_the_ordinary_english_sense() -> None:
+    """On a Philippine ward "given for pain" shows the chip too: the meaning says first where
+    "for" means planned, and what it means everywhere else, and stays one meaning (no flag)."""
+    entry = BY_TERM["for"]
+    (meaning,) = _meanings("for", Locale.EN_PH)
+    assert meaning.startswith("before a test, procedure or order: ordered or planned, not done yet")
+    assert meaning.endswith("otherwise the ordinary English 'for'")
+    assert entry.version == 3
+    assert not entry.ambiguous
+    line = _annotate("Paracetamol given for pain", "given for pain", Locale.EN_PH)
+    assert [r.meanings for r in line.glossary_refs] == [(meaning,)]
+    assert line.ambiguous_terms == []
+
+
 def test_blood_sugar_and_heart_rate_wait_for_a_rule_and_their_ids_stay_unused() -> None:
     assert "BS" not in BY_TERM
     assert "HR" not in BY_TERM

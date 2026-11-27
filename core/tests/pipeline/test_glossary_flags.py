@@ -264,3 +264,50 @@ def test_ms_before_the_patients_name_is_a_title_even_with_a_lowercase_particle()
     other = "Ms. delacruzado awake"
     still = annotate_glossary(_line(other, other), other, SEED, Locale.EN_PH, names=["dela Cruz"])
     assert still.ambiguous_terms == ["MS"]
+
+
+def test_the_name_checks_build_no_pattern_from_patient_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`re` caches every pattern it compiles, process-wide: a name must never become one."""
+    from nursing_core.pipeline import glossary_flags
+
+    class NoPatterns:
+        def __getattr__(self, name: str) -> object:
+            raise AssertionError(f"re.{name} was called while annotating")
+
+    monkeypatch.setattr(glossary_flags, "re", NoPatterns())
+    # Small letters after "Ms.": only the patient's names can say it is a title.
+    note = "Ms. dela Cruz awake. Juan T. Santos c/o pain. Ms. delacruzado also."
+    names = ["dela Cruz", "Juan", "Santos"]
+    line = annotate_glossary(_line(note, note), note, SEED, Locale.EN_PH, names=names)
+    assert line.ambiguous_terms == ["MS"]  # the last only: "delacruzado" is not "dela Cruz"
+    assert "G098" not in _ids(line)  # "T." is Juan's middle initial
+
+
+@pytest.mark.parametrize(
+    ("note", "names"),
+    [
+        ("Juan T. Santos c/o pain", ["Juan", "Santos"]),  # between two parts of the name
+        ("T. Santos c/o pain", ["Juan", "Santos"]),  # before one
+        ("Juan T. Santos c/o pain", ["Juan", "Santos Reyes"]),  # begins a name of two words
+        ("juan t. santos c/o pain", ["Juan", "Santos"]),  # typed in small letters
+    ],
+)
+def test_a_middle_initial_is_not_temperature(note: str, names: list[str]) -> None:
+    line = annotate_glossary(_line(note, note), note, SEED, Locale.EN_PH, names=names)
+    assert "G098" not in _ids(line)
+    assert line.ambiguous_terms == []
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Juan T 37.8 c/o pain",  # no full stop: the vital sign
+        "T. 37.8, Juan Santos c/o pain",  # a number after it
+        "Juan T. Santosan c/o pain",  # the next word only begins like a name
+    ],
+)
+def test_temperature_stays_temperature_next_to_a_name(note: str) -> None:
+    line = annotate_glossary(_line(note, note), note, SEED, Locale.EN_PH, names=["Juan", "Santos"])
+    assert "G098" in _ids(line)
