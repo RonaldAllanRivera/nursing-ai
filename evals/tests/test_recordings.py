@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from nursing_core.domain.errors import BilledError, ReplayMissing
+from nursing_core.domain.errors import BilledError, InvalidModelOutput, ModelRefused, ReplayMissing
 from nursing_core.domain.facility import Locale, NoteFormat
 from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
@@ -188,3 +188,51 @@ async def test_a_recording_that_cannot_be_saved_still_carries_the_answers_cost(
     assert caught.value.generation == generation()
     assert type(caught.value).__name__ == "RecordingNotSaved"
     assert str(blocked) not in str(caught.value)  # no path in the message
+
+
+class _Refuses:
+    """An eval provider whose answer was billed and then refused."""
+
+    def __init__(self, error: type[BilledError]) -> None:
+        self.error = error
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        raise self.error("the model refused", generation=generation())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [ModelRefused, InvalidModelOutput])
+async def test_a_billed_failure_is_recorded_and_replays_as_the_same_error(
+    tmp_path: Path, error: type[BilledError]
+) -> None:
+    config = RunConfig(provider="fake", prompt_version="fdar-v1")
+    request = _request()
+    with pytest.raises(error):
+        await RecordingProvider(_Refuses(error), tmp_path, config).draft(SLOT, request)  # type: ignore[arg-type]
+    path = recording_path(tmp_path, config, SLOT)
+    assert path.is_file(), "a billed failure leaves a failure recording"
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored["prompt_sha256"] == prompt_sha256("fdar-v1")
+    assert stored["failure"]["type"] == error.__name__
+    assert "result" not in stored
+
+    with pytest.raises(error, match="the model refused") as caught:
+        await EvalReplayProvider(tmp_path, config).draft(SLOT, request)
+    assert type(caught.value) is error
+    replayed = caught.value.generation
+    assert replayed is not None
+    assert replayed.provider == "replay"
+    assert replayed.cost_usd == Decimal(0)
+    assert replayed.input_tokens == generation().input_tokens
+
+
+@pytest.mark.asyncio
+async def test_a_failure_recording_is_stale_when_the_request_changes(tmp_path: Path) -> None:
+    config = RunConfig(provider="fake", prompt_version="fdar-v1")
+    with pytest.raises(ModelRefused):
+        await RecordingProvider(_Refuses(ModelRefused), tmp_path, config).draft(  # type: ignore[arg-type]
+            SLOT, _request()
+        )
+    assert recording_path(tmp_path, config, SLOT).is_file()
+    with pytest.raises(ReplayMissing, match="the request has changed"):
+        await EvalReplayProvider(tmp_path, config).draft(SLOT, _request("another note"))

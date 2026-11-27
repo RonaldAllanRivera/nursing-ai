@@ -71,3 +71,18 @@ It fails when:
 An empty baseline fails too, because it would check nothing. `--allow-empty` lets an empty
 baseline pass with a warning; it never excuses a baseline that has arms whose recordings are
 missing.
+
+## Making a baseline arm
+
+Each entry in `evals/baseline.json` is one gate arm, keyed `model/prompt/glossary`. The gate
+replays repeat 1 only, so the entry must hold the metrics of repeat 1, not the mean of a
+repeated run: replay the recorded arm at repeat 1 and store those metrics. A baseline arm that
+holds the mean of several repeats fails the gate with a plain reason. Set `recall_spread` to the
+sample standard deviation of fact recall over the repeats of the variance run (its `spread`
+entry for `fact_recall`); the allowed recall drop is the larger of 0.02 and twice that number.
+
+The file must name both gate arms (`claude-haiku-5-5/fdar-v1/none` and
+`claude-haiku-5-5/fdar-v2/whole`), each once. A draft that fails on replay, for example because a
+recording can't be read or today's checks reject the recorded answer, fails the gate unless the
+baseline arm already counted that failure. A model refusal is recorded like an answer, so a
+refused draft replays as the same refusal.

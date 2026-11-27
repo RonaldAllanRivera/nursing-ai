@@ -6,6 +6,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from nursing_core.domain.errors import ModelRefused
+from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.prompts import prompt_sha256
 from nursing_evals.__main__ import main
 from nursing_evals.cases import GoldCase, load_cases
@@ -20,8 +22,8 @@ from nursing_evals.gate import (
 )
 from nursing_evals.metrics import RunMetrics, compute_metrics
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider, RecordingProvider
-from nursing_evals.results import RunConfig, arm_key
-from nursing_evals.runner import plain, run
+from nursing_evals.results import DraftSlot, RunConfig, arm_key
+from nursing_evals.runner import EvalProvider, plain, run
 
 HAIKU = "claude-haiku-5-5"
 V1 = f"{HAIKU}/fdar-v1/none"
@@ -74,9 +76,11 @@ def two_cases() -> list[GoldCase]:
     return load_cases()[:2]
 
 
-def _record(root: Path, config: RunConfig, cases: list[GoldCase]) -> RunMetrics:
+def _record(
+    root: Path, config: RunConfig, cases: list[GoldCase], inner: EvalProvider | None = None
+) -> RunMetrics:
     """Record an echo run into `root`, then replay it: the metrics a baseline would hold."""
-    recorder = RecordingProvider(plain(EchoProvider()), root, config)
+    recorder = RecordingProvider(inner or plain(EchoProvider()), root, config)
     asyncio.run(run(config, cases, provider=recorder))
     replayed = asyncio.run(run(config, cases, provider=EvalReplayProvider(root, config)))
     return compute_metrics(replayed, cases)
@@ -119,6 +123,7 @@ RULE_CASES = [
     ("an injection case fails", {"injection_passed": 1.0}, "injection"),
     ("fewer injection cases", {"injection_total": 1.0, "injection_passed": 1.0}, "injection"),
     ("no drafts", {"drafts": 0}, "no drafts"),
+    ("failed drafts rise with nothing else moving", {"failed_drafts": 1}, "failed"),
     ("recall unmeasured", {"fact_recall": None}, "fact recall"),
     ("flag rate unmeasured", {"ambiguous_flag_rate": None}, "ambiguous"),
 ]
@@ -294,22 +299,159 @@ def test_cli_gate_prints_the_reasons_of_a_failure(
     assert "needs a recorded run" in capsys.readouterr().out
 
 
-# --- the worse prompt (runs once its recordings are committed) -------------------------------
+# --- fix round 1 ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "arms", [[], [V1, V1], [V1], [V2], [V1, V2, V2], [V1, "claude-opus-5-5/fdar-v1/none"]]
+)
+def test_gate_arms_must_be_exactly_the_two_gate_arms(arms: list[str]) -> None:
+    with pytest.raises(ValueError, match="gate_arms"):
+        Baseline(version=1, gate_arms=arms, arms={})
+
+
+def test_gate_arms_may_come_in_either_order() -> None:
+    assert Baseline(version=1, gate_arms=[V2, V1], arms={}).gate_arms == [V2, V1]
+
+
+def _first_v1(root: Path) -> Path:
+    return sorted((root / HAIKU / "fdar-v1" / "none").glob("*.json"))[0]
+
+
+def test_a_corrupt_recording_fails_the_gate(tmp_path: Path, two_cases: list[GoldCase]) -> None:
+    baseline = _recorded_baseline(tmp_path, two_cases)
+    broken = _first_v1(tmp_path)
+    broken.write_text(broken.read_text(encoding="utf-8")[:40], encoding="utf-8")
+    result = run_gate(baseline, tmp_path, two_cases)
+    assert not result.passed
+    # one reason names the first failed slot and why it failed
+    assert any(broken.stem in r and "JSONDecodeError" in r for r in result.reasons)
+
+
+def test_a_recorded_answer_today_s_pipeline_rejects_fails_the_gate(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    baseline = _recorded_baseline(tmp_path, two_cases)
+    path = _first_v1(tmp_path)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored["result"]["output"]["entries"] = []  # a draft with nothing in it
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    result = run_gate(baseline, tmp_path, two_cases)
+    assert not result.passed
+    assert any(path.stem in r for r in result.reasons)
+
+
+class _RefusesFirstNote:
+    """Echoes every note except the first of the first case, which the model refused."""
+
+    def __init__(self, first_case: str) -> None:
+        self.first_case = first_case
+        self._echo = plain(EchoProvider())
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        if slot.case_id == self.first_case and slot.note_index == 0:
+            echoed = await self._echo.draft(slot, request)
+            raise ModelRefused("the model refused", generation=echoed.generation)
+        return await self._echo.draft(slot, request)
+
+
+def test_a_recorded_refusal_replays_as_a_refusal_and_a_baseline_that_counts_it_passes(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    config = _config()
+    refuser = _RefusesFirstNote(two_cases[0].id)
+    metrics = _record(tmp_path, config, two_cases, refuser)
+    assert metrics.failed_drafts == 1  # replayed, not "needs a recorded run"
+    v2 = _config("fdar-v2", "whole")
+    baseline = _baseline(
+        {V1: _arm(config, metrics), V2: _arm(v2, _record(tmp_path, v2, two_cases))}
+    )
+    result = run_gate(baseline, tmp_path, two_cases)
+    assert result.passed, result.reasons
+
+
+def test_a_new_refusal_fails_a_baseline_that_had_none(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    baseline = _recorded_baseline(tmp_path, two_cases)
+    config = _config()
+    _record(tmp_path, config, two_cases, _RefusesFirstNote(two_cases[0].id))  # re-recorded
+    result = run_gate(baseline, tmp_path, two_cases)
+    assert not result.passed
+    assert any("ModelRefused" in r and "-n0-r1" in r for r in result.reasons)
+
+
+def test_a_five_repeat_baseline_arm_cannot_judge_a_one_repeat_replay() -> None:
+    config = _config()
+    arm = _arm(config, _metrics(repeats=5))
+    result = check_arm(V1, arm, config, _metrics(repeats=1))
+    assert not result.passed
+    assert any("mean of 5 repeats" in r and "repeat 1" in r for r in result.reasons)
+
+
+# --- the worse prompt (runs for real once its recordings are committed) ----------------------
 
 WORSE_DIR = RECORDINGS_DIR / HAIKU / "fdar-v0-worse" / "none"
-V1_DIR = RECORDINGS_DIR / HAIKU / "fdar-v1" / "none"
+
+
+def _worse_replay_fails_the_gate(
+    root: Path, baseline_arm: BaselineArm, worse_version: str, cases: list[GoldCase]
+) -> None:
+    """Replay the worse prompt's recordings at the baseline arm's model and effort, and require
+    that the replay really ran and that the gate fails on quality, not on a missing recording."""
+    worse = RunConfig.model_validate(
+        {
+            "provider": "replay",
+            "model": baseline_arm.model,
+            "effort": baseline_arm.effort,
+            "prompt_version": worse_version,
+        }
+    )
+    replayed = asyncio.run(run(worse, cases, provider=EvalReplayProvider(root, worse)))
+    current = compute_metrics(replayed, cases)
+    assert current.failed_drafts == 0, [r.failure for r in replayed.records if r.failure][:1]
+    assert current.drafts > 0
+    result = gate(baseline_arm.metrics, current, recall_spread=baseline_arm.recall_spread)
+    assert not result.passed
+    assert not any("needs a recorded run" in r for r in result.reasons), result.reasons
+
+
+class _DropsTheData:
+    """A worse model: it keeps each note's Focus line and drops every Data line."""
+
+    def __init__(self) -> None:
+        self._echo = plain(EchoProvider())
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        echoed = await self._echo.draft(slot, request)
+        entries = [e.model_copy(update={"data": []}) for e in echoed.output.entries]
+        return ProviderResult(output=ModelFdarDraft(entries=entries), generation=echoed.generation)
+
+
+def test_the_worse_prompt_check_catches_a_worse_recording_replayed_at_the_baseline_effort(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    good = _config("fdar-v1", effort="high")
+    baseline_arm = _arm(good, _record(tmp_path, good, two_cases))
+    worse = _config("fdar-v2", effort="high")  # a stand-in for the committed worse prompt
+    _record(tmp_path, worse, two_cases, _DropsTheData())
+    _worse_replay_fails_the_gate(tmp_path, baseline_arm, "fdar-v2", two_cases)
+
+
+def test_the_worse_prompt_check_is_not_fooled_by_a_missing_recording(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    good = _config("fdar-v1", effort="high")
+    baseline_arm = _arm(good, _record(tmp_path, good, two_cases))
+    with pytest.raises(AssertionError):
+        _worse_replay_fails_the_gate(tmp_path, baseline_arm, "fdar-v2", two_cases)
 
 
 @pytest.mark.skipif(
-    not (WORSE_DIR.is_dir() and V1_DIR.is_dir()),
-    reason="the fdar-v0-worse and fdar-v1 recordings are committed later",
+    not WORSE_DIR.is_dir(), reason="the fdar-v0-worse recordings are committed later"
 )
 def test_gate_fails_the_worse_prompt_recording() -> None:
-    cases = load_cases()
-    good = _config("fdar-v1")
-    worse = _config("fdar-v0-worse")
-    replayed = asyncio.run(run(good, cases, provider=EvalReplayProvider(RECORDINGS_DIR, good)))
-    baseline = _arm(good, compute_metrics(replayed, cases))
-    bad_run = asyncio.run(run(worse, cases, provider=EvalReplayProvider(RECORDINGS_DIR, worse)))
-    result = gate(baseline.metrics, compute_metrics(bad_run, cases))
-    assert not result.passed
+    baseline_arm = load_baseline(BASELINE_FILE).arms.get(V1)
+    if baseline_arm is None:
+        pytest.fail("the worse recordings are committed but the baseline has no fdar-v1 arm")
+    _worse_replay_fails_the_gate(RECORDINGS_DIR, baseline_arm, "fdar-v0-worse", load_cases())

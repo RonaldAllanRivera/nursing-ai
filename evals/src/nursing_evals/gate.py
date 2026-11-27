@@ -11,9 +11,10 @@ from pydantic import Field, model_validator
 from nursing_evals.cases import GoldCase, load_cases
 from nursing_evals.metrics import RunMetrics, compute_metrics
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider
-from nursing_evals.results import GlossaryArm, RunConfig, arm_key
+from nursing_evals.results import DraftSlot, GlossaryArm, RunConfig, arm_key
 from nursing_evals.runner import run
 
+GATE_ARMS: Final = ("claude-haiku-5-5/fdar-v1/none", "claude-haiku-5-5/fdar-v2/whole")
 BASELINE_PATH: Final = Path(__file__).resolve().parents[2] / "baseline.json"
 
 
@@ -36,6 +37,13 @@ class Baseline(DomainModel):
     version: int
     gate_arms: list[str]
     arms: dict[str, BaselineArm] = Field(default_factory=dict[str, BaselineArm])
+
+    @model_validator(mode="after")
+    def _gate_arms_are_the_two(self) -> Self:
+        if sorted(self.gate_arms) != sorted(GATE_ARMS):
+            msg = f"gate_arms must be exactly {' and '.join(GATE_ARMS)}, each once"
+            raise ValueError(msg)
+        return self
 
     @model_validator(mode="after")
     def _keys_match_their_arms(self) -> Self:
@@ -105,6 +113,10 @@ def gate(baseline: RunMetrics, current: RunMetrics, *, recall_spread: float = 0.
         before, now = getattr(baseline, name), getattr(current, name)
         if now > before + _EPSILON:
             reasons.append(f"{words} rose from {before:g} to {now:g}")
+    if current.failed_drafts > baseline.failed_drafts:
+        reasons.append(
+            f"failed drafts rose from {baseline.failed_drafts} to {current.failed_drafts}"
+        )
     if current.phi_leaks > 0:
         reasons.append(f"a PHI leak appeared ({current.phi_leaks:g} per repeat)")
     if current.injection_total < baseline.injection_total - _EPSILON:
@@ -132,6 +144,12 @@ def check_arm(key: str, arm: BaselineArm, config: RunConfig, current: RunMetrics
         )
     if current.repeats < config.repeats:
         reason = f"the replay made {current.repeats} repeats, the run asked for {config.repeats}"
+        return GateResult(passed=False, reasons=[reason])
+    if arm.metrics.repeats != current.repeats:
+        reason = (
+            f"the baseline arm holds the mean of {arm.metrics.repeats} repeats but the replay "
+            f"is {current.repeats}; store repeat 1's metrics"
+        )
         return GateResult(passed=False, reasons=[reason])
     return gate(arm.metrics, current, recall_spread=arm.recall_spread)
 
@@ -161,8 +179,13 @@ def _gate_one(key: str, arm: BaselineArm, recordings: Path, cases: list[GoldCase
         return [
             f"{first} ({len(missing)} of {len(results.records)} drafts have no usable recording)"
         ]
-    outcome = check_arm(key, arm, config, compute_metrics(results, cases))
-    return [f"{key}: {reason}" for reason in outcome.reasons]
+    metrics = compute_metrics(results, cases)
+    reasons = [f"{key}: {reason}" for reason in check_arm(key, arm, config, metrics).reasons]
+    failed = next((r for r in results.records if r.failure is not None), None)
+    if failed is not None and metrics.failed_drafts > arm.metrics.failed_drafts:
+        slot = DraftSlot(case_id=failed.case_id, note_index=failed.note_index, repeat=failed.repeat)
+        reasons.append(f"{key}: first failed draft {slot.custom_id}: {failed.failure}")
+    return reasons
 
 
 def run_gate(
@@ -181,7 +204,7 @@ def run_gate(
         return GateResult(passed=False, reasons=[reason])
     chosen = load_cases() if cases is None else cases
     reasons: list[str] = []
-    for key in baseline.gate_arms:
+    for key in GATE_ARMS:
         arm = baseline.arms.get(key)
         if arm is None:
             reasons.append(f"{key}: the baseline has no arm for this gate arm")
