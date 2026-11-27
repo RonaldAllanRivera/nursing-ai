@@ -87,10 +87,6 @@ class HybridRetriever:
     async def retrieve(self, redacted_text: str, locale: Locale) -> list[GlossaryMatch]:
         return self.select(await self.search(redacted_text, locale))
 
-    async def rankings(self, redacted_text: str, locale: Locale) -> dict[SearchLeg, list[str]]:
-        """Each leg's own ranking, best first: what `retrieve` fuses, for measuring a leg alone."""
-        return (await self.search(redacted_text, locale)).legs
-
     async def search(self, redacted_text: str, locale: Locale) -> "Search":
         """Run the three searches and fuse them; `select` then picks what to return."""
         entries = {

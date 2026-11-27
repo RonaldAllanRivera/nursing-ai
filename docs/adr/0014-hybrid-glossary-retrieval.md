@@ -56,20 +56,20 @@ threshold in the evaluation's noise table that loses nothing:
 
 | min fused | extra per gold note | extra per example | doubled-letter terms found |
 |---|---|---|---|
-| 0 | 0.00 | 0.01 | 31 of 41 |
-| 0.014 | 0.00 | 0.01 | 31 of 41 |
-| **0.015** | 0.00 | 0.01 | 31 of 41 |
-| 0.016 | 0.00 | 0.01 | 29 of 41 |
-| 0.0165 | 0.00 | 0.01 | 27 of 41 |
-| 0.03 | 0.00 | 0.01 | 26 of 41 |
-| 0.035 | 0.00 | 0.00 | 0 of 41 |
+| 0 | 0.00 | 0.01 | 31 of 40 |
+| 0.014 | 0.00 | 0.01 | 31 of 40 |
+| **0.015** | 0.00 | 0.01 | 31 of 40 |
+| 0.016 | 0.00 | 0.01 | 29 of 40 |
+| 0.0165 | 0.00 | 0.01 | 27 of 40 |
+| 0.03 | 0.00 | 0.01 | 26 of 40 |
+| 0.035 | 0.00 | 0.00 | 0 of 40 |
 
 "Extra" counts entries that reach the prompt without being an exact hit, a vector-only hit or one
 of the note's own terms: 50 gold notes and 99 one-line glossary examples. Noise is nearly absent
 at every threshold (one extra entry in 99 examples, none in the gold notes), so the threshold
 cannot buy much; it is a margin, and it is set where the measurement says it costs nothing. From
 0.016 up it starts to demand two legs and loses misspellings the trigram leg finds alone. The
-"found" column is not 41 of 41 at any threshold because in notes already holding many exact hits
+"found" column is not 40 of 40 at any threshold because in notes already holding many exact hits
 the 8-entry cap leaves no room for a trigram hit. The constant is `MIN_FUSED` in
 `nursing_core.glossary.retrieval`, and a test pins it to the number stated here.
 
@@ -92,35 +92,53 @@ build step for nothing. Revisit it when the glossary approaches 10,000 rows.
 
 ## What the measurement shows
 
-On 493 queries (180 gold-note terms, 271 variants, 21 misspellings, 21 doubled letters), with the
+On 496 queries (183 gold-note terms, 271 variants, 21 misspellings, 21 doubled letters), with the
 local model:
 
 | recall@5 | exact | trigram | vector | fused | reaches the prompt |
 |---|---|---|---|---|---|
-| gold term | 0.97 | 0.36 | 0.57 | 0.97 | 0.97 |
+| gold term | 0.96 | 0.34 | 0.56 | 0.97 | 0.97 |
 | variant | 1.00 | 0.39 | 0.85 | 1.00 | 1.00 |
 | two middle letters swapped | 0.00 | 0.14 | 0.71 | 0.76 | 0.14 |
 | middle letter doubled | 0.00 | 1.00 | 0.76 | 1.00 | 1.00 |
-| all | 0.90 | 0.40 | 0.74 | 0.98 | 0.95 |
+| all | 0.90 | 0.39 | 0.73 | 0.98 | 0.95 |
 
-A gold term that is a phrase ("NPO pa") expects every entry whose form it holds, and is found when
-any is; every expected entry is in the prompt for all of them.
+**What these numbers can and cannot say.** For the gold-term and variant kinds the exact row is
+1.00 by construction: the expected entries are those whose form the sentence holds, and the exact
+leg finds forms the same way, so its @1 and @3 show only where in the sentence the word stands.
+Those two kinds therefore measure the other legs, and the trigram row of the variant kind mostly
+reflects the 4-character floor. A gold term spelt wrongly counts only when the glossary lists the
+misspelling as a variant. The real coverage loss is in how many listed terms the glossary holds a
+word for: 76 of the 90 distinct listed gold terms (the rest, such as "POD2" and free Taglish
+phrases, are skipped and listed in the report). Only the misspelling and doubled-letter kinds show
+the legs differing. A gold term that is a phrase ("NPO pa") expects every entry whose form it
+holds, and is found when any is; every expected entry is in the prompt for all of them.
 
-**Does the vector leg earn its place?** For the prompt, on these numbers, no measurable gain: what
-reaches the model is exact plus trigram by construction, and the vector leg's only effect there is
-reordering. It finds 71% of swapped-letter misspellings and 76% of doubled-letter ones that the
-exact leg cannot, but a vector-only hit is never sent, so those finds do not reach the model, and
-fusing lowers doubled-letter recall@1 from 1.00 (trigram alone) to 0.86. I did not measure the fused order with the vector leg weighted to 0, so this
-record does not drop it: ADR 0013 allows weighting it to 0, and a follow-up measuring prompt recall
-with the leg at weight 0 would settle it and save the model's 465 MB and about 3 seconds of cold
-start. Until then it stays, because it is built, measured and harmless to the prompt.
+Misspellings do worse inside notes than alone: a middle letter doubled reaches the prompt 1.00 of
+the time as a single word, but only 31 of 40 times in the notes that write it, because notes that
+already hold many exact hits leave the 8-entry cap no room.
+
+**Does the vector leg earn its place?** For the prompt, on these numbers, no measurable gain. A
+vector-only entry never reaches the prompt, but the leg is not inert there: it adds to an entry's
+fused score, which decides which trigram hits clear `MIN_FUSED` and which fill the cap, so it can
+change which entries reach the model. The measurement shows it adding none: the prompt row equals
+what the exact and trigram legs find. It finds 71% of swapped-letter misspellings and 76% of
+doubled-letter ones that the exact leg cannot, but those finds are vector-only and are not sent.
+Fusing lowers doubled-letter recall@1 of the fused order from 1.00 (trigram alone) to 0.86; the
+prompt row stays at 1.00, so that drop never reaches the model. The fused order with the vector
+leg weighted to 0 was not measured, so this record does not drop the leg. ADR 0013 allows weighting
+it to 0, and a follow-up measuring prompt recall with the leg at weight 0 would settle it and save
+the model's 465 MB and about 3 seconds of cold start. Until then it stays, because it is built and
+measured and has shown no harm to the prompt.
 
 ## Known misses
 
 - Tokens written letters-first with a digit, such as "POD2" and "x1", and a glued "1.5L".
-- Punctuation glued before a term ("(BP").
+- A term glued to a word by punctuation the tokenizer keeps in a word (":BP", "-BP", "/BP").
 - Swapped middle letters ("nahmiatay"): the trigram leg does not reach 0.6, the vector leg finds
   most of them but never sends them.
+- Misspellings in a busy note: only 31 of 40 doubled-letter terms reach the prompt when written in
+  a note (1.00 alone), the 8-entry cap leaving no room after many exact hits.
 - A word that means something else in English: "for" matches the Philippine "for" entry.
 - Free Taglish phrases with no listed word ("pagdating ko", "may dugo") have nothing to find.
 
@@ -128,6 +146,8 @@ start. Until then it stays, because it is built, measured and harmless to the pr
 
 - Every exact hit reaches the model, however many; a very long shorthand-heavy note sends a long
   glossary section, and the prompt budget has to allow it.
+- A misspelt term in a note that already holds many exact hits may go unexplained, because every
+  exact hit is kept and the cap counts the rest.
 - Misspellings that swap letters are not explained to the model. The nurse's quote is still shown
   as she wrote it; the model is only told less.
 - `retrieve` and the evaluation share one code path (`search`, then `select`), so the report

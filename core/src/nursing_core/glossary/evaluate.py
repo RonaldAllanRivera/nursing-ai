@@ -37,9 +37,12 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Final
 
+import asyncpg  # pyright: ignore[reportMissingTypeStubs]
 import yaml
+from sqlalchemy.exc import SQLAlchemyError
 
 from nursing_core.db import create_engine
+from nursing_core.domain.errors import DatabaseWaking
 from nursing_core.domain.facility import Locale
 from nursing_core.domain.glossary import GlossaryEntry
 from nursing_core.glossary import EMBEDDING_MODEL, EMBEDDING_REVISION
@@ -76,6 +79,10 @@ class Query:
         return (self.expected,) if isinstance(self.expected, str) else self.expected
 
 
+class EvalError(Exception):
+    """A problem with what the command was given, to be told plainly."""
+
+
 @dataclass(frozen=True)
 class Miss:
     kind: str
@@ -98,6 +105,7 @@ class GoldNote:
     text: str  # with the patient's names replaced by placeholders
     terms: tuple[tuple[str, str], ...]  # (term as listed, entry id) for terms written in it
     owner: str | None = None  # a glossary example's own entry, expected whatever form it uses
+    locale: Locale = Locale.EN_PH  # the locale of the ward that wrote it
 
     @property
     def expected(self) -> set[str]:
@@ -111,7 +119,7 @@ class GoldQueries:
     skipped: list[str]  # terms no entry has
     unplaced: list[str]  # terms with an entry that no note's sentence holds
     notes: list[GoldNote]
-    locale: Locale
+    listed: int  # distinct terms the cases list
 
 
 @dataclass(frozen=True)
@@ -185,7 +193,7 @@ def misspell(word: str) -> str | None:
 
 
 def double_letter(word: str) -> str | None:
-    """The word with its middle letter typed twice ("nahihilo" to "nahihillo"), or None for a word
+    """The word with its middle letter typed twice ("cough" to "couugh"), or None for a word
     that is not five or more letters."""
     if not word.isalpha() or len(word) < 5:
         return None
@@ -247,10 +255,13 @@ def gold_queries(cases_dir: Path, entries: Sequence[GlossaryEntry]) -> GoldQueri
     skipped: dict[str, None] = {}
     unplaced: dict[str, None] = {}
     notes: list[GoldNote] = []
-    locale = Locale.EN_PH
+    listed_terms: dict[str, None] = {}
     for path in sorted(cases_dir.glob("*.yaml")):
         case: Any = yaml.safe_load(path.read_text())
-        locale = FACILITY_LOCALES[case["facility_key"]]
+        key = case["facility_key"]
+        if key not in FACILITY_LOCALES:
+            raise EvalError(f"{path.name}: unknown facility_key {key!r}")
+        locale = FACILITY_LOCALES[key]
         here = [entry for entry in entries if entry.meanings_for(locale)]
         texts = [
             _without_names(n["text"], case["patient"]["names_in_notes"]) for n in case["notes"]
@@ -258,6 +269,7 @@ def gold_queries(cases_dir: Path, entries: Sequence[GlossaryEntry]) -> GoldQueri
         listed = [t["term"] for t in case.get("terms", [])]
         wanted: dict[str, tuple[str, ...]] = {}
         for term in listed:
+            listed_terms[term] = None
             ids = _entries_in(term, here)
             if ids:
                 wanted[term] = ids
@@ -274,13 +286,14 @@ def gold_queries(cases_dir: Path, entries: Sequence[GlossaryEntry]) -> GoldQueri
                 queries.append(Query("gold term", sentence, ids, locale))
         for text in texts:
             written = tuple((t, i) for t, ids in wanted.items() if _written(t, text) for i in ids)
-            notes.append(GoldNote(text, written))
-    return GoldQueries(queries, list(skipped), list(unplaced), notes, locale)
+            notes.append(GoldNote(text, written, locale=locale))
+    return GoldQueries(queries, list(skipped), list(unplaced), notes, len(listed_terms))
 
 
 def _written(term: str, text: str) -> bool:
-    """Is the term in the text as a whole word (not inside "informed" or "dressing")?"""
-    return re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE) is not None
+    """Is the term written in the text, as the search reads it ("50cc" holds "cc", "informed"
+    does not hold "for")?"""
+    return bool(find_form(text, note_tokens(text), term))
 
 
 def _without_names(text: str, names: Sequence[str]) -> str:
@@ -303,7 +316,7 @@ async def noise_table(
     for label, notes in (("gold", gold.notes), ("example", examples)):
         extra[label] = dict.fromkeys(thresholds, 0)
         for note in notes:
-            search = await retriever.search(note.text, gold.locale)
+            search = await retriever.search(note.text, note.locale)
             for t in thresholds:
                 extra[label][t] += sum(
                     1
@@ -317,10 +330,9 @@ async def noise_table(
             wrong = double_letter(term)
             if wrong is None:
                 continue
-            typed = re.sub(
-                rf"(?<!\w){re.escape(term)}(?!\w)", wrong, note.text, count=1, flags=re.IGNORECASE
-            )
-            search = await retriever.search(typed, gold.locale)
+            start, end = find_form(note.text, note_tokens(note.text), term)[0]
+            typed = note.text[:start] + wrong + note.text[end:]
+            search = await retriever.search(typed, note.locale)
             if entry_id in search.spans:  # written correctly elsewhere in the note: not a test
                 continue
             total += 1
@@ -367,6 +379,13 @@ def render_report(
         "",
         "A query is found at k when its entry is among the first k of a ranking (a gold term "
         "that is a phrase expects every entry whose form it holds, and is found when any is). "
+        "The exact rows of the gold-term and variant kinds are 1.00 by construction: the "
+        "expected entries are those whose form the sentence holds, and the exact leg finds "
+        "forms the same way, so their @1 and @3 only show where in the sentence the word "
+        "stands, and those kinds measure the other legs. The trigram row of the variant kind "
+        "mostly reflects the 4-character floor under which a word is never trigram-matched. A "
+        "gold term spelt wrongly is counted only when the glossary lists the misspelling as a "
+        "variant. The misspelling and doubled-letter kinds are where the legs differ. "
         "`exact`, "
         "`trigram` and `vector` are each leg's own ranking (the vector leg keeps the 5 nearest "
         "entries of each sentence, so it ranks few entries); `fused` is the fused order with "
@@ -378,6 +397,9 @@ def render_report(
         "| kind | queries |",
         "|---|---|",
         *(f"| {kind} | {count} |" for kind, count in report.counts.items()),
+        "",
+        f"{gold.listed - len(gold.skipped)} of {gold.listed} listed gold terms hold a glossary "
+        "word and are queried.",
         "",
         f"Gold terms holding no glossary word, skipped ({len(gold.skipped)}): "
         + (", ".join(f"`{t}`" for t in gold.skipped) or "none")
@@ -427,8 +449,9 @@ def render_report(
         "only by the vector leg, or the note's own terms: extra entries the model would be told "
         f"about for nothing, per note over the {len(gold.notes)} gold notes and per sentence over "
         f"the {example_count} glossary examples (made-up one-line notes). And how many terms "
-        'typed with a doubled letter in the middle ("nahihillo"), in the notes that write '
-        "them, the trigram leg still brings to the prompt. Exact hits ignore the threshold.",
+        'typed with a doubled letter in the middle ("cough" typed "couugh"), in the notes '
+        "that write them, the trigram leg still brings to the prompt. Exact hits ignore the "
+        "threshold.",
         "",
         "| min fused | extra per gold note | extra per example | doubled-letter terms found |",
         "|---|---|---|---|",
@@ -452,12 +475,14 @@ async def run(
     now: datetime,
 ) -> str:
     glossary = load_glossary()
+    gold = gold_queries(
+        cases_dir, glossary.terms
+    )  # before the database: a bad case file fails fast
     engine = create_engine(database_url, null_pool=True)
     try:
         repo = PgGlossaryRepository(engine)
         await import_glossary(SEED_PATH, embedder, repo, now)
         retriever = HybridRetriever(repo, embedder, min_fused=MIN_FUSED, seed=glossary)
-        gold = gold_queries(cases_dir, glossary.terms)
         queries = [
             *gold.queries,
             *variant_queries(glossary.terms, Locale.EN_PH),
@@ -495,6 +520,13 @@ def main(
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
+    if not any(args.cases.glob("*.yaml")):
+        print(
+            f"error: no case files (*.yaml) in {args.cases}; run from the repository root "
+            "or pass --cases",
+            file=sys.stderr,
+        )
+        return 1
     if embedder_factory is None:
         local = LocalEmbedder(cache_dir=args.cache_dir)
         if not (local.snapshot_dir / "onnx" / "model.onnx").is_file():
@@ -507,14 +539,22 @@ def main(
         embedder: EmbeddingProvider = local
     else:
         embedder = embedder_factory(args.cache_dir)
-    text = asyncio.run(
-        run(
-            database_url=args.database_url,
-            embedder=embedder,
-            cases_dir=args.cases,
-            now=now or datetime.now(UTC),
+    try:
+        text = asyncio.run(
+            run(
+                database_url=args.database_url,
+                embedder=embedder,
+                cases_dir=args.cases,
+                now=now or datetime.now(UTC),
+            )
         )
-    )
+    except EvalError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except (OSError, SQLAlchemyError, asyncpg.PostgresError, DatabaseWaking) as error:
+        # The class only: the message of a connection error can hold the address and password.
+        print(f"error: could not use the database ({type(error).__name__})", file=sys.stderr)
+        return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text)
     print(f"wrote {args.out}")
