@@ -75,7 +75,9 @@ around) join two numbers as an arrow does, wherever an arrow is read between num
 110" and "HR 88 then 110" give the 110 the label HR, when the two are written alike, and what is
 written after the first number is not the trend word ("now" is no run of characters). A trend word
 is never a number's own label, so "RR 110." is a swap for "HR 88, now 110", and "HR 88, now 2 tabs"
-gives the 2 no label (a unit after one number and nothing after the other is not alike).
+gives the 2 no label (a unit after one number and nothing after the other is not alike). Between a
+label and its number a trend word is read past like "is" ("RR now 88" is an RR reading, "HR now
+110" an HR reading); right after a number or another word it is no label at all.
 
 A label the quotes use says which of their numbers the line's number must be: under that label
 the line's value must be one of theirs. A measure spelled another way is the same measure ("Temp"
@@ -165,11 +167,11 @@ _WORD_MEANING = {
 }
 # What "no" or "not" before a comparator word turns each meaning into.
 _TURNED_ROUND = {">": "≤", "<": "≥", "≥": "<", "≤": ">"}
-# The joining words that may stand between a label and its number ("HR is 88"), with and without
-# "at", which is read past only when its number is a value and not a time or a setting.
+# The joining words that may stand between a label and its number ("HR is 88", "HR now 88"), with
+# and without "at", which is read past only when its number is a value, not a time or a setting.
 _JOINING_WORD = (
-    r"(?:[ \t]+(?:is|was|of)(?![^\W_]))?",
-    r"(?:[ \t]+(?:is|was|at|of)(?![^\W_]))?",
+    r"(?:[ \t]+(?:is|was|of|now|then|later)(?![^\W_]))?",
+    r"(?:[ \t]+(?:is|was|at|of|now|then|later)(?![^\W_]))?",
 )
 # What else may stand there, each part optional and in this order: one ":" or "=" (an "=" that
 # starts "=<" is the comparator's), one "~" or "(", a comparator, with spaces or tabs between
@@ -196,8 +198,9 @@ _CLOCK_AFTER = re.compile(r"(?::\d\d|[ \t]*[ap]\.?m(?![^\W_]))", re.IGNORECASE)
 # A clock time written as four digits: "0600", "2400".
 _CLOCK_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d|2400")
 # A trend word, whole and not glued to what comes before it: "now", "then" or "later", after
-# spaces and an optional ",". It joins two numbers as an arrow does and is never a label.
-_TREND = r"[ \t]*,?[ \t]*(?<![^\W_])(?i:now|then|later)(?![^\W_])"
+# spaces and an optional ",". It joins two numbers as an arrow does and is never a number's own
+# label; between a label and its number it is read past like "is" ("HR now 110").
+_TREND = r"[ \t]*,?[ \t]*(?<![^\W_])(?:now|then|later)(?![^\W_])"
 # The same words alone, for telling that a label word is one.
 _TREND_WORDS = frozenset(("now", "then", "later"))
 # Only an arrow or a trend word between two numbers, and the second one's own comparator:
@@ -215,7 +218,8 @@ _READ_AFTER = 64
 # What is written right after a number, glued to it or after spaces: up to `_READ_AFTER`
 # characters of it, then one more when it goes on past them.
 _RUN_AFTER = re.compile(
-    rf"(?!{_TREND}){_SPACE}*({_RUN_CHARACTER}{{1,{_READ_AFTER}}})({_RUN_CHARACTER})?"
+    rf"(?!{_TREND}){_SPACE}*({_RUN_CHARACTER}{{1,{_READ_AFTER}}})({_RUN_CHARACTER})?",
+    re.IGNORECASE,
 )
 # A mark of punctuation only: a dash (a hyphen where no arrow starts, an en or an em dash), ":",
 # "(", "!", "?" or an ellipsis ("..." or the one character for it).
@@ -429,9 +433,9 @@ def _label_after(text: str, start: int, end: int, past_at: bool) -> str | None:
     return None if one is None else _MEASURES.get(one.group(1).casefold())
 
 
-# The measures after which a number written with a dose, volume or drop unit is a setting, not a
-# reading: all but the ones a volume, a weight or a glucose is written after ("UO 200 mL").
-_MEASURES_WITHOUT_VOLUMES = frozenset(("intake", "output", "weight", "glucose"))
+# The measures a number is written with a dose, volume or weight unit after ("UO 200 mL", "CBG 120
+# mg/dL"), so a unit there is no setting; after any other measure a setting unit is one.
+_MEASURES_WRITTEN_WITH_VOLUMES = frozenset(("intake", "output", "weight", "glucose"))
 
 
 def _is_setting_after(unit: WrittenUnit, measure: str) -> bool:
@@ -440,7 +444,7 @@ def _is_setting_after(unit: WrittenUnit, measure: str) -> bool:
     volume, a weight or a glucose is written after ("UO 200 mL", "CBG 120 mg/dL")."""
     if not _is_setting(unit):
         return False
-    return unit.compared == "l" or measure not in _MEASURES_WITHOUT_VOLUMES
+    return unit.compared == "l" or measure not in _MEASURES_WRITTEN_WITH_VOLUMES
 
 
 def _starts_the_next_reading(
@@ -497,7 +501,8 @@ def _reads(
 
     `tokens` are all the numbers of the text, so what follows the last one read is seen too, up
     to the next number. A label there is looked for only when the last one comes right after an
-    arrow, the only case where what follows it is compared (`_labels`), and only then is the
+    arrow or trend word, the only case where what follows it is compared (`_labels`), and only
+    then is the
     next number's unit read.
     """
     stop = len(tokens) if stop is None else stop
@@ -570,7 +575,8 @@ def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | No
     """The label of each number that starts at or after `start`, by where it starts, in one pass.
 
     Labels are read only after `start`. A number with no label of its own, written right after
-    an arrow ("HR 88->110", with only spaces, the arrow and its own comparator after the previous
+    an arrow or a trend word ("HR 88->110", "HR 88, now 110": with only spaces, the arrow or the
+    word (and its "," before it) and its own comparator after the previous
     number and its unit), takes the previous number's label when the two are written alike: both
     "/" groups or neither, and the same written right after each (see `_written_after`).
     """

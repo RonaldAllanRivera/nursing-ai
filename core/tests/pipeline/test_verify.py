@@ -2745,7 +2745,9 @@ def test_now_then_later_carry_a_label() -> None:
         assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
 
 
-def test_r17d_only_for_vitals_without_a_volume_unit() -> None:
+def test_a_volume_unit_does_not_stop_the_next_reading_after_an_intake_output_or_glucose_label() -> (
+    None
+):
     for note, text in (
         ("BP 140/90 -> 120/80 UO 200 mL", "BP 120/80."),
         ("HR 88->110 CBG 120 mg/dL", "HR 110."),
@@ -2755,3 +2757,36 @@ def test_r17d_only_for_vitals_without_a_volume_unit() -> None:
         assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
     for note, text in (("HR 120 -> 94 sat 2L", "HR 94."), ("HR 120 -> 94 O 2L", "HR 94.")):
         assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+def test_a_trend_word_between_a_label_and_its_number_is_read_past() -> None:
+    for note, text in (
+        ("HR 88, now 110", "RR now 88."),
+        ("T 37.8, now 38.5 RR 22", "BP now 22."),
+        ("Pt now 2 days post op. HR 88, RR 110", "HR now 110."),
+        ("T 38.5, paracetamol given, now 37.8, HR 110", "T now 110."),
+        ("HR then 88, RR 110", "HR then 110."),
+        ("HR 88, now 110", "RR now 110."),
+        ("pt now 2 days post op, HR 88, RR 110", "HR now 110."),
+    ):
+        status = _check(note, text, [note]).status
+        assert status is LineStatus.NUMBER_MISMATCH, (note, text)
+    assert _check("HR 88, now 110", "HR now 110.", ["HR 88, now 110"]).status is (
+        LineStatus.SOURCE_FOUND
+    )
+    note = "HR 88, now 110, RR 22"
+    line = _check(note, "RR now 110.", [note])
+    [mismatch] = line.number_mismatches
+    assert (mismatch.note_text, mismatch.draft_span) == ("22", Span(start=7, end=10))
+    fixed = line.text[: mismatch.draft_span.start] + "22" + line.text[mismatch.draft_span.end :]
+    assert recheck_line(line, fixed, prepare(note), PH).status is LineStatus.SOURCE_FOUND
+
+
+def test_a_line_arrow_takes_the_label_of_a_note_number_with_none() -> None:
+    note = "HR 88 at rest, 110 walking"
+    line = _check(note, "HR 88 -> 110.", [note])
+    [mismatch] = [m for m in line.number_mismatches if m.draft_text == "110"]
+    assert (mismatch.kind, mismatch.note_text) == (MismatchKind.VALUE, None)
+    assert _check("HR 88, later 110", "HR 88 -> 110.", ["HR 88, later 110"]).status is (
+        LineStatus.SOURCE_FOUND
+    )
