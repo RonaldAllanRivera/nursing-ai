@@ -59,14 +59,23 @@ Then a label of the table of measures (one word or two, read as any label is) th
 above and a number follow starts the next reading and is nothing ("HR 88->110 RR 20", "HR 88->110
 resp rate 20", "HR 88->110 - RR 20"), unless it is glued to that number (a letter right before
 it: "RR20", "O2L") or that number is a setting, written with a dose, volume, drop or oxygen-flow
-unit ("sat 2L"). Anything else is the run of characters glued there or after spaces (of any kind
-but a line break), up to a space, a line break, ",", ";", ")", an arrow or a "." that ends a
-sentence (one followed by a space, a line break or the end): "°" for "38.5°", "*C" for "38.5*C",
+unit ("sat 2L"; after the label of an intake, an output, a weight or a glucose only a litre or
+"lpm" is a setting, so "UO 200 mL" and "CBG 120 mg/dL" start the next reading). Anything else is
+the run of characters glued there or after spaces (of any kind but a line break), up to a space,
+a line break, ",", ";", ")", an arrow or a "." that ends a sentence (one followed by a space, a
+line break or the end): "°" for "38.5°", "*C" for "38.5*C",
 "i.u" for "4 i.u.", "o2" for "94 O2", "MD" for "110 - MD notified". An arrow, the end of the text
 or that punctuation there is nothing ("HR 88->110!", "HR 88->110 -"). A run longer than 64
 characters is alike to none. So "HR 88 bpm -> 110 bpm", "SpO2 88%->95%", "HR 88->110, RR 20" and
 "HR 88->110 - RR 20" take the label; "Pain 8/10 -> 2 mg", "HR 88 -> 20 cpm", "HR 88 -> 38.5°",
 "HR 120 -> 94 sats", "HR 88->110 - MD notified" and "Pain 8 -> 2 - tabs" do not.
+
+"now", "then" and "later" (whole words, in any case, with an optional "," before them and spaces
+around) join two numbers as an arrow does, wherever an arrow is read between numbers: "HR 88, now
+110" and "HR 88 then 110" give the 110 the label HR, when the two are written alike, and what is
+written after the first number is not the trend word ("now" is no run of characters). A trend word
+is never a number's own label, so "RR 110." is a swap for "HR 88, now 110", and "HR 88, now 2 tabs"
+gives the 2 no label (a unit after one number and nothing after the other is not alike).
 
 A label the quotes use says which of their numbers the line's number must be: under that label
 the line's value must be one of theirs. A measure spelled another way is the same measure ("Temp"
@@ -74,8 +83,8 @@ for "T", "heart rate" for "HR"), so when the quotes give that measure numbers, a
 one of them is a swap. When they give a measure of the table no number at all, a value they give
 only under other measures of the table is a swap too ("Temp 88." for "HR 88 RR 20"). A wrong
 value offers the note number of its label, else of its measure, when there is one, but none when
-a quoted number of the line's value has no label of the table ("HR 110." for "HR was 88, now
-110"): the line may mean that reading, and a one-click fix would write an older one over it. A
+a quoted number of the line's value has no label of the table ("HR 110." for "HR 88 at rest, 110
+walking"): the line may mean that reading, and a one-click fix would write an older one over it. A
 comparator (">", "<", ">=", "<=", "=<", "≥", "≤") right before a number belongs to it, even when
 it stands before the quote starts, and is compared by meaning (">=" is "≥", "=<" is "≤"); an
 arrow ("->", "-->", "=>") and "~" are not comparators. A line number whose value matches must
@@ -92,7 +101,7 @@ over 100"). A finding names the note's comparator as typed ("above 100"). A wron
 starts at the line number's own comparator and names the note number with its comparator too ("HR
 <20." for "HR >100, RR 20" names ">100"), so replacing one with the other writes "HR >100.". A
 comparator finding names no note number when another quoted number of the line's value has no label
-of the table ("HR 100." for "HR was >100, now 100"), as a value finding does not either.
+of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding does not either.
 """
 
 import re
@@ -186,8 +195,16 @@ _TWO_WORD_LABEL = tuple(
 _CLOCK_AFTER = re.compile(r"(?::\d\d|[ \t]*[ap]\.?m(?![^\W_]))", re.IGNORECASE)
 # A clock time written as four digits: "0600", "2400".
 _CLOCK_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d|2400")
-# Only an arrow between two numbers, and the second one's own comparator: "HR 88 -> >110".
-_ARROW = re.compile(rf"[ \t]*(?:-{{1,2}}>|=>)[ \t]*(?:{_COMPARATOR}[ \t]*)?")
+# A trend word, whole and not glued to what comes before it: "now", "then" or "later", after
+# spaces and an optional ",". It joins two numbers as an arrow does and is never a label.
+_TREND = r"[ \t]*,?[ \t]*(?<![^\W_])(?i:now|then|later)(?![^\W_])"
+# The same words alone, for telling that a label word is one.
+_TREND_WORDS = frozenset(("now", "then", "later"))
+# Only an arrow or a trend word between two numbers, and the second one's own comparator:
+# "HR 88 -> >110", "HR 88, now 110".
+_ARROW = re.compile(
+    rf"(?:[ \t]*(?:-{{1,2}}>|=>)|{_TREND})[ \t]*(?:{_COMPARATOR}[ \t]*)?", re.IGNORECASE
+)
 # A space: any whitespace but a line break (the ones `str.splitlines` breaks at).
 _SPACE = r"[^\S\n\r\v\f\x1c-\x1e\x85\u2028\u2029]"
 # One character of what is written right after a number: not a space, a line break, ",", ";" or
@@ -197,7 +214,9 @@ _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
 _READ_AFTER = 64
 # What is written right after a number, glued to it or after spaces: up to `_READ_AFTER`
 # characters of it, then one more when it goes on past them.
-_RUN_AFTER = re.compile(rf"{_SPACE}*({_RUN_CHARACTER}{{1,{_READ_AFTER}}})({_RUN_CHARACTER})?")
+_RUN_AFTER = re.compile(
+    rf"(?!{_TREND}){_SPACE}*({_RUN_CHARACTER}{{1,{_READ_AFTER}}})({_RUN_CHARACTER})?"
+)
 # A mark of punctuation only: a dash (a hyphen where no arrow starts, an en or an em dash), ":",
 # "(", "!", "?" or an ellipsis ("..." or the one character for it).
 _MARK = r"(?:-(?!-?>)|[\u2013\u2014:(!?\u2026]|\.\.\.)"
@@ -397,14 +416,31 @@ def _at_is_value(text: str, written: str, span: Span, unit: WrittenUnit | None) 
     )
 
 
-def _label_after(text: str, start: int, end: int, past_at: bool) -> bool:
-    """Whether text[start:end] is spaces, a label of the measures table and the joiners, read as
-    a label before a number is: two words from the table as a whole, else one word."""
+def _label_after(text: str, start: int, end: int, past_at: bool) -> str | None:
+    """The measure of the label when text[start:end] is spaces, a label of the measures table and
+    the joiners, read as a label before a number is: two words from the table as a whole, else
+    one word. None when it is anything else."""
     two = _TWO_WORD_LABEL_AFTER[past_at].fullmatch(text, start, end)
-    if two is not None and " ".join(two.group(1).casefold().split()) in _MEASURES:
-        return True
+    if two is not None:
+        words = " ".join(two.group(1).casefold().split())
+        if words in _MEASURES:
+            return _MEASURES[words]
     one = _LABEL_AFTER[past_at].fullmatch(text, start, end)
-    return one is not None and one.group(1).casefold() in _MEASURES
+    return None if one is None else _MEASURES.get(one.group(1).casefold())
+
+
+# The measures after which a number written with a dose, volume or drop unit is a setting, not a
+# reading: all but the ones a volume, a weight or a glucose is written after ("UO 200 mL").
+_MEASURES_WITHOUT_VOLUMES = frozenset(("intake", "output", "weight", "glucose"))
+
+
+def _is_setting_after(unit: WrittenUnit, measure: str) -> bool:
+    """Whether a number with this unit is a setting after a label of this measure: any oxygen-flow
+    unit (litres, "lpm") after every label, any other setting only after a label that is not one a
+    volume, a weight or a glucose is written after ("UO 200 mL", "CBG 120 mg/dL")."""
+    if not _is_setting(unit):
+        return False
+    return unit.compared == "l" or measure not in _MEASURES_WITHOUT_VOLUMES
 
 
 def _starts_the_next_reading(
@@ -414,20 +450,21 @@ def _starts_the_next_reading(
     table and the joiners before that number ("HR 88->110 RR 20", "110 resp rate is 20").
 
     The label is looked for as far back as any label is, and is not glued to the number ("RR20",
-    "O2L"). The number is no setting, written with a dose, volume, drop or oxygen-flow unit
-    ("sat 2L"), and an "at" there is read past only when the number is a value. `unit` reads the
-    number's unit, only once the label is found.
+    "O2L"). The number is no setting after that label (`_is_setting_after`: "sat 2L", but not
+    "UO 200 mL"), and an "at" there is read past only when the number is a value. `unit` reads
+    the number's unit, only once the label is found.
     """
     written, span = number
     if span.start - start > _LOOK_BACK or text[span.start - 1].isalpha():
         return False
     without_at = _label_after(text, start, span.start, past_at=False)
-    if not without_at and not _label_after(text, start, span.start, past_at=True):
+    measure = without_at or _label_after(text, start, span.start, past_at=True)
+    if measure is None:
         return False
     read = unit()
-    if read is not None and _is_setting(read):
+    if read is not None and _is_setting_after(read, measure):
         return False
-    return without_at or _at_is_value(text, written, span, read)
+    return without_at is not None or _at_is_value(text, written, span, read)
 
 
 def _written_after(text: str, span: Span, end: int, after: int, next_reading: bool) -> str | None:
@@ -522,7 +559,11 @@ def _label_before(text: str, past_at: bool) -> str | None:
         if words in _MEASURES:
             return words
     match = _LABEL[past_at].search(text)
-    return None if match is None or match.start(1) >= cut else match.group(1).casefold()
+    if match is None or match.start(1) >= cut:
+        return None
+    label = match.group(1).casefold()
+    # A trend word is never a label: "HR 88, now 110" has no label of its own for the 110.
+    return None if label in _TREND_WORDS else label
 
 
 def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | None]:
@@ -748,7 +789,7 @@ def _mismatches(
             paired = labelled[0] if labelled and not same_value else next(iter(measured), None)
             if any(n.value == value and n.label not in _MEASURES for n in note_numbers):
                 # A quoted number of this value with no label of the table may be the reading
-                # the line means ("HR 110." for "HR was 88, now 110"), so no note number is
+                # the line means ("HR 110." for "HR 88 at rest, 110 walking"), so no note number is
                 # offered: a one-click fix could write an older reading over it.
                 paired = None
             out.append(
@@ -764,7 +805,7 @@ def _mismatches(
         if all(n.comparator != (None if comparator is None else comparator[0]) for n in same_value):
             # ">100" needs a 100 the note writes with ">", and "100" a 100 it writes with none.
             # No note number is offered when another quoted number of this value has no label
-            # of the table ("HR 100." for "HR was >100, now 100").
+            # of the table ("HR 100." for "HR >100 at rest, 100 walking").
             named = same_value[0]
             if any(
                 n is not named and n.value == value and n.label not in _MEASURES

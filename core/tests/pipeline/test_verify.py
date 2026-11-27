@@ -858,17 +858,16 @@ def test_a_value_the_note_gives_only_under_other_measures_is_a_swap() -> None:
 
 def test_a_value_the_line_may_mean_unlabelled_in_the_note_offers_no_note_number() -> None:
     # A note number of the line's value with no label of the measures table may be the reading
-    # the line means ("now 110"), so the finding offers no note number: a one-click fix can't
+    # the line means ("110 walking"), so the finding offers no note number: a one-click fix can't
     # write the older reading.
     for note, text, drafted in (
-        ("HR was 88, now 110", "HR 110.", "110"),
-        ("T was 39.1, now 37.8", "T 37.8.", "37.8"),
-        ("Pain was 8/10, now 3/10", "Pain 3/10.", "3/10"),
-        ("SpO2 was 88%, now 95%", "SpO2 95%.", "95"),
+        ("HR 88 at rest, 110 walking", "HR 110.", "110"),
+        ("T 39.1 at rest, 37.8 walking", "T 37.8.", "37.8"),
+        ("Pain 8/10 at rest, 3/10 walking", "Pain 3/10.", "3/10"),
+        ("SpO2 88% at rest, 95% walking", "SpO2 95%.", "95"),
         ("HR is 88 at rest, 110 on ambulation", "HR 110 on ambulation.", "110"),
         ("amox 2 times a day, 500 mg", "Amox 500 mg 2 times a week.", "500"),
-        ("BP 140/90 -> 120/80 UO 200 mL", "BP 120/80.", "120/80"),
-        ("HR 88, later 110", "HR 88 -> 110.", "110"),
+        ("BP 140/90 at rest, 120/80 walking", "BP 120/80.", "120/80"),
     ):
         line = _check(note, text, [note])
         [mismatch] = [m for m in line.number_mismatches if m.draft_text == drafted]
@@ -2548,8 +2547,9 @@ def test_comparator_words_are_read() -> None:
 
 
 def test_lost_comparator_offers_no_one_click_value() -> None:
-    for note in ("HR was >100, now 100", "HR was above 100, now 100"):
+    for note in ("HR >100 at rest, 100 walking", "HR above 100 at rest, 100 walking"):
         line = _check(note, "HR 100.", [note])
+        assert line.number_mismatches, note
         assert all(m.note_text is None for m in line.number_mismatches), note
 
 
@@ -2723,3 +2723,35 @@ def test_a_day_before_breakfast_is_a_frequency() -> None:
     note = "metformin 500 mg weekly"
     line = _check(note, "Metformin 500 mg a day before breakfast.", [note])
     assert line.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_now_then_later_carry_a_label() -> None:
+    for note, text in (
+        ("HR 88, now 110", "RR 110."),
+        ("HR 88 then 110", "RR 110."),
+        ("HR 88 NOW 110", "RR 110."),
+        ("HR 88, later 110", "RR 110."),
+        ("T 37.8, now 38.5", "HR 38.5."),
+        # Not written alike (a unit after one, nothing after the other): no label is taken.
+        ("HR 88, now 2 tabs", "HR 2."),
+    ):
+        status = _check(note, text, [note]).status
+        assert status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("HR 88, now 110", "HR 110."),
+        ("HR 88 now 110", "HR 110."),
+        ("HR 88, then 110", "HR 88."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_r17d_only_for_vitals_without_a_volume_unit() -> None:
+    for note, text in (
+        ("BP 140/90 -> 120/80 UO 200 mL", "BP 120/80."),
+        ("HR 88->110 CBG 120 mg/dL", "HR 110."),
+        ("T 38.5 -> 37.8 UO 200 mL", "T 37.8."),
+        ("HR 88 -> 110 intake 500 mL", "HR 110."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    for note, text in (("HR 120 -> 94 sat 2L", "HR 94."), ("HR 120 -> 94 O 2L", "HR 94.")):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
