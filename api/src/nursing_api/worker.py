@@ -7,7 +7,6 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from pathlib import Path
 from typing import Protocol
 from uuid import UUID, uuid4
 
@@ -23,7 +22,7 @@ from nursing_core.domain.errors import (
 from nursing_core.domain.jobs import JobFailure
 from nursing_core.domain.notes import Note, NoteStatus, RoughNote
 from nursing_core.domain.patient import PatientRecord
-from nursing_core.glossary.local_embedder import LocalEmbedder
+from nursing_core.glossary.local_embedder import local_embedder_if_present
 from nursing_core.glossary.retrieval import MIN_FUSED, HybridRetriever
 from nursing_core.pipeline.fdar import run_fdar_pipeline
 from nursing_core.ports import Clock, GlossaryRetriever, LlmProvider
@@ -86,17 +85,20 @@ class GlossarySetup:
 
 def glossary_setup(settings: Settings, engine: AsyncEngine) -> GlossarySetup | None:
     """The glossary for the drafts: none unless `GLOSSARY_MODE=retrieved`, which needs the
-    directory the embedding model is baked into. The embedder loads on its first use, so building
-    this reads no model."""
+    embedding model's file in the directory it is baked into. Without it the app refuses to start,
+    rather than failing every job. The embedder loads on its first use, so building this checks
+    the file and reads no model."""
     if settings.glossary_mode == "off":
         return None
     if settings.embedding_cache_dir is None:
         raise ValueError("GLOSSARY_MODE=retrieved needs EMBEDDING_CACHE_DIR")
-    retriever = HybridRetriever(
-        PgGlossaryRepository(engine),
-        LocalEmbedder(cache_dir=Path(settings.embedding_cache_dir)),
-        min_fused=MIN_FUSED,
-    )
+    embedder = local_embedder_if_present(settings.embedding_cache_dir)
+    if embedder is None:
+        raise ValueError(
+            "GLOSSARY_MODE=retrieved, but the embedding model is not in EMBEDDING_CACHE_DIR: "
+            "bake it into the image or set GLOSSARY_MODE=off"
+        )
+    retriever = HybridRetriever(PgGlossaryRepository(engine), embedder, min_fused=MIN_FUSED)
     return GlossarySetup(retriever, "fdar-v2")
 
 

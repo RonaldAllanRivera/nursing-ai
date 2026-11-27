@@ -7,6 +7,7 @@ import sys
 from datetime import timedelta
 from decimal import Decimal
 from hashlib import sha256
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
@@ -32,6 +33,7 @@ from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.domain.notes import DraftLine, FdarDraft, FdarEntry, GenerationInfo, RoughNote
 from nursing_core.domain.patient import PatientRecord
+from nursing_core.glossary.local_embedder import LocalEmbedder
 from nursing_core.glossary.retrieval import HybridRetriever
 from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline.fdar import run_fdar_pipeline
@@ -846,7 +848,28 @@ def _retrieval_settings(**values: object) -> Settings:
 
 
 @pytest.mark.asyncio
-async def test_glossary_setup_follows_the_mode() -> None:
+async def test_glossary_setup_refuses_a_folder_without_the_model(tmp_path: Path) -> None:
+    """The image sets EMBEDDING_CACHE_DIR whether or not a model was baked into it: retrieved
+    mode without the model file stops the app at startup, not every job as a provider error."""
+    engine = create_engine("postgresql+asyncpg://unused@localhost/unused")
+    try:
+        with pytest.raises(ValueError, match="embedding model is not in EMBEDDING_CACHE_DIR"):
+            glossary_setup(
+                _retrieval_settings(glossary_mode="retrieved", embedding_cache_dir=str(tmp_path)),
+                engine,
+            )
+        # Mode off reads no folder at all.
+        off = _retrieval_settings(embedding_cache_dir=str(tmp_path))
+        assert glossary_setup(off, engine) is None
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_glossary_setup_follows_the_mode(tmp_path: Path) -> None:
+    model = LocalEmbedder(cache_dir=tmp_path).model_file
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"")  # a baked model, as far as the startup check reads
     engine = create_engine("postgresql+asyncpg://unused@localhost/unused")
     try:
         assert glossary_setup(_retrieval_settings(), engine) is None
@@ -854,7 +877,8 @@ async def test_glossary_setup_follows_the_mode() -> None:
             glossary_setup(_retrieval_settings(glossary_mode="retrieved"), engine)
         already = "fastembed" in sys.modules
         setup = glossary_setup(
-            _retrieval_settings(glossary_mode="retrieved", embedding_cache_dir="/models"), engine
+            _retrieval_settings(glossary_mode="retrieved", embedding_cache_dir=str(tmp_path)),
+            engine,
         )
         assert setup is not None
         assert setup.prompt_version == "fdar-v2"

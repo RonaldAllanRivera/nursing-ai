@@ -1,7 +1,8 @@
 """`python -m nursing_api.glossary_import`: import the reviewed glossary into the database.
 
-Reads `DATABASE_URL` and `EMBEDDING_CACHE_DIR` (the folder the model is baked into). Without a
-cache dir it refuses: the fake embedder never touches a real database and nothing is downloaded.
+Reads `DATABASE_URL` and `EMBEDDING_CACHE_DIR` (the folder the model is baked into). Without the
+model's file in that folder it refuses, before touching the database: the fake embedder never
+touches a real database and nothing is downloaded.
 """
 
 import asyncio
@@ -12,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from nursing_core.db import create_engine
-from nursing_core.glossary.local_embedder import LocalEmbedder
+from nursing_core.glossary.local_embedder import local_embedder_if_present
 from nursing_core.glossary.seed import SEED_PATH
 from nursing_core.ports import EmbeddingProvider
 from nursing_core.storage.glossary import ImportReport, PgGlossaryRepository, import_glossary
@@ -58,12 +59,12 @@ def main(
                 "which is never downloaded here, and never with the test embedder."
             )
             return 1
-        embedder = LocalEmbedder(cache_dir=Path(settings.embedding_cache_dir))
+        embedder = local_embedder_if_present(settings.embedding_cache_dir)
+        if embedder is None:  # the folder is set in the image whether or not a model is in it
+            print("The embedding model is not in EMBEDDING_CACHE_DIR.")
+            return 1
     try:
         report = asyncio.run(run_import(settings.database_url, embedder, path))
-    except FileNotFoundError:
-        print("The embedding model is not in EMBEDDING_CACHE_DIR.")
-        return 1
     except Exception as error:  # a plain line, never a traceback or a driver's message
         print(f"The import failed ({type(error).__name__}).")
         return 1

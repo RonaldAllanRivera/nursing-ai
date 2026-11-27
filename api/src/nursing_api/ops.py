@@ -17,12 +17,11 @@ import socket
 import ssl
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 from urllib.parse import urlsplit
 
 import structlog
-from nursing_core.glossary.local_embedder import LocalEmbedder
+from nursing_core.glossary.local_embedder import local_embedder_if_present
 from nursing_core.glossary.seed import SEED_PATH
 from nursing_core.ports import Clock, EmbeddingProvider
 from nursing_core.storage.glossary import PgGlossaryRepository, import_glossary
@@ -168,22 +167,21 @@ class Ops:
 
     async def _seed_demo(self) -> None:
         await self._seed(self._engine, self._clock)
-        embedder = self._embedder_for_import()
+        embedder = (
+            self._embedder
+            if self._embedder is not None
+            else local_embedder_if_present(self._settings.embedding_cache_dir)
+        )
         if embedder is None:
             # Never the fake embedder in a real database and never a download: with no baked
-            # model to read, the glossary is left as it is.
-            log.info("glossary import skipped", task="seed-demo", reason="no embedding model")
+            # model file (the image sets EMBEDDING_CACHE_DIR either way), the glossary is left as
+            # it is and the demo still seeds.
+            log.warning("glossary not imported: no embedding model in the image", task="seed-demo")
             return
         report = await import_glossary(
             SEED_PATH, embedder, PgGlossaryRepository(self._engine), self._clock.now()
         )
         log.info("glossary imported", task="seed-demo", **asdict(report))
-
-    def _embedder_for_import(self) -> EmbeddingProvider | None:
-        if self._embedder is not None:
-            return self._embedder
-        cache_dir = self._settings.embedding_cache_dir
-        return LocalEmbedder(cache_dir=Path(cache_dir)) if cache_dir else None
 
     async def _guarded(self, task: str, work: Awaitable[None]) -> OpsResult:
         try:

@@ -12,8 +12,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from nursing_core.glossary import EMBEDDING_DIM, EMBEDDING_MODEL, EMBEDDING_REVISION
-from nursing_core.glossary.local_embedder import LocalEmbedder
+from nursing_core.glossary import EMBEDDING_DIM, EMBEDDING_MODEL
+from nursing_core.glossary.local_embedder import (
+    EMBED_BATCH_SIZE,
+    LocalEmbedder,
+    local_embedder_if_present,
+)
 from nursing_core.ports import EmbeddingProvider
 
 REPO = Path(__file__).resolve().parents[3]
@@ -53,19 +57,24 @@ def test_api_role_never_imports_fastembed(tmp_path: Path) -> None:
     assert done.stdout.strip().splitlines()[-1] == "LOADED []"
 
 
-def test_telemetry_is_off_before_fastembed_is_imported(tmp_path: Path) -> None:
+def run_with_stub_fastembed(tmp_path: Path, then: str) -> subprocess.CompletedProcess[str]:
+    """Embed two passages with a stand-in fastembed (it records what it was given) and a stand-in
+    model file, in a fresh interpreter with telemetry not yet switched off; then run `then`."""
     stub = tmp_path / "stub" / "fastembed"
     (stub / "common").mkdir(parents=True)
     (stub / "__init__.py").write_text(
         "import os\n"
         "SEEN = os.environ.get('ORT_DISABLE_TELEMETRY')\n"
+        "EMBED_KW = []\n"
         "class TextEmbedding:\n"
         "    @staticmethod\n"
         "    def list_supported_models(): return []\n"
         "    @staticmethod\n"
         "    def add_custom_model(**kw): pass\n"
         "    def __init__(self, *a, **kw): pass\n"
-        "    def embed(self, texts): return []\n"
+        "    def embed(self, texts, **kw):\n"
+        "        EMBED_KW.append(kw)\n"
+        "        return []\n"
     )
     (stub / "common" / "__init__.py").write_text("")
     (stub / "common" / "model_description.py").write_text(
@@ -74,30 +83,39 @@ def test_telemetry_is_off_before_fastembed_is_imported(tmp_path: Path) -> None:
         "class PoolingType:\n"
         "    MEAN = 'mean'\n"
     )
-    snapshot = tmp_path / "cache" / f"models--{EMBEDDING_MODEL.replace('/', '--')}"
-    (snapshot / "snapshots").mkdir(parents=True)
-    (snapshot / "snapshots" / EMBEDDING_REVISION / "onnx").mkdir(parents=True)
-    (snapshot / "snapshots" / EMBEDDING_REVISION / "onnx" / "model.onnx").write_bytes(b"")
+    cache = baked(tmp_path / "cache")
     env = {k: v for k, v in os.environ.items() if k != "ORT_DISABLE_TELEMETRY"}
-    done = subprocess.run(  # noqa: S603
+    return subprocess.run(  # noqa: S603
         [
             sys.executable,
             "-c",
             "import asyncio, sys\n"
             "from pathlib import Path\n"
             "from nursing_core.glossary.local_embedder import LocalEmbedder\n"
-            f"e = LocalEmbedder(cache_dir=Path({str(tmp_path / 'cache')!r}))\n"
-            "asyncio.run(e.embed(['hilo'], kind='query'))\n"
-            "import fastembed\n"
-            "print('SEEN', fastembed.SEEN)\n",
+            f"e = LocalEmbedder(cache_dir=Path({str(cache)!r}))\n"
+            "asyncio.run(e.embed(['hilo', 'pt c/o hilo'], kind='passage'))\n"
+            "import fastembed\n" + then,
         ],
         capture_output=True,
         text=True,
         check=False,
         env={**env, "PYTHONPATH": str(tmp_path / "stub")},
     )
+
+
+def test_telemetry_is_off_before_fastembed_is_imported(tmp_path: Path) -> None:
+    done = run_with_stub_fastembed(tmp_path, "print('SEEN', fastembed.SEEN)\n")
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip().splitlines()[-1] == "SEEN 1"
+
+
+def test_the_model_embeds_in_small_batches(tmp_path: Path) -> None:
+    # fastembed's default batch of 256 lifts the import's memory peak above the model's own on
+    # a 1024 MB function; 16 keeps it at the load peak.
+    assert EMBED_BATCH_SIZE == 16
+    done = run_with_stub_fastembed(tmp_path, "print('KW', fastembed.EMBED_KW)\n")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip().splitlines()[-1] == "KW [{'batch_size': 16}]"
 
 
 @pytest.mark.asyncio
@@ -105,6 +123,29 @@ async def test_a_missing_model_is_an_error_not_a_download(tmp_path: Path) -> Non
     embedder = LocalEmbedder(cache_dir=tmp_path)
     with pytest.raises(FileNotFoundError, match="multilingual-e5-small"):
         await embedder.embed(["hilo"], kind="query")
+
+
+def baked(cache: Path) -> Path:
+    """A stand-in for a baked model: an empty model file where the image puts the real one."""
+    model = LocalEmbedder(cache_dir=cache).model_file
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"")
+    return cache
+
+
+def test_the_embedder_is_offered_only_when_its_model_file_is_there(tmp_path: Path) -> None:
+    # The image sets the folder whether or not a model was baked into it: a set folder is not a
+    # model, only the model file is.
+    assert local_embedder_if_present(None) is None
+    assert local_embedder_if_present("") is None
+    assert local_embedder_if_present(tmp_path / "missing") is None
+    folders_only = tmp_path / "folders-only"
+    (LocalEmbedder(cache_dir=folders_only).snapshot_dir / "onnx").mkdir(parents=True)
+    assert local_embedder_if_present(folders_only) is None
+    found = local_embedder_if_present(str(baked(tmp_path / "baked")))
+    assert isinstance(found, LocalEmbedder)
+    assert found.is_present()
+    assert found.model_file == LocalEmbedder(cache_dir=tmp_path / "baked").model_file
 
 
 @pytest.mark.local_model

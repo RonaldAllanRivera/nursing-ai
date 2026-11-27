@@ -21,6 +21,11 @@ from nursing_core.glossary import (
     EMBEDDING_REVISION,
 )
 
+# Texts per model call. fastembed's default (256) makes the one-batch import of the seed peak
+# about 90 MB above the model's own load peak (~1 GB), on functions that have 1024 MB; at 16 the
+# import's peak is the load peak. Queries are a few sentences, so they never notice.
+EMBED_BATCH_SIZE = 16
+
 
 class LocalEmbedder:
     """An `EmbeddingProvider` that runs `intfloat/multilingual-e5-small` on this machine.
@@ -46,6 +51,16 @@ class LocalEmbedder:
             / EMBEDDING_REVISION
         )
 
+    @property
+    def model_file(self) -> Path:
+        """The ONNX model inside the snapshot: the one file that says the model is there."""
+        return self.snapshot_dir / "onnx" / "model.onnx"
+
+    def is_present(self) -> bool:
+        """Is the model file in the cache directory? A folder alone is not a model: the image
+        sets the folder whether or not a model was baked into it."""
+        return self.model_file.is_file()
+
     async def embed(
         self, texts: Sequence[str], *, kind: Literal["query", "passage"]
     ) -> list[list[float]]:
@@ -58,7 +73,8 @@ class LocalEmbedder:
 
     def _embed_sync(self, texts: list[str]) -> list[list[float]]:
         model = self._load()
-        return [cast("list[float]", vector.tolist()) for vector in model.embed(texts)]
+        vectors = model.embed(texts, batch_size=EMBED_BATCH_SIZE)
+        return [cast("list[float]", vector.tolist()) for vector in vectors]
 
     def _load(self) -> Any:
         with self._lock:
@@ -68,7 +84,7 @@ class LocalEmbedder:
 
     def _load_model(self) -> Any:
         snapshot = self.snapshot_dir
-        if not (snapshot / "onnx" / "model.onnx").is_file():
+        if not self.is_present():
             raise FileNotFoundError(
                 f"the embedding model {self.model_name} is not at {snapshot}; "
                 "it is baked into the image or downloaded ahead of time, never at run time"
@@ -99,3 +115,13 @@ class LocalEmbedder:
             cache_dir=str(self._cache_dir),
             specific_model_path=str(snapshot),
         )
+
+
+def local_embedder_if_present(cache_dir: str | Path | None) -> LocalEmbedder | None:
+    """The local embedder reading `cache_dir`, or None when the model file is not there (no
+    folder given, or a folder nothing was baked into). Nothing is downloaded either way; the
+    import, the ops task and the worker's startup all decide with this one check."""
+    if not cache_dir:
+        return None
+    embedder = LocalEmbedder(cache_dir=Path(cache_dir))
+    return embedder if embedder.is_present() else None

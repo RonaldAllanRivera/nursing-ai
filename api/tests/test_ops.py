@@ -11,7 +11,9 @@ from nursing_api.aws.clients import dual_stack_client
 from nursing_api.ops import Ops
 from nursing_api.settings import Settings
 from nursing_core.clock import FixedClock
+from nursing_core.glossary import EMBEDDING_MODEL
 from nursing_core.glossary.fake_embedder import FakeEmbedder
+from nursing_core.glossary.local_embedder import LocalEmbedder
 from nursing_core.glossary.seed import load_glossary
 from nursing_core.storage.glossary import PgGlossaryRepository
 from sqlalchemy import text
@@ -228,6 +230,13 @@ async def test_seed_demo_imports_the_glossary(database_url: str) -> None:
         await engine.dispose()
 
 
+NOT_IMPORTED = {
+    "event": "glossary not imported: no embedding model in the image",
+    "log_level": "warning",
+    "task": "seed-demo",
+}
+
+
 @pytest.mark.asyncio
 async def test_seed_demo_skips_the_import_without_a_model_and_says_so(database_url: str) -> None:
     """No embedder and no EMBEDDING_CACHE_DIR: the demo still seeds, the glossary is left alone
@@ -239,26 +248,57 @@ async def test_seed_demo_skips_the_import_without_a_model_and_says_so(database_u
             assert (await ops.run("seed-demo")).ok is True
         seed.assert_awaited_once()
         assert await PgGlossaryRepository(engine).count() == 0
-        assert any(entry["event"] == "glossary import skipped" for entry in logs)
+        assert NOT_IMPORTED in logs
+    finally:
+        await engine.dispose()
+
+
+def demo_ops_reading(database_url: str, cache_dir: Path, seed: AsyncMock) -> tuple[Ops, Any]:
+    settings = Settings.model_validate(
+        {
+            "database_url": database_url,
+            "app_role": "ops",
+            "app_env": "demo",
+            "embedding_cache_dir": str(cache_dir),
+        }
+    )
+    engine = create_async_engine(database_url)
+    return Ops(settings, engine, FixedClock(NOW), seed=seed), engine
+
+
+@pytest.mark.asyncio
+async def test_seed_demo_with_a_cache_dir_but_no_model_skips_the_import_and_says_so(
+    database_url: str, tmp_path: Path
+) -> None:
+    """The image sets EMBEDDING_CACHE_DIR whether or not a model was baked into it: a folder
+    without the model file is no model, and the demo still seeds."""
+    seed = AsyncMock()
+    ops, engine = demo_ops_reading(database_url, tmp_path / "no-model-here", seed)
+    try:
+        with structlog.testing.capture_logs() as logs:
+            result = await ops.run("seed-demo")
+        assert (result.ok, result.failed) == (True, [])
+        seed.assert_awaited_once()
+        assert await PgGlossaryRepository(engine).count() == 0
+        assert NOT_IMPORTED in logs
     finally:
         await engine.dispose()
 
 
 @pytest.mark.asyncio
-async def test_seed_demo_with_a_cache_dir_but_no_model_fails_by_name(
-    database_url: str, tmp_path: Path
+async def test_seed_demo_imports_with_the_baked_model_when_its_file_is_there(
+    database_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings_env = {
-        "database_url": database_url,
-        "app_role": "ops",
-        "app_env": "demo",
-        "embedding_cache_dir": str(tmp_path / "no-model-here"),
-    }
-    engine = create_async_engine(database_url)
+    model = LocalEmbedder(cache_dir=tmp_path).model_file
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"")  # the file is all the check reads; the vectors come from the fake
+    monkeypatch.setattr(LocalEmbedder, "embed", FakeEmbedder().embed)
+    ops, engine = demo_ops_reading(database_url, tmp_path, AsyncMock())
     try:
-        ops = Ops(Settings.model_validate(settings_env), engine, FixedClock(NOW), seed=AsyncMock())
-        result = await ops.run("seed-demo")
-        assert (result.ok, result.failed) == (False, ["seed-demo"])
+        assert (await ops.run("seed-demo")).ok is True
+        stored = await PgGlossaryRepository(engine).stored()
+        assert len(stored) == len(load_glossary().terms)
+        assert {s.embedding_model for s in stored.values()} == {EMBEDDING_MODEL}
     finally:
         await engine.dispose()
 

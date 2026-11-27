@@ -529,7 +529,7 @@ def main(
         return 1
     if embedder_factory is None:
         local = LocalEmbedder(cache_dir=args.cache_dir)
-        if not (local.snapshot_dir / "onnx" / "model.onnx").is_file():
+        if not local.is_present():
             print(
                 f"error: the embedding model is not cached at {local.snapshot_dir}; "
                 "nothing is downloaded here",
