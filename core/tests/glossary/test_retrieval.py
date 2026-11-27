@@ -265,8 +265,8 @@ async def test_an_entry_the_seed_lacks_keeps_the_default_flag(engine: AsyncEngin
     assert by_id(found)["G003"].entry.flag == "always"
 
 
-def test_min_fused_is_provisional_until_the_eval_measures_it() -> None:
-    assert MIN_FUSED == 0.0
+def test_min_fused_keeps_a_trigram_hit_ranked_sixth_and_drops_the_seventh() -> None:
+    assert 1 / (60 + 6) >= MIN_FUSED > 1 / (60 + 7)
 
 
 @pytest.mark.asyncio

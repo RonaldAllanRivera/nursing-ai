@@ -16,6 +16,7 @@ excepted.
 
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Final
 
 from nursing_core.domain.facility import Locale
@@ -32,9 +33,11 @@ from nursing_core.glossary.tokens import PLACEHOLDER, find_form, note_tokens
 from nursing_core.ports import EmbeddingProvider
 from nursing_core.storage.glossary import PgGlossaryRepository
 
-# Provisional: nothing below this fused score is dropped yet. The retrieval evaluation measures
-# the right value and replaces this constant.
-MIN_FUSED: Final = 0.0
+# The lowest fused score at which an entry found only by fuzzy search is kept. One leg alone scores
+# at most 1/61 = 0.0164 and a leg's 7th place and below score under 0.015, so this cuts a
+# trigram-only hit ranked 7th or lower and keeps every other. Chosen from the retrieval
+# evaluation's noise table (docs/evals/retrieval.md) and recorded in ADR 0014.
+MIN_FUSED: Final = 0.015
 
 # A word with fewer letters and digits than this has too few trigrams for a similarity to mean
 # anything ("pr" and "po" share one of three), and the short abbreviations are matched exactly.
@@ -47,9 +50,14 @@ VECTOR_PER_SENTENCE: Final = 5
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
+def split_sentences(text: str) -> list[str]:
+    """The text cut after a full stop, question or exclamation mark, and at line breaks."""
+    return _SENTENCE_BREAK.split(text)
+
+
 def sentences(redacted_text: str) -> list[str]:
     """The note's sentences with placeholders removed, empty ones dropped."""
-    parts = (PLACEHOLDER.sub(" ", part) for part in _SENTENCE_BREAK.split(redacted_text))
+    parts = (PLACEHOLDER.sub(" ", part) for part in split_sentences(redacted_text))
     return [" ".join(part.split()) for part in parts if part.strip()]
 
 
@@ -77,6 +85,14 @@ class HybridRetriever:
         self._flags = {e.id: e.flag for e in (seed or load_glossary()).terms}
 
     async def retrieve(self, redacted_text: str, locale: Locale) -> list[GlossaryMatch]:
+        return self.select(await self.search(redacted_text, locale))
+
+    async def rankings(self, redacted_text: str, locale: Locale) -> dict[SearchLeg, list[str]]:
+        """Each leg's own ranking, best first: what `retrieve` fuses, for measuring a leg alone."""
+        return (await self.search(redacted_text, locale)).legs
+
+    async def search(self, redacted_text: str, locale: Locale) -> "Search":
+        """Run the three searches and fuse them; `select` then picks what to return."""
         entries = {
             e.id: e.model_copy(update={"flag": self._flags.get(e.id, e.flag)})
             for e in await self._repo.entries()
@@ -103,21 +119,26 @@ class HybridRetriever:
 
         legs: dict[SearchLeg, list[str]] = {"exact": exact, "trigram": trigram, "vector": vector}
         fused = fuse({name: ranked for name, ranked in legs.items()}, k=self._rrf_k)
+        return Search(entries=entries, spans=spans, legs=legs, fused=fused)
+
+    def select(self, search: "Search", min_fused: float | None = None) -> list[GlossaryMatch]:
+        """What `retrieve` returns from a search, under `min_fused` (default: the retriever's)."""
+        threshold = self._min_fused if min_fused is None else min_fused
 
         def match(entry_id: str, score: float) -> GlossaryMatch:
             return GlossaryMatch(
-                entry=entries[entry_id],
-                legs=frozenset(name for name, ranked in legs.items() if entry_id in ranked),
+                entry=search.entries[entry_id],
+                legs=frozenset(name for name, ranked in search.legs.items() if entry_id in ranked),
                 score=score,
-                spans=tuple(spans.get(entry_id, ())),
+                spans=tuple(search.spans.get(entry_id, ())),
             )
 
         # Exact hits first, whatever top_k says. Then the other prompt-ready entries (a trigram
         # hit) by fused score until prompt-ready entries number top_k. A vector-only entry is
         # returned only when it ranks above the last of those: it can reorder, never displace.
-        result = [match(i, s) for i, s in fused if i in spans]
+        result = [match(i, s) for i, s in search.fused if i in search.spans]
         budget = self._top_k - len(result)
-        rest = [match(i, s) for i, s in fused if i not in spans and s >= self._min_fused]
+        rest = [match(i, s) for i, s in search.fused if i not in search.spans and s >= threshold]
         taken = end = 0
         for position, candidate in enumerate(rest):
             if candidate.legs.isdisjoint(("exact", "trigram")):  # vector only
@@ -127,6 +148,23 @@ class HybridRetriever:
             taken += 1
             end = position + 1
         return result + rest[:end]
+
+
+@dataclass(frozen=True)
+class Search:
+    """One note's three rankings and their fusion, before the prompt's cut."""
+
+    entries: dict[str, GlossaryEntry]
+    spans: dict[str, list[tuple[int, int]]]
+    legs: dict[SearchLeg, list[str]]
+    fused: list[tuple[str, float]]  # every entry any leg found, best first
+
+    @property
+    def fused_order(self) -> list[str]:
+        """The fused ranking with every exact hit first, as `retrieve` orders them."""
+        return [i for i, _ in self.fused if i in self.spans] + [
+            i for i, _ in self.fused if i not in self.spans
+        ]
 
 
 def _exact_spans(
