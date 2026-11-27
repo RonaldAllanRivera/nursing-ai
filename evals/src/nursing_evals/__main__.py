@@ -24,6 +24,8 @@ from pydantic import SecretStr
 from nursing_evals.batches import AnthropicBatchClient, BatchClient, judge_batch, resume, run_batch
 from nursing_evals.cases import load_cases
 from nursing_evals.echo import EchoProvider
+from nursing_evals.gate import BASELINE_PATH, load_baseline, run_gate
+from nursing_evals.metrics import compute_metrics
 from nursing_evals.money import (
     LiveRefused,
     RunPlan,
@@ -35,6 +37,7 @@ from nursing_evals.money import (
     judge_plan,
 )
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider, RecordingProvider
+from nursing_evals.report import render_report
 from nursing_evals.results import (
     RESULTS_DIR,
     RunConfig,
@@ -91,7 +94,41 @@ def _parser() -> argparse.ArgumentParser:
     again.add_argument("run_id")
     again.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     again.add_argument("--out", type=Path, default=RESULTS_DIR)
+    check = commands.add_parser("gate", help="replay the committed recordings and compare")
+    check.add_argument("--baseline", type=Path, default=BASELINE_PATH)
+    check.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
+    check.add_argument("--allow-empty", action="store_true")
+    make = commands.add_parser("report", help="write the comparison report for saved runs")
+    make.add_argument("results", nargs="+", type=Path)
+    make.add_argument("--out", type=Path, required=True)
     return parser
+
+
+def _gate(args: argparse.Namespace) -> int:
+    try:
+        baseline = load_baseline(args.baseline)
+    except (OSError, ValueError) as err:
+        return _fail(f"the baseline can't be read: {err}")
+    result = run_gate(baseline, args.recordings, allow_empty=args.allow_empty)
+    for warning in result.warnings:
+        print(f"warning: {warning}")
+    for reason in result.reasons:
+        print(f"FAIL: {reason}")
+    print("gate passed" if result.passed else "gate failed")
+    return 0 if result.passed else 1
+
+
+def _report(args: argparse.Namespace) -> int:
+    try:
+        runs = [load_results(path) for path in args.results]
+    except (OSError, ValueError) as err:
+        return _fail(f"a results file can't be read: {err}")
+    cases = load_cases()
+    text = render_report(runs, [compute_metrics(run_, cases) for run_ in runs])
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(text, encoding="utf-8")
+    print(f"wrote {args.out}")
+    return 0
 
 
 def _fail(message: str) -> int:
@@ -288,6 +325,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "resume":
         return _resume(args)
+    if args.command == "gate":
+        return _gate(args)
+    if args.command == "report":
+        return _report(args)
     if args.dry_run and args.provider != "anthropic":
         return _fail("--dry-run prices a live run: use --provider anthropic")
     if args.glossary == "retrieved" and args.provider not in ("replay", "anthropic"):
