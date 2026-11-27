@@ -2808,3 +2808,17 @@ def test_a_unit_before_a_trend_word_is_no_label_for_the_next_number() -> None:
         ("T 38.5 C then 37.8 C, HR 110", "T 37.8 C."),
     ):
         assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_note_frequency_read_under_a_quote() -> None:
+    # A quote that stops inside a note's frequency still gives it whole.
+    line = _check("MTX 15 mg once weekly", "MTX 15 mg once weekly.", ["MTX 15 mg once"])
+    assert line.status is LineStatus.SOURCE_FOUND
+    line = _check("MTX 15 mg twice a week", "MTX 15 mg twice a day.", ["MTX 15 mg twice"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # No quote overlaps the note's frequency: it is not quoted.
+    line = _check("MTX 15 mg weekly", "MTX 15 mg weekly.", ["MTX 15 mg"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # A note's count-less "a day" is still never read as a frequency.
+    note = "MTX 15 mg weekly, last dose 15 mg a day ago"
+    assert _check(note, "MTX 15 mg daily.", [note]).status is LineStatus.NUMBER_MISMATCH

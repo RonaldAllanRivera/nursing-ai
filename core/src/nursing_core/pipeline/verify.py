@@ -30,12 +30,14 @@ clause. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged
 15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself.
 "a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in a quote,
 which may stop before an "ago": "MTX 15 mg a day." is flagged for a weekly note, and a note's "15
-mg a day" stands for no frequency. One that no quote gives is flagged whole, as typed ("3 times a
-day"), in place of every finding it overlaps (a number, a number word or a unit), so a one-click
-fix of a number can't keep a wrong period; one the quotes give leaves those findings as they are,
-and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g daily."). A time word right
-after a line's number ("every 2 hours") needs the same time, by meaning, right after a note number
-of that value ("q 2 hrs").
+mg a day" stands for no frequency. The frequencies the quotes give are the note's, read as typed,
+that a found quote overlaps, each read whole even past the quote's edge, as a number is: the quote
+"MTX 15 mg once" gives the note's "once weekly". One that no quote gives is flagged whole, as
+typed ("3 times a day"), in place of every finding it overlaps (a number, a number word or a
+unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves those
+findings as they are, and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g
+daily."). A time word right after a line's number ("every 2 hours") needs the same time, by
+meaning, right after a note number of that value ("q 2 hrs").
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
@@ -994,6 +996,9 @@ def _with_frequencies(
     note's "2" beside it), so no one-click fix to a number can keep a wrong period. A frequency
     the quotes do give leaves the findings as they are. The quotes are read without "a" or "an"
     and a period after a dose ("15 mg a day"): a quote may stop before the "ago" that follows it.
+    The quotes' frequencies are the note's, read as typed, that a found quote overlaps, each read
+    whole even past the quote's edge, as a number is ("MTX 15 mg once" gives the note's "once
+    weekly").
     A frequency belongs to one number, so it is given only by a quoted frequency of the same
     meaning that belongs to a note number of the same value; one that belongs to no number is
     given by any quoted frequency of its meaning. A line frequency whose clause has no number
@@ -1002,22 +1007,18 @@ def _with_frequencies(
     the same nearest number past its clause on the same side, and the same words between that
     number and the end of the clause: the line copies the note.
     """
+    in_the_note = frequencies_in(raw, after_a_unit=False)
     placed = [
-        (
-            f.meaning,
-            Span(start=quote_span.start + f.span.start, end=quote_span.start + f.span.end),
-        )
-        for quote, quote_span in zip(quote_texts, quote_spans, strict=True)
-        for f in frequencies_in(quote, after_a_unit=False)
+        (f.meaning, f.span)
+        for f in in_the_note
+        if any(q.start < f.span.end and f.span.start < q.end for q in quote_spans)
     ]
-    in_the_note = [span for _, span in placed] + [
-        f.span for f in frequencies_in(raw, after_a_unit=False)
-    ]
+    note_spans = [f.span for f in in_the_note]
     note_tokens = numbers_in(raw)
     quoted: list[_QuotedFrequency] = []
     for meaning, span in placed:
-        in_clause = _owner(raw, span, in_the_note, note_tokens)
-        past = _owner(raw, span, in_the_note, note_tokens, past_the_clause=True)
+        in_clause = _owner(raw, span, note_spans, note_tokens)
+        past = _owner(raw, span, note_spans, note_tokens, past_the_clause=True)
         before = past is not None and past.span.end <= span.start
         words = () if past is None else _stretch_words(raw, span, past.span, note_tokens)
         quoted.append(
