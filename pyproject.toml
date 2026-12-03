@@ -42,6 +42,7 @@ norecursedirs = [".claude", ".git", ".hypothesis", ".tools", "node_modules", "we
 pythonpath = ["scripts"]
 addopts = "--import-mode=importlib"
 asyncio_default_fixture_loop_scope = "function"
+markers = ["local_model: runs the real embedding model; skipped unless it is cached"]
 
 [tool.coverage.run]
 branch = true

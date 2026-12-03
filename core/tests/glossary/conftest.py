@@ -32,12 +32,7 @@ def model_snapshot(cache_dir: Path) -> Path:
     )
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line(
-        "markers", "local_model: runs the real embedding model; skipped unless it is cached"
-    )
-
-
+# The `local_model` mark itself is registered in the root pyproject.toml.
 @pytest.fixture(autouse=True)
 def _skip_local_model_without_the_model(request: pytest.FixtureRequest) -> None:  # pyright: ignore[reportUnusedFunction]
     if request.node.get_closest_marker("local_model") is None:
