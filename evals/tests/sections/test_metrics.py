@@ -18,14 +18,15 @@ from sklearn.metrics import (  # pyright: ignore[reportMissingTypeStubs]
     precision_recall_fscore_support,  # pyright: ignore[reportUnknownVariableType]
 )
 
-# Ten phrases, worked by hand (rows: gold, columns: predicted, order D A R):
-#         D  A  R
-#     D   3  1  0     D: precision 3/4, recall 3/4, F1 0.75
-#     A   0  2  1     A: precision 2/3, recall 2/3, F1 2/3
-#     R   1  0  2     R: precision 2/3, recall 2/3, F1 2/3
-# accuracy = 7/10; macro F1 = (0.75 + 2/3 + 2/3) / 3 = 0.69444...
+# Ten phrases, worked by hand (rows: gold, columns: predicted, order D A R). Column sums
+# (3, 4, 3) differ from row sums (4, 3, 3) so precision and recall differ and a swap shows.
+#         D  A  R   support   predicted
+#     D   3  1  0      4         3      D: P 3/3 = 1,   R 3/4,  F1 = 2*1*(3/4)/(1 + 3/4)     = 6/7
+#     A   0  2  1      3         4      A: P 2/4 = 1/2, R 2/3,  F1 = 2*(1/2)*(2/3)/(1/2 + 2/3) = 4/7
+#     R   0  1  2      3         3      R: P 2/3,       R 2/3,  F1 = 2/3
+# accuracy = (3 + 2 + 2) / 10 = 0.7; macro F1 = (6/7 + 4/7 + 2/3) / 3 = 44/63 = 0.6984...
 _TRUTH: list[Section] = ["D", "D", "D", "D", "A", "A", "A", "R", "R", "R"]
-_PREDICTED: list[Section] = ["D", "D", "A", "D", "A", "A", "R", "R", "R", "D"]
+_PREDICTED: list[Section] = ["D", "D", "A", "D", "A", "A", "R", "R", "R", "A"]
 
 
 def _sklearn_macro(truth: list[Section], predicted: list[Section]) -> float:
@@ -36,16 +37,20 @@ def test_metrics_match_a_hand_worked_matrix() -> None:
     result = scores(_TRUTH, _PREDICTED)
 
     assert result.matrix.labels == ("D", "A", "R")
-    assert result.matrix.counts == ((3, 1, 0), (0, 2, 1), (1, 0, 2))
+    assert result.matrix.counts == ((3, 1, 0), (0, 2, 1), (0, 1, 2))
     assert result.phrases == 10
     assert result.accuracy == pytest.approx(0.7)
-    assert result.per_class["D"].precision == pytest.approx(0.75)
-    assert result.per_class["D"].recall == pytest.approx(0.75)
-    assert result.per_class["D"].f1 == pytest.approx(0.75)
-    assert result.per_class["A"].f1 == pytest.approx(2 / 3)
-    assert result.per_class["R"].precision == pytest.approx(2 / 3)
-    assert result.per_class["R"].support == 3
-    assert result.macro_f1 == pytest.approx((0.75 + 2 / 3 + 2 / 3) / 3)
+    expected: dict[Section, tuple[float, float, float, int]] = {
+        "D": (1.0, 3 / 4, 6 / 7, 4),
+        "A": (1 / 2, 2 / 3, 4 / 7, 3),
+        "R": (2 / 3, 2 / 3, 2 / 3, 3),
+    }
+    for label, (precision, recall, f1, support) in expected.items():
+        assert result.per_class[label].precision == pytest.approx(precision), label
+        assert result.per_class[label].recall == pytest.approx(recall), label
+        assert result.per_class[label].f1 == pytest.approx(f1), label
+        assert result.per_class[label].support == support, label
+    assert result.macro_f1 == pytest.approx(44 / 63)
 
 
 def test_metrics_agree_with_scikit_learn() -> None:
