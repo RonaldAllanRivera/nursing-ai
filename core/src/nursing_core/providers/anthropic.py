@@ -143,7 +143,7 @@ def request_params(request: DraftRequest, *, model: str, effort: Effort) -> dict
 
 
 @dataclass(frozen=True)
-class _Message:
+class MessageValues:
     """What the provider needs from an answer, as plain values."""
 
     stop_reason: str | None
@@ -170,7 +170,7 @@ def _word(value: object) -> str | Literal[False] | None:
     return False
 
 
-def _read_message(response: anthropic.types.Message) -> _Message | None:
+def read_message(response: anthropic.types.Message) -> MessageValues | None:
     """Read the answer's fields once, or None if it isn't a message. The SDK builds the answer
     without checking its shape, so each field is read and type-checked here, and only here."""
     try:
@@ -196,7 +196,7 @@ def _read_message(response: anthropic.types.Message) -> _Message | None:
         or stop_reason is False
     ):
         return None
-    return _Message(
+    return MessageValues(
         stop_reason=stop_reason,
         text=text,
         model=model,
@@ -312,7 +312,7 @@ def result_from_message(
 ) -> ProviderResult:
     """The draft and what it cost, from one answer to `request_params(request, model=model, ...)`;
     raises what `draft_fdar` raises for a refusal, a cut-off answer or one that isn't a draft."""
-    read = _read_message(message)
+    read = read_message(message)
     if read is None:
         # Raised outside any except, so the unreadable answer isn't kept as the context.
         raise ProviderUnavailable("the AI service call failed") from None

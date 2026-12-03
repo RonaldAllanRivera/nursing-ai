@@ -24,6 +24,8 @@ from nursing_core.prompts import load_prompt
 from nursing_core.providers.anthropic import (
     AnthropicProvider,
     Effort,
+    MessageValues,
+    read_message,
     request_params,
     result_from_message,
 )
@@ -689,6 +691,31 @@ async def test_cache_tokens_are_priced_and_recorded() -> None:
 
 def _sdk_message(**fields: Any) -> anthropic.types.Message:
     return anthropic.types.Message.model_validate(json.loads(_message(**fields).content))
+
+
+def test_read_message_gives_an_answers_fields_as_plain_values() -> None:
+    usage = {
+        "input_tokens": 1200,
+        "output_tokens": 800,
+        "cache_creation_input_tokens": 1000,
+        "cache_read_input_tokens": None,
+    }
+    read = read_message(_sdk_message(usage=usage))
+    assert read == MessageValues(
+        stop_reason="end_turn",
+        text=GOOD_JSON,
+        model=MODEL,
+        input_tokens=1200,
+        output_tokens=800,
+        cache_creation=1000,
+        cache_read=0,  # a missing cache count is 0
+    )
+
+
+def test_read_message_refuses_an_answer_that_is_not_a_message() -> None:
+    malformed = _sdk_message().model_copy(update={"usage": None})
+    assert read_message(malformed) is None
+    assert read_message(_sdk_message(usage={"input_tokens": -1, "output_tokens": 5})) is None
 
 
 def test_a_batch_result_is_priced_at_half_and_marked() -> None:

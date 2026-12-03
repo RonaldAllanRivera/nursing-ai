@@ -1619,12 +1619,14 @@ name = "nursing-evals"
 version = "0.3.0"
 source = { editable = "evals" }
 dependencies = [
+    { name = "anthropic" },
     { name = "nursing-core", extra = ["embeddings"] },
     { name = "scikit-learn" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "anthropic", specifier = ">=2.8.0" },
     { name = "nursing-core", extras = ["embeddings"], editable = "core" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
 ]
