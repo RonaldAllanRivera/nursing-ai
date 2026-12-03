@@ -1,16 +1,24 @@
 """Predictions on phrases the model has not seen: never by a model that saw the phrase's case."""
 
 import random
+import time
 from collections.abc import Sequence
 from typing import Final
 
 from nursing_core.domain import DomainModel
 
-from nursing_evals.cases import LabelledPhrase
-from nursing_evals.sections.dataset import SEED, Prediction
-from nursing_evals.sections.metrics import scores
-from nursing_evals.sections.models import MAIN_MODEL, ModelName, make_model
-from nursing_evals.sections.split import N_FOLDS, group_folds
+from nursing_evals.cases import LabelledPhrase, Section
+from nursing_evals.sections.claude import ClaudeComparison, ClaudeRun, compare
+from nursing_evals.sections.dataset import SECTIONS, SEED, Prediction
+from nursing_evals.sections.metrics import (
+    Interval,
+    Scores,
+    bootstrap_interval,
+    scores,
+    worst_phrases,
+)
+from nursing_evals.sections.models import MAIN_MODEL, MODEL_NAMES, ModelName, make_model
+from nursing_evals.sections.split import N_FOLDS, Split, group_folds, hold_out
 
 LEARNING_FRACTIONS: Final = (0.25, 0.5, 0.75, 1.0)
 # If the last step of the curve gained at least this much macro F1, more labelled phrases would
@@ -115,3 +123,121 @@ def learning_curve(
 def still_climbing(curve: Sequence[CurvePoint]) -> bool:
     """Did the last step of the curve gain at least `STILL_CLIMBING` macro F1?"""
     return len(curve) >= 2 and curve[-1].macro_f1 - curve[-2].macro_f1 >= STILL_CLIMBING
+
+
+class ModelResult(DomainModel):
+    """One model: macro F1 on development cases it never trained on, and on the held-out cases."""
+
+    name: ModelName
+    cross_validated: Scores
+    cross_validated_interval: Interval  # on macro F1
+    held_out: Scores
+    held_out_interval: Interval  # on macro F1
+
+
+class Timing(DomainModel):
+    """The main model's cost to run: one training, and one pass over every phrase."""
+
+    train_seconds: float
+    predict_ms_per_1000: float
+    phrases_trained: int
+
+
+class SectionsResult(DomainModel):
+    """Everything the report shows, from one run of the experiment."""
+
+    seed: int
+    cases: int
+    phrases: int
+    per_section: dict[Section, int]
+    split: Split
+    folds: int
+    models: list[ModelResult]
+    learning_curve: list[CurvePoint]
+    climbing: bool
+    worst: list[Prediction]
+    timing: Timing
+    claude: ClaudeComparison | None
+
+
+def _macro_f1(result: Scores) -> float:
+    return result.macro_f1
+
+
+def _score_with_interval(predictions: Sequence[Prediction], seed: int) -> tuple[Scores, Interval]:
+    truth: list[Section] = [p.truth for p in predictions]
+    predicted: list[Section] = [p.predicted for p in predictions]
+    groups = [p.case_id for p in predictions]
+    return (
+        scores(truth, predicted),
+        bootstrap_interval(truth, predicted, groups, _macro_f1, seed=seed),
+    )
+
+
+def _time_main_model(
+    development: Sequence[LabelledPhrase], phrases: Sequence[LabelledPhrase], seed: int
+) -> Timing:
+    model = make_model(MAIN_MODEL, seed)
+    started = time.perf_counter()
+    model.fit([p.quote for p in development], [p.section for p in development])
+    trained = time.perf_counter()
+    model.predict([p.quote for p in phrases])
+    predicted = time.perf_counter()
+    return Timing(
+        train_seconds=trained - started,
+        predict_ms_per_1000=(predicted - trained) * 1000 / len(phrases) * 1000,
+        phrases_trained=len(development),
+    )
+
+
+def run_experiment(
+    phrases: Sequence[LabelledPhrase], seed: int = SEED, claude: ClaudeRun | None = None
+) -> SectionsResult:
+    """Hold some cases aside, score every model on the rest by cross-validation, then once on
+    the held-out cases; add the learning curve, the worst phrases, timing and Claude."""
+    split = hold_out(phrases, seed)
+    held_out_cases = set(split.held_out)
+    development = [p for p in phrases if p.case_id not in held_out_cases]
+    held_out = [p for p in phrases if p.case_id in held_out_cases]
+    folds = min(N_FOLDS, len(split.development))
+
+    models: list[ModelResult] = []
+    main_out_of_fold: list[Prediction] = []
+    main_held_out: list[Prediction] = []
+    for name in MODEL_NAMES:
+        out_of_fold_predictions = out_of_fold(name, development, folds, seed)
+        held_out_predictions = fit_predict(name, development, held_out, seed)  # scored once
+        cross_validated, cross_validated_interval = _score_with_interval(
+            out_of_fold_predictions, seed
+        )
+        held_out_scores, held_out_interval = _score_with_interval(held_out_predictions, seed)
+        models.append(
+            ModelResult(
+                name=name,
+                cross_validated=cross_validated,
+                cross_validated_interval=cross_validated_interval,
+                held_out=held_out_scores,
+                held_out_interval=held_out_interval,
+            )
+        )
+        if name == MAIN_MODEL:
+            main_out_of_fold = out_of_fold_predictions
+            main_held_out = held_out_predictions
+
+    curve = learning_curve(development, MAIN_MODEL, folds, seed)
+    return SectionsResult(
+        seed=seed,
+        cases=len({p.case_id for p in phrases}),
+        phrases=len(phrases),
+        per_section={s: sum(1 for p in phrases if p.section == s) for s in SECTIONS},
+        split=split,
+        folds=folds,
+        models=models,
+        learning_curve=curve,
+        climbing=still_climbing(curve),
+        worst=worst_phrases(main_out_of_fold),
+        timing=_time_main_model(development, phrases, seed),
+        claude=None
+        if claude is None
+        else compare(phrases, claude, main_out_of_fold + main_held_out),
+    )
