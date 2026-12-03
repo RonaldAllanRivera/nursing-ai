@@ -2,8 +2,9 @@
 
 import ast
 import pickle
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import cast
 
 import numpy
 import nursing_evals.sections
@@ -19,6 +20,8 @@ from nursing_evals.sections.models import (
     SectionModel,
     make_model,
 )
+from sklearn.linear_model import LogisticRegression  # pyright: ignore[reportMissingTypeStubs]
+from threadpoolctl import threadpool_info  # pyright: ignore[reportMissingTypeStubs]
 
 _TRAIN: list[tuple[str, Section]] = [
     ("BP 120/80, PR 80", "D"),
@@ -200,3 +203,28 @@ def test_out_of_fold_never_trains_on_the_phrases_own_case(
 def test_out_of_fold_uses_fewer_folds_when_there_are_fewer_cases() -> None:
     phrases = _phrases(_TRAIN[:4], "a") + _phrases(_TRAIN[4:8], "b")
     assert len(out_of_fold("keywords", phrases, n_splits=5)) == 8
+
+
+def test_learned_models_run_their_native_thread_pools_on_one_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[list[int]] = []
+
+    def _watch(real: Callable[..., object]) -> Callable[..., object]:
+        def wrapper(*args: object, **kwargs: object) -> object:
+            pools = cast("list[dict[str, object]]", threadpool_info())
+            seen.append([int(str(pool["num_threads"])) for pool in pools])
+            return real(*args, **kwargs)
+
+        return wrapper
+
+    for method in ("fit", "predict", "predict_proba"):
+        real = cast("Callable[..., object]", getattr(LogisticRegression, method))
+        monkeypatch.setattr(LogisticRegression, method, _watch(real))
+    model = make_model(MAIN_MODEL)
+    model.fit(["BP 120/80", "temp 38", "paracetamol given", "oxygen started"], ["D", "D", "A", "A"])
+    model.predict(["BP 100/60"])
+    model.probabilities(["BP 100/60"])
+    assert len(seen) == 3
+    assert all(threads for threads in seen)  # at least one native pool was loaded and checked
+    assert all(count == 1 for threads in seen for count in threads)

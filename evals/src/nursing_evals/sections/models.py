@@ -6,6 +6,7 @@ defaults apart from the few settings named here, so there is nothing to tune and
 
 import re
 from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from typing import Final, Literal, Protocol, cast
 
 from sklearn.dummy import DummyClassifier  # pyright: ignore[reportMissingTypeStubs]
@@ -14,6 +15,7 @@ from sklearn.linear_model import LogisticRegression  # pyright: ignore[reportMis
 from sklearn.naive_bayes import ComplementNB  # pyright: ignore[reportMissingTypeStubs]
 from sklearn.pipeline import FeatureUnion, Pipeline  # pyright: ignore[reportMissingTypeStubs]
 from sklearn.svm import LinearSVC  # pyright: ignore[reportMissingTypeStubs]
+from threadpoolctl import threadpool_limits  # pyright: ignore[reportMissingTypeStubs]
 
 from nursing_evals.cases import Section
 from nursing_evals.sections.dataset import SECTIONS, SEED
@@ -44,6 +46,14 @@ RESPONSE_WORDS: Final = frozenset(
     }
 )  # fmt: skip
 _NOT_A_WORD: Final = re.compile(r"[^a-z0-9]+")
+
+
+# On a busy machine the BLAS pools' threads wait on each other: a fit on a few hundred phrases goes
+# from about 1 s to about 0.02 s on one thread. Every learned call runs inside this limit.
+
+
+def _one_thread() -> AbstractContextManager[object]:
+    return threadpool_limits(limits=1)  # pyright: ignore[reportUnknownVariableType]
 
 
 class SectionModel(Protocol):
@@ -118,12 +128,14 @@ class _LearnedModel:
         # Logistic regression and the SVC refuse a single class; the answer is then obvious.
         self._only = labels[0] if len(set(labels)) == 1 else None
         if self._only is None:
-            self._pipeline.fit(list(texts), list(labels))  # pyright: ignore[reportUnknownMemberType]
+            with _one_thread():
+                self._pipeline.fit(list(texts), list(labels))  # pyright: ignore[reportUnknownMemberType]
 
     def predict(self, texts: Sequence[str]) -> list[Section]:
         if self._only is not None:
             return [self._only] * len(texts)
-        predicted = cast("list[object]", self._pipeline.predict(list(texts)).tolist())  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        with _one_thread():
+            predicted = cast("list[object]", self._pipeline.predict(list(texts)).tolist())  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         return [_section(label) for label in predicted]
 
     def probabilities(self, texts: Sequence[str]) -> list[dict[Section, float]] | None:
@@ -132,7 +144,8 @@ class _LearnedModel:
         if self._only is not None:
             return [{s: float(s == self._only) for s in SECTIONS} for _ in texts]
         classes = [_section(c) for c in cast("list[object]", self._pipeline.classes_.tolist())]  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-        rows = cast("list[list[float]]", self._pipeline.predict_proba(list(texts)).tolist())  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        with _one_thread():
+            rows = cast("list[list[float]]", self._pipeline.predict_proba(list(texts)).tolist())  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         return [
             {s: (float(row[classes.index(s)]) if s in classes else 0.0) for s in SECTIONS}
             for row in rows
