@@ -15,8 +15,8 @@ from nursing_core.domain.errors import InvalidModelOutput, ModelRefused, Provide
 from nursing_core.domain.notes import FdarDraft, GenerationInfo
 from nursing_core.providers.anthropic import (
     Effort,
-    _Message,  # pyright: ignore[reportPrivateUsage]
-    _read_message,  # pyright: ignore[reportPrivateUsage]
+    MessageValues,
+    read_message,
 )
 from nursing_core.providers.pricing import cost_usd
 from pydantic import BaseModel, SecretStr, ValidationError
@@ -64,7 +64,7 @@ def judge_request_params(
 
 
 def _generation(
-    read: _Message, *, model: str, effort: str, batch: bool, latency_ms: int
+    read: MessageValues, *, model: str, effort: str, batch: bool, latency_ms: int
 ) -> GenerationInfo:
     created = read.cache_creation
     cached = read.cache_read
@@ -104,7 +104,7 @@ def judge_from_message(
 ) -> JudgeResult:
     """The verdicts and what they cost, from one answer to `judge_request_params`. A refusal, a
     cut-off answer or one that isn't the answer asked for raises, carrying the bill."""
-    read = _read_message(message)
+    read = read_message(message)
     if read is None:
         # Raised outside any except, so the unreadable answer isn't kept as the context.
         raise ProviderUnavailable("the AI service call failed") from None

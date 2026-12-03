@@ -30,7 +30,7 @@ from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import GlossaryRetriever
 from nursing_core.providers.anthropic import (
     Effort,
-    _read_message,  # pyright: ignore[reportPrivateUsage]
+    read_message,
     request_params,
     result_from_message,
 )
@@ -313,7 +313,7 @@ def _bill_draft(answer: BatchAnswer | None, config: RunConfig) -> GenerationInfo
     it), even when the draft can't use it; None when nothing was billed or it can't be read."""
     if not isinstance(answer, anthropic.types.Message):
         return None
-    read = _read_message(answer)
+    read = read_message(answer)
     if read is None:
         return None
     try:
