@@ -2864,3 +2864,12 @@ def test_a_note_frequency_never_runs_across_a_line_break() -> None:
     note = "Heparin 5000 units SC given twice\nDaily weight 60 kg"
     line = _check(note, "Daily weight 60 kg.", ["Daily weight 60 kg"])
     assert line.status is LineStatus.SOURCE_FOUND
+
+
+def test_a_quote_holding_both_halves_of_a_wrapped_frequency_gives_none() -> None:
+    # A quote with both halves of "twice\ndaily" gives no frequency, so a numberless line fails.
+    for note in ("MTX 15 mg twice\ndaily", "MTX 15 mg twice\r\ndaily", "MTX 15 mg x2\ndaily"):
+        line = _check(note, "Given daily.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+    note = "MTX 15 mg three times\ndaily"
+    assert _check(note, "Given daily.", [note]).status is LineStatus.NUMBER_MISMATCH

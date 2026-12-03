@@ -34,12 +34,14 @@ note's "15 mg a day" stands for no frequency. The frequencies the quotes give ar
 as typed, that a found quote overlaps, each read whole even past the quote's edge, as a number is:
 the quote "MTX 15 mg once" gives the note's "once weekly". The note is read one line at a time, so
 a note frequency never runs across a line break: the quote "Furosemide 40 mg IV given once" takes
-no "Daily" from the next note line. One that no quote gives is flagged whole, as
-typed ("3 times a day"), in place of every finding it overlaps (a number, a number word or a
-unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves those
-findings as they are, and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g
-daily."). A time word right after a line's number ("every 2 hours") needs the same time, by
-meaning, right after a note number of that value ("q 2 hrs").
+no "Daily" from the next note line. A quote that holds both halves of a frequency the note wraps
+gives none of it: the quote "MTX 15 mg twice" and "daily" on the next line gives no frequency, so
+"Given daily." is flagged. One that no quote gives is flagged whole, as typed ("3 times a day"),
+in place of every finding it overlaps (a number, a number word or a unit), so a one-click fix of a
+number can't keep a wrong period; one the quotes give leaves those findings as they are, and a
+finding it doesn't overlap stays either way ("15 g" in "MTX 15 g daily."). A time word right
+after a line's number ("every 2 hours") needs the same time, by meaning, right after a note number
+of that value ("q 2 hrs").
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
@@ -993,6 +995,37 @@ def _note_frequencies(raw: str) -> list[WrittenFrequency]:
     return out
 
 
+def _wrapped_frequencies(raw: str) -> list[tuple[Span, Span]]:
+    """The two sides, before and after the line break, of each frequency the note wraps."""
+    sides: list[tuple[Span, Span]] = []
+    breaks = list(re.finditer(r"[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]+", raw))
+    for f in frequencies_in(raw, after_a_unit=False):
+        inside = [m for m in breaks if f.span.start < m.start() and m.end() <= f.span.end]
+        if inside:
+            sides.append(
+                (
+                    Span(start=f.span.start, end=inside[0].start()),
+                    Span(start=inside[-1].end(), end=f.span.end),
+                )
+            )
+    return sides
+
+
+def _holds_both_sides(quote: Span, inside: Span, wrapped: list[tuple[Span, Span]]) -> bool:
+    """Whether `quote` overlaps both sides of a wrapped frequency that holds `inside`."""
+
+    def overlaps(a: Span, b: Span) -> bool:
+        return a.start < b.end and b.start < a.end
+
+    return any(
+        before.start <= inside.start
+        and inside.end <= after.end
+        and overlaps(quote, before)
+        and overlaps(quote, after)
+        for before, after in wrapped
+    )
+
+
 def _with_frequencies(
     text: str,
     found: list[NumberMismatch],
@@ -1004,12 +1037,13 @@ def _with_frequencies(
     That frequency becomes one finding over the whole frequency as typed, in place of every
     finding it overlaps ("twice" missing from the quotes, the "3" of "3 times a day" with the
     note's "2" beside it), so no one-click fix to a number can keep a wrong period. A frequency
-    the quotes do give leaves the findings as they are. The quotes are read without "a" or "an"
-    and a period after a dose ("15 mg a day"): the note side never reads a count-less "a day".
+    the quotes do give leaves the findings as they are. The note is read without "a" or "an"
+    and a period after a dose ("15 mg a day"): it never reads a count-less "a day".
     The quotes' frequencies are the note's, read as typed, that a found quote overlaps, each read
     whole even past the quote's edge, as a number is ("MTX 15 mg once" gives the note's "once
     weekly"). The note is read one line at a time, so a note frequency never runs across a line
     break: the quote "Furosemide 40 mg IV given once" takes no "Daily" from the next note line.
+    A quote holding both halves of a wrapped frequency gives none of it ("twice" and "daily").
     A frequency belongs to one number, so it is given only by a quoted frequency of the same
     meaning that belongs to a note number of the same value; one that belongs to no number is
     given by any quoted frequency of its meaning. A line frequency whose clause has no number
@@ -1019,10 +1053,16 @@ def _with_frequencies(
     number and the end of the clause: the line copies the note.
     """
     in_the_note = _note_frequencies(raw)
+    wrapped = _wrapped_frequencies(raw)
     placed = [
         (f.meaning, f.span)
         for f in in_the_note
-        if any(q.start < f.span.end and f.span.start < q.end for q in quote_spans)
+        if any(
+            q.start < f.span.end
+            and f.span.start < q.end
+            and not _holds_both_sides(q, f.span, wrapped)
+            for q in quote_spans
+        )
     ]
     note_spans = [f.span for f in in_the_note]
     note_tokens = numbers_in(raw)
