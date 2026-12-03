@@ -719,3 +719,49 @@ def test_the_dry_run_judge_line_prices_repeat_1_only(
     assert "calls: 3" in one
     assert _judge_line(five) == _judge_line(one)  # the judge reads repeat 1 of five
     assert "3 calls" in _judge_line(five)
+
+
+# which runs write recordings ----------------------------------------------------------------------
+
+
+def _recorded(tmp_path: Path) -> list[Path]:
+    return sorted((tmp_path / "recordings").rglob("*.json"))
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--latency-sample", "2"], ["--cases", "GC-02"]],
+    ids=["a timing sample", "a run of chosen cases"],
+)
+def test_a_partial_sync_run_keeps_its_records_but_writes_no_recordings(
+    extra: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    services.provider = _Billing()
+    args = [a for a in _args(tmp_path, "--approve-usd", "5") if a not in ("--cases", "GC-02")]
+    assert main([*args, *extra]) == 0
+    capsys.readouterr()
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.records
+    assert all(r.generation is not None for r in saved.records)
+    assert _recorded(tmp_path) == []  # the arm's recordings are not replaced
+
+
+def test_a_full_sync_run_and_a_batch_run_write_recordings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    services.provider = _Billing(cost="0.0001")
+    full = [a for a in _args(tmp_path, "--approve-usd", "5") if a not in ("--cases", "GC-02")]
+    assert main([*full, "--model", "claude-haiku-5-5"]) == 0
+    capsys.readouterr()
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert len(_recorded(tmp_path)) == len(saved.records) > 3  # every case, one file a slot
+    batch = tmp_path / "batch"
+    assert main(_args(batch, "--batch", "--approve-usd", "1")) == 0  # one case, as a batch
+    assert len(_recorded(batch)) == 3

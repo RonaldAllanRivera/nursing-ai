@@ -32,6 +32,13 @@ class RecordingNotSaved(BilledError):
     """An answer was billed but its recording could not be written; it carries its cost."""
 
 
+def writes_recordings(config: RunConfig) -> bool:
+    """Only a full arm run writes recordings: a batch run, or a synchronous run of every case
+    that is not a timing sample. Any other run (a timing sample, a run of chosen cases) keeps its
+    records in its results file but never replaces the arm's recordings, which the gate replays."""
+    return config.batch or (config.latency_sample == 0 and not config.case_ids)
+
+
 def recording_path(root: Path, config: RunConfig, slot: DraftSlot) -> Path:
     return root / config.model / config.prompt_version / config.glossary / f"{slot.custom_id}.json"
 

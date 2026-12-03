@@ -1,4 +1,5 @@
-"""The command line: `python -m nursing_evals run ...`, `resume <id>`, `gate` and `report`.
+"""The command line: `python -m nursing_evals run ...`, `resume <id>`, `gate`, `baseline` and
+`report`.
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and recorded
 in the app's usage table. `--dry-run` prints the estimate and the chunk plan and builds no client.
@@ -26,7 +27,13 @@ from pydantic import SecretStr
 from nursing_evals.batches import AnthropicBatchClient, BatchClient, judge_batch, resume, run_batch
 from nursing_evals.cases import GoldCase, load_cases
 from nursing_evals.echo import EchoProvider
-from nursing_evals.gate import BASELINE_PATH, load_baseline, run_gate
+from nursing_evals.gate import (
+    BASELINE_PATH,
+    BaselineRefused,
+    build_baseline,
+    load_baseline,
+    run_gate,
+)
 from nursing_evals.metrics import compute_metrics
 from nursing_evals.money import (
     Estimate,
@@ -44,7 +51,12 @@ from nursing_evals.money import (
     judge_spend,
     sync_spend,
 )
-from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider, RecordingProvider
+from nursing_evals.recordings import (
+    RECORDINGS_DIR,
+    EvalReplayProvider,
+    RecordingProvider,
+    writes_recordings,
+)
 from nursing_evals.report import render_report
 from nursing_evals.results import (
     RESULTS_DIR,
@@ -123,6 +135,18 @@ def _parser() -> argparse.ArgumentParser:
     make = commands.add_parser("report", help="write the comparison report for saved runs")
     make.add_argument("results", nargs="+", type=Path)
     make.add_argument("--out", type=Path, required=True)
+    base = commands.add_parser(
+        "baseline", help="build the gate's baseline from the recordings, at repeat 1"
+    )
+    base.add_argument(
+        "--spread-from",
+        type=Path,
+        required=True,
+        metavar="RESULTS",
+        help="the five-repeat Haiku fdar-v1 run whose fact-recall spread sets the tolerance",
+    )
+    base.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
+    base.add_argument("--out", type=Path, default=BASELINE_PATH)
     return parser
 
 
@@ -138,6 +162,26 @@ def _gate(args: argparse.Namespace) -> int:
         print(f"FAIL: {reason}")
     print("gate passed" if result.passed else "gate failed")
     return 0 if result.passed else 1
+
+
+def _baseline(args: argparse.Namespace) -> int:
+    try:
+        spread_run = load_results(args.spread_from)
+    except (OSError, ValueError) as err:
+        return _fail(f"the results file can't be read: {err}")
+    try:
+        baseline = build_baseline(spread_run, args.recordings)
+    except BaselineRefused as err:
+        print("baseline refused:", *err.problems, sep="\n  ", file=sys.stderr)
+        return 2
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(baseline.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    for key, arm in baseline.arms.items():
+        recall = "—" if arm.metrics.fact_recall is None else f"{arm.metrics.fact_recall:.3f}"
+        print(f"{key}: {arm.metrics.drafts} drafts, fact recall {recall}")
+        print(f"  recall spread {arm.recall_spread:.3f}")
+    print(f"wrote {args.out}")
+    return 0
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -344,7 +388,12 @@ async def _send(
             results = load_results(path)
             checks.append(judge_spend(results))
         return _ended(results, path, checks, judge_skipped=skip_judge)
-    provider = RecordingProvider(_sync_provider(key, config), args.recordings, config)
+    inner = _sync_provider(key, config)
+    # A timing sample or a run of chosen cases keeps its records but writes no recordings: the
+    # arm's recordings come from its full run only.
+    provider = (
+        RecordingProvider(inner, args.recordings, config) if writes_recordings(config) else inner
+    )
     try:
         results = await run(config, cases, provider=provider, ledger=ledger, plan=plan)
     except HoldNotReleased as err:
@@ -455,6 +504,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _gate(args)
     if args.command == "report":
         return _report(args)
+    if args.command == "baseline":
+        return _baseline(args)
     bad = _bad_amount(args)
     if bad is not None:
         return _fail(bad)

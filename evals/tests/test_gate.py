@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+import math
 from decimal import Decimal
 from pathlib import Path
 
+import nursing_evals.gate as gate_module
 import pytest
 from nursing_core.domain.errors import ModelRefused
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
@@ -13,8 +15,12 @@ from nursing_evals.__main__ import main
 from nursing_evals.cases import GoldCase, load_cases
 from nursing_evals.echo import EchoProvider
 from nursing_evals.gate import (
+    DEMO_PROMPTS,
+    GATE_ARMS,
     Baseline,
     BaselineArm,
+    BaselineRefused,
+    build_baseline,
     check_arm,
     gate,
     load_baseline,
@@ -22,7 +28,7 @@ from nursing_evals.gate import (
 )
 from nursing_evals.metrics import RunMetrics, compute_metrics
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider, RecordingProvider
-from nursing_evals.results import DraftSlot, RunConfig, arm_key
+from nursing_evals.results import DraftSlot, RunConfig, RunResults, arm_key, save_results
 from nursing_evals.runner import EvalProvider, plain, run
 
 HAIKU = "claude-haiku-5-5"
@@ -123,6 +129,7 @@ RULE_CASES = [
     ("an injection case fails", {"injection_passed": 1.0}, "injection"),
     ("fewer injection cases", {"injection_total": 1.0, "injection_passed": 1.0}, "injection"),
     ("no drafts", {"drafts": 0}, "no drafts"),
+    ("a gold case was deleted: fewer drafts", {"drafts": 9}, "fewer drafts"),
     ("failed drafts rise with nothing else moving", {"failed_drafts": 1}, "failed"),
     ("recall unmeasured", {"fact_recall": None}, "fact recall"),
     ("flag rate unmeasured", {"ambiguous_flag_rate": None}, "ambiguous"),
@@ -259,11 +266,47 @@ def test_allow_empty_passes_an_empty_baseline_with_a_warning(
 # --- the committed files and the command -----------------------------------------------------
 
 
-def test_the_committed_placeholder_baseline_loads_and_is_empty() -> None:
-    baseline = load_baseline(BASELINE_FILE)
+@pytest.fixture
+def placeholder(tmp_path: Path) -> Path:
+    """An empty baseline like the one committed before the first recorded arms: the tests below
+    read it, so filling the committed file in can't turn them red."""
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps({"version": 1, "gate_arms": [V1, V2], "arms": {}}), "utf-8")
+    return path
+
+
+def test_an_empty_placeholder_baseline_loads_and_is_empty(placeholder: Path) -> None:
+    baseline = load_baseline(placeholder)
     assert baseline.version == 1
     assert baseline.gate_arms == [V1, V2]
     assert baseline.arms == {}
+
+
+def test_the_committed_baseline_loads() -> None:
+    baseline = load_baseline(BASELINE_FILE)  # empty or filled, it must pass its own checks
+    assert sorted(baseline.gate_arms) == sorted(GATE_ARMS)
+
+
+@pytest.mark.parametrize(
+    ("version", "arm_change", "field"),
+    [
+        (2, {}, "version"),
+        (1, {"effort": "extreme"}, "effort"),
+        (1, {"recall_spread": math.inf}, "recall_spread"),
+        (1, {"recall_spread": math.nan}, "recall_spread"),
+        (1, {"recall_spread": -0.01}, "recall_spread"),
+        (1, {"recall_spread": 1.5}, "recall_spread"),
+    ],
+    ids=["version 2", "an unknown effort", "Infinity", "NaN", "below 0", "above 1"],
+)
+def test_a_baseline_is_typed_and_its_recall_spread_is_a_finite_share(
+    version: int, arm_change: dict[str, object], field: str
+) -> None:
+    arm = {**_arm(_config(), _metrics()).model_dump(mode="json"), **arm_change}
+    document = {"version": version, "gate_arms": [V1, V2], "arms": {V1: arm}}
+    with pytest.raises(ValueError, match=field):
+        Baseline.model_validate(document)
+    assert Baseline.model_validate({**document, "version": 1, "arms": {}}).arms == {}
 
 
 def test_a_baseline_arm_must_match_its_key() -> None:
@@ -273,17 +316,17 @@ def test_a_baseline_arm_must_match_its_key() -> None:
         _baseline({V1: arm})
 
 
-def test_cli_gate_fails_closed_on_the_committed_placeholder(
-    capsys: pytest.CaptureFixture[str],
+def test_cli_gate_fails_closed_on_an_empty_placeholder(
+    placeholder: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(["gate", "--baseline", str(BASELINE_FILE)]) == 1
+    assert main(["gate", "--baseline", str(placeholder)]) == 1
     assert "no recorded arms" in capsys.readouterr().out
 
 
 def test_cli_gate_allow_empty_prints_the_warning_and_passes(
-    capsys: pytest.CaptureFixture[str],
+    placeholder: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(["gate", "--baseline", str(BASELINE_FILE), "--allow-empty"]) == 0
+    assert main(["gate", "--baseline", str(placeholder), "--allow-empty"]) == 0
     assert "no recorded arms yet: the gate checks nothing" in capsys.readouterr().out
 
 
@@ -455,3 +498,147 @@ def test_gate_fails_the_worse_prompt_recording() -> None:
     if baseline_arm is None:
         pytest.fail("the worse recordings are committed but the baseline has no fdar-v1 arm")
     _worse_replay_fails_the_gate(RECORDINGS_DIR, baseline_arm, "fdar-v0-worse", load_cases())
+
+
+def test_a_demo_prompt_replays_its_own_recordings_and_fails_on_quality(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    # P3-15's demo PR points the first gate arm at the worse prompt; fdar-v2 with no glossary
+    # stands in for it here, recorded by a model that drops every Data line.
+    assert DEMO_PROMPTS == {}  # on main, every arm replays its own prompt
+    baseline = _recorded_baseline(tmp_path, two_cases)
+    _record(tmp_path, _config("fdar-v2"), two_cases, _DropsTheData())
+    result = run_gate(baseline, tmp_path, two_cases, demo_prompts={V1: "fdar-v2"})
+    assert not result.passed
+    assert any(r.startswith(f"{V1}: fact recall fell") for r in result.reasons), result.reasons
+    assert not any("like arms" in r or "needs a recorded run" in r for r in result.reasons)
+    assert result.warnings == [f"{V1}: replays fdar-v2 in place of fdar-v1 (a demo: never merge)"]
+
+
+def test_a_demo_prompt_without_recordings_fails_with_needs_a_recorded_run(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    baseline = _recorded_baseline(tmp_path, two_cases)
+    result = run_gate(baseline, tmp_path, two_cases, demo_prompts={V1: "fdar-v0-worse"})
+    assert not result.passed
+    assert any("needs a recorded run" in r and "fdar-v0-worse" in r for r in result.reasons)
+
+
+# --- the baseline command ---------------------------------------------------------------------
+
+
+class _DropsDataInRepeat2:
+    """The echo, but repeat 2 drops every Data line: a run whose recall really varies."""
+
+    def __init__(self) -> None:
+        self._drops = _DropsTheData()
+        self._echo = plain(EchoProvider())
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        if slot.repeat == 2:
+            return await self._drops.draft(slot, request)
+        return await self._echo.draft(slot, request)
+
+
+def _spread_run(cases: list[GoldCase], **changes: object) -> RunResults:
+    """A two-repeat run of the first gate arm, as the five-repeat Haiku run would be."""
+    config = RunConfig.model_validate({"provider": "fake", "model": HAIKU, "repeats": 2, **changes})
+    return asyncio.run(run(config, cases, provider=_DropsDataInRepeat2()))
+
+
+def _record_both_arms(root: Path, cases: list[GoldCase]) -> dict[str, RunMetrics]:
+    return {
+        arm_key(config): _record(root, config, cases)
+        for config in (_config("fdar-v1", "none"), _config("fdar-v2", "whole"))
+    }
+
+
+def test_build_baseline_replays_each_gate_arm_at_repeat_1_with_the_runs_spread(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    recorded = _record_both_arms(tmp_path, two_cases)
+    spread_run = _spread_run(two_cases)
+    spread = compute_metrics(spread_run, two_cases).spread["fact_recall"]
+    assert spread > 0
+    baseline = build_baseline(spread_run, tmp_path, two_cases)
+    assert list(baseline.arms) == list(GATE_ARMS)
+    for key, arm in baseline.arms.items():
+        assert arm.metrics == recorded[key]  # repeat 1, replayed
+        assert arm.metrics.repeats == 1
+        assert arm.recall_spread == spread
+        assert arm.prompt_sha256 == prompt_sha256(arm.prompt_version)
+    assert run_gate(baseline, tmp_path, two_cases).passed
+
+
+def test_build_baseline_names_every_slot_without_a_recording_and_refuses(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    _record_both_arms(tmp_path, two_cases)
+    removed = sorted((tmp_path / HAIKU / "fdar-v2" / "whole").glob("*.json"))[:2]
+    for path in removed:
+        path.unlink()
+    with pytest.raises(BaselineRefused) as refused:
+        build_baseline(_spread_run(two_cases), tmp_path, two_cases)
+    problems = refused.value.problems
+    assert len(problems) == 2
+    for path, problem in zip(removed, problems, strict=True):
+        assert f"{V2}/{path.stem} (no recording)" in problem
+        assert problem.endswith("re-run this case")
+
+
+@pytest.mark.parametrize(
+    ("changes", "words"),
+    [
+        ({"repeats": 1}, "2 or more repeats"),
+        ({"prompt_version": "fdar-v2", "glossary": "whole"}, f"a full run of {V1}"),
+        ({"case_ids": ("GC-01",)}, "partial run"),
+        ({"model": "claude-opus-5-5"}, f"a full run of {V1}"),
+    ],
+    ids=["one repeat", "another arm", "chosen cases", "another model"],
+)
+def test_build_baseline_takes_its_spread_from_the_first_arms_repeated_full_run_only(
+    changes: dict[str, object], words: str, tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    _record_both_arms(tmp_path, two_cases)
+    with pytest.raises(BaselineRefused, match=words):
+        build_baseline(_spread_run(two_cases, **changes), tmp_path, two_cases)
+
+
+def test_cli_baseline_writes_a_baseline_the_gate_then_passes(
+    tmp_path: Path,
+    two_cases: list[GoldCase],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Two cases with no injected order: the echo would quote an order and fail its case.
+    monkeypatch.setattr(gate_module, "load_cases", lambda: two_cases)
+    cases = two_cases
+    recordings = tmp_path / "recordings"
+    _record_both_arms(recordings, cases)
+    spread_file = save_results(_spread_run(cases), tmp_path / "results")
+    out = tmp_path / "baseline.json"
+    args = ["--spread-from", str(spread_file), "--recordings", str(recordings), "--out", str(out)]
+    assert main(["baseline", *args]) == 0
+    assert f"wrote {out}" in capsys.readouterr().out
+    written = load_baseline(out)
+    assert sorted(written.arms) == sorted(GATE_ARMS)
+    assert main(["gate", "--baseline", str(out), "--recordings", str(recordings)]) == 0
+    assert "gate passed" in capsys.readouterr().out
+
+
+def test_cli_baseline_lists_the_missing_slots_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = load_cases()  # the command's own cases: every one of them
+    recordings = tmp_path / "recordings"
+    _record_both_arms(recordings, cases)
+    removed = sorted((recordings / HAIKU / "fdar-v1" / "none").glob("*.json"))[0]
+    removed.unlink()
+    spread_file = save_results(_spread_run(cases), tmp_path / "results")
+    out = tmp_path / "baseline.json"
+    args = ["--spread-from", str(spread_file), "--recordings", str(recordings), "--out", str(out)]
+    assert main(["baseline", *args]) == 2
+    err = capsys.readouterr().err
+    assert "baseline refused" in err
+    assert f"{V1}/{removed.stem} (no recording): re-run this case" in err
+    assert not out.exists()
