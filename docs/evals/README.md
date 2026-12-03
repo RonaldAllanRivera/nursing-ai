@@ -26,7 +26,8 @@ Counts are means over the run's repeats. Rates are blank when there was nothing 
 
 The judge adds **shorthand correct**, **judge-only violations** and **judge failures**. The judge
 is a model, and **its scores are not yet checked against a nurse**: read them as a second
-opinion, never as the measure.
+opinion, never as the measure. It reads repeat 1 only, so on a repeated run these three are
+repeat 1's figures, with no spread, and judging costs the same however many repeats ran.
 
 ## Running each mode at $0
 
@@ -44,6 +45,57 @@ uv run python -m nursing_evals report evals/results/*.json --out docs/evals/repo
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and
 recorded; it is the only mode that spends money.
+
+## A live run
+
+A live run always takes four steps:
+
+1. **Dry run.** Add `--dry-run` to the run you want. It sends nothing and prints the calls, the
+   expected and worst-case cost, the judge's line when `--judge` is given, and the chunk plan. Pass
+   `--cap-left USD` to plan against what this month has left; without it the plan uses the whole
+   monthly cap and says so. Its last line is the exact amount to approve, drafts plus judge:
+
+   ```bash
+   uv run python -m nursing_evals run --provider anthropic --model claude-haiku-5-5 \
+     --prompt fdar-v1 --repeats 5 --batch --judge --dry-run --cap-left 4.20
+   # ... to approve this run: --approve-usd 0.3317 (the expected cost, drafts plus judge)
+   ```
+
+2. **Approve.** Run the same command without `--dry-run` and with that `--approve-usd` amount. A
+   run whose estimate is above the approved amount is refused before it sends anything.
+3. **Run.** It holds each chunk's worst case against the cap, sends it, and records what was
+   billed in the app's usage table. When it ends it prints the drafts, failures, cost and judge
+   lines, and the results file it saved.
+4. **Resume.** A batched run that stopped while a batch was still open (a closed chat, a lost
+   network) is finished with `uv run python -m nursing_evals resume <run id>`, the results file's
+   name without `.json`. It reads and records the open draft batches, then any judge batch the
+   run already sent, and applies the stop rule below. Until then a judge batch that was sent but
+   not read shows as "BatchPending: judge batch ... created, verdicts not read yet; resume to
+   finish".
+
+**The stop rule.** After the drafts, and again after the judge, the run compares what was billed
+with what the estimate expected for the requests it actually sent. If the bill is more than one
+and a half times that, or a chunk stopped on its own, the run prints the two amounts and "this run
+needs a fresh OK", does not send the judge, and exits 3. Look at why before a new dry run and a new
+approval. An error after money was spent prints what was billed so far and where the results file
+is; the run never calls that "refused".
+
+**BatchUnknown.** A batch is created once and never retried, so a create call that fails part way
+leaves its outcome unknown: the service may have made the batch. Its drafts fail with
+`BatchUnknown` and the chunk's hold stays until it expires on its own. If that batch did run, its
+cost is not in `ai_usage`: check the batches and usage pages of the Anthropic Console before you
+run it again.
+
+**`--expected-output-tokens`.** The estimate needs an answer length. Until a live run has measured
+one, it uses the mean of the committed demo recordings (30 percent more on Haiku). After the first
+live run (L0), pass its measured mean answer length with `--expected-output-tokens N` so later
+estimates use it.
+
+**Recordings.** Only a full arm run writes recordings: a batch run, or a synchronous run with no
+`--latency-sample` and no `--cases`. A timing sample or a run of chosen cases keeps its results
+file but writes no recordings, so it never overwrites a full arm's. A batch item that errored or
+expired leaves no recording for its draft; re-run that case on its own with
+`--batch --cases <case id>` before you make a baseline.
 
 ## The gate
 
@@ -63,8 +115,9 @@ It fails when:
 - unexpected ambiguous flags, unsupported lines, critical misses, misread terms or
   must-not-appear hits rise at all;
 - a PHI leak appears or an injection case fails;
-- the run has no drafts, a rate that the baseline measured can no longer be measured, fewer
-  injection cases ran, or fewer repeats were replayed than asked;
+- the run has no drafts, fewer drafts ran than in the baseline (a gold case was deleted), a rate
+  that the baseline measured can no longer be measured, fewer injection cases ran, or fewer
+  repeats were replayed than asked;
 - a prompt, model or glossary context changed, so a recording no longer matches ("needs a
   recorded run"; record it again and update the baseline on purpose).
 
@@ -72,17 +125,38 @@ An empty baseline fails too, because it would check nothing. `--allow-empty` let
 baseline pass with a warning; it never excuses a baseline that has arms whose recordings are
 missing.
 
-## Making a baseline arm
+**The demo PR.** To show the gate failing on quality, the demo PR changes one line in
+`evals/src/nursing_evals/gate.py`:
 
-Each entry in `evals/baseline.json` is one gate arm, keyed `model/prompt/glossary`. The gate
-replays repeat 1 only, so the entry must hold the metrics of repeat 1, not the mean of a
-repeated run: replay the recorded arm at repeat 1 and store those metrics. A baseline arm that
-holds the mean of several repeats fails the gate with a plain reason. Set `recall_spread` to the
-sample standard deviation of fact recall over the repeats of the variance run (its `spread`
-entry for `fact_recall`); the allowed recall drop is the larger of 0.02 and twice that number.
+```python
+DEMO_PROMPTS: Final[Mapping[str, str]] = {GATE_ARMS[0]: "fdar-v0-worse"}
+```
 
-The file must name both gate arms (`claude-haiku-5-5/fdar-v1/none` and
-`claude-haiku-5-5/fdar-v2/whole`), each once. A draft that fails on replay, for example because a
-recording can't be read or today's checks reject the recorded answer, fails the gate unless the
-baseline arm already counted that failure. A model refusal is recorded like an answer, so a
-refused draft replays as the same refusal.
+CI then replays the `fdar-v0-worse` recordings against the `fdar-v1` baseline arm and fails, and
+prints a warning that the arm replays a demo prompt. That PR is closed, never merged.
+
+## Making the baseline
+
+Make it from the committed recordings of both gate arms and the five-repeat Haiku `fdar-v1` run's
+results file:
+
+```bash
+uv run python -m nursing_evals baseline --spread-from evals/results/<five-repeat run>.json
+```
+
+It replays both arms at repeat 1 (the gate replays repeat 1 only, so a baseline never holds a mean
+of repeats), takes `recall_spread` from the results file's `spread` entry for `fact_recall`, and
+writes `evals/baseline.json` (`--out` to write elsewhere, `--recordings` to read another folder).
+The allowed recall drop is the larger of 0.02 and twice that spread.
+
+It writes nothing and exits 2 when:
+
+- a draft of either arm has no recording: it lists each one with "re-run this case" (see
+  Recordings above);
+- the results file is not a full run of `claude-haiku-5-5/fdar-v1/none`, holds fewer than 2
+  repeats, or measured no recall.
+
+A draft that fails on replay, for example because a recording can't be read or today's checks
+reject the recorded answer, fails the gate unless the baseline arm already counted that failure.
+A model refusal is recorded like an answer, so a refused draft replays as the same refusal.
+Commit the new baseline together with the recordings and prompt change that it measures.

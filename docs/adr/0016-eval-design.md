@@ -27,14 +27,17 @@ and re-measured when one changes. Three things pull against each other:
   a few notes drafted one by one, reported as a median and a slowest time.
 - **Variance on the cheapest model only.** Repeats are paid for on Haiku. The report says so; a
   larger model's numbers carry no spread.
-- **A $0 gate on recordings.** Every live answer is saved as a recording together with the
-  prompt's hash, the model, the effort and the exact request. CI replays the recordings for two
+- **A $0 gate on recordings.** Every live answer of a full arm run (a batch run, or a synchronous
+  run of every case with no timing sample) is saved as a recording together with the prompt's
+  hash, the model, the effort and the exact request; a timing sample or a run of chosen cases
+  writes none, so it never overwrites a full arm's. CI replays the recordings for two
   arms through today's pipeline and compares the result with a committed baseline. A recording is
   trusted only while all four still match; otherwise the gate fails with "needs a recorded run".
   The gate fails closed: an empty baseline, an empty run, or a rate that can no longer be
   measured is a failure, and a run is only ever compared with its own arm.
 - **A judge, flagged as unchecked.** A model judges shorthand meanings, and its scores are shown
-  with the note that no nurse has yet checked them.
+  with the note that no nurse has yet checked them. It judges repeat 1 only, so its cost does not
+  grow with the repeats and its scores carry no spread.
 
 ## Consequences
 

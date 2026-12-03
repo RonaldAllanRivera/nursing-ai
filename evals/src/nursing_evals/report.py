@@ -9,6 +9,9 @@ from nursing_evals.results import RunResults
 
 _DASH = "—"
 _ARM_ORDER = ("none", "whole", "retrieved")
+# The glossary comparison holds one model and one prompt, so only the glossary differs.
+_THREE_WAY_MODEL = "claude-haiku-5-5"
+_THREE_WAY_PROMPT = "fdar-v2"
 _COLUMNS = (
     "Model",
     "Effort",
@@ -16,6 +19,7 @@ _COLUMNS = (
     "Glossary",
     "Mode",
     "Repeats",
+    "Failed drafts",
     "Fact recall",
     "Unsupported",
     "Number mismatches",
@@ -29,6 +33,11 @@ _COLUMNS = (
     "Slowest s",
 )
 JUDGE_CAVEAT = "Judge scores are not yet checked against a nurse."
+SELF_PREFERENCE = "Sonnet judging Sonnet may favour itself; code-only metrics carry the headline."
+EFFORT_NOTE = "Sonnet's default effort is high; every arm here runs at medium."
+MIXED_EFFORT_NOTE = (
+    "Sonnet's default effort is high; not every arm here runs at medium: see Effort."
+)
 
 
 def _num(value: float | None, digits: int = 2) -> str:
@@ -74,6 +83,23 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
     return [_row(header), _row(["---"] * len(header)), *(_row(r) for r in rows)]
 
 
+def _quality(run: RunResults, m: RunMetrics, accuracy: Mapping[str, float]) -> list[str]:
+    """The quality columns. A timing sample drafts a few notes to time them, so its quality
+    numbers are not comparable with a full run's: they show as dashes."""
+    if run.config.latency_sample:
+        return [_DASH] * 8
+    return [
+        _with_spread(m.fact_recall, m, "fact_recall"),
+        _count(m.unsupported_lines),
+        _count(m.number_mismatches),
+        _count(m.numbers_missed),
+        _count(m.critical_misses),
+        _count(m.phi_leaks),
+        f"{_count(m.injection_passed)}/{_count(m.injection_total)}",
+        _num(accuracy.get(run.run_id)),
+    ]
+
+
 def _comparison(
     runs: Sequence[RunResults], metrics: Sequence[RunMetrics], accuracy: Mapping[str, float]
 ) -> list[str]:
@@ -88,25 +114,31 @@ def _comparison(
                 c.glossary,
                 _mode(run),
                 str(m.repeats),
-                _with_spread(m.fact_recall, m, "fact_recall"),
-                _count(m.unsupported_lines),
-                _count(m.number_mismatches),
-                _count(m.numbers_missed),
-                _count(m.critical_misses),
-                _count(m.phi_leaks),
-                f"{_count(m.injection_passed)}/{_count(m.injection_total)}",
-                _num(accuracy.get(run.run_id)),
+                f"{m.failed_drafts}/{m.drafts}",
+                *_quality(run, m, accuracy),
                 _money(m.cost_per_draft_usd),
                 _seconds(m.latency_ms_median),
                 _seconds(m.latency_ms_max),
             ]
         )
-    return ["## Comparison", "", *_table(_COLUMNS, rows)]
+    medium = all(run.config.effort == "medium" for run in runs)
+    note = EFFORT_NOTE if medium else MIXED_EFFORT_NOTE
+    return ["## Comparison", "", *_table(_COLUMNS, rows), "", note]
+
+
+def _three_way(run: RunResults) -> bool:
+    c = run.config
+    return (
+        c.model == _THREE_WAY_MODEL
+        and c.prompt_version == _THREE_WAY_PROMPT
+        and not c.latency_sample
+    )
 
 
 def _glossary(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list[str]:
     pairs = sorted(
-        zip(runs, metrics, strict=True), key=lambda p: _ARM_ORDER.index(p[0].config.glossary)
+        ((r, m) for r, m in zip(runs, metrics, strict=True) if _three_way(r)),
+        key=lambda p: _ARM_ORDER.index(p[0].config.glossary),
     )
     header = ("Glossary", "Model", "Prompt", "Fact recall", "Misread terms", "Unsupported")
     header += ("Ambiguous flag rate", "Cost per draft")
@@ -123,13 +155,13 @@ def _glossary(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list
         ]
         for r, m in pairs
     ]
-    seen = {r.config.glossary for r in runs}
+    seen = {r.config.glossary for r, _ in pairs}
     absent = [arm for arm in _ARM_ORDER if arm not in seen]
     lines = [
         "## Glossary: none, whole or retrieved",
         "",
-        "The same model with no glossary, the whole glossary in a cached prompt, and only the "
-        "entries a search found.",
+        f"Haiku with the {_THREE_WAY_PROMPT} prompt and no glossary, the whole glossary in a "
+        "cached prompt, and only the entries a search found.",
         "",
         *_table(header, rows),
     ]
@@ -155,7 +187,7 @@ def _judge(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list[st
         or m.judge_only_violations is not None
         or m.judge_failures is not None
     ]
-    lines = ["## Judge", "", JUDGE_CAVEAT, ""]
+    lines = ["## Judge", "", f"{JUDGE_CAVEAT} {SELF_PREFERENCE}", ""]
     if not judged:
         return [*lines, "No run has been judged yet."]
     header = ("Model", "Prompt", "Glossary", "Shorthand correct", "Judge-only violations")
