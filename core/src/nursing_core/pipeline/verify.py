@@ -45,7 +45,8 @@ of that value ("q 2 hrs").
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
-("HR: ~88", "HR (>100)"), and past a joining word ("is", "was", "at", "of": "HR is 88"). "At" is
+("HR: ~88", "HR (>100)"), and past one or two joining words ("is", "was", "at", "of" or a trend
+word below: "HR is 88", "HR is now 88", "HR now is 88"). "At" is
 read past only when the number after it is a value: for a clock time ("0600", "2400", "10:30",
 "2pm") or a number with a dose, volume, drop or oxygen-flow unit ("2L"; a count unit is a dose
 but never a setting, so "at 2 tabs" is the dose given at that point), and for a joining word
@@ -77,13 +78,19 @@ characters is alike to none. So "HR 88 bpm -> 110 bpm", "SpO2 88%->95%", "HR 88-
 "HR 120 -> 94 sats", "HR 88->110 - MD notified" and "Pain 8 -> 2 - tabs" do not.
 
 "now", "then" and "later" (whole words, in any case, with an optional "," before them and spaces
-around) join two numbers as an arrow does, wherever an arrow is read between numbers: "HR 88, now
-110" and "HR 88 then 110" give the 110 the label HR, when the two are written alike, and what is
-written after the first number is not the trend word ("now" is no run of characters). A trend word
-is never a number's own label, so "RR 110." is a swap for "HR 88, now 110", and "HR 88, now 2 tabs"
-gives the 2 no label (a unit after one number and nothing after the other is not alike). Between a
-label and its number a trend word is read past like "is" ("RR now 88" is an RR reading, "HR now
-110" an HR reading); right after a number or another word it is no label at all.
+around) join two numbers as an arrow does, wherever an arrow is read between numbers, but they
+carry only a label of the table of measures, never a drug's name or any other label: "HR 88, now
+110" and "HR 88 then 110" give the 110 the label HR, when the two are written alike, while
+"paracetamol 500 mg then 400 mg ibuprofen" gives the 400 no label, so "Paracetamol 400 mg." is
+flagged. So "Pain 2/10." is flagged for "Pain 8/10, now 2/10", whose 2/10 has no label, though it
+passes for "Pain 8/10 -> 2/10". What is written after the first number is not the trend word
+("now" is no run of characters). A trend word is never a number's own label, so "RR 110." is a
+swap for "HR 88, now 110", and "HR 88, now 2 tabs" gives the 2 no label (a unit after one number
+and nothing after the other is not alike). After a number and its unit, the word before a trend
+word is no label either: "HR 88 bpm then 110 bpm" gives the 110 the label HR, never "bpm", so "RR
+110 bpm." is a swap. Between a label and its number a trend word is read past like "is" ("RR now
+88" is an RR reading, "HR now 110" an HR reading); right after a number or another word it is no
+label at all.
 
 A label the quotes use says which of their numbers the line's number must be: under that label
 the line's value must be one of theirs. A measure spelled another way is the same measure ("Temp"
@@ -95,7 +102,8 @@ a quoted number of the line's value has no label of the table ("HR 110." for "HR
 walking"): the line may mean that reading, and a one-click fix would write an older one over it. A
 comparator (">", "<", ">=", "<=", "=<", "≥", "≤") right before a number belongs to it, even when
 it stands before the quote starts, and is compared by meaning (">=" is "≥", "=<" is "≤"); an
-arrow ("->", "-->", "=>") and "~" are not comparators. A line number whose value matches must
+arrow ("->", "-->", "=>") and "~" are not comparators, and nor is an "=<" glued to a "-", "=", "<"
+or ">" before it ("HR -=<100", "HR >=<100"). A line number whose value matches must
 carry the comparator, or none, of a note number of that value: "HR 100" for "HR >100" is
 flagged, naming ">100". A comparator word is read like the symbol, by meaning, in any case
 ("Above", "AT LEAST"), wherever a symbol is read: before a number, after an arrow ("HR 88 ->
@@ -108,6 +116,10 @@ comparator ("120 over 80", "1 L over 8 hrs"); after a label or any other word it
 over 100"). A finding names the note's comparator as typed ("above 100"). A wrong value's finding
 starts at the line number's own comparator and names the note number with its comparator too ("HR
 <20." for "HR >100, RR 20" names ">100"), so replacing one with the other writes "HR >100.". A
+finding that names a note number with a comparator starts at an "over" right before the line's
+number that is no comparator, so the fix writes the note's comparator in its place: "NS 1 L over 8
+hrs." for "NS 1 L in more than 8 hrs" names "more than 8" for "over 8", and "BP 120 over 80." for
+"BP 120 above 80" names "above 80" for "over 80". A
 comparator finding names no note number when another quoted number of the line's value has no label
 of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding does not either.
 """
@@ -153,8 +165,10 @@ from nursing_core.pipeline.unit_check import (
 )
 
 # A comparator symbol; the "-" and "=" keep "->", "-->" and "=>" arrows out. "=<" is a symbol of
-# its own, written the other way round from "<=".
-_COMPARATOR_SYMBOL = r"(?:=<|(?<![-=])(?:>=|<=|≥|≤|>|<))"
+# its own, written the other way round from "<=", but not right after a "-", "=", "<" or ">", as
+# the other symbols are not after a "-" or "=": "-=<", "==<" and ">=<" are runs of marks that are
+# no one comparator, so none is read there.
+_COMPARATOR_SYMBOL = r"(?:(?<![-=<>])=<|(?<![-=])(?:>=|<=|≥|≤|>|<))"
 # A comparator word, in any case, whole and with spaces or tabs inside it, "no" or "not" right
 # before it turning it round ("no more than"). The longer words come first.
 _COMPARATOR_WORD = (
@@ -173,17 +187,17 @@ _WORD_MEANING = {
 }
 # What "no" or "not" before a comparator word turns each meaning into.
 _TURNED_ROUND = {">": "≤", "<": "≥", "≥": "<", "≤": ">"}
-# The joining words that may stand between a label and its number ("HR is 88", "HR now 88"), with
-# and without "at", which is read past only when its number is a value, not a time or a setting.
+# The joining words that may stand between a label and its number, up to two of them ("HR is 88",
+# "HR now 88", "HR is now 88"), with and without "at", which is read past only when its number is
+# a value, not a time or a setting.
 _JOINING_WORD = (
-    r"(?:[ \t]+(?:is|was|of|now|then|later)(?![^\W_]))?",
-    r"(?:[ \t]+(?:is|was|at|of|now|then|later)(?![^\W_]))?",
+    r"(?:[ \t]+(?:is|was|of|now|then|later)(?![^\W_])){0,2}",
+    r"(?:[ \t]+(?:is|was|at|of|now|then|later)(?![^\W_])){0,2}",
 )
 # What else may stand there, each part optional and in this order: one ":" or "=" (an "=" that
-# starts "=<" is the comparator's), one "~" or "(", a comparator, with spaces or tabs between
-# any of them. No part starts with what another part or
-# a space starts with, so the parts are read once, whole ("(?>"), and a long run of spaces that
-# is not followed by the number fails at once.
+# starts "=<" is the comparator's), one "~" or "(", a comparator, with spaces or tabs between any
+# of them. No part starts with what another part or a space starts with, so the parts are read
+# once, whole ("(?>"), and a long run of spaces that is not followed by the number fails at once.
 _JOINERS = (
     r"(?>"
     r"[ \t]*(?::|=(?!<))?"  # "HR: 88"
@@ -211,9 +225,11 @@ _TREND = r"[ \t]*,?[ \t]*(?<![^\W_])(?:now|then|later)(?![^\W_])"
 # The same words alone, for telling that a label word is one.
 _TREND_WORDS = frozenset(("now", "then", "later"))
 # Only an arrow or a trend word between two numbers, and the second one's own comparator:
-# "HR 88 -> >110", "HR 88, now 110".
+# "HR 88 -> >110", "HR 88, now 110". The "trend" group is set when a trend word joins them, as
+# a trend word carries only a label of the measures table.
 _ARROW = re.compile(
-    rf"(?:[ \t]*(?:-{{1,2}}>|=>)|{_TREND})[ \t]*(?:{_COMPARATOR}[ \t]*)?", re.IGNORECASE
+    rf"(?:[ \t]*(?:-{{1,2}}>|=>)|(?P<trend>{_TREND}))[ \t]*(?:{_COMPARATOR}[ \t]*)?",
+    re.IGNORECASE,
 )
 # A space: any whitespace but a line break (the ones `str.splitlines` breaks at).
 _SPACE = r"[^\S\n\r\v\f\x1c-\x1e\x85\u2028\u2029]"
@@ -586,7 +602,9 @@ def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | No
     its own comparator between the previous number with its unit and this one) has no label of its
     own, whatever is written before it ("HR 88 bpm then 110 bpm"). It takes the previous number's
     label when the two are written alike: both "/" groups or neither, and the same written right
-    after each (see `_written_after`).
+    after each (see `_written_after`). A trend word carries only a label of the measures table
+    ("HR 88, now 110"), never a drug's name or another word ("paracetamol 500 mg then 400 mg
+    ibuprofen"); an arrow carries any label.
     """
     labels: dict[int, str | None] = {}
     previous: tuple[str | None, _Read] | None = None
@@ -594,9 +612,12 @@ def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | No
         if read.span.start < start:
             continue
         label: str | None = None
-        if previous is not None and _ARROW.fullmatch(text, previous[1].end, read.span.start):
+        if previous is not None and (
+            joined := _ARROW.fullmatch(text, previous[1].end, read.span.start)
+        ):
             before, last = previous
-            if read.alike is not None and last.alike == read.alike:
+            carried = joined.group("trend") is None or before in _MEASURES
+            if carried and read.alike is not None and last.alike == read.alike:
                 label = before
         else:
             label = _label_before(_look_back(text, start, read.span.start), read.at_is_value)
@@ -624,8 +645,9 @@ def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
     """The comparator right before a number that starts at `end`: its meaning and its start.
 
     ">=" means "≥", "<=" and "=<" mean "≤"; a word means what it says ("above" is ">", "at least"
-    is "≥"), turned round by a "no" or "not" before it ("no more than" is "≤"). A word right after a
-    number ("120 over 80") is no comparator.
+    is "≥"), turned round by a "no" or "not" before it ("no more than" is "≤"). Only "over" has an
+    exception: right after a number, or a number and its unit ("120 over 80", "1 L over 8 hrs"),
+    it is no comparator (see `_exempt_over`).
     """
     low = max(0, end - _LOOK_BACK)
     match = _COMPARATOR_BEFORE.search(text[low:end])
@@ -640,6 +662,22 @@ def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
     negated = typed.startswith(("no ", "not "))
     meaning = _WORD_MEANING[typed.split(maxsplit=1)[1] if negated else typed]
     return (_TURNED_ROUND[meaning] if negated else meaning), start
+
+
+def _exempt_over(text: str, end: int) -> int | None:
+    """Where an "over" that is no comparator starts, right before a number that starts at `end`:
+    one right after a number, or a number and its unit ("120 over 80", "1 L over 8 hrs"). None
+    when there is no such "over".
+
+    A value finding whose note number carries a comparator starts there, so a one-click fix
+    writes "1 L more than 8 hrs", not "1 L over more than 8 hrs".
+    """
+    low = max(0, end - _LOOK_BACK)
+    match = _COMPARATOR_BEFORE.search(text[low:end])
+    if match is None or match.group(1).casefold() != "over":
+        return None
+    start = low + match.start(1)
+    return start if _number_before(text, start) else None
 
 
 def _note_numbers(raw: str, quote_spans: list[Span]) -> list[_NoteNumber]:
@@ -801,6 +839,9 @@ def _mismatches(
             )
         comparator = _comparator_before(text, span.start)
         start = span.start if comparator is None else comparator[1]
+        # An "over" right after a number is no comparator, but a fix that writes a note number
+        # with its comparator replaces it ("1 L over 8 hrs" for "1 L in more than 8 hrs").
+        over = None if comparator is not None else _exempt_over(text, span.start)
         if not same_value or swapped:
             paired = labelled[0] if labelled and not same_value else next(iter(measured), None)
             if any(n.value == value and n.label not in _MEASURES for n in note_numbers):
@@ -808,6 +849,8 @@ def _mismatches(
                 # the line means ("HR 110." for "HR 88 at rest, 110 walking"), so no note number is
                 # offered: a one-click fix could write an older reading over it.
                 paired = None
+            if over is not None and paired is not None and paired.comparator is not None:
+                start = over
             out.append(
                 NumberMismatch(
                     kind=MismatchKind.VALUE,
@@ -828,6 +871,8 @@ def _mismatches(
                 for n in note_numbers
             ):
                 named = None
+            if over is not None and named is not None and named.comparator is not None:
+                start = over
             out.append(
                 NumberMismatch(
                     kind=MismatchKind.VALUE,

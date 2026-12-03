@@ -2692,7 +2692,9 @@ def test_equals_less_than_comparator_is_read() -> None:
     for faithful in ("HR <=100.", "HR ≤100.", "HR =<100."):
         assert _check(note, faithful, [note]).status is LineStatus.SOURCE_FOUND, faithful
     assert _check(note, "HR <100.", [note]).status is LineStatus.NUMBER_MISMATCH
-    assert _check(note, "Temp 100.", [note]).status is LineStatus.NUMBER_MISMATCH
+    # The comparator agrees, so only the swap of measures flags these.
+    for swapped in ("Temp ≤100.", "Temp =<100."):
+        assert _check(note, swapped, [note]).status is LineStatus.NUMBER_MISMATCH, swapped
 
 
 def test_more_frequency_forms() -> None:
@@ -2873,3 +2875,76 @@ def test_a_quote_holding_both_halves_of_a_wrapped_frequency_gives_none() -> None
         assert line.status is LineStatus.NUMBER_MISMATCH, note
     note = "MTX 15 mg three times\ndaily"
     assert _check(note, "Given daily.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_trend_word_carries_only_a_label_of_the_measures_table() -> None:
+    # A drug's name is no label a trend word carries: the 400 is the next drug's dose.
+    for trend in (" then", ", then", " now", ", now", " later", ", later"):
+        note = f"paracetamol 500 mg{trend} 400 mg ibuprofen"
+        line = _check(note, "Paracetamol 400 mg.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+        [mismatch] = line.number_mismatches
+        assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "400"), note
+    for note, text in (
+        ("HR 88, now 110", "HR 110."),
+        ("UO 200 mL then 50 mL", "UO 50."),
+        ("UO 200 mL then 50 mL", "UO 50 mL."),
+        ("Pain 8/10 -> 2/10", "Pain 2/10."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    line = _check("HR 88, now 110", "RR 110.", ["HR 88, now 110"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # An arrow carries any label, but a trend word not one outside the table: "Pain 2/10." is
+    # flagged for a trend the note writes with "now".
+    note = "Pain 8/10, now 2/10"
+    [mismatch] = _check(note, "Pain 2/10.", [note]).number_mismatches
+    assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "2/10")
+
+
+def test_two_joining_words_between_a_label_and_its_number_are_read_past() -> None:
+    note = "HR 88, RR 22"
+    for text in ("HR is now 22.", "HR now is 22."):
+        [mismatch] = _check(note, text, [note]).number_mismatches
+        assert (mismatch.kind, mismatch.draft_text, mismatch.note_text) == (
+            MismatchKind.VALUE,
+            "22",
+            "88",
+        ), text
+    assert _check(note, "RR is now 22.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "HR is now 110"
+    assert _check(note, "HR 110.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "RR 110.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_one_click_fix_replaces_an_over_that_is_no_comparator() -> None:
+    for note, text, drafted, offered, fixed in (
+        (
+            "NS 1 L in more than 8 hrs",
+            "NS 1 L over 8 hrs.",
+            "over 8",
+            "more than 8",
+            "NS 1 L more than 8 hrs.",
+        ),
+        ("BP 120 above 80", "BP 120 over 80.", "over 80", "above 80", "BP 120 above 80."),
+    ):
+        line = _check(note, text, [note])
+        [mismatch] = line.number_mismatches
+        assert (mismatch.kind, mismatch.draft_text, mismatch.note_text) == (
+            MismatchKind.VALUE,
+            drafted,
+            offered,
+        ), note
+        assert mismatch.draft_span is not None
+        after = text[: mismatch.draft_span.start] + offered + text[mismatch.draft_span.end :]
+        assert after == fixed, note
+        rechecked = recheck_line(line, after, prepare(note), PH)
+        assert rechecked.status is LineStatus.SOURCE_FOUND, note
+        assert rechecked.number_mismatches == [], note
+
+
+def test_an_equals_less_than_glued_to_a_dash_equals_or_comparator_is_no_comparator() -> None:
+    for note in ("HR -=<100", "HR ==<100", "HR >=<100"):
+        line = _check(note, "Temp ≤100.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+        [mismatch] = line.number_mismatches
+        assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "≤100"), note
