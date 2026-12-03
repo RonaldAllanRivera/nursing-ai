@@ -314,15 +314,33 @@ def test_a_term_is_found_beside_digits_and_punctuation_but_not_inside_a_word(
 
 
 def test_prompt_rules_pin_the_decision_order_and_what_missing_means() -> None:
-    rules = [ln for ln in judge_prompt().splitlines() if ln[:3] in {"1. ", "2. ", "3. "}]
+    lines = judge_prompt().splitlines()
+    rules = [ln for ln in lines if ln[:3] in {"1. ", "2. ", "3. "}]
     assert [r[:3] for r in rules] == ["1. ", "2. ", "3. "]
+    # the rules are read in order, and the first that applies decides
+    intro = lines[lines.index(rules[0]) - 1]
+    assert intro.endswith("Decide in this order and stop at the first rule that applies:")
     first, second, third = rules
     assert first.startswith("1. missing:")
     assert "neither keeps the term" in first
     assert "nor states any meaning" in first
+    assert "a spelling or case variant of the term" in first  # "CC" for "cc" is kept, not missing
     assert "any stated meaning, right or wrong" in second
     assert "never missing" in second
+    assert "a paraphrase with the same meaning is correct" in second
+    assert "leaves out part of the expected meaning is misread" in second
     assert third.startswith("3. kept_as_written:")
+    assert "or as a spelling or case variant of it, and no meaning is stated" in third
+
+
+# The judge prompt's hash, pinned: a verdict is only comparable with verdicts read under the same
+# prompt, so a changed judge-v1.md must fail here, never drift silently. Once verdicts exist, a
+# change becomes judge-v2 with its verdicts taken again; this hash was bumped in place before any.
+JUDGE_V1_SHA256 = "1e668eeb5544a787c710be17aa9e49d21f3bfdbc114a69cd10d43f3ce19a1d9a"
+
+
+def test_the_judge_prompt_is_pinned_by_its_hash() -> None:
+    assert judge_prompt_sha256() == JUDGE_V1_SHA256
 
 
 def test_a_results_file_without_a_judge_still_loads() -> None:
