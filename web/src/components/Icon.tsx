@@ -1,7 +1,6 @@
 import { cn } from "../lib/cn";
 
-// The mockup's sprite, symbol by symbol. Only the symbols a screen uses are here; fork (the
-// ambiguous-term status) comes with the screen that uses it (P3).
+// The mockup's sprite, symbol by symbol. Only the symbols a screen uses are here.
 const PATHS = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   neq: (
@@ -28,6 +27,16 @@ const PATHS = {
     <>
       <path d="M5.5 21V4" />
       <path d="M5.5 4.5h11.5l-2.2 4.25 2.2 4.25H5.5" />
+    </>
+  ),
+  // A term with two meanings: one stem that splits two ways.
+  fork: (
+    <>
+      <path d="M12 21v-6" />
+      <path d="M12 15c0-4-5-5-5-10" />
+      <path d="M12 15c0-4 5-5 5-10" />
+      <path d="M4.5 7.3L7 4.8l2.5 2.5" />
+      <path d="M14.5 7.3L17 4.8l2.5 2.5" />
     </>
   ),
   you: (

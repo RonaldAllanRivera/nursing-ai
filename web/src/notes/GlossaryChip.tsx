@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Icon } from "../components/Icon";
 import { WriteProblem } from "./WriteProblem";
 import { meaningChoices, type Chip, type DraftLine, type MeaningChoice } from "./trace";
 import { useActOnLine, useNoteWriting } from "./writes";
@@ -14,22 +15,12 @@ export function GlossaryChip({ chip }: { chip: Chip }) {
 
 /**
  * "Ambiguous term — check": the mockup's fork icon and the words, in the review amber. It sits
- * beside the status and never replaces it. (The icon is here, not in the shared sprite.)
+ * beside the status and never replaces it, in the trace card and in the draft list.
  */
 export function AmbiguousFlag({ text }: { text: string }) {
   return (
     <span className="amb-flag">
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        className="ic size-[1.25em] flex-none fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-      >
-        <path d="M12 21v-6" />
-        <path d="M12 15c0-4-5-5-5-10" />
-        <path d="M12 15c0-4 5-5 5-10" />
-        <path d="M4.5 7.3L7 4.8l2.5 2.5" />
-        <path d="M14.5 7.3L17 4.8l2.5 2.5" />
-      </svg>
+      <Icon name="fork" />
       {text}
     </span>
   );

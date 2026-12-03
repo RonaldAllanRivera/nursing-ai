@@ -481,6 +481,14 @@
     font-size: var(--fs-14);
     font-weight: 600;
   }
+  /* A line's status, and beside it the ambiguous flag; on a narrow screen the flag wraps below. */
+  .line-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--sp-3);
+    row-gap: 2px;
+  }
   .tone-ok {
     color: var(--ok);
   }

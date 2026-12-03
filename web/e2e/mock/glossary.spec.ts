@@ -124,7 +124,17 @@ test("the flagged line counts toward the lines left until she settles it", async
   await openGlossaryNote(page);
   // The Focus (AI wording), D2 (number) and the flagged D3, which the code found a source for.
   await expect(page.getByText("3 lines need you before you sign.")).toBeVisible();
+  // The draft list shows why D3 is counted: the flag beside its "Source found".
+  await expect(line(page, FLAGGED_LINE)).toContainText("Source found");
+  await expect(line(page, FLAGGED_LINE)).toContainText("Ambiguous term — check");
+  await expect(line(page, HILO_LINE)).not.toContainText("Ambiguous term — check");
+  await shot(page, "glossary-list-flag");
+  await noSidewaysScroll(page);
+  await expectNoViolationsDayAndNight(page);
   await line(page, FLAGGED_LINE).click();
   await card(page).getByRole("button", { name: "Magnesium sulfate" }).click();
   await expect(page.getByText("2 lines need you before you sign.")).toBeVisible();
+  await expect(line(page, /^MS \(magnesium sulfate\) reviewed/)).not.toContainText(
+    "Ambiguous term — check",
+  );
 });

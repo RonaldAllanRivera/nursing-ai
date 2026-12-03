@@ -1,8 +1,10 @@
 import type { KeyboardEvent } from "react";
 import { Icon } from "../components/Icon";
 import { cn } from "../lib/cn";
+import { AmbiguousFlag } from "./GlossaryChip";
 import { Segments } from "./Segments";
 import {
+  ambiguousFlag,
   KEY_ORDER,
   lineSegments,
   linesInOrder,
@@ -30,6 +32,7 @@ function LineButton({
   handlers: LineHandlers;
 }) {
   const shown = shownStatus(line);
+  const flag = ambiguousFlag(line);
   const selected = handlers.selectedId === line.id;
   const onKeyDown = (event: KeyboardEvent) => {
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
@@ -58,9 +61,13 @@ function LineButton({
       <span className="line-text">
         <Segments segments={lineSegments(line)} />
       </span>
-      <span className={`status tone-${shown.tone}`}>
-        <Icon name={shown.icon} />
-        {shown.label}
+      {/* The flag sits beside the status, never in its place, so the list counts what the card does. */}
+      <span className="line-status-row">
+        <span className={`status tone-${shown.tone}`}>
+          <Icon name={shown.icon} />
+          {shown.label}
+        </span>
+        {flag ? <AmbiguousFlag text={flag} /> : null}
       </span>
     </button>
   );
