@@ -4,26 +4,61 @@ Numbers are read from the note as typed, never from the normalised matching text
 the matcher folds (a typed "½", say) can't make a number appear that the nurse didn't write. A
 number counts for a quote when it overlaps the quote and is compared whole; labels are read only
 inside the quote, and a unit is read right after the number even past the quote's end. A line
-number written with no unit is never checked for one: "PO intake 8." passes for the note's
-"8 oz", while "PO intake 8 mL." is flagged for its unit. A word whose number can't be compared by
-value ("q4h", "D5W", "two") must appear whole in a found quote. A frequency ("daily", "every
-day", "twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a
-found quote. "a" or "an" and a period after a dose ("15 mg a day") is read in the line only,
-never in a quote, which may stop before an "ago": "MTX 15 mg a day." is flagged for a weekly
-note, and a note's "15 mg a day" stands for no frequency. One that no quote gives is flagged
-whole, as typed ("3 times a day"), in place of every finding it overlaps (a number, a number word
-or a unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves
-those findings as they are, and a finding it doesn't overlap stays either way ("15 g" in
-"MTX 15 g daily."). A time word right after a line's number ("every 2 hours") needs the same
-time, by meaning, right after a note number of that value ("q 2 hrs").
+number written with no unit is read as the facility's default volume, mL, as a note number
+written with no unit is: "PO intake 8." is flagged for the note's "8 oz", "IVF 1." for "IVF 1 L"
+and "Paracetamol 2." for "2 tabs", while "PO intake 8 mL." is flagged for its unit. It passes
+when a note number of its value (one that writes a unit, else any) has no unit ("UO 200"), a unit
+that is no dose, volume, drop or count unit ("T 37.8 C", "HR 88 bpm", "Wt 60 kg"), a
+concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own rate
+("IVF 100 mL/hr" for "IVF 100/hr."). A line number with no unit inside a frequency of the line
+(the "2" of "2 times a day", "2x/d" or "x2/day") is that frequency's count, never a dose, so its
+unit is not checked: "Folic acid 2 mg 2 times a day." passes for "folic acid 2 mg PO twice daily",
+and the frequency is checked by meaning, below. A word whose number can't be compared by value
+("q4h", "D5W", "SpO2", "two") must appear whole in a found quote. A frequency ("daily", "every day",
+"twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a found quote,
+and a frequency belongs to the number nearest before it in its clause (else the nearest after it; a
+clause ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's
+period), so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily":
+the quoted "daily" belongs to the 1, not the 15. A number inside a frequency (the "2" of "2 times a
+day") never owns any frequency, a comma or point inside a number ("5,000", "2.5") is no clause
+end, and owners are compared by value ("5,000" is "5000"). The note's owner is found in the note
+as typed, even past the quote's edges. In the line, a frequency with no number in its clause takes
+the nearest number before it in the line, else the nearest after it ("MTX 15 mg PO, daily."); in
+the note it takes none, so a drug written with no dose ("folic acid daily") can't lend its "daily"
+to the dose before it. A line with no number at all ("Given weekly.") needs only a quoted
+frequency of its meaning. A line copied as it is passes, though: "T 38.5 C, paracetamol given PRN"
+keeps its "PRN" because the note's "PRN" has no number in its clause either, the same nearest
+number, the 38.5, on the same side, and the same words between that number and the end of the
+clause; with that number after the frequency, the same words from the start of the text to that
+number. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the note "MTX
+15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself,
+and "BID; Furosemide 40 mg IV." for "KCl PO, BID; Furosemide 40 mg IV", whose "BID" has "KCl PO"
+before it. So a copy of only part of the note is no copy either: "PRN, Furosemide 2.5 mg IV." is
+flagged for "Pt alert. PRN, Furosemide 2.5 mg IV".
+"a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in the note,
+which never reads a count-less "a day": "MTX 15 mg a day." is flagged for a weekly note, and a
+note's "15 mg a day" stands for no frequency. The frequencies the quotes give are the note's, read
+as typed, that a found quote overlaps, each read whole even past the quote's edge, as a number is:
+the quote "MTX 15 mg once" gives the note's "once weekly". The note is read one line at a time, so
+a note frequency never runs across a line break: the quote "Furosemide 40 mg IV given once" takes
+no "Daily" from the next note line. A single quote that holds both halves of a frequency the note
+wraps gives none of it: a single quote that runs from "MTX 15 mg twice" on to "daily" on the next
+note line gives no frequency, so "Given daily." is flagged. One that no quote gives is flagged
+whole, as typed ("3 times a day"), in place of every finding it overlaps (a number, a number word or
+a unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves those
+findings as they are, and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g
+daily."). A time word right after a line's number ("every 2 hours") needs the same time, by meaning,
+right after a note number of that value ("q 2 hrs").
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
-("HR: ~88", "HR (>100)"), and past a joining word ("is", "was", "at", "of": "HR is 88"). "At" is
-read past only when the number after it is a value: for a clock time ("0600", "2400", "10:30",
-"2pm") or a number with a dose, volume, drop or oxygen-flow unit ("2L"), and for a joining word
-with no label before it ("at 0800"), the word is itself the label. Labels are read only in the
-quotes, from the last few characters before the number.
+("HR: ~88", "HR (>100)"), and past one or two joining words ("is", "was", "at", "of" or a trend word
+below: "HR is 88", "HR is now 88", "HR now is 88"). "At" is read past only when the number after it
+is a value: for a clock time ("0600", "2400", "10:30", "2pm") or a setting, a number with a dose
+(not a count), volume, drop or oxygen-flow unit ("2L"; a count unit such as "tabs" is never a
+setting, so "at 2 tabs" is the dose given at that point and its "at" is read past), and for a
+joining word with no label before it ("at 0800"), the word is itself the label. Labels are read only
+in the quotes, from the last few characters before the number.
 
 A number with no label of its own, written right after an arrow ("HR 88->110", with only spaces,
 the arrow and its own comparator after the previous number and its unit), takes that number's label
@@ -37,35 +72,71 @@ ending where a run ends (below), as in "HR 88->110 - MD notified" and "HR 88->11
 Then a label of the table of measures (one word or two, read as any label is) that the joiners
 above and a number follow starts the next reading and is nothing ("HR 88->110 RR 20", "HR 88->110
 resp rate 20", "HR 88->110 - RR 20"), unless it is glued to that number (a letter right before
-it: "O2", "RR20") or that number is a setting, written with a dose, volume, drop or oxygen-flow
-unit ("sat 2L"). Anything else is the run of characters glued there or after spaces (of any kind
-but a line break), up to a space, a line break, ",", ";", ")", an arrow or a "." that ends a
-sentence (one followed by a space, a line break or the end): "°" for "38.5°", "*C" for "38.5*C",
-"i.u" for "4 i.u.", "o2" for "94 O2", "MD" for "110 - MD notified". An arrow, the end of the text
-or that punctuation there is nothing ("HR 88->110!", "HR 88->110 -"). A run longer than 64
-characters is alike to none. So "HR 88 bpm -> 110 bpm", "SpO2 88%->95%", "HR 88->110, RR 20" and
-"HR 88->110 - RR 20" take the label; "Pain 8/10 -> 2 mg", "HR 88 -> 20 cpm", "HR 88 -> 38.5°",
-"HR 120 -> 94 sats", "HR 88->110 - MD notified" and "Pain 8 -> 2 - tabs" do not.
+it: "RR20", "O2L") or that number is a setting, written with a dose (not a count), volume, drop or
+oxygen-flow unit ("sat 2L"; after the label of an intake, an output, a weight or a glucose only a
+litre or "lpm" is a setting, so "UO 200 mL" and "CBG 120 mg/dL" start the next reading). Anything
+else is the run of characters glued there or after spaces (of any kind but a line break), up to a
+space, a line break, ",", ";", ")", an arrow or a "." that ends a sentence (one followed by a space,
+a line break or the end): "°" for "38.5°", "*C" for "38.5*C", "i.u" for "4 i.u.", "o2" for "94 O2",
+"MD" for "110 - MD notified". An arrow, the end of the text or that punctuation there is nothing
+("HR 88->110!", "HR 88->110 -"). A run longer than 64 characters is alike to none. So "HR 88 bpm ->
+110 bpm", "SpO2 88%->95%", "HR 88->110, RR 20" and "HR 88->110 - RR 20" take the label; "Pain 8/10
+-> 2 mg", "HR 88 -> 20 cpm", "HR 88 -> 38.5°", "HR 120 -> 94 sats", "HR 88->110 - MD notified" and
+"Pain 8 -> 2 - tabs" do not.
+
+"now", "then" and "later" (whole words, in any case, with an optional "," before them and spaces
+around) join two numbers as an arrow does, wherever an arrow is read between numbers, but they
+carry only a label of the table of measures, never a drug's name or any other label: "HR 88, now
+110" and "HR 88 then 110" give the 110 the label HR, when the two are written alike, while
+"paracetamol 500 mg then 400 mg ibuprofen" gives the 400 no label, so "Paracetamol 400 mg." is
+flagged. So "Pain 2/10." is flagged for "Pain 8/10, now 2/10", whose 2/10 has no label, though it
+passes for "Pain 8/10 -> 2/10". What is written after the first number is not the trend word
+("now" is no run of characters). A trend word is never a number's own label, so "RR 110." is a
+swap for "HR 88, now 110", and "HR 88, now 2 tabs" gives the 2 no label (a unit after one number
+and nothing after the other is not alike). After a number and its unit, the word before a trend
+word is no label either: "HR 88 bpm then 110 bpm" gives the 110 the label HR, never "bpm", so "RR
+110 bpm." is a swap. Between a label and its number a trend word is read past like "is" ("RR now
+88" is an RR reading, "HR now 110" an HR reading); right after a number or another word it is no
+label at all.
 
 A label the quotes use says which of their numbers the line's number must be: under that label
 the line's value must be one of theirs. A measure spelled another way is the same measure ("Temp"
 for "T", "heart rate" for "HR"), so when the quotes give that measure numbers, a value that is not
 one of them is a swap. When they give a measure of the table no number at all, a value they give
-only under other measures of the table is a swap too ("Temp 88." for "HR 88 RR 20"). A wrong
+only under other measures of the table is a swap too ("Temp 88." for "HR 88 RR 20"). A gas name
+that measures something ("O2", "FiO2", "PaO2") is a measure of its own, so "UO 5 L." is flagged
+for "O2 5L", and "O2 95%." for "O2 sat 95%" (a saturation, not the oxygen given). A wrong
 value offers the note number of its label, else of its measure, when there is one, but none when
-a quoted number of the line's value has no label of the table ("HR 110." for "HR was 88, now
-110"): the line may mean that reading, and a one-click fix would write an older one over it. A
-comparator (">", "<", ">=", "<=", "≥", "≤") right before a number belongs to it, even when it
-stands before the quote starts, and is compared by meaning (">=" is "≥"); an arrow ("->", "-->",
-"=>") and "~" are not comparators. A line number whose value matches must carry the comparator,
-or none, of a note number of that value: "HR 100" for "HR >100" is flagged, naming ">100".
-Comparator words ("above", "over", "below") are not read, as "over" is also "120 over 80".
+a quoted number of the line's value has no label of the table ("HR 110." for "HR 88 at rest, 110
+walking"): the line may mean that reading, and a one-click fix would write an older one over it. A
+comparator (">", "<", ">=", "<=", "=<", "≥", "≤") right before a number belongs to it, even when
+it stands before the quote starts, and is compared by meaning (">=" is "≥", "=<" is "≤"); an
+arrow ("->", "-->", "=>") and "~" are not comparators, and nor is an "=<" glued to a "-", "=", "<"
+or ">" before it ("HR -=<100", "HR >=<100"). A line number whose value matches must
+carry the comparator, or none, of a note number of that value: "HR 100" for "HR >100" is
+flagged, naming ">100". A comparator word is read like the symbol, by meaning, in any case
+("Above", "AT LEAST"), wherever a symbol is read: before a number, after an arrow ("HR 88 ->
+above 100") and between a label and its number ("HR is above 100"), where it is never taken
+for a label. "above", "over", "greater than" and "more than" are ">"; "below", "under" and
+"less than" are "<"; "at least" and "greater than or equal to" are "≥"; "at most" and "less than or
+equal to" are "≤". "no" or "not" right before one turns it round ("no more than 100" is "≤100").
+Only "over" has an exception: right after a number, or a number and the unit read after it, it is no
+comparator ("120 over 80", "1 L over 8 hrs"); after a label or any other word it is one ("RR 20 HR
+over 100"). A finding names the note's comparator as typed ("above 100"). A wrong value's finding
+starts at the line number's own comparator and names the note number with its comparator too ("HR
+<20." for "HR >100, RR 20" names ">100"), so replacing one with the other writes "HR >100.". A
+finding that names a note number with a comparator starts at an "over" right before the line's
+number that is no comparator, so the fix writes the note's comparator in its place: "NS 1 L over 8
+hrs." for "NS 1 L in more than 8 hrs" names "more than 8" for "over 8", and "BP 120 over 80." for
+"BP 120 above 80" names "above 80" for "over 80". A
+comparator finding names no note number when another quoted number of the line's value has no label
+of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding does not either.
 """
 
 import re
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 from nursing_core.domain.model_output import ModelLine
@@ -88,7 +159,10 @@ from nursing_core.domain.units import (
 )
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
+    COUNT_UNITS,
+    FrequencyMeaning,
     NumberValue,
+    WrittenFrequency,
     WrittenUnit,
     bare_rate_end_after,
     frequencies_in,
@@ -99,21 +173,46 @@ from nursing_core.pipeline.unit_check import (
     written_unit,
 )
 
-# A comparator written right before a number; the "-" and "=" keep "->", "-->" and "=>" arrows out.
-_COMPARATOR = r"(?<![-=])(?:>=|<=|≥|≤|>|<)"
-# The joining words that may stand between a label and its number ("HR is 88"), with and without
-# "at", which is read past only when its number is a value and not a time or a setting.
-_JOINING_WORD = (
-    r"(?:[ \t]+(?:is|was|of)(?![^\W_]))?",
-    r"(?:[ \t]+(?:is|was|at|of)(?![^\W_]))?",
+# A comparator symbol; the "-" and "=" keep "->", "-->" and "=>" arrows out. "=<" is a symbol of
+# its own, written the other way round from "<=", but not right after a "-", "=", "<" or ">", as
+# the other symbols are not after a "-" or "=": "-=<", "==<" and ">=<" are runs of marks that are
+# no one comparator, so none is read there.
+_COMPARATOR_SYMBOL = r"(?:(?<![-=<>])=<|(?<![-=])(?:>=|<=|≥|≤|>|<))"
+# A comparator word, in any case, whole and with spaces or tabs inside it, "no" or "not" right
+# before it turning it round ("no more than"). The longer words come first.
+_COMPARATOR_WORD = (
+    r"(?i:(?<!\w)(?:(?:no|not)[ \t]+)?(?:greater[ \t]+than[ \t]+or[ \t]+equal[ \t]+to"
+    r"|less[ \t]+than[ \t]+or[ \t]+equal[ \t]+to|greater[ \t]+than|less[ \t]+than"
+    r"|more[ \t]+than|at[ \t]+least|at[ \t]+most|above|over|below|under)(?![^\W_]))"
 )
-# What else may stand there, each part optional and in this order: one ":" or "=", one "~" or "(",
-# a comparator, with spaces or tabs between any of them. No part starts with what another part or
-# a space starts with, so the parts are read once, whole ("(?>"), and a long run of spaces that
-# is not followed by the number fails at once.
+# A comparator written right before a number, as a symbol or as words.
+_COMPARATOR = rf"(?:{_COMPARATOR_SYMBOL}|{_COMPARATOR_WORD})"
+# What each comparator word means, before a "no" or "not" turns it round.
+_WORD_MEANING = {
+    **dict.fromkeys(("above", "over", "greater than", "more than"), ">"),
+    **dict.fromkeys(("below", "under", "less than"), "<"),
+    **dict.fromkeys(("at least", "greater than or equal to"), "≥"),
+    **dict.fromkeys(("at most", "less than or equal to"), "≤"),
+}
+# What "no" or "not" before a comparator word turns each meaning into.
+_TURNED_ROUND = {">": "≤", "<": "≥", "≥": "<", "≤": ">"}
+# The trend words ("HR 88, now 110"), for telling that a label word is one, and as a pattern.
+_TREND_WORDS = ("now", "then", "later")
+_TREND_WORD = "|".join(_TREND_WORDS)
+# The joining words that may stand between a label and its number, up to two of them ("HR is 88",
+# "HR now 88", "HR is now 88"), with and without "at", which is read past only when its number is
+# a value, not a time or a setting.
+_JOINING_WORD = tuple(
+    rf"(?:[ \t]+(?:{words}|{_TREND_WORD})(?![^\W_])){{0,2}}"
+    for words in ("is|was|of", "is|was|at|of")
+)
+# What else may stand there, each part optional and in this order: one ":" or "=" (an "=" that
+# starts "=<" is the comparator's), one "~" or "(", a comparator, with spaces or tabs between any
+# of them. No part starts with what another part or a space starts with, so the parts are read
+# once, whole ("(?>"), and a long run of spaces that is not followed by the number fails at once.
 _JOINERS = (
     r"(?>"
-    r"[ \t]*[:=]?"  # "HR: 88"
+    r"[ \t]*(?::|=(?!<))?"  # "HR: 88"
     r"[ \t]*[~(]?"  # "HR ~88", "HR (88)"
     rf"[ \t]*(?:{_COMPARATOR})?"  # "HR >100"
     r"[ \t]*)$"
@@ -130,10 +229,27 @@ _TWO_WORD_LABEL = tuple(
 _CLOCK_AFTER = re.compile(r"(?::\d\d|[ \t]*[ap]\.?m(?![^\W_]))", re.IGNORECASE)
 # A clock time written as four digits: "0600", "2400".
 _CLOCK_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d|2400")
-# Only an arrow between two numbers, and the second one's own comparator: "HR 88 -> >110".
-_ARROW = re.compile(rf"[ \t]*(?:-{{1,2}}>|=>)[ \t]*(?:{_COMPARATOR}[ \t]*)?")
-# A space: any whitespace but a line break (the ones `str.splitlines` breaks at).
-_SPACE = r"[^\S\n\r\v\f\x1c-\x1e\x85\u2028\u2029]"
+# A trend word, whole and not glued to what comes before it: "now", "then" or "later", after
+# spaces and an optional ",". It joins two numbers as an arrow does and is never a number's own
+# label; between a label and its number it is read past like "is" ("HR now 110"). It has no case
+# flag of its own: every pattern that embeds it is compiled IGNORECASE.
+_TREND = rf"[ \t]*,?[ \t]*(?<![^\W_])(?:{_TREND_WORD})(?![^\W_])"
+# Only an arrow or a trend word between two numbers, and the second one's own comparator:
+# "HR 88 -> >110", "HR 88, now 110". The "trend" group is set when a trend word joins them, as
+# a trend word carries only a label of the measures table.
+_ARROW = re.compile(
+    rf"(?:[ \t]*(?:-{{1,2}}>|=>)|(?P<trend>{_TREND}))[ \t]*(?:{_COMPARATOR}[ \t]*)?",
+    re.IGNORECASE,
+)
+# The line breaks, the ones `str.splitlines` breaks at, written for a character class.
+_LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
+# A space: any whitespace but a line break.
+_SPACE = rf"[^\S{_LINE_BREAK_CHARACTERS}]"
+# A run of line breaks, as between two note lines ("\r\n").
+_LINE_BREAKS = re.compile(rf"[{_LINE_BREAK_CHARACTERS}]+")
+# Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
+# ends a sentence.
+_CLAUSE_END = re.compile(rf"[,;{_LINE_BREAK_CHARACTERS}]|\.(?=\s|$)")
 # One character of what is written right after a number: not a space, a line break, ",", ";" or
 # ")"; a "." only when more follows it ("i.u."), and a "-" or "=" only when no arrow starts there.
 _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
@@ -141,7 +257,10 @@ _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
 _READ_AFTER = 64
 # What is written right after a number, glued to it or after spaces: up to `_READ_AFTER`
 # characters of it, then one more when it goes on past them.
-_RUN_AFTER = re.compile(rf"{_SPACE}*({_RUN_CHARACTER}{{1,{_READ_AFTER}}})({_RUN_CHARACTER})?")
+_RUN_AFTER = re.compile(
+    rf"(?!{_TREND}){_SPACE}*({_RUN_CHARACTER}{{1,{_READ_AFTER}}})({_RUN_CHARACTER})?",
+    re.IGNORECASE,
+)
 # A mark of punctuation only: a dash (a hyphen where no arrow starts, an en or an em dash), ":",
 # "(", "!", "?" or an ellipsis ("..." or the one character for it).
 _MARK = r"(?:-(?!-?>)|[\u2013\u2014:(!?\u2026]|\.\.\.)"
@@ -183,6 +302,26 @@ _MEASURES = {
     **dict.fromkeys(("i", "in", "intake"), "intake"),
     **dict.fromkeys(("o", "out", "output", "uo", "urine output"), "output"),
     **dict.fromkeys(("wt", "weight"), "weight"),
+    # A gas name that measures something is a measure of its own, so a value the quotes give
+    # only under "O2 2L" is never "UO 2".
+    **{
+        gas: gas
+        for gas in (
+            "o2",
+            "fio2",
+            "pao2",
+            "paco2",
+            "sao2",
+            "svo2",
+            "scvo2",
+            "etco2",
+            "co2",
+            "po2",
+            "pco2",
+            "pvo2",
+            "petco2",
+        )
+    },
     **dict.fromkeys(("cbg", "rbs", "fbs", "glucose", "blood sugar"), "glucose"),
 }
 
@@ -274,7 +413,7 @@ def _assess(
         return LineStatus.NO_SOURCE, []
     note_numbers = _note_numbers(note.raw, found)
     quote_texts = [note.raw[span.start : span.end] for span in found]
-    mismatches = _mismatches(text, note_numbers, quote_texts, units)
+    mismatches = _mismatches(text, note_numbers, quote_texts, units, note.raw, found)
     if mismatches:
         return LineStatus.NUMBER_MISMATCH, mismatches
     return (LineStatus.SUMMARY if own_wording else LineStatus.SOURCE_FOUND), []
@@ -287,6 +426,16 @@ def _look_back(text: str, start: int, end: int) -> str:
     if low > start and text[low - 1].isalnum():
         piece = re.sub(r"^\w+", "", piece)
     return piece
+
+
+def _inside(start: int, end: int, outer: Span) -> bool:
+    """Whether text[start:end] lies wholly inside `outer`."""
+    return outer.start <= start and end <= outer.end
+
+
+def _overlaps(a: Span, b: Span) -> bool:
+    """Whether two spans share at least one character."""
+    return a.start < b.end and b.start < a.end
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,24 +454,49 @@ class _Read:
     at_is_value: bool  # whether an "at" before it is read past ("HR at 88" but not "at 0600")
 
 
+def _is_setting(unit: WrittenUnit) -> bool:
+    """Whether a number with this unit is a setting ("2L"): a dose, volume or drop unit, but
+    never a count ("at 2 tabs" is the dose given at that point)."""
+    return unit.compared is not None and unit.compared not in COUNT_UNITS
+
+
 def _at_is_value(text: str, written: str, span: Span, unit: WrittenUnit | None) -> bool:
     """Whether an "at" before a number is read past: not before a clock time ("0600", "10:30",
-    "2pm") or a setting, a number with a dose, volume, drop or oxygen-flow unit ("2L")."""
+    "2pm") or a setting, a number with a dose, volume, drop or oxygen-flow unit ("2L"). A count
+    unit is a dose but never a setting, so the "at" of "at 2 tabs" is read past."""
     return not (
-        (unit is not None and unit.compared is not None)
+        (unit is not None and _is_setting(unit))
         or _CLOCK_DIGITS.fullmatch(written)
         or _CLOCK_AFTER.match(text, span.end)
     )
 
 
-def _label_after(text: str, start: int, end: int, past_at: bool) -> bool:
-    """Whether text[start:end] is spaces, a label of the measures table and the joiners, read as
-    a label before a number is: two words from the table as a whole, else one word."""
+def _label_after(text: str, start: int, end: int, past_at: bool) -> str | None:
+    """The measure of the label when text[start:end] is spaces, a label of the measures table and
+    the joiners, read as a label before a number is: two words from the table as a whole, else
+    one word. None when it is anything else."""
     two = _TWO_WORD_LABEL_AFTER[past_at].fullmatch(text, start, end)
-    if two is not None and " ".join(two.group(1).casefold().split()) in _MEASURES:
-        return True
+    if two is not None:
+        words = " ".join(two.group(1).casefold().split())
+        if words in _MEASURES:
+            return _MEASURES[words]
     one = _LABEL_AFTER[past_at].fullmatch(text, start, end)
-    return one is not None and one.group(1).casefold() in _MEASURES
+    return None if one is None else _MEASURES.get(one.group(1).casefold())
+
+
+# The measures a number is written with a dose, volume or weight unit after ("UO 200 mL", "CBG 120
+# mg/dL"), so a unit there is no setting; after any other measure a setting unit is one. A litre
+# or "lpm" stays a setting after every label.
+_MEASURES_WRITTEN_WITH_VOLUMES = frozenset(("intake", "output", "weight", "glucose"))
+
+
+def _is_setting_after(unit: WrittenUnit, measure: str) -> bool:
+    """Whether a number with this unit is a setting after a label of this measure: any oxygen-flow
+    unit (litres, "lpm") after every label, any other setting only after a label that is not one a
+    volume, a weight or a glucose is written after ("UO 200 mL", "CBG 120 mg/dL")."""
+    if not _is_setting(unit):
+        return False
+    return unit.compared == "l" or measure not in _MEASURES_WRITTEN_WITH_VOLUMES
 
 
 def _starts_the_next_reading(
@@ -331,21 +505,22 @@ def _starts_the_next_reading(
     """Whether all that is written from `start` to the next number is a label of the measures
     table and the joiners before that number ("HR 88->110 RR 20", "110 resp rate is 20").
 
-    The label is looked for as far back as any label is, and is not glued to the number ("O2",
-    "RR20"). The number is no setting, written with a dose, volume, drop or oxygen-flow unit
-    ("sat 2L"), and an "at" there is read past only when the number is a value. `unit` reads the
-    number's unit, only once the label is found.
+    The label is looked for as far back as any label is, and is not glued to the number ("RR20",
+    "O2L"). The number is no setting after that label (`_is_setting_after`: "sat 2L", but not
+    "UO 200 mL"), and an "at" there is read past only when the number is a value. `unit` reads
+    the number's unit, only once the label is found.
     """
     written, span = number
     if span.start - start > _LOOK_BACK or text[span.start - 1].isalpha():
         return False
     without_at = _label_after(text, start, span.start, past_at=False)
-    if not without_at and not _label_after(text, start, span.start, past_at=True):
+    measure = without_at or _label_after(text, start, span.start, past_at=True)
+    if measure is None:
         return False
     read = unit()
-    if read is not None and read.compared is not None:
+    if read is not None and _is_setting_after(read, measure):
         return False
-    return without_at or _at_is_value(text, written, span, read)
+    return without_at is not None or _at_is_value(text, written, span, read)
 
 
 def _written_after(text: str, span: Span, end: int, after: int, next_reading: bool) -> str | None:
@@ -378,8 +553,8 @@ def _reads(
 
     `tokens` are all the numbers of the text, so what follows the last one read is seen too, up
     to the next number. A label there is looked for only when the last one comes right after an
-    arrow, the only case where what follows it is compared (`_labels`), and only then is the
-    next number's unit read.
+    arrow or trend word, the only case where what follows it is compared (`_labels`), and only
+    then is the next number's unit read.
     """
     stop = len(tokens) if stop is None else stop
     units = [written_unit(text, span) for _, span in tokens[first:stop]]
@@ -430,48 +605,107 @@ def _label_before(text: str, past_at: bool) -> str | None:
     label is the one word right before the number. A joining word is read past, "at" only when
     `past_at`: a clock time or a setting after "at" is not the value of the label before it.
     """
+    # A comparator word is never a label, nor a piece of one: "HR 88 -> above 100" has no label
+    # of its own for the 100.
+    word = _comparator_before(text, len(text))
+    cut = len(text) if word is None else word[1]
     two = _TWO_WORD_LABEL[past_at].search(text)
-    if two is not None:
+    if two is not None and two.start(1) < cut:
         words = " ".join(two.group(1).casefold().split())
         if words in _MEASURES:
             return words
     match = _LABEL[past_at].search(text)
-    return None if match is None else match.group(1).casefold()
+    if match is None or match.start(1) >= cut:
+        return None
+    label = match.group(1).casefold()
+    # A trend word is never a label: "HR 88, now 110" has no label of its own for the 110.
+    return None if label in _TREND_WORDS else label
 
 
 def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | None]:
     """The label of each number that starts at or after `start`, by where it starts, in one pass.
 
-    Labels are read only after `start`. A number with no label of its own, written right after
-    an arrow ("HR 88->110", with only spaces, the arrow and its own comparator after the previous
-    number and its unit), takes the previous number's label when the two are written alike: both
-    "/" groups or neither, and the same written right after each (see `_written_after`).
+    Labels are read only after `start`. A number written right after an arrow or a trend word
+    ("HR 88->110", "HR 88, now 110": only spaces, the arrow or the word with its "," before it, and
+    its own comparator between the previous number with its unit and this one) has no label of its
+    own, whatever is written before it ("HR 88 bpm then 110 bpm"). It takes the previous number's
+    label when the two are written alike: both "/" groups or neither, and the same written right
+    after each (see `_written_after`). A trend word carries only a label of the measures table
+    ("HR 88, now 110"), never a drug's name or another word ("paracetamol 500 mg then 400 mg
+    ibuprofen"); an arrow carries any label.
     """
     labels: dict[int, str | None] = {}
     previous: tuple[str | None, _Read] | None = None
     for read in reads:
         if read.span.start < start:
             continue
-        label = _label_before(_look_back(text, start, read.span.start), read.at_is_value)
-        if label is None and previous is not None and read.alike is not None:
+        label: str | None = None
+        if previous is not None and (
+            joined := _ARROW.fullmatch(text, previous[1].end, read.span.start)
+        ):
             before, last = previous
-            if last.alike == read.alike and _ARROW.fullmatch(text, last.end, read.span.start):
+            carried = joined.group("trend") is None or before in _MEASURES
+            if carried and read.alike is not None and last.alike == read.alike:
                 label = before
+        else:
+            label = _label_before(_look_back(text, start, read.span.start), read.at_is_value)
         labels[read.span.start] = label
         previous = (label, read)
     return labels
 
 
+def _number_before(text: str, end: int) -> bool:
+    """Whether a number, with the unit read right after it, ends right before `end`.
+
+    Only spaces or tabs may stand between them ("120 over 80", "1 L over 8 hrs").
+    """
+    low = max(0, end - _LOOK_BACK)
+    window = text[low:end]
+    tokens = numbers_in(window)
+    if not tokens:
+        return False
+    span = tokens[-1][1]
+    unit = written_unit(window, span)
+    return not window[span.end if unit is None else unit.end :].strip(" \t")
+
+
 def _comparator_before(text: str, end: int) -> tuple[str, int] | None:
     """The comparator right before a number that starts at `end`: its meaning and its start.
 
-    ">=" and "<=" mean "≥" and "≤".
+    ">=" means "≥", "<=" and "=<" mean "≤"; a word means what it says ("above" is ">", "at least"
+    is "≥"), turned round by a "no" or "not" before it ("no more than" is "≤"). Only "over" has an
+    exception: right after a number, or a number and its unit ("120 over 80", "1 L over 8 hrs"),
+    it is no comparator (see `_exempt_over`).
     """
     low = max(0, end - _LOOK_BACK)
     match = _COMPARATOR_BEFORE.search(text[low:end])
     if match is None:
         return None
-    return {">=": "≥", "<=": "≤"}.get(match.group(1), match.group(1)), low + match.start(1)
+    start = low + match.start(1)
+    typed = " ".join(match.group(1).casefold().split())
+    if typed[0] in "<>≤≥=":
+        return {">=": "≥", "<=": "≤", "=<": "≤"}.get(typed, typed), start
+    if typed == "over" and _number_before(text, start):
+        return None
+    negated = typed.startswith(("no ", "not "))
+    meaning = _WORD_MEANING[typed.split(maxsplit=1)[1] if negated else typed]
+    return (_TURNED_ROUND[meaning] if negated else meaning), start
+
+
+def _exempt_over(text: str, end: int) -> int | None:
+    """Where an "over" that is no comparator starts, right before a number that starts at `end`:
+    one right after a number, or a number and its unit ("120 over 80", "1 L over 8 hrs"). None
+    when there is no such "over".
+
+    A value finding whose note number carries a comparator starts there, so a one-click fix
+    writes "1 L more than 8 hrs", not "1 L over more than 8 hrs".
+    """
+    low = max(0, end - _LOOK_BACK)
+    match = _COMPARATOR_BEFORE.search(text[low:end])
+    if match is None or match.group(1).casefold() != "over":
+        return None
+    start = low + match.start(1)
+    return start if _number_before(text, start) else None
 
 
 def _note_numbers(raw: str, quote_spans: list[Span]) -> list[_NoteNumber]:
@@ -560,6 +794,23 @@ def _same_unit(drafted: WrittenUnit, note: _NoteNumber, units: UnitDefaults) -> 
     return True
 
 
+def _unitless_fits(rate: tuple[str, ...], note: _NoteNumber) -> bool:
+    """Whether a line number written with no unit, and this rate, can be this note number.
+
+    A line number with no unit is read as the facility's default volume, mL, as a note's bare
+    number is. It fits a note number that writes no unit, one whose unit is no dose, volume, drop
+    or count unit ("37.8 C", "88 bpm", "60 kg"), a concentration (a unit per a volume: "12 g/dL",
+    "3.5 mmol/L"), or mL with the same rate as the line number ("100 mL/hr" for "100/hr"). "1 L",
+    "15 mg", "8 oz" and "2 tabs" are other units, so "1.", "15.", "8." and "2." don't fit them.
+    """
+    written = note.unit
+    if written is None or written.compared is None:
+        return True
+    if written.rate in (("dl",), ("l",), ("ml",)):
+        return True
+    return written.compared == "ml" and written.rate == rate
+
+
 def _note_rate(note: _NoteNumber) -> tuple[str, ...]:
     """The rate a note number is written with, after its unit or straight after the number."""
     return note.bare_rate if note.unit is None else note.unit.rate
@@ -572,7 +823,12 @@ def _in_a_quote(word: str, quote_texts: list[str]) -> bool:
 
 
 def _mismatches(
-    text: str, note_numbers: list[_NoteNumber], quote_texts: list[str], units: UnitDefaults
+    text: str,
+    note_numbers: list[_NoteNumber],
+    quote_texts: list[str],
+    units: UnitDefaults,
+    raw: str,
+    found: list[Span],
 ) -> list[NumberMismatch]:
     out = [
         NumberMismatch(
@@ -587,6 +843,8 @@ def _mismatches(
     ]
     reads = _reads(text, numbers_in(text))
     labels = _labels(text, reads)
+    # The line's frequencies: a number with no unit inside one is its count ("2 times a day").
+    counted = [f.span for f in frequencies_in(text, after_a_unit=True)]
     for read in reads:
         written, span, drafted = read.written, read.span, read.unit
         label = labels[span.start]
@@ -609,35 +867,49 @@ def _mismatches(
                 and bool(same_value)
                 and all(n.label in _MEASURES for n in same_value)
             )
+        comparator = _comparator_before(text, span.start)
+        start = span.start if comparator is None else comparator[1]
+        # An "over" right after a number is no comparator, but a fix that writes a note number
+        # with its comparator replaces it ("1 L over 8 hrs" for "1 L in more than 8 hrs").
+        over = None if comparator is not None else _exempt_over(text, span.start)
         if not same_value or swapped:
             paired = labelled[0] if labelled and not same_value else next(iter(measured), None)
             if any(n.value == value and n.label not in _MEASURES for n in note_numbers):
                 # A quoted number of this value with no label of the table may be the reading
-                # the line means ("HR 110." for "HR was 88, now 110"), so no note number is
+                # the line means ("HR 110." for "HR 88 at rest, 110 walking"), so no note number is
                 # offered: a one-click fix could write an older reading over it.
                 paired = None
-            out.append(
-                NumberMismatch(
-                    kind=MismatchKind.VALUE,
-                    draft_text=written,
-                    draft_span=span,
-                    note_text=None if paired is None else paired.text,
-                    note_span=None if paired is None else paired.span,
-                )
-            )
-            continue
-        comparator = _comparator_before(text, span.start)
-        if all(n.comparator != (None if comparator is None else comparator[0]) for n in same_value):
-            # ">100" needs a 100 the note writes with ">", and "100" a 100 it writes with none.
-            named = same_value[0]
-            start = span.start if comparator is None else comparator[1]
+            if over is not None and paired is not None and paired.comparator is not None:
+                start = over
             out.append(
                 NumberMismatch(
                     kind=MismatchKind.VALUE,
                     draft_text=text[start : span.end],
                     draft_span=Span(start=start, end=span.end),
-                    note_text=named.typed_with_comparator,
-                    note_span=named.with_comparator,
+                    note_text=None if paired is None else paired.typed_with_comparator,
+                    note_span=None if paired is None else paired.with_comparator,
+                )
+            )
+            continue
+        if all(n.comparator != (None if comparator is None else comparator[0]) for n in same_value):
+            # ">100" needs a 100 the note writes with ">", and "100" a 100 it writes with none.
+            # No note number is offered when another quoted number of this value has no label
+            # of the table ("HR 100." for "HR >100 at rest, 100 walking").
+            named = same_value[0]
+            if any(
+                n is not named and n.value == value and n.label not in _MEASURES
+                for n in note_numbers
+            ):
+                named = None
+            if over is not None and named is not None and named.comparator is not None:
+                start = over
+            out.append(
+                NumberMismatch(
+                    kind=MismatchKind.VALUE,
+                    draft_text=text[start : span.end],
+                    draft_span=Span(start=start, end=span.end),
+                    note_text=None if named is None else named.typed_with_comparator,
+                    note_span=None if named is None else named.with_comparator,
                 )
             )
             continue
@@ -656,6 +928,10 @@ def _mismatches(
                 )
             )
             continue
+        if drafted is None and any(_inside(span.start, span.end, f) for f in counted):
+            # A count ("2 times a day", "2x/d", "x2/day") is no dose, so its unit is not checked:
+            # the frequency it is in is checked by meaning.
+            continue
         # A note number that writes a unit settles it: a bare same-valued number can't excuse a
         # unit the nurse wrote differently elsewhere.
         candidates = [n for n in same_value if n.unit is not None] or same_value
@@ -671,7 +947,9 @@ def _mismatches(
             end = drafted.end
             dropped = bool(rated) and drafted.compared is not None and not drafted.rate
         if not dropped and (
-            drafted is None or any(_same_unit(drafted, n, units) for n in candidates)
+            any(_unitless_fits(read.bare_rate, n) for n in candidates)
+            if drafted is None
+            else any(_same_unit(drafted, n, units) for n in candidates)
         ):
             continue
         line_rate = read.bare_rate if drafted is None else drafted.rate
@@ -686,33 +964,229 @@ def _mismatches(
                 note_span=first.with_unit,
             )
         )
-    return sorted(_with_frequencies(text, quote_texts, out), key=lambda m: m.draft_span.start)
+    return sorted(_with_frequencies(text, out, raw, found), key=lambda m: m.draft_span.start)
+
+
+# A word for comparing two stretches of text: a run of letters and digits, so punctuation is
+# ignored.
+_WORD = re.compile(r"[^\W_]+")
+
+
+@dataclass(frozen=True, slots=True)
+class _Owner:
+    """The number a frequency belongs to: its value, and where it is in the text."""
+
+    value: NumberValue
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class _QuotedFrequency:
+    """A note frequency a found quote overlaps, placed as typed, with the numbers it reaches."""
+
+    meaning: FrequencyMeaning
+    in_clause: NumberValue | None  # the number it belongs to in its own clause
+    past_clause: _Owner | None  # that, else the nearest number before it or after it
+    before: bool  # whether that number is before it
+    words: tuple[str, ...]  # the words to that number and on its far side (`_stretch_words`)
+
+
+def _clause_of(text: str, frequency: Span, tokens: list[tuple[str, Span]]) -> tuple[int, int]:
+    """Where the clause holding `frequency` starts and ends in `text`.
+
+    A comma or point inside a number ("5,000", "2.5") is no clause end.
+    """
+    ends = [
+        m
+        for m in _CLAUSE_END.finditer(text)
+        if not any(_inside(m.start(), m.end(), span) for _, span in tokens)
+    ]
+    start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
+    end = min((m.start() for m in ends if m.start() >= frequency.end), default=len(text))
+    return start, end
+
+
+def _owner(
+    text: str,
+    frequency: Span,
+    frequencies: list[Span],
+    tokens: list[tuple[str, Span]],
+    *,
+    past_the_clause: bool = False,
+) -> _Owner | None:
+    """The number a frequency belongs to in `text`, or None when it has none.
+
+    That is the number nearest before the frequency in its clause, else the one nearest after it.
+    A number inside any frequency ("2" of "2 times a day") is never the one. With
+    `past_the_clause`, a frequency with no number in its clause takes the nearest number before
+    it anywhere in the text, else the nearest after it. `tokens` is `numbers_in(text)`.
+    """
+    start, end = _clause_of(text, frequency, tokens)
+    numbers = [
+        (written, span)
+        for written, span in tokens
+        if not any(_overlaps(f, span) for f in frequencies)
+    ]
+    for bounded in (True, False):
+        if not bounded and not past_the_clause:
+            break
+        near = [n for n in numbers if not bounded or (n[1].start >= start and n[1].end <= end)]
+        before = [n for n in near if n[1].end <= frequency.start]
+        after = [n for n in near if n[1].start >= frequency.end]
+        if before:
+            written, span = max(before, key=lambda n: n[1].end)
+            return _Owner(number_value(written), span)
+        if after:
+            written, span = min(after, key=lambda n: n[1].start)
+            return _Owner(number_value(written), span)
+    return None
+
+
+def _stretch_words(
+    text: str, frequency: Span, owner: Span, tokens: list[tuple[str, Span]]
+) -> tuple[str, ...]:
+    """The words between a frequency and its number and on the frequency's far side, casefolded.
+
+    With the number before the frequency, that is from the number's end to the end of the
+    frequency's clause; with it after, from the start of the text to the number's start, so a
+    line that leaves out what is written before the frequency is no copy ("BID; Furosemide 40 mg
+    IV." for "KCl PO, BID; Furosemide 40 mg IV"). The frequency itself is left out.
+    """
+    if owner.end <= frequency.start:
+        _, end = _clause_of(text, frequency, tokens)
+        start, end = owner.end, max(end, frequency.end)
+    else:
+        start, end = 0, owner.start
+    around = f"{text[start : frequency.start]} {text[frequency.end : end]}"
+    return tuple(_WORD.findall(around.casefold()))
+
+
+def _note_frequencies(raw: str) -> list[WrittenFrequency]:
+    """The note's frequencies, read one note line at a time, placed in the whole note."""
+    out: list[WrittenFrequency] = []
+    start = 0
+    for line in raw.splitlines(keepends=True):
+        for f in frequencies_in(line, after_a_unit=False):
+            out.append(replace(f, span=Span(start=f.span.start + start, end=f.span.end + start)))
+        start += len(line)
+    return out
+
+
+def _wrapped_frequencies(raw: str) -> list[tuple[Span, Span, Span]]:
+    """Each frequency the note wraps, read across its line break, with its two sides: the part
+    before the line break and the part after it."""
+    out: list[tuple[Span, Span, Span]] = []
+    breaks = list(_LINE_BREAKS.finditer(raw))
+    for f in frequencies_in(raw, after_a_unit=False):
+        # A frequency starts with a letter or a digit, so a break inside it is past its start.
+        inside = [m for m in breaks if _inside(m.start(), m.end(), f.span)]
+        if inside:
+            out.append(
+                (
+                    f.span,
+                    Span(start=f.span.start, end=inside[0].start()),
+                    Span(start=inside[-1].end(), end=f.span.end),
+                )
+            )
+    return out
+
+
+def _holds_both_sides(quote: Span, inside: Span, wrapped: list[tuple[Span, Span, Span]]) -> bool:
+    """Whether `quote` overlaps both sides of a wrapped frequency that holds `inside`."""
+    return any(
+        _inside(inside.start, inside.end, whole)
+        and _overlaps(quote, before)
+        and _overlaps(quote, after)
+        for whole, before, after in wrapped
+    )
 
 
 def _with_frequencies(
-    text: str, quote_texts: list[str], found: list[NumberMismatch]
+    text: str,
+    found: list[NumberMismatch],
+    raw: str,
+    quote_spans: list[Span],
 ) -> list[NumberMismatch]:
-    """The line's findings, where a frequency no found quote gives by meaning replaces them.
+    """The line's findings, where a frequency no found quote gives replaces them.
 
     That frequency becomes one finding over the whole frequency as typed, in place of every
     finding it overlaps ("twice" missing from the quotes, the "3" of "3 times a day" with the
     note's "2" beside it), so no one-click fix to a number can keep a wrong period. A frequency
-    the quotes do give leaves the findings as they are. The quotes are read without "a" or "an"
-    and a period after a dose ("15 mg a day"): a quote may stop before the "ago" that follows it.
+    the quotes do give leaves the findings as they are. The note is read without "a" or "an"
+    and a period after a dose ("15 mg a day"): it never reads a count-less "a day".
+    The quotes' frequencies are the note's, read as typed, that a found quote overlaps, each read
+    whole even past the quote's edge, as a number is ("MTX 15 mg once" gives the note's "once
+    weekly"). The note is read one line at a time, so a note frequency never runs across a line
+    break: the quote "Furosemide 40 mg IV given once" takes no "Daily" from the next note line.
+    A single quote that runs from "MTX 15 mg twice" on to "daily" on the next note line gives no
+    frequency: it holds both halves of a frequency the note wraps (`_holds_both_sides`).
+    A frequency belongs to one number, so it is given only by a quoted frequency of the same
+    meaning that belongs to a note number of the same value; one that belongs to no number is
+    given by any quoted frequency of its meaning. A line frequency whose clause has no number
+    keeps the nearest number before it in the line, else after it, as its owner. It is also
+    given by a quoted frequency of its meaning that has no number in its clause either, with
+    the same nearest number past its clause on the same side, and the same words between that
+    number and the end of the clause, or from the start of the text to that number when it comes
+    after the frequency (`_stretch_words`): the line copies the note.
     """
-    in_the_quotes = {
-        frequency.meaning
-        for quote in quote_texts
-        for frequency in frequencies_in(quote, after_a_unit=False)
-    }
-    wrong = [f for f in frequencies_in(text) if f.meaning not in in_the_quotes]
+    in_the_note = _note_frequencies(raw)
+    wrapped = _wrapped_frequencies(raw)
+    placed = [
+        (f.meaning, f.span)
+        for f in in_the_note
+        if any(
+            _overlaps(q, f.span) and not _holds_both_sides(q, f.span, wrapped) for q in quote_spans
+        )
+    ]
+    note_spans = [f.span for f in in_the_note]
+    note_tokens = numbers_in(raw)
+    quoted: list[_QuotedFrequency] = []
+    for meaning, span in placed:
+        in_clause = _owner(raw, span, note_spans, note_tokens)
+        past = _owner(raw, span, note_spans, note_tokens, past_the_clause=True)
+        before = past is not None and past.span.end <= span.start
+        words = () if past is None else _stretch_words(raw, span, past.span, note_tokens)
+        quoted.append(
+            _QuotedFrequency(
+                meaning, None if in_clause is None else in_clause.value, past, before, words
+            )
+        )
+    in_the_quotes = {q.meaning for q in quoted}
+    owned = {(q.meaning, q.in_clause) for q in quoted}
+    in_the_line = frequencies_in(text, after_a_unit=True)
+    line_spans = [f.span for f in in_the_line]
+    line_tokens = numbers_in(text)
+
+    def given(f: WrittenFrequency) -> bool:
+        """Whether the quotes give this line frequency: one of its meaning that belongs to a
+        note number of its owner's value, any of its meaning when it has no owner at all, or,
+        for one whose clause has no number, the note's frequency it copies (same meaning, no
+        number in its clause, the same nearest number on the same side, the same words)."""
+        in_clause = _owner(text, f.span, line_spans, line_tokens)
+        if in_clause is not None:
+            return (f.meaning, in_clause.value) in owned
+        owner = _owner(text, f.span, line_spans, line_tokens, past_the_clause=True)
+        if owner is None:
+            return f.meaning in in_the_quotes
+        if (f.meaning, owner.value) in owned:
+            return True
+        before = owner.span.end <= f.span.start
+        words = _stretch_words(text, f.span, owner.span, line_tokens)
+        return any(
+            q.meaning == f.meaning
+            and q.in_clause is None
+            and q.past_clause is not None
+            and q.past_clause.value == owner.value
+            and q.before == before
+            and q.words == words
+            for q in quoted
+        )
+
+    wrong = [f for f in in_the_line if not given(f)]
     kept = [
         mismatch
         for mismatch in found
-        if not any(
-            f.span.start < mismatch.draft_span.end and mismatch.draft_span.start < f.span.end
-            for f in wrong
-        )
+        if not any(_overlaps(f.span, mismatch.draft_span) for f in wrong)
     ]
     return kept + [
         NumberMismatch(

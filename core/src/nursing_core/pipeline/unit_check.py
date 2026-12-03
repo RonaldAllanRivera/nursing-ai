@@ -4,10 +4,23 @@ A number is read with its context: ".5" is 0.5, a number with thousands separato
 one number, numbers joined by "/" ("1/2", "90/60") are one group, a vulgar fraction ("½") is the
 group it stands for, and a whole number with a proper fraction ("1½", "1 1/2", "1 and ½",
 "1 & 1/2") is one mixed number. Whole digits after a letter and followed by letters that are not a
-unit ("D5LR", "q4h") belong to a word; "HR121bpm" and "BT37.9C" keep their numbers. The code never
-converts units. It only reads the few spellings below, so a unit the nurse didn't write can be
-told apart from one she did.
+unit ("D5LR", "q4h") belong to a word; "HR121bpm" and "BT37.9C" keep their numbers.
+The digit that ends a gas name written as one word (o2, co2, spo2, sao2, fio2, pao2, paco2,
+etco2, svo2, scvo2, po2, pco2, pvo2, petco2, in any case) belongs to the word: "SpO2 95%" has
+only the number 95, and "SpO2" is a word to find whole, like "D5W". The name must stand alone,
+with no letter or digit right before it and none right after its digit ("O2sat" and "xO2" are
+read as any other glued digits are), and its digit never starts a "/" group or a mixed number
+("PaO2/FiO2 300", "O2 1/2 L"), while a "." and digits right after it are a decimal number
+("O2.5L" is 0.5 L). The code never converts units. It only reads the few spellings below, so a
+unit the nurse didn't write can be told apart from one she did.
 
+A count unit is a dose unit like the others and is kept by meaning: tab ("tab", "tabs", "tablet",
+"tablets"), cap ("cap", "caps", "capsule", "capsules"), puff ("puff", "puffs"), sachet
+("sachet", "sachets"), supp ("supp", "supps", "suppository", "suppositories"), amp ("amp",
+"amps", "ampule", "ampules", "ampoule", "ampoules"), vial ("vial", "vials") and patch ("patch",
+"patches"). A count is a dose but never a setting, and it never makes digits after a letter a
+number: "at 2 tabs" is the dose given at that point, and "x2tabs" is a word. "drop" and "drops"
+are no unit ("HR 88 drops to 60").
 A dose, volume or drop unit followed by "/" (spaces around it are fine) or "per" and a
 denominator is a rate: "units/hr" and "units per hour" are units per hour, "mcg / kg / min" is mcg
 per kg per minute, and "15 mg/week" is mg per week. Only a closed set counts as a denominator: a
@@ -48,29 +61,45 @@ one-letter "m" and "d".
 A frequency is read by meaning, in any case, each word whole, words separated by spaces, a line
 break or a hyphen ("once-a-day"); the longest reading wins, left to right, so "once daily" is one
 frequency and not "daily" inside it. One list of periods serves every spelling: day, week, month,
-hour, night and shift. "daily", "every day", "everyday", "each day", "once a day", "once per day"
-and "once daily" are one a day, and the same for each other period ("hourly", "nightly", "every
-shift", "each night", "once an hour"). "every other day" (or any period) is its own meaning, not
-"daily". A count is "twice" or "thrice", or a number (digits, read by value so "3" and "3.0" are
-one, or a number word from two to ten) before "times" or "x". It is followed by an adverb
-("daily", "nightly"), by "everyday", by "a", "an", "per", "every", "each" or "every other" and a
-period, or by "/" and a period (spaces around the "/" are fine): "twice a day", "twice daily",
-"2 times every day", "2 times everyday", "2x daily", "2x/day" and "2 times / day" are two a day,
-"2 times every night" is two a night, "twice each shift" is two a shift, "2 times every other day"
-is its own counted meaning, and "3 times a week" is not "3 times a day". "per" and a period is a
-frequency only after "once" or a count, and "/" and a period only after a count, so "once/day" is
-not read; otherwise neither is a frequency ("15 mg per day" and "15 mg/day" are rates). With no
-"once" or count before it, "a" or "an" and a period is a frequency only right after a dose,
-volume or drop unit written with no rate, and then is one per that period: "15 mg a day" is one a
-day, while "fever for a day" has no frequency. That reading takes day, week, month, night and
-shift but not hour ("1000 units an hour" has no frequency, as it is a rate in practice), and
-never a period followed, past spaces or a line break, by the whole word ago, before, prior,
-earlier, early, later or late: "15 mg a day ago" and "1 L a night before" say when, not how
-often. That reading is a draft line's only: a quote is read without it, as a quote may stop
-before the "ago" that follows ("last dose 15 mg a day"), so a note's "15 mg a day" never stands
-for "daily", while a line's is checked as one. The abbreviations (OD, QD, BID, TID, QID, QOD,
-HS, PRN, STAT) each mean only their own spelling: "OD" is also the right eye, so it is never
-"daily". "once" alone is no frequency ("vomited once").
+hour, night, shift, morning and evening. "daily", "every day", "everyday", "each day", "once a day",
+"once per day" and "once daily" are one a day, and the same for each other period ("hourly",
+"nightly", "every shift", "each night", "once an hour"). "every other day" (or any period) is its
+own meaning, not "daily", and "every second day" means the same as "every other day". Morning and
+evening are periods of their own: "every morning" and "each evening" are one a morning and one an
+evening, never "daily". "every" or "each" and two periods joined by "and" or "&" ("every morning
+and evening", "each morning & every evening") is a meaning of its own, one of each, never either
+alone, so "every morning" is not "every morning and evening". A count is "twice" or "thrice", or
+a number (digits, read by value so "3"
+and "3.0" are one, or a number word from two to ten) before "times" or "x". It is followed by an
+adverb ("daily", "nightly"), by "everyday", by "a", "an", "per", "every", "each" or "every other"
+and a period, or by "/" and a period (spaces around the "/" are fine): "twice a day", "twice daily",
+"2 times every day", "2 times everyday", "2x daily", "2x/day" and "2 times / day" are two a day, "2
+times every night" is two a night, "twice each shift" is two a shift, "2 times every other day" is
+its own counted meaning, and "3 times a week" is not "3 times a day". "per" and a period is a
+frequency only after "once" or a count, and "/" and a period only after a count or "once". After
+"/" the period may be abbreviated, "d" for day, "wk" or "wks" for week, "mo" for month, "hr" or "h"
+for hour: "2x/d", "2x/wk", "twice/wk", "once/day" and "once / d" are two a day, two a week, two a
+week, one a day and one a day. Otherwise neither is a frequency ("15 mg per day", "15 mg/day" and
+"15 mg/d" are rates, read after the dose unit). "q" and a period, glued or apart as other words are
+("q day", "qday", "q-day", "q week", "q night", "q shift"), is one per that period, but "qd" and
+"QD" stay the abbreviation, with its own meaning, and "q4h" is a word with a number. "x" and a count
+(digits), glued or apart as other words are, read like a count before "x": "x2 daily", "x 2 daily",
+"x-2 daily", "x2/day" and "x2 a day" are two a day, while "x2" alone ("ambulated x2"), "x2 tabs" or
+a duration ("x 3 days", "for 3 days") is no frequency. With no "once" or count before it, "a" or
+"an" and a period is a frequency only right after a dose, volume or drop unit written with no rate,
+and then is one per that period: "15 mg a day" is one a day, while "fever for a day" has no
+frequency. That reading takes day, week, month, night and shift but not hour ("1000 units an hour"
+has no frequency, as it is a rate in practice), and never a period followed, past spaces and line
+breaks, by the whole word ago, before, prior, earlier, early, later or late: "15 mg a day ago" and
+"1 L a night before" say when, not how often. But "before" followed, past spaces and line breaks, by
+the whole word breakfast, lunch, dinner, supper, meal, meals, food, bed, bedtime or sleep says how
+often: "500 mg a day before breakfast" is one a day, while "15 mg a day before" and "15 mg a day
+before the scan" are none. That reading is a draft line's only: the note, read one note line at a
+time, is read without it, as a note line may stop before the "ago" that follows on the next one
+("last dose 15 mg a day"), so a note's "15 mg a day" never stands for "daily", while a line's is
+checked as one. The abbreviations (OD, QD, BID, TID, QID, QOD, HS, PRN, STAT) each mean only their
+own spelling: "OD" is also the right eye, so it is never "daily". "once" alone is no frequency
+("vomited once").
 """
 
 import re
@@ -104,6 +133,12 @@ _MIXED_PARTS = re.compile(
 _WHOLE_NUMBER = re.compile(r"\d+")
 _LETTERS = re.compile(r"[^\W\d_]+")
 _WORD = re.compile(r"[^\W_]+")
+# A gas name written as one word, up to and including its digit. The digit is the last character.
+_GAS_NAME = re.compile(
+    r"(?<![^\W_])(?:o2|co2|spo2|sao2|fio2|pao2|paco2|etco2|svo2|scvo2"
+    r"|po2|pco2|pvo2|petco2)(?![^\W_])",
+    re.IGNORECASE,
+)
 # An ounce spelling after "fl" or "fluid", past a "." and spaces or a line break: "fl. oz",
 # "fluid ounces".
 _FLUID_OUNCE = re.compile(r"\.?\s*(?:ozs?|ounces?)", re.IGNORECASE)
@@ -128,8 +163,12 @@ _WHOLE_WORD = r"(?<![^\W_])(?:{})(?![^\W_])"
 _SEP = r"[\s\-]+"
 _COUNT = rf"(?P<count>\d+(?:\.\d+)?|{'|'.join(_SMALL_NUMBERS)})"
 # One period list for every connector, with or without a count in front: "every night", "each
-# shift", "every other night", "twice a night", "2 times per shift", "once a night".
-_PERIODS = "day|week|month|hour|night|shift"
+# shift", "every other night", "twice a night", "2 times per shift", "once a night". Morning and
+# evening are periods of their own: one a morning is not "daily".
+_PERIODS = "day|week|month|hour|night|shift|morning|evening"
+# After a count or "once", "/" (spaces around it are fine) and a period whole or abbreviated:
+# "2x/day", "twice / wk", "once/d". Read by meaning in `_meaning`.
+_SLASHED = rf"[ \t]*/[ \t]*(?P<slashed>{_PERIODS}|d|wks?|mo|hr|h)"
 
 
 def _connected(connectors: str) -> str:
@@ -137,14 +176,17 @@ def _connected(connectors: str) -> str:
 
 
 _EVERYDAY = r"(?P<everyday>everyday)"
-_EVERY_OTHER = rf"every{_SEP}other{_SEP}(?P<other>{_PERIODS})"
-# Read alone, "every" and "each" take a period; after a count "a", "an" and "per" do too.
-_EVERY = f"{_EVERYDAY}|{_connected('every|each')}|{_EVERY_OTHER}"
+_EVERY_OTHER = rf"every{_SEP}(?:other|second){_SEP}(?P<other>{_PERIODS})"
+# Read alone, "every" and "each" take a period, or two joined by "and" or "&" ("every morning and
+# evening", "each morning and every evening"); after a count "a", "an" and "per" do too.
+_EVERY = (
+    rf"{_EVERYDAY}|(?:every|each){_SEP}(?P<period>{_PERIODS})"
+    rf"(?:{_SEP}(?:and|&){_SEP}(?:(?:every|each){_SEP})?(?P<also>{_PERIODS}))?|{_EVERY_OTHER}"
+)
 _COUNTED_EACH = (
     rf"(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per|every|each')}"
     rf"|{_EVERYDAY}|{_EVERY_OTHER})"
-    # After a count, "/" (spaces around it are fine) and a period too: "2x/day", "twice / week".
-    rf"|[ \t]*/[ \t]*(?P<slashed>{_PERIODS}))"
+    rf"|{_SLASHED})"
 )
 # One pattern for each family of spellings; each match is a frequency, read with `_meaning`.
 _FREQUENCY_PATTERNS = tuple(
@@ -153,7 +195,13 @@ _FREQUENCY_PATTERNS = tuple(
         rf"(?P<abbreviation>{'|'.join(_ABBREVIATIONS)})",
         rf"(?P<adverb>{'|'.join(_ADVERBS)})",
         _EVERY,
-        rf"once{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per')})",
+        rf"once(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per')})|{_SLASHED})",
+        # "q" and a period, glued or apart as other words are: "q day", "qday", "q-day". Not
+        # "qd" or "q4h".
+        rf"q(?:{_SEP})?(?P<period>{_PERIODS})",
+        # "x" and a number, then what may follow a count: "x2 daily", "x 2 a day", "x-2 daily",
+        # "x2/day".
+        rf"x(?:{_SEP})?(?P<count>\d+(?:\.\d+)?){_COUNTED_EACH}",
         rf"(?P<times>twice|thrice){_COUNTED_EACH}",
         rf"{_COUNT}(?:{_SEP}times|{_SEP}x|(?<=\d)x){_COUNTED_EACH}",
     )
@@ -165,9 +213,12 @@ _DOSE_PERIODS = "day|week|month|night|shift"
 # only right after such a unit ("15 mg a day").
 _A_PERIOD = re.compile(_WHOLE_WORD.format(rf"an?{_SEP}(?P<period>{_DOSE_PERIODS})"), re.IGNORECASE)
 # A time word after that period, past spaces or a line break, makes it say when, not how often:
-# "15 mg a day ago", "1 L a night before".
+# "15 mg a day ago", "1 L a night before". "before" a meal or bed word ("a day before
+# breakfast") says how often, so it is no time word.
 _WHEN_AFTER = re.compile(
-    r"(?>\s+)(?:ago|before|prior|earlier|early|later|late)(?![^\W_])", re.IGNORECASE
+    r"(?>\s+)(?:ago|before(?!(?>\s*)(?:breakfast|lunch|dinner|supper|meals?|food|bed|bedtime|sleep)"
+    r"(?![^\W_]))|prior|earlier|early|later|late)(?![^\W_])",
+    re.IGNORECASE,
 )
 
 # Longest first, so "lbs" is tried before "lb". These short spellings are read in the case shown;
@@ -222,7 +273,19 @@ _COMPARED_UNITS = {
     "gtt": "gtt",
     "gtts": "gtt",
     **dict.fromkeys(("oz", "ozs", "ounce", "ounces"), "oz"),
+    # Count units. "drop" and "drops" are left out: "HR 88 drops to 60" is a word.
+    **dict.fromkeys(("tab", "tabs", "tablet", "tablets"), "tab"),
+    **dict.fromkeys(("cap", "caps", "capsule", "capsules"), "cap"),
+    **dict.fromkeys(("puff", "puffs"), "puff"),
+    **dict.fromkeys(("sachet", "sachets"), "sachet"),
+    **dict.fromkeys(("supp", "supps", "suppository", "suppositories"), "supp"),
+    **dict.fromkeys(("amp", "amps", "ampule", "ampules", "ampoule", "ampoules"), "amp"),
+    **dict.fromkeys(("vial", "vials"), "vial"),
+    **dict.fromkeys(("patch", "patches"), "patch"),
 }
+# The keys of the count units: doses, never settings, and no unit that makes digits after a
+# letter a number ("x2tabs" is a word).
+COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of
 # them ("HR121bpm") leaves the digits a number, and a note number followed by one has a unit.
 _UNIT_SPELLINGS = frozenset(
@@ -231,6 +294,11 @@ _UNIT_SPELLINGS = frozenset(
     | {"bpm", "cpm", "mmhg", "lpm", "gtts", "kcal", "cm", "mm"}
     | {"degf", "degc", "fahrenheit", "celsius", "kilogram", "kilograms", "pound", "pounds"}
 )
+# The unit spellings that keep whole digits glued after a letter a number ("HR121bpm"): all but
+# the count units, so "x2tabs" stays a word. A count after a space ("2 tabs") is still a unit.
+_GLUED_UNIT_SPELLINGS = _UNIT_SPELLINGS - {
+    spelling for spelling, key in _COMPARED_UNITS.items() if key in COUNT_UNITS
+}
 # The only words that count as a denominator after "/" or "per", compared by meaning. Any other
 # word ends the unit with no rate.
 _DENOMINATORS = {
@@ -329,13 +397,13 @@ def words_with_numbers(text: str) -> list[tuple[str, Span]]:
     return out
 
 
-def frequencies_in(text: str, *, after_a_unit: bool = True) -> list[WrittenFrequency]:
+def frequencies_in(text: str, *, after_a_unit: bool) -> list[WrittenFrequency]:
     """Every frequency in `text` as typed, left to right, each with its meaning.
 
     Where two readings start at the same place the longer wins, and a reading that starts inside
     an earlier one is dropped, so "once daily" is one frequency. "a" or "an" and a period right
     after a dose, volume or drop unit ("15 mg a day") is read only with `after_a_unit`, as a draft
-    line is; a quote is read without it.
+    line is; the note, read one note line at a time, is read without it.
     """
     readings = [
         WrittenFrequency(match.group(), Span(start=match.start(), end=match.end()), _meaning(match))
@@ -400,10 +468,15 @@ def _meaning(match: re.Match[str]) -> FrequencyMeaning:
         return (count, _ADVERBS[match["adverb"].casefold()])
     if groups.get("everyday"):
         return (count, "day")
+    if groups.get("also"):
+        return (count, f"{match['period'].casefold()} and {match['also'].casefold()}")
     if groups.get("period"):
         return (count, match["period"].casefold())
     if groups.get("slashed"):
-        return (count, match["slashed"].casefold())
+        # An abbreviated period ("d", "wk", "hr") means what it means as a denominator; a
+        # whole one ("night", "morning") means itself.
+        written = match["slashed"].casefold()
+        return (count, _DENOMINATORS.get(written, written))
     raise ValueError(f"a frequency pattern matched without a reading: {match.group()!r}")
 
 
@@ -411,6 +484,10 @@ def _scan(text: str) -> tuple[list[tuple[str, Span]], list[int]]:
     """The numbers in `text`, and where each run of digits that belongs to a word starts."""
     numbers: list[tuple[str, Span]] = []
     in_words: list[int] = []
+    gas_digits = [gas.end() - 1 for gas in _GAS_NAME.finditer(text)]
+    # A gas name's digit is read as nothing, so it starts no group and ".5" after it is 0.5.
+    for digit in gas_digits:
+        text = f"{text[:digit]}_{text[digit + 1 :]}"
     position = 0
     while match := _NUMBER.search(text, position):
         start, end = match.span()
@@ -421,6 +498,8 @@ def _scan(text: str) -> tuple[list[tuple[str, Span]], list[int]]:
             in_words.append(start)
         else:
             numbers.append((text[start:end], Span(start=start, end=end)))
+    in_words.extend(gas_digits)
+    in_words.sort()
     return numbers, in_words
 
 
@@ -434,7 +513,7 @@ def _in_a_word(text: str, start: int, end: int) -> bool:
     if start == 0 or not text[start - 1].isalpha() or not _WHOLE_NUMBER.fullmatch(text[start:end]):
         return False
     letters = _LETTERS.match(text[end : end + _WINDOW].translate(_LOOKALIKE_TABLE))
-    return letters is not None and letters.group().casefold() not in _UNIT_SPELLINGS
+    return letters is not None and letters.group().casefold() not in _GLUED_UNIT_SPELLINGS
 
 
 def number_value(token: str) -> NumberValue:

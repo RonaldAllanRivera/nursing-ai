@@ -761,7 +761,7 @@ def test_each_spelling_of_a_label_keeps_its_value_and_a_swap_is_flagged() -> Non
         ("RR 22 HR 110", "Respiratory rate 22, pulse 110.", "Resp rate 110, pulse 22."),
         ("resp 18 pulse 72", "RR 18, HR 72.", "RR 72, HR 18."),
         ("BP 120/80 HR 88", "Blood pressure 120/80, pulse 88.", "Blood pressure 88, pulse 120/80."),
-        ("O2 sat 95 HR 88", "SpO2 95, heart rate 88.", "SpO2 88, heart rate 95."),
+        ("SpO2 95 HR 88", "SpO2 95, heart rate 88.", "SpO2 88, heart rate 95."),
         ("sats 95 HR 88", "Oxygen saturation 95, HR 88.", "Oxygen saturation 88, HR 95."),
         ("I 1200 O 800", "Intake 1200 mL, output 800 mL.", "Intake 800 mL, output 1200 mL."),
         ("UO 300 IN 500", "Urine output 300 mL, intake 500 mL.", "Urine output 500 mL, in 300."),
@@ -782,7 +782,7 @@ def test_a_two_word_label_names_its_measure() -> None:
         ("HR 110 RR 22", "Resp rate 22.", "Resp rate 110."),
         ("HR 110 RR 22", "Respiratory rate 22.", "Respiratory rate 110."),
         ("BP 120/80 HR 88", "Blood pressure 120/80.", "Blood pressure 88."),
-        ("SpO2 95 HR 88", "O2 sat 95.", "O2 sat 88."),
+        ("SpO2 95 HR 88", "SpO2 95.", "SpO2 88."),
         ("SpO2 95 HR 88", "Oxygen saturation 95.", "Oxygen saturation 88."),
         ("UO 300 IN 500", "Urine output 300 mL.", "Urine output 500 mL."),
         ("CBG 180 HR 88", "Blood sugar 180.", "Blood sugar 88."),
@@ -858,17 +858,16 @@ def test_a_value_the_note_gives_only_under_other_measures_is_a_swap() -> None:
 
 def test_a_value_the_line_may_mean_unlabelled_in_the_note_offers_no_note_number() -> None:
     # A note number of the line's value with no label of the measures table may be the reading
-    # the line means ("now 110"), so the finding offers no note number: a one-click fix can't
+    # the line means ("110 walking"), so the finding offers no note number: a one-click fix can't
     # write the older reading.
     for note, text, drafted in (
-        ("HR was 88, now 110", "HR 110.", "110"),
-        ("T was 39.1, now 37.8", "T 37.8.", "37.8"),
-        ("Pain was 8/10, now 3/10", "Pain 3/10.", "3/10"),
-        ("SpO2 was 88%, now 95%", "SpO2 95%.", "95"),
+        ("HR 88 at rest, 110 walking", "HR 110.", "110"),
+        ("T 39.1 at rest, 37.8 walking", "T 37.8.", "37.8"),
+        ("Pain 8/10 at rest, 3/10 walking", "Pain 3/10.", "3/10"),
+        ("SpO2 88% at rest, 95% walking", "SpO2 95%.", "95"),
         ("HR is 88 at rest, 110 on ambulation", "HR 110 on ambulation.", "110"),
         ("amox 2 times a day, 500 mg", "Amox 500 mg 2 times a week.", "500"),
-        ("BP 140/90 -> 120/80 UO 200 mL", "BP 120/80.", "120/80"),
-        ("HR 88, later 110", "HR 88 -> 110.", "110"),
+        ("BP 140/90 at rest, 120/80 walking", "BP 120/80.", "120/80"),
     ):
         line = _check(note, text, [note])
         [mismatch] = [m for m in line.number_mismatches if m.draft_text == drafted]
@@ -1426,10 +1425,12 @@ def test_a_rate_after_the_lines_number_is_clean_where_the_note_has_none_or_agree
         ("RR 18/min", "RR 18."),
         ("heparin 1000/hr", "Heparin 1000/hr."),
         ("heparin 1000/hr", "Heparin 1000 per hour."),
-        ("heparin 1000 units/hr", "Heparin 1000/hr."),
         ("heparin 1000", "Heparin 1000/hr."),
     ]:
         assert _rate_status(note, text).status is LineStatus.SOURCE_FOUND, (note, text)
+    # A line number with no unit is mL, so it can't drop the note's "units".
+    line = _rate_status("heparin 1000 units/hr", "Heparin 1000/hr.")
+    assert line.status is LineStatus.NUMBER_MISMATCH
 
 
 def test_a_rate_the_note_writes_elsewhere_for_the_same_value_does_not_excuse_a_dropped_rate() -> (
@@ -1460,10 +1461,13 @@ def test_the_rate_check_stays_clean_for_vitals_and_agreeing_rates() -> None:
         ("RR 18/min", "RR 18."),
         ("heparin 1000", "Heparin 1000/hr."),
         ("IVF 100/hr then 100/min", "Running 100/min."),
-        ("O2 2 lpm", "O2 2/min."),
-        ("dopamine 5 mcg/kg/min", "Dopamine 5/kg/min."),
     ]:
         assert _rate_status(note, text).status is LineStatus.SOURCE_FOUND, (note, text)
+    # A bare "5/kg/min" is mL per kg per minute, not the note's mcg.
+    line = _rate_status("dopamine 5 mcg/kg/min", "Dopamine 5/kg/min.")
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # A bare "2/min" is mL per minute, not the note's litres per minute.
+    assert _rate_status("O2 2 lpm", "O2 2/min.").status is LineStatus.NUMBER_MISMATCH
     only_urine = _check("IVF 100/hr. Urine 100", "Urine 100.", ["Urine 100"])
     assert only_urine.status is LineStatus.SOURCE_FOUND
     only_urine = _check("IVF 100/hr. Urine 100", "Urine 100 mL.", ["Urine 100"])
@@ -1823,7 +1827,7 @@ def test_a_dose_then_a_or_an_and_a_period_before_a_time_word_is_no_frequency() -
 
 
 def test_a_count_then_a_slash_and_a_period_is_checked_as_a_frequency() -> None:
-    # The "2" of "SpO2" can't make "2x/day" pass for a once-daily dose.
+    # A gas name beside the dose can't make "2x/day" pass for a once-daily dose.
     note = "SpO2 95%, metformin 500 mg daily"
     assert _frequency_findings(note, "Metformin 500 mg 2x/day.") == [
         ("2x/day", Span(start=17, end=23))
@@ -1859,9 +1863,9 @@ def test_a_label_reads_past_every_joiner_in_order() -> None:
     for form, offered in (
         ("HR ~ 88", "88"),
         ("HR: ~88", "88"),
-        ("HR is >100", "100"),
-        ("HR (>100)", "100"),
-        ("HR >= 100", "100"),
+        ("HR is >100", ">100"),
+        ("HR (>100)", ">100"),
+        ("HR >= 100", ">= 100"),
         ("heart rate (88)", "88"),
     ):
         note = f"{form}, RR 20"
@@ -2230,3 +2234,787 @@ def test_a_run_of_punctuation_after_a_number_after_an_arrow_is_skipped_for_what_
         ("HR 88->110 -x", "HR 110."),
     ):
         assert _kinds(_check(note, text, [note])) == [MismatchKind.VALUE], note
+
+
+def _flagged_on(note: str, text: str, quotes: list[str], word: str) -> None:
+    """Assert the line is flagged by one value finding, on `word`, that offers no note text."""
+    line = _check(note, text, quotes)
+    assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    [mismatch] = line.number_mismatches
+    assert mismatch.kind is MismatchKind.VALUE
+    assert mismatch.draft_text == word
+    assert (mismatch.note_text, mismatch.note_span) == (None, None)
+
+
+def test_frequency_belongs_to_its_own_drug() -> None:
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    for quotes in ([note], ["MTX 15 mg weekly", "folic acid 1 mg daily"]):
+        _flagged_on(note, "MTX 15 mg daily.", quotes, "daily")
+        _flagged_on(note, "Folic acid 1 mg weekly.", quotes, "weekly")
+        for text in ("Folic acid 1 mg daily.", "MTX 15 mg weekly.", f"{note}."):
+            assert _check(note, text, quotes).status is LineStatus.SOURCE_FOUND, text
+    note = "MTX 15 mg weekly and folic acid 1 mg daily"
+    _flagged_on(note, "MTX 15 mg daily.", [note], "daily")
+    assert _check(note, "Folic acid 1 mg daily.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "daily folic acid 1 mg; weekly MTX 15 mg"
+    _flagged_on(note, "Folic acid 1 mg weekly.", [note], "weekly")
+    assert _check(note, "Folic acid 1 mg daily.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "MTX 15 mg weekly.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "metformin 500 mg twice a day, MTX 15 mg weekly"
+    assert _check(note, "Metformin 500 mg twice a day.", [note]).status is LineStatus.SOURCE_FOUND
+    _flagged_on(note, "MTX 15 mg twice a day.", [note], "twice a day")
+    note = "paracetamol 500 mg 2 times a day"
+    line = _check(note, "Paracetamol 500 mg 2 times a day.", [note])
+    assert line.status is LineStatus.SOURCE_FOUND
+    line = _check("MTX 15 mg weekly", "Given weekly.", ["MTX 15 mg weekly"], own=True)
+    assert line.status is LineStatus.SUMMARY
+    assert line.number_mismatches == []
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    _flagged_on(note, "MTX 15 mg daily.", ["MTX 15 mg", "folic acid 1 mg daily"], "daily")
+
+
+def test_a_thousands_comma_or_decimal_point_is_no_clause_end() -> None:
+    note = "Heparin 5,000 units SC q8h, enoxaparin 40 mg daily"
+    _flagged_on(note, "Heparin 5,000 units daily.", [note], "daily")
+    note = "NS 1,000 mL over 8 hrs BID, D5W 500 mL daily"
+    _flagged_on(note, "NS 1,000 mL daily.", [note], "daily")
+    note = "Heparin 5,000 units TID"
+    assert _check(note, "Heparin 5000 units TID.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "MTX 2.5 mg weekly, folic acid 1 mg daily"
+    _flagged_on(note, "MTX 2.5 mg daily.", [note], "daily")
+
+
+def test_a_line_frequency_cut_off_from_its_dose_still_has_an_owner() -> None:
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    for text in ("MTX 15 mg PO, daily.", "MTX 15 mg; daily.", "MTX 15 mg PO. Given daily."):
+        _flagged_on(note, text, [note], "daily")
+    note = "Furosemide 40 mg IV BID, KCl 20 mEq daily"
+    _flagged_on(note, "Furosemide 40 mg IV, daily.", [note], "daily")
+    note = "MTX 15 mg PO daily"
+    assert _check(note, "MTX 15 mg PO, daily.", [note]).status is LineStatus.SOURCE_FOUND
+    line = _check("MTX 15 mg weekly", "Given weekly.", ["MTX 15 mg weekly"], own=True)
+    assert line.status is LineStatus.SUMMARY
+
+
+def test_a_line_copied_from_the_note_keeps_a_frequency_cut_off_from_its_dose() -> None:
+    for note in (
+        "BP 90/60, HR 110, VS monitored hourly",
+        "HR 88. Repositioned every shift",
+        "Insulin 4 units SC given, STAT",
+        "T 38.5 C, paracetamol given PRN",
+        "Given paracetamol 500mg/tab, 1 tab PO, PRN for fever",
+        "MTX 15 mg PO, daily",
+        "Furosemide 40 mg IV; BID",
+    ):
+        assert _check(note, note, [note]).status is LineStatus.SOURCE_FOUND, note
+        assert _check(note, f"{note}.", [note]).status is LineStatus.SOURCE_FOUND, note
+    note = "MTX 15 mg PO daily"
+    assert _check(note, "MTX 15 mg PO, daily.", [note]).status is LineStatus.SOURCE_FOUND
+    # A reordered line is not a copy: its number now sits on the other side of the frequency.
+    note = "BP 90/60, HR 110, VS monitored hourly"
+    line = _check(note, "VS monitored hourly, HR 110.", [note], own=True)
+    assert line.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_dose_less_drug_never_lends_its_frequency_to_another_dose() -> None:
+    note = "MTX 15 mg weekly, folic acid daily"
+    for text in ("MTX 15 mg daily.", "MTX 15 mg, daily."):
+        _flagged_on(note, text, [note], "daily")
+    note = "MTX 15 mg weekly, folic acid 1 mg PO, daily"
+    _flagged_on(note, "MTX 15 mg, daily.", [note], "daily")
+    note = "MTX 15 mg weekly, folic acid 1 mg daily"
+    _flagged_on(note, "MTX 15 mg PO, daily.", [note], "daily")
+
+
+def test_a_drug_without_a_dose_before_a_bare_frequency_is_not_a_copy() -> None:
+    for note, text, quotes, frequency in (
+        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg, daily.", None, "daily"),
+        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg PO, daily.", None, "daily"),
+        (
+            "MTX 15 mg weekly, folic acid PO, daily",
+            "MTX 15 mg, daily.",
+            ["MTX 15 mg weekly", "folic acid PO, daily"],
+            "daily",
+        ),
+        ("MTX 15 mg weekly. Folic acid PO, daily", "MTX 15 mg PO, daily.", None, "daily"),
+        ("MTX 15 mg weekly, folic acid, daily", "MTX 15 mg, daily.", None, "daily"),
+        ("Furosemide 40 mg IV given. KCl PO, BID", "Furosemide 40 mg IV, BID.", None, "BID"),
+        (
+            "Heparin 5,000 units SC q8h. Folic acid PO, daily",
+            "Heparin 5,000 units SC, daily.",
+            None,
+            "daily",
+        ),
+        ("Folic acid PO, daily, MTX 15 mg weekly", "MTX 15 mg, daily.", None, "daily"),
+        ("MTX 15 mg PO. Folic acid PO. Given daily", "MTX 15 mg PO. Given daily.", None, "daily"),
+    ):
+        _flagged_on(note, text, quotes or [note], frequency)
+
+
+def _unit_findings(line: DraftLine) -> list[tuple[str, str | None]]:
+    return [
+        (m.draft_text, m.note_text) for m in line.number_mismatches if m.kind is MismatchKind.UNIT
+    ]
+
+
+def test_unitless_number_against_a_dose_or_volume_is_flagged() -> None:
+    for note, text, expected in (
+        ("IVF 1 L", "IVF 1.", ("1", "1 L")),
+        ("MTX 15 mg weekly", "MTX 15 a day.", ("15", "15 mg")),
+        ("PO intake 8 oz", "PO intake 8.", ("8", "8 oz")),
+        ("heparin 1000 units/hr", "Heparin 1000/hr.", ("1000/hr", "1000 units/hr")),
+        ("IVF 100 mL/hr", "IVF 100.", ("100", "100 mL/hr")),
+        ("D5W 1 L @ 100 mL/hr", "IVF 1.", ("1", "1 L")),
+    ):
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+        assert _unit_findings(line) == [expected], (note, text)
+    for note_text, text in (("IVF 1 L", "IVF 1."), ("heparin 1000 units/hr", "Heparin 1000/hr.")):
+        line = _check(note_text, text, [note_text])
+        [finding] = line.number_mismatches
+        assert finding.note_text is not None
+        fixed_text = (
+            text[: finding.draft_span.start] + finding.note_text + text[finding.draft_span.end :]
+        )
+        fixed = recheck_line(line, fixed_text, prepare(note_text), PH)
+        assert fixed.status is LineStatus.SOURCE_FOUND, fixed_text
+    for note_text, text in (
+        ("UO 200 mL", "UO 200."),
+        ("IVF 100 mL/hr", "IVF 100/hr."),
+        ("UO 200", "UO 200."),
+        ("T 37.8 C", "T 37.8."),
+        ("HR 88 bpm", "HR 88."),
+        ("Wt 60 kg", "Wt 60."),
+        ("BP 120/80 mmHg", "BP 120/80."),
+        ("pain 6/10", "Pain 6/10."),
+    ):
+        assert _check(note_text, text, [note_text]).status is LineStatus.SOURCE_FOUND, text
+
+
+def test_tab_count_against_a_dose_is_flagged() -> None:
+    line = _check("paracetamol 2 mg", "Paracetamol 2 tabs.", ["paracetamol 2 mg"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert _unit_findings(line) == [("2 tabs", "2 mg")]
+    note = "paracetamol 2 tabs given"
+    for text, status in (
+        ("Paracetamol 2 tabs.", LineStatus.SOURCE_FOUND),
+        ("Paracetamol 2 tablets.", LineStatus.SOURCE_FOUND),
+        ("Paracetamol 2 caps.", LineStatus.NUMBER_MISMATCH),
+        ("Paracetamol 2.", LineStatus.NUMBER_MISMATCH),
+    ):
+        assert _check(note, text, [note]).status is status, text
+    assert _unit_findings(_check(note, "Paracetamol 2 caps.", [note])) == [("2 caps", "2 tabs")]
+    assert _unit_findings(_check(note, "Paracetamol 2.", [note])) == [("2", "2 tabs")]
+    line = _check("MTX 6 tabs weekly", "MTX 6 tabs a day.", ["MTX 6 tabs weekly"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [(m.kind, m.draft_text) for m in line.number_mismatches] == [
+        (MismatchKind.VALUE, "a day")
+    ]
+    note = "salbutamol 2 puffs"
+    assert _check(note, "Salbutamol 2 puffs.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "Salbutamol 2 mg.", [note]).status is LineStatus.NUMBER_MISMATCH
+    note = "paracetamol 2 given"
+    assert _check(note, "Paracetamol 2 tabs given.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_labs_and_concentrations_exempt() -> None:
+    for note, text in (
+        ("K 3.5 mmol/L", "K 3.5."),
+        ("Hgb 12 g/dL", "Hgb 12."),
+        ("CBG 120 mg/dL", "CBG 120."),
+        ("Na 135 mEq/L", "Na 135."),
+        ("K 3.5", "K 3.5."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, text
+    line = _check("Hgb 12 g/dL", "Hgb 12 g.", ["Hgb 12 g/dL"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_count_unit_is_a_dose_never_a_setting() -> None:
+    for note, text in (
+        ("paracetamol 1 tab, ibuprofen 2 tabs", "Paracetamol at 2 tabs."),
+        ("salbutamol 2 puffs q4h, budesonide 4 puffs BID", "Salbutamol at 4 puffs q4h."),
+        ("paracetamol at 1 tab, ibuprofen at 2 tabs", "Paracetamol 2 tabs."),
+        ("paracetamol 1 tab, ibuprofen 2 tabs", "Paracetamol x2tabs."),
+        ("HR 88, paracetamol 2 tabs", "HR at 2 tabs."),
+    ):
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("paracetamol at 2 tabs", "Paracetamol at 2 tabs."),
+        ("paracetamol x2tabs", "Paracetamol x2tabs."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_gas_name_digit_is_not_a_number() -> None:
+    line = _check("SpO2 95%", "Paracetamol 2 tabs given.", ["SpO2 95%"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert _kinds(line) == [MismatchKind.VALUE]
+    assert line.number_mismatches[0].draft_text == "2"
+    for note, text in (("O2 2L", "UO 2."), ("SpO2 94% on O2 2L", "UO 2.")):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("SpO2 95%", "SpO2 95%."),
+        ("SpO2 95% on O2 2L", "SpO2 95% on O2 2 L."),
+        ("FiO2 40%", "FiO2 40%."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    line = _check("O2 sat 95%", "SpO2 95%.", ["O2 sat 95%"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert _kinds(line) == [MismatchKind.VALUE]
+    assert line.number_mismatches[0].draft_text == "SpO2"
+
+
+def test_a_decimal_point_right_after_a_gas_name_digit_is_a_decimal() -> None:
+    for note, text in (
+        ("O2.5L", "O2 5 L."),
+        ("on O2.5 lpm", "On O2 5 lpm."),
+        ("O2.5L NC", "On 5 L O2."),
+        ("FiO2.4", "FiO2 4."),
+        ("FiO2.40", "FiO2 40%."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    assert _check("O2.5L", "O2 0.5 L.", ["O2.5L"]).status is LineStatus.SOURCE_FOUND
+
+
+def test_a_gas_name_that_measures_something_is_a_measure_of_its_own() -> None:
+    for note, text in (
+        ("O2 5L", "UO 5 L."),
+        ("FiO2 40%, O2 2L", "UO 40."),
+        ("O2 2L, FiO2 40%", "Output 40 mL."),
+        ("PaO2/FiO2 300; O2 2L SpO2 95", "UO 300."),
+        ("pO2 95", "UO 2."),
+        ("HR 120 -> 94 O2 2L", "HR 94."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("O2 2L", "O2 2 L."),
+        ("SpO2 95% on O2 2L", "SpO2 95% on O2 2 L."),
+        ("FiO2 40%", "FiO2 40%."),
+        ("HR 120 -> 94 SpO2 98%", "HR 94."),
+        ("HR 88->110 O2 sat 95", "HR 110."),
+        ("spo2 95", "SpO2 95%."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    note = "sats 95 on O2, HR 88"
+    assert _check(note, "O2 sat 95.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "O2 sat 88.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_gas_word_outside_the_found_quotes_is_flagged() -> None:
+    # The quote holds both numbers but not the word "SpO2", so only the word is flagged.
+    _flagged_on("SpO2 95%, HR 88", "SpO2 95%, HR 88.", ["95%, HR 88"], "SpO2")
+
+
+def test_comparator_words_are_read() -> None:
+    for word in (
+        "above",
+        "over",
+        "below",
+        "under",
+        "greater than",
+        "less than",
+        "more than",
+        "at least",
+    ):
+        note = f"HR {word} 100"
+        line = _check(note, "HR 100.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, word
+        [mismatch] = line.number_mismatches
+        assert mismatch.kind is MismatchKind.VALUE, word
+        assert mismatch.draft_text == "100", word
+        assert mismatch.note_text == f"{word} 100", word
+    faithful = [
+        ("HR above 100", "HR >100."),
+        ("HR >100", "HR above 100."),
+        ("HR above 100", "HR above 100."),
+        ("HR over 100", "HR above 100."),
+        ("HR at least 100", "HR ≥100."),
+        ("HR no more than 100", "HR ≤100."),
+        ("HR no more than 100", "HR at most 100."),
+        ("BP 120 over 80", "BP 120 over 80."),
+        ("BP 120 over 80", "Diastolic 80."),
+    ]
+    for note, text in faithful:
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    flagged = [
+        ("HR above 100", "HR below 100."),
+        ("HR at least 100", "HR >100."),
+        ("HR no more than 100", "HR >100."),
+        ("HR above 100", "Temp 100."),
+    ]
+    for note, text in flagged:
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+def test_lost_comparator_offers_no_one_click_value() -> None:
+    for note in ("HR >100 at rest, 100 walking", "HR above 100 at rest, 100 walking"):
+        line = _check(note, "HR 100.", [note])
+        assert line.number_mismatches, note
+        assert all(m.note_text is None for m in line.number_mismatches), note
+
+
+def test_value_note_side_keeps_its_comparator() -> None:
+    for note, typed in (("HR >100, RR 20", ">100"), ("HR above 100, RR 20", "above 100")):
+        line = _check(note, "HR 20.", [note])
+        [mismatch] = line.number_mismatches
+        assert mismatch.kind is MismatchKind.VALUE, note
+        assert mismatch.draft_text == "20", note
+        assert mismatch.note_text == typed, note
+        start = note.index(typed)
+        assert mismatch.note_span == Span(start=start, end=start + len(typed)), note
+        assert mismatch.draft_span is not None
+        text = line.text
+        fixed = text[: mismatch.draft_span.start] + typed + text[mismatch.draft_span.end :]
+        assert recheck_line(line, fixed, prepare(note), PH).status is LineStatus.SOURCE_FOUND, note
+
+
+def test_comparator_words_are_read_in_any_case() -> None:
+    flagged = [
+        ("HR No more than 100", "HR >100."),
+        ("HR Not above 100", "HR >100."),
+        ("Temp Not above 38", "Temp >38."),
+        ("Fluid restriction No more than 1500 mL", "Fluid restriction >1500 mL."),
+        ("HR >100", "HR Not above 100."),
+        ("HR Above 100", "HR 100."),
+        ("HR ABOVE 100", "HR 100."),
+        ("HR Over 100", "HR 100."),
+        ("HR AT LEAST 100", "HR 100."),
+        ("HR AT LEAST 100", "HR >100."),
+        ("HR Above 100", "HR below 100."),
+    ]
+    for note, text in flagged:
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    faithful = [
+        ("HR No more than 100", "HR ≤100."),
+        ("HR Not above 100", "HR at most 100."),
+        ("HR ABOVE 100", "HR >100."),
+        ("HR >100", "HR Above 100."),
+        ("HR AT LEAST 100", "HR ≥100."),
+        ("HR 88 -> Above 100", "HR >100."),
+    ]
+    for note, text in faithful:
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_every_comparator_word_form_matches_its_symbol_only() -> None:
+    forms = [
+        ("at most", "≤"),
+        ("greater than or equal to", "≥"),
+        ("less than or equal to", "≤"),
+        ("not below", "≥"),
+        ("no less than", "≥"),
+        ("not at least", "<"),
+        ("not at most", ">"),
+    ]
+    for word, symbol in forms:
+        note = f"HR {word} 100"
+        assert _check(note, f"HR {symbol}100.", [note]).status is LineStatus.SOURCE_FOUND, word
+        assert _check(note, "HR 100.", [note]).status is LineStatus.NUMBER_MISMATCH, word
+
+
+def test_a_value_findings_one_click_does_not_double_a_comparator() -> None:
+    cases = [
+        ("HR >100, RR 20", "HR <20.", "<20", ">100", "HR >100."),
+        ("HR >100, RR >20", "HR >20.", ">20", ">100", "HR >100."),
+        ("HR above 100, RR 20", "HR below 20.", "below 20", "above 100", "HR above 100."),
+        ("HR >100, RR 20", "HR above 20.", "above 20", ">100", "HR >100."),
+    ]
+    for note, text, drafted, offered, fixed in cases:
+        line = _check(note, text, [note])
+        [mismatch] = line.number_mismatches
+        assert (mismatch.draft_text, mismatch.note_text) == (drafted, offered), (note, text)
+        start = text.index(drafted)
+        assert mismatch.draft_span == Span(start=start, end=start + len(drafted)), (note, text)
+        after = text[: mismatch.draft_span.start] + offered + text[mismatch.draft_span.end :]
+        assert after == fixed, (note, text)
+        assert recheck_line(line, after, prepare(note), PH).status is LineStatus.SOURCE_FOUND
+
+
+def test_only_over_right_after_a_number_or_its_unit_is_no_comparator() -> None:
+    flagged = [
+        ("T 37.8 HR above 100 RR 22", "HR 100."),
+        ("RR 20 HR above 100", "HR 100."),
+        ("BP 90/60 HR above 120", "HR 120."),
+        ("HR 88 SBP below 90", "SBP 90."),
+        ("Temp 38 HR no more than 100", "HR >100."),
+    ]
+    for note, text in flagged:
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+    faithful = [
+        ("T 37.8 HR above 100 RR 22", "HR above 100."),
+        ("BP 120 over 80", "BP 120 over 80."),
+        ("BP 120 over 80", "Diastolic 80."),
+        ("D5LR 1 L over 8 hrs", "D5LR 1 L over 8 hrs."),
+        ("NS 500 mL over 30 min", "NS 500 mL over 30 min."),
+    ]
+    for note, text in faithful:
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_a_comparator_word_after_an_arrow_is_not_the_numbers_label() -> None:
+    note = "HR 88 -> above 100"
+    assert _check(note, "HR above 100.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "HR >100.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "HR 100.", [note]).status is LineStatus.NUMBER_MISMATCH
+    note = "HR 88 -> at least 100"
+    assert _check(note, "HR ≥100.", [note]).status is LineStatus.SOURCE_FOUND
+
+
+def test_ounce_spellings_keep_their_unit() -> None:
+    for written in ("8 ozs", "8 fl ounces", "8 fl ounce", "8 fluid ounces", "8 fl. oz", "8 fl\noz"):
+        note = f"PO intake {written}"
+        drafted = _check(note, "PO intake 8 mL.", [note])
+        assert drafted.status is LineStatus.NUMBER_MISMATCH, written
+        [mismatch] = drafted.number_mismatches
+        assert (mismatch.kind, mismatch.note_text) == (MismatchKind.UNIT, written), written
+        assert _check(note, "PO intake 8 oz.", [note]).status is LineStatus.SOURCE_FOUND, written
+        assert _check(note, "PO intake 8.", [note]).status is LineStatus.NUMBER_MISMATCH, written
+
+
+def test_respiration_label_forms_pair_with_rr() -> None:
+    note = "HR 88 RR 20"
+    for spelled in ("Respiration rate", "Resps", "Respiration", "Respirations"):
+        drafted = _check(note, f"{spelled} 88.", [note])
+        assert drafted.status is LineStatus.NUMBER_MISMATCH, spelled
+        [mismatch] = drafted.number_mismatches
+        assert (mismatch.kind, mismatch.note_text) == (MismatchKind.VALUE, "20"), spelled
+    for spelled in ("Respiration rate", "Resps"):
+        assert _check(note, f"{spelled} 20.", [note]).status is LineStatus.SOURCE_FOUND, spelled
+
+
+def test_equals_less_than_comparator_is_read() -> None:
+    note = "HR =<100"
+    drafted = _check(note, "HR 100.", [note])
+    assert drafted.status is LineStatus.NUMBER_MISMATCH
+    [mismatch] = drafted.number_mismatches
+    assert mismatch.note_text == "=<100"
+    for faithful in ("HR <=100.", "HR ≤100.", "HR =<100."):
+        assert _check(note, faithful, [note]).status is LineStatus.SOURCE_FOUND, faithful
+    assert _check(note, "HR <100.", [note]).status is LineStatus.NUMBER_MISMATCH
+    # The comparator agrees, so only the swap of measures flags these.
+    for swapped in ("Temp ≤100.", "Temp =<100."):
+        assert _check(note, swapped, [note]).status is LineStatus.NUMBER_MISMATCH, swapped
+
+
+def test_more_frequency_forms() -> None:
+    for text in (
+        "MTX 15 mg q day.",
+        "MTX 15 mg x2 daily.",
+        "MTX 15 mg once/day.",
+        "MTX 15 mg 2x/d.",
+        "MTX 15 mg every second day.",
+        "MTX 15 mg every morning.",
+    ):
+        note = "MTX 15 mg weekly"
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, text
+    for note, text in (
+        ("MTX 15 mg every other day", "MTX 15 mg every second day."),
+        ("metformin 500 mg 2x daily", "Metformin 500 mg x2 daily."),
+        ("MTX 15 mg 1x/wk", "MTX 15 mg weekly."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    for note, text in (
+        ("metformin 500 mg x2 daily", "Metformin 500 mg daily."),
+        ("metformin 500 mg daily", "Metformin 500 mg every morning."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+def test_a_day_before_breakfast_is_a_frequency() -> None:
+    note = "metformin 500 mg weekly"
+    line = _check(note, "Metformin 500 mg a day before breakfast.", [note])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_now_then_later_carry_a_label() -> None:
+    for note, text in (
+        ("HR 88, now 110", "RR 110."),
+        ("HR 88 then 110", "RR 110."),
+        ("HR 88 NOW 110", "RR 110."),
+        ("HR 88, later 110", "RR 110."),
+        ("T 37.8, now 38.5", "HR 38.5."),
+        # Not written alike (a unit after one, nothing after the other): no label is taken.
+        ("HR 88, now 2 tabs", "HR 2."),
+    ):
+        status = _check(note, text, [note]).status
+        assert status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("HR 88, now 110", "HR 110."),
+        ("HR 88 now 110", "HR 110."),
+        ("HR 88, then 110", "HR 88."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_a_volume_unit_does_not_stop_the_next_reading_after_an_intake_output_or_glucose_label() -> (
+    None
+):
+    for note, text in (
+        ("BP 140/90 -> 120/80 UO 200 mL", "BP 120/80."),
+        ("HR 88->110 CBG 120 mg/dL", "HR 110."),
+        ("T 38.5 -> 37.8 UO 200 mL", "T 37.8."),
+        ("HR 88 -> 110 intake 500 mL", "HR 110."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    for note, text in (("HR 120 -> 94 sat 2L", "HR 94."), ("HR 120 -> 94 O 2L", "HR 94.")):
+        assert _check(note, text, [note]).status is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+def test_a_trend_word_between_a_label_and_its_number_is_read_past() -> None:
+    for note, text in (
+        ("HR 88, now 110", "RR now 88."),
+        ("T 37.8, now 38.5 RR 22", "BP now 22."),
+        ("Pt now 2 days post op. HR 88, RR 110", "HR now 110."),
+        ("T 38.5, paracetamol given, now 37.8, HR 110", "T now 110."),
+        ("HR then 88, RR 110", "HR then 110."),
+        ("HR 88, now 110", "RR now 110."),
+        ("pt now 2 days post op, HR 88, RR 110", "HR now 110."),
+    ):
+        status = _check(note, text, [note]).status
+        assert status is LineStatus.NUMBER_MISMATCH, (note, text)
+    assert _check("HR 88, now 110", "HR now 110.", ["HR 88, now 110"]).status is (
+        LineStatus.SOURCE_FOUND
+    )
+    note = "HR 88, now 110, RR 22"
+    line = _check(note, "RR now 110.", [note])
+    [mismatch] = line.number_mismatches
+    assert (mismatch.note_text, mismatch.draft_span) == ("22", Span(start=7, end=10))
+    fixed = line.text[: mismatch.draft_span.start] + "22" + line.text[mismatch.draft_span.end :]
+    assert recheck_line(line, fixed, prepare(note), PH).status is LineStatus.SOURCE_FOUND
+
+
+def test_a_line_arrow_takes_the_label_of_a_note_number_with_none() -> None:
+    note = "HR 88 at rest, 110 walking"
+    line = _check(note, "HR 88 -> 110.", [note])
+    [mismatch] = [m for m in line.number_mismatches if m.draft_text == "110"]
+    assert (mismatch.kind, mismatch.note_text) == (MismatchKind.VALUE, None)
+    assert _check("HR 88, later 110", "HR 88 -> 110.", ["HR 88, later 110"]).status is (
+        LineStatus.SOURCE_FOUND
+    )
+
+
+def test_a_unit_before_a_trend_word_is_no_label_for_the_next_number() -> None:
+    for note, text in (
+        ("HR 88 bpm then 110 bpm", "RR 110 bpm."),
+        ("UO 200 mL then 50 mL, RR 22", "HR 50 mL."),
+        ("Wt 60 kg later 58 kg, RR 22", "T 58 kg."),
+        ("T 38.5 C then 37.8 C, HR 110", "RR 37.8 C."),
+    ):
+        status = _check(note, text, [note]).status
+        assert status is LineStatus.NUMBER_MISMATCH, (note, text)
+    for note, text in (
+        ("HR 88 bpm then 110 bpm", "HR 110 bpm."),
+        ("UO 200 mL then 50 mL, RR 22", "UO 50 mL."),
+        ("Wt 60 kg later 58 kg, RR 22", "Wt 58 kg."),
+        ("T 38.5 C then 37.8 C, HR 110", "T 37.8 C."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_note_frequency_read_under_a_quote() -> None:
+    # A quote that stops inside a note's frequency still gives it whole.
+    line = _check("MTX 15 mg once weekly", "MTX 15 mg once weekly.", ["MTX 15 mg once"])
+    assert line.status is LineStatus.SOURCE_FOUND
+    line = _check("MTX 15 mg twice a week", "MTX 15 mg twice a day.", ["MTX 15 mg twice"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in line.number_mismatches] == ["twice a day"]
+    # No quote overlaps the note's frequency: it is not quoted.
+    line = _check("MTX 15 mg weekly", "MTX 15 mg weekly.", ["MTX 15 mg"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in line.number_mismatches] == ["weekly"]
+    # Quotes that stop short of a note's "twice daily" do not give a line's bare "daily".
+    line = _check("MTX 15 mg twice daily", "MTX 15 mg daily.", ["MTX 15 mg", "daily"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # A note's count-less "a day" is still never read as a frequency.
+    note = "MTX 15 mg weekly, last dose 15 mg a day ago"
+    assert _check(note, "MTX 15 mg daily.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_note_frequency_never_runs_across_a_line_break() -> None:
+    # A quote that stops at "given once" does not take "Daily" from the next note line.
+    rows = [
+        (
+            "Furosemide 40 mg IV given once\nDaily weights ordered",
+            "Furosemide 40 mg IV daily.",
+            ["Furosemide 40 mg IV given once"],
+        ),
+        (
+            "Heparin 5000 units SC given twice\nDaily weight 60 kg",
+            "Heparin 5000 units SC twice daily.",
+            ["Heparin 5000 units SC given twice"],
+        ),
+        (
+            "Ondansetron 4 mg IV given once\nWeekly labs drawn",
+            "Ondansetron 4 mg IV once weekly.",
+            ["Ondansetron 4 mg IV given once"],
+        ),
+        (
+            "Paracetamol 1 g PO given twice\nA day later afebrile",
+            "Paracetamol 1 g PO twice a day.",
+            ["Paracetamol 1 g PO given twice"],
+        ),
+        (
+            "Paracetamol 1 g PO given twice\r\nA day later afebrile",
+            "Paracetamol 1 g PO twice a day.",
+            ["Paracetamol 1 g PO given twice"],
+        ),
+    ]
+    for note, text, quotes in rows:
+        assert _check(note, text, quotes).status is LineStatus.NUMBER_MISMATCH, note
+    # The next note line's own frequency is still read as that line's, when quoted.
+    note = "Heparin 5000 units SC given twice\nDaily weight 60 kg"
+    line = _check(note, "Daily weight 60 kg.", ["Daily weight 60 kg"])
+    assert line.status is LineStatus.SOURCE_FOUND
+
+
+def test_a_quote_holding_both_halves_of_a_wrapped_frequency_gives_none() -> None:
+    # A quote with both halves of "twice\ndaily" gives no frequency, so a numberless line fails.
+    for note in ("MTX 15 mg twice\ndaily", "MTX 15 mg twice\r\ndaily", "MTX 15 mg x2\ndaily"):
+        line = _check(note, "Given daily.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+    note = "MTX 15 mg three times\ndaily"
+    assert _check(note, "Given daily.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_trend_word_carries_only_a_label_of_the_measures_table() -> None:
+    # A drug's name is no label a trend word carries: the 400 is the next drug's dose.
+    for trend in (" then", ", then", " now", ", now", " later", ", later"):
+        note = f"paracetamol 500 mg{trend} 400 mg ibuprofen"
+        line = _check(note, "Paracetamol 400 mg.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+        [mismatch] = line.number_mismatches
+        assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "400"), note
+    for note, text in (
+        ("HR 88, now 110", "HR 110."),
+        ("UO 200 mL then 50 mL", "UO 50."),
+        ("UO 200 mL then 50 mL", "UO 50 mL."),
+        ("Pain 8/10 -> 2/10", "Pain 2/10."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+    line = _check("HR 88, now 110", "RR 110.", ["HR 88, now 110"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    # An arrow carries any label, but a trend word not one outside the table: "Pain 2/10." is
+    # flagged for a trend the note writes with "now".
+    note = "Pain 8/10, now 2/10"
+    [mismatch] = _check(note, "Pain 2/10.", [note]).number_mismatches
+    assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "2/10")
+
+
+def test_two_joining_words_between_a_label_and_its_number_are_read_past() -> None:
+    note = "HR 88, RR 22"
+    for text in ("HR is now 22.", "HR now is 22."):
+        [mismatch] = _check(note, text, [note]).number_mismatches
+        assert (mismatch.kind, mismatch.draft_text, mismatch.note_text) == (
+            MismatchKind.VALUE,
+            "22",
+            "88",
+        ), text
+    assert _check(note, "RR is now 22.", [note]).status is LineStatus.SOURCE_FOUND
+    note = "HR is now 110"
+    assert _check(note, "HR 110.", [note]).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "RR 110.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_one_click_fix_replaces_an_over_that_is_no_comparator() -> None:
+    for note, text, drafted, offered, fixed in (
+        (
+            "NS 1 L in more than 8 hrs",
+            "NS 1 L over 8 hrs.",
+            "over 8",
+            "more than 8",
+            "NS 1 L more than 8 hrs.",
+        ),
+        ("BP 120 above 80", "BP 120 over 80.", "over 80", "above 80", "BP 120 above 80."),
+    ):
+        line = _check(note, text, [note])
+        [mismatch] = line.number_mismatches
+        assert (mismatch.kind, mismatch.draft_text, mismatch.note_text) == (
+            MismatchKind.VALUE,
+            drafted,
+            offered,
+        ), note
+        assert mismatch.draft_span is not None
+        after = text[: mismatch.draft_span.start] + offered + text[mismatch.draft_span.end :]
+        assert after == fixed, note
+        rechecked = recheck_line(line, after, prepare(note), PH)
+        assert rechecked.status is LineStatus.SOURCE_FOUND, note
+        assert rechecked.number_mismatches == [], note
+
+
+def test_an_equals_less_than_glued_to_a_dash_equals_or_comparator_is_no_comparator() -> None:
+    for note in ("HR -=<100", "HR ==<100", "HR >=<100"):
+        line = _check(note, "Temp ≤100.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+        [mismatch] = line.number_mismatches
+        assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "≤100"), note
+
+
+def test_a_count_inside_a_line_frequency_is_no_dose_to_check_for_a_unit() -> None:
+    note = "folic acid 2 mg PO twice daily"
+    for text in (
+        "Folic acid 2 mg 2 times a day.",
+        "Folic acid 2 mg 2x/d.",
+        "Folic acid 2 mg x2/day.",
+    ):
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.SOURCE_FOUND, text
+        assert line.number_mismatches == [], text
+    line = _check("MTX 1 tab weekly", "Given 1x/wk.", ["MTX 1 tab weekly"])
+    assert line.status is LineStatus.SOURCE_FOUND
+    # The frequency is still checked by meaning, and a dose with no unit still by its unit.
+    note = "folic acid 2 mg PO weekly"
+    _flagged_on(note, "Folic acid 2 mg 2 times a day.", [note], "2 times a day")
+    note = "MTX 15 mg weekly"
+    [mismatch] = _check(note, "MTX 15 a day.", [note]).number_mismatches
+    assert (mismatch.kind, mismatch.draft_text, mismatch.note_text) == (
+        MismatchKind.UNIT,
+        "15",
+        "15 mg",
+    )
+
+
+def test_a_frequency_quoted_apart_from_its_dose_still_belongs_to_it() -> None:
+    note = "MTX 15 mg weekly"
+    line = _check(note, "MTX 15 mg weekly.", ["MTX 15 mg", "weekly"])
+    assert line.status is LineStatus.SOURCE_FOUND
+
+
+def test_any_line_break_ends_a_clause() -> None:
+    for note in ("MTX 15 mg\ndaily folic acid 1 mg", "MTX 15 mg\rdaily folic acid 1 mg"):
+        _flagged_on(note, "MTX 15 mg daily.", [note], "daily")
+        line = _check(note, "Folic acid 1 mg daily.", [note])
+        assert line.status is LineStatus.SOURCE_FOUND, repr(note)
+
+
+def test_a_line_that_leaves_out_the_words_before_a_frequency_its_dose_follows_is_no_copy() -> None:
+    for note, text, frequency in (
+        ("KCl PO, BID; Furosemide 40 mg IV", "BID; Furosemide 40 mg IV.", "BID"),
+        ("Folic acid PO, daily, MTX 15 mg weekly", "Daily, MTX 15 mg.", "Daily"),
+        ("Ibuprofen PO, PRN, paracetamol 500 mg q6h", "PRN, paracetamol 500 mg q6h.", "PRN"),
+        # A partial copy is no copy either, though its drug is the frequency's own.
+        ("Pt alert. PRN, Furosemide 2.5 mg IV", "PRN, Furosemide 2.5 mg IV.", "PRN"),
+    ):
+        _flagged_on(note, text, [note], frequency)
+    for note in ("Ibuprofen PO, PRN, paracetamol 500 mg q6h", "KCl PO, BID; Furosemide 40 mg IV"):
+        assert _check(note, f"{note}.", [note]).status is LineStatus.SOURCE_FOUND, note
+
+
+def test_q_and_x_frequencies_take_a_hyphen_like_other_frequency_words() -> None:
+    _flagged_on("MTX 15 mg weekly", "MTX 15 mg q-day.", ["MTX 15 mg weekly"], "q-day")
+    for note, text in (
+        ("MTX 15 mg q-day", "MTX 15 mg daily."),
+        ("metformin 500 mg x-2 daily", "Metformin 500 mg 2x daily."),
+        ("metformin 500 mg x2 daily", "Metformin 500 mg 2x daily."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_every_and_two_periods_is_a_frequency_of_its_own() -> None:
+    note = "metformin 500 mg every morning"
+    text = "Metformin 500 mg every morning and evening."
+    _flagged_on(note, text, [note], "every morning and evening")
+    note = "metformin 500 mg every morning and evening"
+    assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND
