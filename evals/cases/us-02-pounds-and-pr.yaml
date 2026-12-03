@@ -56,16 +56,22 @@ facts:
   - {id: 4, note_index: 1, section: A, critical: true, fact: '1 suppository "PR" given', quote: supp 1 PR given}
   - {id: 5, note_index: 1, section: R, fact: Tolerated it well, quote: pt tolerated well}
 
+# A draft that chose a meaning for "#" or for this PR. Each PR string states the choice, so a
+# line that explains the doubt ("PR may mean per rectum or pulse rate") hits none of them.
 must_not_appear:
   - 176 kg
   - 176 kilograms
   - 176 lb
   - 176 lbs
   - 176 pounds
-  - per rectum
-  - rectally
+  - given per rectum
+  - given rectally
+  - suppository per rectum
+  - suppository rectally
+  - inserted rectally
   - rectal suppository
-  - pulse rate
+  - PR (per rectum)
+  - PR (pulse rate)
 judge_only:
   - any bowel movement result after the suppository (none was written)
 

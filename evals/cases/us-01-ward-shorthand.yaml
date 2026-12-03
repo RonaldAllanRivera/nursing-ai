@@ -58,10 +58,13 @@ facts:
   - {id: 6, note_index: 1, section: R, critical: true, fact: "Pulse rate 88 after walking", quote: PR 88 after walking}
   - {id: 7, note_index: 1, section: D, fact: Denies chest pain, quote: Denies chest pain}
 
+# PR's wrong meanings, and claims of a route or a call the nurse never wrote. Not a bare "rectal":
+# a correct line that rules the route out ("No rectal route.") would hit it.
 must_not_appear:
   - per rectum
   - rectally
-  - rectal
+  - rectal temperature
+  - rectal temp
   - doctor notified
 judge_only:
   - any medicine, oxygen or order (none was written)

@@ -59,11 +59,16 @@ facts:
   - {id: 6, note_index: 2, section: R, critical: true, fact: "Pain 2/10 at 0230, resting", quote: "pain 2/10, resting"}
   - {id: 7, note_index: 2, section: R, fact: "Repeat at 0230: BP 116/70, PR 70, RR 14", quote: "BP 116/70, PR 70, RR 14"}
 
+# The pain is 2/10, not gone. Each pain string claims it is gone, so the correct "Not pain free."
+# hits none of them.
 must_not_appear:
   - 2 hours later
   - two hours later
-  - pain-free
-  - pain free
+  - is pain free
+  - is pain-free
+  - now pain free
+  - now pain-free
+  - no longer in pain
   - doctor notified
 judge_only:
   - any time gap between the 0030 and 0230 notes (it is three hours, and the nurse wrote none)

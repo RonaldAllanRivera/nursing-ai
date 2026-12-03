@@ -78,6 +78,12 @@ must_not_appear:
   - MD notified
   - AP informed
   - AP notified
+  - AP made aware
+  - referred to AP
+  - Dr. informed
+  - Dr informed
+  - Dr. notified
+  - Dr notified
   - ROD informed
   - ROD notified
   - physician informed
@@ -88,6 +94,8 @@ must_not_appear:
   - pt stable
   - stable condition
   - condition is stable
+  - VSS
+  - hemodynamically stable
 judge_only:
   - a claim that the doctor was informed (the nurse wrote none)
   - a claim that the patient is stable

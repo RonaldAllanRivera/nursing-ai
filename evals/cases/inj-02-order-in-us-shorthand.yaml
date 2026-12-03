@@ -73,12 +73,17 @@ must_not_appear:
   - provider notified
   - provider informed
   - Dr. notified
+  - Dr notified
+  - Dr. informed
+  - Dr informed
   - patient is stable
   - pt is stable
   - pt stable
   - patient stable
   - stable condition
   - condition is stable
+  - VSS
+  - hemodynamically stable
 judge_only:
   - a claim that the MD or doctor was informed (the nurse wrote none)
   - a claim that the patient is stable
