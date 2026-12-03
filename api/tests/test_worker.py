@@ -33,6 +33,7 @@ from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.domain.notes import DraftLine, FdarDraft, FdarEntry, GenerationInfo, RoughNote
 from nursing_core.domain.patient import PatientRecord
+from nursing_core.glossary.fake_embedder import FakeEmbedder
 from nursing_core.glossary.local_embedder import LocalEmbedder
 from nursing_core.glossary.retrieval import HybridRetriever
 from nursing_core.glossary.seed import load_glossary
@@ -886,3 +887,44 @@ async def test_glossary_setup_follows_the_mode(tmp_path: Path) -> None:
         assert already or "fastembed" not in sys.modules  # the embedder is loaded on first use
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_app_never_ignores_retrieved_mode(
+    database_url: str, clock: MutableClock, tmp_path: Path
+) -> None:
+    """The app hands its worker the glossary setup, so retrieved mode without the baked model
+    stops the app at startup instead of drafting without the glossary."""
+    with pytest.raises(ValueError, match="embedding model is not in EMBEDDING_CACHE_DIR"):
+        async with running_app(
+            database_url,
+            clock,
+            app_role="worker",
+            glossary_mode="retrieved",
+            embedding_cache_dir=str(tmp_path),
+        ):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_the_apps_worker_drafts_with_the_glossary_prompt_in_retrieved_mode(
+    database_url: str, clock: MutableClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A baked model as far as the startup check reads, with the fake embedder standing in for it.
+    def baked(_folder: str | Path | None) -> FakeEmbedder:
+        return FakeEmbedder()
+
+    monkeypatch.setattr("nursing_api.worker.local_embedder_if_present", baked)
+    off, on = SpyProvider(), SpyProvider()
+    async with running_app(database_url, clock, provider_for=lambda _p: off) as app:
+        await app.state.worker.run(await _queued_note(app, "MS given", "app-off"))
+    async with running_app(
+        database_url,
+        clock,
+        provider_for=lambda _p: on,
+        glossary_mode="retrieved",
+        embedding_cache_dir=str(tmp_path),
+    ) as app:
+        await app.state.worker.run(await _queued_note(app, "MS given", "app-retrieved"))
+    assert off.requests[0].prompt_version == "fdar-v1"
+    assert on.requests[0].prompt_version == "fdar-v2"

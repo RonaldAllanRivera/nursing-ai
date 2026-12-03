@@ -40,7 +40,7 @@ from nursing_api.routes import (
     users,
 )
 from nursing_api.settings import Settings
-from nursing_api.worker import DraftWorker
+from nursing_api.worker import DraftWorker, glossary_setup
 
 
 async def _never_drafts(job_id: UUID) -> None:
@@ -103,6 +103,8 @@ def create_app(
                 the_clock,
                 provider_factory(resolved, app.state.usage, the_clock, provider_for),
                 emit_ai_spend if resolved.app_role == "worker" else None,
+                # None while GLOSSARY_MODE is off; retrieved mode without the model stops startup.
+                glossary=glossary_setup(resolved, engine),
             )
             app.state.worker = worker
             run = worker.run
