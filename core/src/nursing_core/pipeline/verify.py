@@ -28,11 +28,13 @@ keeps its "PRN" because the note's "PRN" has no number in its clause either, the
 number, the 38.5, on the same side, and the same words between that number and the end of the
 clause. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the note "MTX
 15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself.
-"a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in a quote,
-which may stop before an "ago": "MTX 15 mg a day." is flagged for a weekly note, and a note's "15
-mg a day" stands for no frequency. The frequencies the quotes give are the note's, read as typed,
-that a found quote overlaps, each read whole even past the quote's edge, as a number is: the quote
-"MTX 15 mg once" gives the note's "once weekly". One that no quote gives is flagged whole, as
+"a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in the note,
+which never reads a count-less "a day": "MTX 15 mg a day." is flagged for a weekly note, and a
+note's "15 mg a day" stands for no frequency. The frequencies the quotes give are the note's, read
+as typed, that a found quote overlaps, each read whole even past the quote's edge, as a number is:
+the quote "MTX 15 mg once" gives the note's "once weekly". The note is read one line at a time, so
+a note frequency never runs across a line break: the quote "Furosemide 40 mg IV given once" takes
+no "Daily" from the next note line. One that no quote gives is flagged whole, as
 typed ("3 times a day"), in place of every finding it overlaps (a number, a number word or a
 unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves those
 findings as they are, and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g
@@ -111,7 +113,7 @@ of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding 
 import re
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 from nursing_core.domain.model_output import ModelLine
@@ -881,9 +883,7 @@ def _mismatches(
                 note_span=first.with_unit,
             )
         )
-    return sorted(
-        _with_frequencies(text, quote_texts, out, raw, found), key=lambda m: m.draft_span.start
-    )
+    return sorted(_with_frequencies(text, out, raw, found), key=lambda m: m.draft_span.start)
 
 
 # Where a clause ends: a comma, a semicolon, a line break, or a period that ends a sentence.
@@ -904,7 +904,7 @@ class _Owner:
 
 @dataclass(frozen=True, slots=True)
 class _QuotedFrequency:
-    """A frequency in a found quote, placed in the note as typed, with the numbers it reaches."""
+    """A note frequency a found quote overlaps, placed as typed, with the numbers it reaches."""
 
     meaning: FrequencyMeaning
     in_clause: NumberValue | None  # the number it belongs to in its own clause
@@ -982,9 +982,19 @@ def _stretch_words(
     return tuple(_WORD.findall(around.casefold()))
 
 
+def _note_frequencies(raw: str) -> list[WrittenFrequency]:
+    """The note's frequencies, read one note line at a time, placed in the whole note."""
+    out: list[WrittenFrequency] = []
+    start = 0
+    for line in raw.splitlines(keepends=True):
+        for f in frequencies_in(line, after_a_unit=False):
+            out.append(replace(f, span=Span(start=f.span.start + start, end=f.span.end + start)))
+        start += len(line)
+    return out
+
+
 def _with_frequencies(
     text: str,
-    quote_texts: list[str],
     found: list[NumberMismatch],
     raw: str,
     quote_spans: list[Span],
@@ -995,10 +1005,11 @@ def _with_frequencies(
     finding it overlaps ("twice" missing from the quotes, the "3" of "3 times a day" with the
     note's "2" beside it), so no one-click fix to a number can keep a wrong period. A frequency
     the quotes do give leaves the findings as they are. The quotes are read without "a" or "an"
-    and a period after a dose ("15 mg a day"): a quote may stop before the "ago" that follows it.
+    and a period after a dose ("15 mg a day"): the note side never reads a count-less "a day".
     The quotes' frequencies are the note's, read as typed, that a found quote overlaps, each read
     whole even past the quote's edge, as a number is ("MTX 15 mg once" gives the note's "once
-    weekly").
+    weekly"). The note is read one line at a time, so a note frequency never runs across a line
+    break: the quote "Furosemide 40 mg IV given once" takes no "Daily" from the next note line.
     A frequency belongs to one number, so it is given only by a quoted frequency of the same
     meaning that belongs to a note number of the same value; one that belongs to no number is
     given by any quoted frequency of its meaning. A line frequency whose clause has no number
@@ -1007,7 +1018,7 @@ def _with_frequencies(
     the same nearest number past its clause on the same side, and the same words between that
     number and the end of the clause: the line copies the note.
     """
-    in_the_note = frequencies_in(raw, after_a_unit=False)
+    in_the_note = _note_frequencies(raw)
     placed = [
         (f.meaning, f.span)
         for f in in_the_note

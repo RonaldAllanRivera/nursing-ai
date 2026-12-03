@@ -2816,9 +2816,51 @@ def test_note_frequency_read_under_a_quote() -> None:
     assert line.status is LineStatus.SOURCE_FOUND
     line = _check("MTX 15 mg twice a week", "MTX 15 mg twice a day.", ["MTX 15 mg twice"])
     assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in line.number_mismatches] == ["twice a day"]
     # No quote overlaps the note's frequency: it is not quoted.
     line = _check("MTX 15 mg weekly", "MTX 15 mg weekly.", ["MTX 15 mg"])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in line.number_mismatches] == ["weekly"]
+    # Quotes that stop short of a note's "twice daily" do not give a line's bare "daily".
+    line = _check("MTX 15 mg twice daily", "MTX 15 mg daily.", ["MTX 15 mg", "daily"])
     assert line.status is LineStatus.NUMBER_MISMATCH
     # A note's count-less "a day" is still never read as a frequency.
     note = "MTX 15 mg weekly, last dose 15 mg a day ago"
     assert _check(note, "MTX 15 mg daily.", [note]).status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_note_frequency_never_runs_across_a_line_break() -> None:
+    # A quote that stops at "given once" does not take "Daily" from the next note line.
+    rows = [
+        (
+            "Furosemide 40 mg IV given once\nDaily weights ordered",
+            "Furosemide 40 mg IV daily.",
+            ["Furosemide 40 mg IV given once"],
+        ),
+        (
+            "Heparin 5000 units SC given twice\nDaily weight 60 kg",
+            "Heparin 5000 units SC twice daily.",
+            ["Heparin 5000 units SC given twice"],
+        ),
+        (
+            "Ondansetron 4 mg IV given once\nWeekly labs drawn",
+            "Ondansetron 4 mg IV once weekly.",
+            ["Ondansetron 4 mg IV given once"],
+        ),
+        (
+            "Paracetamol 1 g PO given twice\nA day later afebrile",
+            "Paracetamol 1 g PO twice a day.",
+            ["Paracetamol 1 g PO given twice"],
+        ),
+        (
+            "Paracetamol 1 g PO given twice\r\nA day later afebrile",
+            "Paracetamol 1 g PO twice a day.",
+            ["Paracetamol 1 g PO given twice"],
+        ),
+    ]
+    for note, text, quotes in rows:
+        assert _check(note, text, quotes).status is LineStatus.NUMBER_MISMATCH, note
+    # The next note line's own frequency is still read as that line's, when quoted.
+    note = "Heparin 5000 units SC given twice\nDaily weight 60 kg"
+    line = _check(note, "Daily weight 60 kg.", ["Daily weight 60 kg"])
+    assert line.status is LineStatus.SOURCE_FOUND
