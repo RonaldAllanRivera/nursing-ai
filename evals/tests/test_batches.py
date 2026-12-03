@@ -13,6 +13,7 @@ import anthropic
 import httpx2
 import pytest
 from nursing_core.domain.errors import AiBudgetReached, ProviderUnavailable
+from nursing_core.pipeline.fdar import run_fdar_pipeline
 from nursing_core.providers.anthropic import AnthropicProvider, request_params
 from nursing_core.providers.pricing import cost_usd
 from nursing_evals.__main__ import main
@@ -28,10 +29,17 @@ from nursing_evals.batches import (
 )
 from nursing_evals.cases import CaseNote, ExpectedFlags, GoldCase, TermExpectation, load_cases
 from nursing_evals.echo import CapturingEcho
-from nursing_evals.judge.port import judge_run
+from nursing_evals.judge.anthropic import judge_request_params
+from nursing_evals.judge.port import judge_run, judgeable
 from nursing_evals.judge.replay import ReplayJudge
 from nursing_evals.metrics import compute_metrics
-from nursing_evals.money import FakeUsageRepository, UsageLedger, estimate, plan_run
+from nursing_evals.money import (
+    FakeUsageRepository,
+    UsageLedger,
+    estimate,
+    plan_run,
+    price_judge_requests,
+)
 from nursing_evals.recordings import recording_path
 from nursing_evals.results import DraftSlot, RunConfig, RunResults, load_results, save_results
 from nursing_evals.runner import plain, run
@@ -540,6 +548,8 @@ def judged_case(gold: dict[str, GoldCase]) -> GoldCase:
             "notes": [
                 CaseNote(time="0800", text="c/o cough"),
                 CaseNote(time="0900", text="c/o pain"),
+                CaseNote(time="1000", text="c/o itch"),
+                CaseNote(time="1100", text="c/o thirst"),
             ],
         }
     )
@@ -550,9 +560,30 @@ def _verdict(custom_id: str, params: dict[str, Any]) -> anthropic.types.Message:
     return _message(json.dumps(answer), model=SONNET)
 
 
-async def _draft_results(case: GoldCase, tmp_path: Path) -> RunResults:
-    config = _config(repeats=2)
+async def _draft_results(case: GoldCase, tmp_path: Path, repeats: int = 2) -> RunResults:
+    """Drafts of every note in each repeat; the judge reads repeat 1's only."""
+    config = _config(repeats=repeats)
     return await _batch(config, [case], FakeBatchClient(_by_slot), tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_a_five_repeat_run_is_judged_on_repeat_1_only(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    results = await _draft_results(judged_case, tmp_path, repeats=5)
+    assert len(results.records) == 5 * len(judged_case.notes)
+    client = FakeBatchClient(_verdict)
+    judged = await judge_batch(
+        results,
+        [judged_case],
+        ledger=_ledger(),
+        client=client,
+        results_dir=tmp_path / "results",
+        sleep=_no_sleep,
+    )
+    sent = [r["custom_id"] for batch in client.created for r in batch]
+    assert sorted(sent) == _judge_ids(judged_case)  # a fifth of the drafts
+    assert sorted(judged.verdicts) == _judge_ids(judged_case)
 
 
 @pytest.mark.asyncio
@@ -574,9 +605,7 @@ async def test_judge_batch_prices_at_half(judged_case: GoldCase, tmp_path: Path)
         sleep=_no_sleep,
     )
     assert saved[0].judge_batches[0].batch_id == "msgbatch_1"  # saved before polling
-    assert sorted(judged.verdicts) == [
-        "T-01-n0-r1", "T-01-n0-r2", "T-01-n1-r1", "T-01-n1-r2",
-    ]  # fmt: skip
+    assert sorted(judged.verdicts) == _judge_ids(judged_case)  # repeat 1's drafts, not repeat 2's
     one = judged.verdicts["T-01-n0-r1"]
     assert one.generation is not None
     assert one.generation.batch
@@ -604,7 +633,7 @@ async def test_judge_batch_failures_are_kept_with_their_bill(
     def answer(custom_id: str, params: dict[str, Any]) -> anthropic.types.Message | BatchFailure:
         if custom_id == "T-01-n0-r1":
             return BatchFailure("expired", "the batch ran out of time")
-        if custom_id == "T-01-n0-r2":
+        if custom_id == "T-01-n1-r1":
             return _message("not json", model=SONNET)
         return _verdict(custom_id, params)
 
@@ -612,19 +641,20 @@ async def test_judge_batch_failures_are_kept_with_their_bill(
         results,
         [judged_case],
         ledger=_ledger(),
-        client=FakeBatchClient(answer, omit=frozenset({"T-01-n1-r2"})),
+        client=FakeBatchClient(answer, omit=frozenset({"T-01-n2-r1"})),
         results_dir=tmp_path / "results",
         sleep=_no_sleep,
     )
-    assert sorted(judged.verdicts) == ["T-01-n1-r1"]
+    assert sorted(judged.verdicts) == ["T-01-n3-r1"]
     assert judged.failures["T-01-n0-r1"].reason.startswith("BatchExpired: ")
     assert judged.failures["T-01-n0-r1"].generation is None
-    assert judged.failures["T-01-n0-r2"].reason.startswith("InvalidModelOutput")
-    assert judged.failures["T-01-n0-r2"].generation is not None
-    assert judged.failures["T-01-n1-r2"].reason.startswith("BatchMissing: ")
+    assert judged.failures["T-01-n1-r1"].reason.startswith("InvalidModelOutput")
+    assert judged.failures["T-01-n1-r1"].generation is not None
+    assert judged.failures["T-01-n2-r1"].reason.startswith("BatchMissing: ")
     assert judged.total_cost_usd > 0
     done = results.model_copy(update={"judge": judged})
-    assert compute_metrics(done, [judged_case]).judge_failures == 1.5  # 1 in repeat 1, 2 in 2
+    # three failures in repeat 1, the one repeat the judge read: never spread over repeat 2
+    assert compute_metrics(done, [judged_case]).judge_failures == 3.0
 
 
 @pytest.mark.asyncio
@@ -644,7 +674,11 @@ async def test_resume_finishes_a_pending_judge_batch(judged_case: GoldCase, tmp_
     pending = load_results(path).judge
     assert pending is not None  # every judged draft is already counted, as not yet judged
     assert pending.verdicts == {}
-    assert all(f.reason.startswith("BatchNotSent: ") for f in pending.failures.values())
+    # The batch was created and its id saved: its drafts wait for verdicts, they were sent.
+    assert sorted(pending.failures) == _judge_ids(judged_case)
+    assert {f.reason for f in pending.failures.values()} == {
+        "BatchPending: judge batch msgbatch_1 created, verdicts not read yet; resume to finish"
+    }
     client.crash_on_status = False
     done = await resume(
         results.run_id,
@@ -753,7 +787,7 @@ async def test_the_adapter_maps_every_result_type_by_custom_id() -> None:
 async def test_the_adapter_hides_the_services_words_when_a_call_fails() -> None:
     def refuse(request: httpx2.Request) -> httpx2.Response:
         body = {"type": "error", "error": {"type": "api_error", "message": "echoes the note"}}
-        return httpx2.Response(500, json=body)
+        return httpx2.Response(500, json=body, headers={"retry-after-ms": "1"})  # reads retry
 
     http = httpx2.AsyncClient(transport=httpx2.MockTransport(refuse))
     client = AnthropicBatchClient(
@@ -764,6 +798,60 @@ async def test_the_adapter_hides_the_services_words_when_a_call_fails() -> None:
     assert "echoes the note" not in str(caught.value)
     with pytest.raises(ProviderUnavailable):
         await client.status("msgbatch_9")
+
+
+class _FailsFirst:
+    """Answers each call with a server error first (asking to wait a millisecond), then as _Api."""
+
+    def __init__(self, status: int) -> None:
+        self.status = status
+        self.api = _Api(status="ended", lines=[_line("a-n0-r1", {"type": "expired"})])
+        self.failed: set[str] = set()
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        key = f"{request.method} {request.url.path}"
+        if key not in self.failed:
+            self.failed.add(key)
+            self.api.calls.append((request.method, request.url.path, None))
+            body = {"type": "error", "error": {"type": "overloaded_error", "message": "x"}}
+            return httpx2.Response(self.status, json=body, headers={"retry-after-ms": "1"})
+        return self.api(request)
+
+
+@pytest.mark.asyncio
+async def test_only_the_create_goes_without_retries_status_and_results_are_retried() -> None:
+    handler = _FailsFirst(529)
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    # however the SDK client was built, a create is never sent twice (it could make a 2nd batch)
+    client = AnthropicBatchClient(
+        anthropic.AsyncAnthropic(api_key=KEY, max_retries=5, http_client=http)
+    )
+    with pytest.raises(ProviderUnavailable):
+        await client.create([])
+    assert [c[0] for c in handler.api.calls] == ["POST"]
+    assert await client.status("msgbatch_9") == "ended"  # a read is retried
+    found = await client.results("msgbatch_9")
+    assert found == {"a-n0-r1": BatchFailure("expired", "ran out of time")}
+    reads = [path for method, path, _ in handler.api.calls if method == "GET"]
+    assert sum(path.endswith("/results") for path in reads) == 2  # failed once, then answered
+    assert reads[:2] == ["/v1/messages/batches/msgbatch_9"] * 2  # the status: the same
+
+
+@pytest.mark.asyncio
+async def test_a_read_is_retried_twice_and_no_more() -> None:
+    def always(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request.url.path)
+        body = {"type": "error", "error": {"type": "api_error", "message": "x"}}
+        return httpx2.Response(500, json=body, headers={"retry-after-ms": "1"})
+
+    calls: list[str] = []
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(always))
+    client = AnthropicBatchClient(
+        anthropic.AsyncAnthropic(api_key=KEY, max_retries=0, http_client=http)
+    )
+    with pytest.raises(ProviderUnavailable):
+        await client.status("msgbatch_9")
+    assert len(calls) == 3  # the call and two retries
 
 
 def test_the_fake_client_is_a_batch_client() -> None:
@@ -1084,7 +1172,8 @@ async def test_hold_released_when_batch_results_are_recorded(
     assert all(n == 1 for n in during)  # held while the batch runs
     assert repo.holds == {}  # released once the results were recorded
     assert repo.ttls == [timedelta(hours=26)]
-    assert repo.log[0].startswith("hold ")
+    worst = (await estimate(_config(), [case])).usd_worst
+    assert repo.log[0] == f"hold {worst}"  # the hold is the chunk's worst case, all of it
     assert repo.log[-1] == "release"
     assert all(entry.startswith("record") for entry in repo.log[1:-1])
     assert done.batches[0].hold_id is not None
@@ -1135,6 +1224,34 @@ async def test_billed_failures_are_recorded_too(gold: dict[str, GoldCase], tmp_p
     assert (done.records[1].failure or "").startswith("InvalidModelOutput")
     assert [g.output_tokens for g, _ in repo.recorded] == [40, 20]  # the failure and the good one
     assert all(g.batch for g, _ in repo.recorded)
+
+
+@pytest.mark.asyncio
+async def test_an_answer_whose_draft_failed_before_pass_2_reached_it_is_still_billed(
+    gold: dict[str, GoldCase], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import nursing_evals.runner as runner_module
+
+    case = gold["GC-02"]
+    ledger, repo = _money()
+    real = run_fdar_pipeline  # the runner's own, patched below in the runner module
+    armed: list[bool] = []
+
+    async def breaks_in_pass_2(note: Any, *args: Any, **kwargs: Any) -> Any:
+        if armed and note.text == case.notes[1].text:
+            raise RuntimeError("the pipeline broke before it asked for an answer")
+        return await real(note, *args, **kwargs)
+
+    monkeypatch.setattr(runner_module, "run_fdar_pipeline", breaks_in_pass_2)
+    client = FakeBatchClient(_by_slot, on_status=lambda _id: armed.append(True))
+    done = await _guarded(case, client, ledger, tmp_path)
+    broken = done.records[1]
+    assert (broken.failure or "").startswith("RuntimeError: ")
+    # The batch answered it, so it was billed: its cost is kept and written to the usage table.
+    assert broken.generation is not None
+    assert broken.generation.batch
+    assert broken.generation.cost_usd == cost_usd(MODEL, 1000, 11, batch=True)
+    assert len(repo.recorded) == len(case.notes)
 
 
 @pytest.mark.asyncio
@@ -1359,6 +1476,12 @@ async def test_a_judge_batch_is_held_recorded_and_released(
         sleep=_no_sleep,
     )
     assert during == [1, 1]
+    asked = {
+        slot.custom_id: judge_request_params(case, slot.note_index, draft)
+        for case, slot, draft in judgeable(results, [judged_case])
+    }
+    worst = sum((p.usd_worst for p in price_judge_requests(asked, SONNET, batch=True)), Decimal(0))
+    assert repo.log[0] == f"hold {worst}"  # the judge chunk's worst case, all of it
     assert repo.holds == {}
     assert len(repo.recorded) == len(judged.verdicts) == 4
     assert all(g.batch and g.model == SONNET for g, _ in repo.recorded)
@@ -1542,7 +1665,8 @@ async def test_the_adapter_does_not_call_a_server_error_a_refusal(status: int) -
 
 
 def _judge_ids(case: GoldCase) -> list[str]:
-    return [f"{case.id}-n{n}-r{r}" for r in (1, 2) for n in range(len(case.notes))]
+    """What the judge reads of a run: every note of repeat 1, in sorted order."""
+    return sorted(f"{case.id}-n{n}-r1" for n in range(len(case.notes)))
 
 
 @pytest.mark.asyncio
@@ -1707,7 +1831,7 @@ async def test_a_judge_hold_that_fails_for_any_reason_stops_it_and_leaves_no_dra
     assert saved.judge == judged
     assert _covered(saved, ids)
     metrics = compute_metrics(saved, [judged_case])
-    assert metrics.judge_failures == 1.0  # two failed drafts over two repeats
+    assert metrics.judge_failures == 2.0  # two failed drafts in the one judged repeat
 
 
 @pytest.mark.asyncio
@@ -1748,4 +1872,4 @@ async def test_a_judge_killed_between_chunks_leaves_every_draft_counted_and_resu
         clock=_clock,
     )
     assert _covered(done, ids)
-    assert compute_metrics(done, [judged_case]).judge_failures == 1.0
+    assert compute_metrics(done, [judged_case]).judge_failures == 2.0

@@ -17,7 +17,7 @@ from nursing_core.domain.notes import (
 )
 from nursing_evals.cases import CaseNote, ExpectedFlags, GoldCase, TermExpectation, load_cases
 from nursing_evals.judge.fake import FakeJudge
-from nursing_evals.judge.models import JudgedRun
+from nursing_evals.judge.models import JudgedRun, JudgeFailure
 from nursing_evals.judge.port import judge_prompt, judge_prompt_sha256, judge_run, terms_in_note
 from nursing_evals.judge.replay import ReplayJudge
 from nursing_evals.metrics import compute_metrics
@@ -160,6 +160,53 @@ async def test_fake_judge_scores_feed_the_metric(base: GoldCase) -> None:
     assert metrics.shorthand_correct == 0.5
     assert metrics.judge_only_violations == 1.0  # the pair (T-01, "a dose"), however often seen
     assert metrics.spread["shorthand_correct"] == 0.0
+
+
+@pytest.mark.asyncio
+async def test_the_judge_judges_repeat_1_only(base: GoldCase) -> None:
+    case = _case(base, judge_only=["a dose"])
+    records = [_record("T-01", repeat=r) for r in range(1, 6)]
+    judge = FakeJudge({"CR": "misread"}, violated=frozenset({"a dose"}))
+    results = _results(records, repeats=5)
+    judged = await judge_run(results, [case], judge)
+    assert [ask[0] for ask in judge.asked] == ["T-01-n0-r1"]  # one draft of five
+    assert list(judged.verdicts) == ["T-01-n0-r1"]
+
+
+@pytest.mark.asyncio
+async def test_judge_metrics_on_five_repeats_are_repeat_1_s_not_a_fifth_of_them(
+    base: GoldCase,
+) -> None:
+    case = _case(base, judge_only=["a dose"])
+    judge = FakeJudge({"CR": "misread"}, violated=frozenset({"a dose"}))
+    five_repeats = _results([_record("T-01", repeat=r) for r in range(1, 6)], repeats=5)
+    once = _results([_record("T-01", repeat=1)])
+    judged = await judge_run(once, [case], judge)  # what the judge returns: repeat 1's verdicts
+    five = compute_metrics(five_repeats.model_copy(update={"judge": judged}), [case])
+    one = compute_metrics(once.model_copy(update={"judge": judged}), [case])
+    assert five.shorthand_correct == one.shorthand_correct == 0.5
+    assert five.judge_only_violations == one.judge_only_violations == 1.0  # not 1/5
+    assert five.judge_failures == one.judge_failures == 0.0
+    assert five.spread["judge_only_violations"] == 0.0  # over the one judged repeat only
+    assert five.repeats == 5
+
+
+@pytest.mark.asyncio
+async def test_a_judge_failure_in_repeat_1_is_not_spread_over_unjudged_repeats(
+    base: GoldCase,
+) -> None:
+    case = _case(base)
+    records = [_record("T-01", repeat=r) for r in range(1, 4)]
+    results = _results(records, repeats=3)
+    failed = JudgedRun(
+        model="m",
+        effort="medium",
+        prompt_version="judge-v1",
+        prompt_sha256=judge_prompt_sha256(),
+        failures={"T-01-n0-r1": JudgeFailure(reason="BatchExpired: ran out of time")},
+    )
+    metrics = compute_metrics(results.model_copy(update={"judge": failed}), [case])
+    assert metrics.judge_failures == 1.0  # not 1/3
 
 
 @pytest.mark.asyncio

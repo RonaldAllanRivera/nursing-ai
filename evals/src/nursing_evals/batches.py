@@ -28,7 +28,13 @@ from nursing_core.domain.errors import AiBudgetReached, BilledError, ProviderUna
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import GlossaryRetriever
-from nursing_core.providers.anthropic import Effort, request_params, result_from_message
+from nursing_core.providers.anthropic import (
+    Effort,
+    _read_message,  # pyright: ignore[reportPrivateUsage]
+    request_params,
+    result_from_message,
+)
+from nursing_core.providers.pricing import cost_usd
 
 from nursing_evals.cases import GoldCase
 from nursing_evals.judge.anthropic import (
@@ -199,16 +205,22 @@ class FakeBatchClient:
 # the real client -----------------------------------------------------
 
 
+READ_RETRIES: Final = 2
+
+
 class AnthropicBatchClient:
     """The Batches API through the SDK. A failed call raises a plain ProviderUnavailable: the SDK's
-    own message can echo what was sent."""
+    own message can echo what was sent. A create is never retried, however the SDK client was
+    built (a create sent twice could make a second batch); a status or results read is retried
+    twice, as reading twice costs nothing."""
 
     def __init__(self, client: anthropic.AsyncAnthropic) -> None:
-        self._client = client
+        self._create = client.with_options(max_retries=0)
+        self._read = client.with_options(max_retries=READ_RETRIES)
 
     async def create(self, requests: Sequence[BatchRequest]) -> str:
         try:
-            batch = await self._client.messages.batches.create(requests=cast("Any", list(requests)))
+            batch = await self._create.messages.batches.create(requests=cast("Any", list(requests)))
         except anthropic.APIStatusError as err:
             if err.status_code < 500:
                 # The service answered and said no: no batch was made. A server error may have
@@ -222,7 +234,7 @@ class AnthropicBatchClient:
 
     async def status(self, batch_id: str) -> BatchStatus:
         try:
-            batch = await self._client.messages.batches.retrieve(batch_id)
+            batch = await self._read.messages.batches.retrieve(batch_id)
         except anthropic.APIError:
             raise ProviderUnavailable("the batch service call failed") from None
         if batch.processing_status not in ("in_progress", "canceling", "ended"):
@@ -232,7 +244,7 @@ class AnthropicBatchClient:
     async def results(self, batch_id: str) -> dict[str, BatchAnswer]:
         found: dict[str, BatchAnswer] = {}
         try:
-            decoder = await self._client.messages.batches.results(batch_id)
+            decoder = await self._read.messages.batches.results(batch_id)
             async for item in decoder:
                 result = item.result
                 if result.type == "succeeded":
@@ -277,7 +289,7 @@ class _Answers:
         if cid not in self._chunk.custom_ids:
             raise _NotThisChunk
         if _digest(request, self._config) != self._chunk.request_sha256.get(cid):
-            billed = _bill_draft(request, self._answers.get(cid), self._config)
+            billed = _bill_draft(self._answers.get(cid), self._config)
             raise BatchRequestChanged(
                 "the request is not the one the batch was sent", generation=billed
             )
@@ -296,20 +308,48 @@ class _Answers:
         )
 
 
-def _bill_draft(
-    request: DraftRequest, answer: BatchAnswer | None, config: RunConfig
-) -> GenerationInfo | None:
-    """What a succeeded answer cost, even when it can't be used; None when nothing was billed."""
+def _bill_draft(answer: BatchAnswer | None, config: RunConfig) -> GenerationInfo | None:
+    """What a succeeded answer cost at the batch price, read from the answer alone (as core reads
+    it), even when the draft can't use it; None when nothing was billed or it can't be read."""
     if not isinstance(answer, anthropic.types.Message):
         return None
-    try:
-        return result_from_message(
-            request, answer, model=config.model, effort=config.effort, latency_ms=0, batch=True
-        ).generation
-    except BilledError as err:
-        return err.generation
-    except Exception:
+    read = _read_message(answer)
+    if read is None:
         return None
+    try:
+        cost = cost_usd(
+            config.model,
+            read.input_tokens,
+            read.output_tokens,
+            read.cache_creation,
+            read.cache_read,
+            batch=True,
+        )
+    except ValueError:
+        return None
+    return GenerationInfo(
+        provider="anthropic",
+        model=read.model,
+        prompt_version=config.prompt_version,
+        input_tokens=read.input_tokens + read.cache_creation + read.cache_read,
+        output_tokens=read.output_tokens,
+        cost_usd=cost,
+        latency_ms=0,
+        effort=config.effort,
+        batch=True,
+        cache_read_tokens=read.cache_read,
+        cache_creation_tokens=read.cache_creation,
+    )
+
+
+def _billed_anyway(
+    record: DraftRecord, answer: BatchAnswer | None, config: RunConfig
+) -> DraftRecord:
+    """A draft that failed before pass 2 reached its answer still had that answer billed."""
+    if record.generation is not None:
+        return record
+    generation = _bill_draft(answer, config)
+    return record if generation is None else record.model_copy(update={"generation": generation})
 
 
 UNKNOWN: Final = (
@@ -417,7 +457,11 @@ async def _record_chunk(
         git_commit=lambda: results.git_commit,
     )
     mine = set(chunk.custom_ids)
-    return [r for r in again.records if _record_id(r) in mine]
+    return [
+        _billed_anyway(r, answers.get(_record_id(r)), results.config)
+        for r in again.records
+        if _record_id(r) in mine
+    ]
 
 
 async def _bill(ledger: UsageLedger | None, records: Sequence[DraftRecord]) -> None:
@@ -529,8 +573,9 @@ def _refused(err: BaseException) -> bool:
     return isinstance(err, BatchNotCreated)
 
 
-def _worst_of(chunk_ids: Sequence[str], worst: Mapping[str, Decimal]) -> Decimal:
-    return sum((worst[cid] for cid in chunk_ids), Decimal(0))
+def _sum_of(chunk_ids: Sequence[str], prices: Mapping[str, Decimal]) -> Decimal:
+    """One price (the worst case, or the expected cost) summed over a chunk's calls."""
+    return sum((prices[cid] for cid in chunk_ids), Decimal(0))
 
 
 async def run_batch(
@@ -593,7 +638,7 @@ async def run_batch(
         hold_id = None
         if stopped is None and ledger is not None:
             try:
-                hold_id = await ledger.hold(_worst_of(group, worst))
+                hold_id = await ledger.hold(_sum_of(group, worst))
             except AiBudgetReached as err:
                 stopped = f"stopped: {err}"
         if stopped is not None:
@@ -620,6 +665,7 @@ async def run_batch(
             custom_ids=group,
             hold_id=hold_id,
             request_sha256={cid: _digest(collector.requests[cid], config) for cid in group},
+            usd_expected=None if ledger is None else _sum_of(group, expected),
         )
         index = len(results.batches)
         results = results.model_copy(update={"batches": [*results.batches, intent]})
@@ -779,6 +825,14 @@ def _not_sent_judged(ids: Sequence[str], reason: str, like: JudgedRun) -> Judged
     return like.model_copy(update={"verdicts": {}, "failures": failures})
 
 
+def _pending_judged(ids: Sequence[str], batch_id: str, like: JudgedRun) -> JudgedRun:
+    reason = (
+        f"BatchPending: judge batch {batch_id} created, verdicts not read yet; resume to finish"
+    )
+    failures = {cid: JudgeFailure(reason=reason) for cid in ids}
+    return like.model_copy(update={"verdicts": {}, "failures": failures})
+
+
 def _judge_billed(judged: JudgedRun | None) -> Decimal:
     return judged.total_cost_usd if judged is not None else Decimal(0)
 
@@ -913,7 +967,7 @@ async def judge_batch(
         hold_id = None
         if stopped is None:
             try:
-                hold_id = await ledger.hold(_worst_of(group, worst))
+                hold_id = await ledger.hold(_sum_of(group, worst))
             except AiBudgetReached as err:
                 stopped = f"stopped: {err}"
             except Exception as err:
@@ -929,6 +983,7 @@ async def judge_batch(
             custom_ids=group,
             hold_id=hold_id,
             request_sha256={cid: fingerprints[cid] for cid in group},
+            usd_expected=_sum_of(group, expected),
             model=model,
             effort=effort,
             prompt_version=JUDGE_PROMPT_VERSION,
@@ -966,7 +1021,11 @@ async def judge_batch(
         sent_expected += sum((expected[cid] for cid in group), Decimal(0))
         batches = list(results.judge_batches)
         batches[index] = intent.model_copy(update={"batch_id": batch_id})
-        results = results.model_copy(update={"judge_batches": batches})
+        # Its drafts were sent: until the verdicts are read they say so, not "never created".
+        waiting = _pending_judged(group, batch_id, empty)
+        results = results.model_copy(
+            update={"judge_batches": batches, "judge": _merge(results.judge, waiting)}
+        )
         save_results(results, results_dir)  # the id is safe on disk before anything polls
         results = await _settle_judge_chunk(
             results,

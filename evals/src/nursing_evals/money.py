@@ -10,7 +10,7 @@ a half times the estimate stops before its next chunk.
 
 import json
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -30,8 +30,8 @@ from nursing_core.storage.usage import MonthUsage
 
 from nursing_evals.cases import GoldCase
 from nursing_evals.judge.anthropic import JUDGE_MODEL, MAX_JUDGE_TOKENS, JudgeAnswer
-from nursing_evals.judge.port import judge_prompt, judged_cases, terms_in_note
-from nursing_evals.results import DraftSlot, RunConfig
+from nursing_evals.judge.port import JUDGED_REPEAT, judge_prompt, judged_cases, terms_in_note
+from nursing_evals.results import BatchChunk, DraftRecord, DraftSlot, RunConfig, RunResults
 from nursing_evals.runner import EvalProvider, collect, need_retriever
 
 HOLD_TTL: Final = timedelta(hours=26)
@@ -218,23 +218,22 @@ def _judge_line(
     # the draft the judge reads is about as long as a draft's answer
     draft_chars = round(expected_output_tokens * _CHARS_PER_TOKEN)
     for case in judged_cases(chosen):
-        for repeat in range(1, config.repeats + 1):
-            for index, note in enumerate(case.notes):
-                asked = terms_in_note(case, index)
-                if not asked and not case.judge_only:
-                    continue
-                extra = len(json.dumps([t.model_dump(mode="json") for t in asked])) + len(
-                    json.dumps(case.judge_only)
+        for index, note in enumerate(case.notes):  # the judge reads the first repeat only
+            asked = terms_in_note(case, index)
+            if not asked and not case.judge_only:
+                continue
+            extra = len(json.dumps([t.model_dump(mode="json") for t in asked])) + len(
+                json.dumps(case.judge_only)
+            )
+            chars = fixed + len(note.text) + extra + draft_chars
+            tokens = text_tokens("x" * chars, JUDGE_MODEL)
+            items.append(
+                Priced(
+                    f"{case.id}-n{index}-r{JUDGED_REPEAT}",
+                    cost_usd(JUDGE_MODEL, tokens, _JUDGE_EXPECTED_OUTPUT, batch=config.batch),
+                    cost_usd(JUDGE_MODEL, tokens, MAX_JUDGE_TOKENS, batch=config.batch),
                 )
-                chars = fixed + len(note.text) + extra + draft_chars
-                tokens = text_tokens("x" * chars, JUDGE_MODEL)
-                items.append(
-                    Priced(
-                        f"{case.id}-n{index}-r{repeat}",
-                        cost_usd(JUDGE_MODEL, tokens, _JUDGE_EXPECTED_OUTPUT, batch=config.batch),
-                        cost_usd(JUDGE_MODEL, tokens, MAX_JUDGE_TOKENS, batch=config.batch),
-                    )
-                )
+            )
     return JudgeLine(
         JUDGE_MODEL,
         len(items),
@@ -293,6 +292,12 @@ def price_collected(
     )
 
 
+def expected_total(got: Estimate) -> Decimal:
+    """What the run is expected to cost in all, drafts plus judge: the sum `--approve-usd` must
+    cover."""
+    return got.usd_expected + (got.judge.usd_expected if got.judge is not None else Decimal(0))
+
+
 def chunk_plan(estimate: Estimate, cap_left: Decimal) -> list[Chunk]:
     """The calls in slot order, split so each chunk's worst case fits what the cap has left once
     the chunks before it are paid (at their expected cost). Raises AiBudgetReached when a call
@@ -341,6 +346,94 @@ def judge_plan(estimate: Estimate, cap_left: Decimal) -> list[Chunk]:
 def passed_the_estimate(billed: Decimal, expected: Decimal) -> bool:
     """The stop rule: the run has billed more than one and a half times what it was expected to."""
     return billed > expected * STOP_FACTOR
+
+
+# the stop rule at the end of a run's drafts and of its judge --------------------------------------
+
+
+FRESH_OK: Final = "this run needs a fresh OK"
+
+
+@dataclass(frozen=True)
+class SpendCheck:
+    """One finished part of a live run (its drafts, or its judge): what it billed, what the calls
+    it sent were expected to cost, and why it stopped early, if it did. The stop rule only looks
+    before a chunk, so a run of one chunk is checked here, once its answers are in."""
+
+    part: str
+    billed: Decimal
+    expected: Decimal
+    stopped: str | None = None
+
+    @property
+    def needs_a_fresh_ok(self) -> bool:
+        return self.stopped is not None or passed_the_estimate(self.billed, self.expected)
+
+    def lines(self) -> list[str]:
+        """What to print when the part needs a fresh OK."""
+        return [
+            f"{self.part}: billed ${self.billed:.4f} against ${self.expected:.4f} "
+            "expected for what was sent",
+            f"{self.part}: {self.stopped or STOPPED}",
+            FRESH_OK,
+        ]
+
+
+def _first_stop(reasons: Iterable[str | None]) -> str | None:
+    """The first "stopped: ..." reason among failures (a draft or a verdict never sent)."""
+    for reason in reasons:
+        if reason and "stopped:" in reason:
+            return reason[reason.index("stopped:") :]
+    return None
+
+
+def _billed(records: Sequence[DraftRecord]) -> Decimal:
+    return sum((r.generation.cost_usd for r in records if r.generation is not None), Decimal(0))
+
+
+def _slot_id(record: DraftRecord) -> str:
+    return DraftSlot(
+        case_id=record.case_id, note_index=record.note_index, repeat=record.repeat
+    ).custom_id
+
+
+def sync_spend(results: RunResults, plan: Estimate) -> SpendCheck:
+    """A synchronous run's drafts: the bill against the estimate of the drafts it sent (a draft
+    the run stopped before sending is a NotSent record and was not sent)."""
+    sent = {_slot_id(r) for r in results.records if not (r.failure or "").startswith("NotSent")}
+    expected = sum((p.usd_expected for p in plan.items if p.custom_id in sent), Decimal(0))
+    stopped = _first_stop(r.failure for r in results.records)
+    return SpendCheck("drafts", _billed(results.records), expected, stopped)
+
+
+def _sent_expected(chunks: Sequence[BatchChunk]) -> Decimal | None:
+    """What the created batches were expected to cost; None when one of them was not priced."""
+    created = [c.usd_expected for c in chunks if c.batch_id is not None]
+    if any(price is None for price in created):
+        return None
+    return sum((price for price in created if price is not None), Decimal(0))
+
+
+def batch_spend(results: RunResults) -> SpendCheck | None:
+    """A batched run's drafts: the bill against what its created batches were expected to cost.
+    None for a run whose batches were not priced (a run without a ledger)."""
+    expected = _sent_expected(results.batches)
+    if expected is None:
+        return None
+    stopped = _first_stop(r.failure for r in results.records)
+    return SpendCheck("drafts", _billed(results.records), expected, stopped)
+
+
+def judge_spend(results: RunResults) -> SpendCheck | None:
+    """The judge's bill against what its created batches were expected to cost; None when the
+    run was not judged."""
+    if results.judge is None:
+        return None
+    expected = _sent_expected(results.judge_batches)
+    if expected is None:
+        return None
+    stopped = _first_stop(f.reason for f in results.judge.failures.values())
+    return SpendCheck("judge", results.judge.total_cost_usd, expected, stopped)
 
 
 # the ledger ---------------------------------------------------------------------------------------

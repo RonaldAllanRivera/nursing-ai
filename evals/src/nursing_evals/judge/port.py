@@ -5,7 +5,7 @@ import json
 import re
 from collections.abc import Sequence
 from importlib import resources
-from typing import Protocol
+from typing import Final, Protocol
 
 from nursing_core.domain.errors import BilledError, ReplayMissing
 from nursing_core.domain.notes import FdarDraft
@@ -22,6 +22,7 @@ from nursing_evals.judge.models import (
 from nursing_evals.results import DraftSlot, RunResults
 
 __all__ = [
+    "JUDGED_REPEAT",
     "JUDGE_PROMPT_VERSION",
     "Judge",
     "JudgeFailure",
@@ -40,6 +41,8 @@ __all__ = [
 ]
 
 _JUDGED_TAGS = frozenset({"shorthand", "taglish"})
+# The judge reads one run per model: the first repeat of a repeated run, never the others.
+JUDGED_REPEAT: Final = 1
 
 
 class Judge(Protocol):
@@ -117,13 +120,16 @@ def _worth_asking(case: GoldCase, note_index: int) -> bool:
 def judgeable(
     results: RunResults, cases: Sequence[GoldCase]
 ) -> list[tuple[GoldCase, DraftSlot, FdarDraft]]:
-    """The drafts the judge is asked about: each good draft of a shorthand or Taglish case whose
-    note holds a term (or whose case has must-not claims). A failed draft is skipped."""
+    """The drafts the judge is asked about: each good draft of the first repeat, of a shorthand or
+    Taglish case, whose note holds a term (or whose case has must-not claims). A failed draft and
+    every later repeat are skipped."""
     by_id = {c.id: c for c in judged_cases(cases)}
     found: list[tuple[GoldCase, DraftSlot, FdarDraft]] = []
     for record in results.records:
         case = by_id.get(record.case_id)
         if case is None or record.failure is not None or record.draft is None:
+            continue
+        if record.repeat != JUDGED_REPEAT:
             continue
         if not 0 <= record.note_index < len(case.notes):
             continue

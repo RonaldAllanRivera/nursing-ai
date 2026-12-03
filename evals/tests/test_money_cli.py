@@ -12,6 +12,7 @@ from typing import Any
 import anthropic
 import nursing_evals.__main__ as cli
 import pytest
+from nursing_core.domain.errors import AiBudgetReached
 from nursing_core.domain.model_output import DraftRequest, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
 from nursing_evals.__main__ import main
@@ -68,12 +69,48 @@ def _answer(custom_id: str, params: dict[str, Any]) -> BatchAnswer:
     )
 
 
+def _message(model: str, text: str, output_tokens: int) -> anthropic.types.Message:
+    return anthropic.types.Message.model_validate(
+        {
+            "id": "msg_synthetic",
+            "type": "message",
+            "role": "assistant",
+            "model": model,
+            "content": [{"type": "text", "text": text}],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 1000, "output_tokens": output_tokens},
+        }
+    )
+
+
+def _verdict(params: dict[str, Any]) -> str:
+    """Every term the judge was asked about, read correctly."""
+    content = params["messages"][0]["content"]
+    asked = json.loads(content.split("<terms>\n", 1)[1].split("\n</terms>", 1)[0])
+    terms = [{"term": t["term"], "verdict": "correct"} for t in asked]
+    return json.dumps({"terms": terms, "violated_claims": []})
+
+
+def _by_model(draft_tokens: int = 200, judge_tokens: int = 50) -> Any:
+    """Drafts and verdicts, each from its own model, with answers of the given lengths."""
+
+    def answer(custom_id: str, params: dict[str, Any]) -> BatchAnswer:
+        if params["model"] == "claude-sonnet-5-5":
+            return _message("claude-sonnet-5-5", _verdict(params), judge_tokens)
+        return _message(params["model"], DRAFT, draft_tokens)
+
+    return answer
+
+
 class _Services:
     """Stands in for the database, the batch client and the sync provider."""
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, **client: Any) -> None:
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, answer: Any = _answer, **client: Any
+    ) -> None:
         self.repo = FakeUsageRepository()
-        self.client = FakeBatchClient(_answer, polls_before_ended=0, **client)
+        self.client = FakeBatchClient(answer, polls_before_ended=0, **client)
         self.keys: list[str] = []
         self.provider: EvalProvider | None = None
 
@@ -305,8 +342,9 @@ class _Frozen:
 class _Billing:
     """A provider that bills each answer: the timing sample's live stand-in."""
 
-    def __init__(self) -> None:
+    def __init__(self, cost: str = "0.01") -> None:
         self.calls = 0
+        self.cost = Decimal(cost)
 
     async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
         self.calls += 1
@@ -317,7 +355,7 @@ class _Billing:
             prompt_version="fdar-v1",
             input_tokens=1000,
             output_tokens=200,
-            cost_usd=Decimal("0.01"),
+            cost_usd=self.cost,
             latency_ms=5,
         )
         return ProviderResult(output=echoed.output, generation=generation)
@@ -395,3 +433,289 @@ def test_a_live_run_refuses_a_judge_that_cannot_fit_before_any_draft_is_sent(
     assert services.client.created == []
     assert services.repo.log == []
     assert not (tmp_path / "results").exists()
+
+
+# the stop rule at the end of the drafts and of the judge ------------------------------------------
+
+_PROBE = ["--model", "claude-haiku-5-5", "--batch", "--judge", "--expected-output-tokens", "100"]
+
+
+def test_one_chunk_that_bills_far_past_its_estimate_skips_the_judge_and_exits_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The review's probe: one Haiku chunk (every Haiku and Sonnet arm is one) whose answers run
+    # to 15,000 tokens against the 100 expected, billed $0.0114 against $0.0002 (57 times). No
+    # chunk comes after it, so only the run's end can stop it.
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch, answer=_by_model(draft_tokens=15_000))
+    code = main(_args(tmp_path, "--approve-usd", "5", *_PROBE))
+    out = capsys.readouterr().out
+    assert code == 3
+    assert len(services.client.created) == 1  # the drafts' batch, and no judge batch
+    assert all(r["params"]["model"] == "claude-haiku-5-5" for r in services.client.created[0])
+    assert "chunks: 1" in out
+    assert "drafts: billed $0.0114 against $0.0002 expected for what was sent" in out
+    assert "drafts: stopped: spend passed the estimate by half" in out
+    assert "this run needs a fresh OK" in out
+    assert "the judge was not sent" in out
+    saved = load_results(next((tmp_path / "results").glob("*.json")))
+    assert saved.judge is None
+    assert saved.judge_batches == []
+
+
+def test_a_judge_that_bills_far_past_its_estimate_exits_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch, answer=_by_model(judge_tokens=3500))
+    code = main(_args(tmp_path, "--batch", "--judge", "--approve-usd", "5"))
+    out = capsys.readouterr().out
+    assert code == 3
+    assert len(services.client.created) == 2  # the drafts, then the judge
+    assert "judge: billed $" in out
+    assert "this run needs a fresh OK" in out
+    assert "drafts: billed $" not in out  # the drafts were within their estimate
+
+
+def test_a_judged_run_within_its_estimate_prints_the_judge_and_exits_0(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    _Services(monkeypatch, answer=_by_model())
+    code = main(_args(tmp_path, "--batch", "--judge", "--approve-usd", "5"))
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "  judge chunk 1: " in out  # the plan, as the dry run prints it
+    assert "judge: 3 verdicts, 0 failures, cost $" in out
+    assert "fresh OK" not in out
+
+
+def test_a_sync_run_that_bills_far_past_its_estimate_exits_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    services.provider = _Billing(cost="1.00")  # each draft is expected at a few cents
+    code = main(_args(tmp_path, "--approve-usd", "5"))
+    out = capsys.readouterr().out
+    assert code == 3
+    assert "drafts: billed $3.0000" in out
+    assert "this run needs a fresh OK" in out
+
+
+def test_a_run_that_stopped_early_exits_3_with_its_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    services.provider = _Billing()
+
+    async def broken(job_id: object, generation: object, at: object) -> None:
+        raise RuntimeError("the database went away")
+
+    services.repo.record = broken  # type: ignore[method-assign]
+    code = main(_args(tmp_path, "--approve-usd", "5"))
+    out = capsys.readouterr().out
+    assert code == 3
+    assert "stopped: the usage ledger failed (RuntimeError)" in out
+    assert "this run needs a fresh OK" in out
+
+
+def test_a_resumed_run_that_billed_far_past_its_estimate_exits_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch, answer=_by_model(draft_tokens=15_000), crash_on_status=True)
+    assert main(_args(tmp_path, "--approve-usd", "5", *_PROBE)) == 2  # the chat died polling
+    saved = next((tmp_path / "results").glob("*.json"))
+    services.client.crash_on_status = False
+    capsys.readouterr()
+    args = ["--out", str(tmp_path / "results"), "--recordings", str(tmp_path / "recordings")]
+    assert main(["resume", saved.stem, *args]) == 3
+    out = capsys.readouterr().out
+    assert "drafts: billed $" in out
+    assert "this run needs a fresh OK" in out
+
+
+# what the dry run tells the person who approves it ---------------------------------------------
+
+
+def _approve_amount(out: str) -> str:
+    line = next(ln for ln in out.splitlines() if "--approve-usd " in ln)
+    return line.split("--approve-usd ", 1)[1].split()[0]
+
+
+def test_dry_run_prints_the_amount_to_approve_and_that_amount_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in NAMES:
+        monkeypatch.delenv(name, raising=False)
+    assert main(_args(tmp_path, "--dry-run", "--cap-left", "5", "--batch", "--judge")) == 0
+    out = capsys.readouterr().out
+    assert "drafts plus judge" in out
+    amount = _approve_amount(out)
+    _live_env(monkeypatch)
+    _Services(monkeypatch, answer=_by_model())
+    assert main(_args(tmp_path, "--batch", "--judge", "--approve-usd", amount)) == 0
+
+
+def test_dry_run_says_which_cap_it_planned_against(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch, AI_MONTHLY_CAP_USD="5", DATABASE_URL=None, ANTHROPIC_API_KEY=None)
+    assert main(_args(tmp_path, "--dry-run")) == 0
+    out = capsys.readouterr().out
+    assert "planned against the whole monthly cap ($5)" in out
+    assert "--cap-left" in out  # how to plan against what this month has left
+    assert main(_args(tmp_path, "--dry-run", "--cap-left", "2.50")) == 0
+    out = capsys.readouterr().out
+    assert "planned against --cap-left $2.50" in out
+    assert "whole monthly cap" not in out
+
+
+@pytest.mark.parametrize("cap", ["Infinity", "NaN", "-1", "0", "sNaN"])
+def test_the_monthly_cap_must_be_a_finite_amount_above_zero(
+    cap: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _live_env(monkeypatch, AI_MONTHLY_CAP_USD=cap)
+    services = _Services(monkeypatch)
+    assert main(_args(tmp_path, "--batch", "--approve-usd", "1")) == 2
+    assert "AI_MONTHLY_CAP_USD must be" in capsys.readouterr().err
+    assert main(_args(tmp_path, "--dry-run")) == 2
+    assert "AI_MONTHLY_CAP_USD must be" in capsys.readouterr().err
+    assert services.client.created == []
+
+
+@pytest.mark.parametrize("flag", ["--approve-usd", "--cap-left"])
+@pytest.mark.parametrize("amount", ["NaN", "Infinity", "-1"])
+def test_an_amount_must_be_finite_and_not_below_zero(
+    flag: str,
+    amount: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    extra = ["--dry-run"] if flag == "--cap-left" else []
+    assert main(_args(tmp_path, *extra, f"{flag}={amount}")) == 2
+    assert f"{flag} must be" in capsys.readouterr().err
+    assert services.client.created == []
+
+
+# an error after money was spent ---------------------------------------------------------------
+
+
+def test_an_error_after_money_was_spent_is_not_called_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch, answer=_by_model())
+
+    async def judge_refused(*args: object, **kwargs: object) -> None:
+        raise AiBudgetReached("the judge does not fit what the drafts left")
+
+    monkeypatch.setattr(cli, "judge_batch", judge_refused)
+    code = main(_args(tmp_path, "--batch", "--judge", "--approve-usd", "5"))
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "live run refused" not in err
+    billed = sum((g.cost_usd for g, _ in services.repo.recorded), Decimal(0))
+    assert billed > 0
+    assert f"${billed:.4f} billed" in err
+    saved = next((tmp_path / "results").glob("*.json"))
+    assert str(saved) in err
+    assert f"resume {saved.stem}" in err
+
+
+def test_a_sync_run_whose_last_release_fails_saves_its_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    services.provider = _Billing()
+
+    async def broken(hold_id: object) -> None:
+        raise RuntimeError("the database went away")
+
+    services.repo.release = broken  # type: ignore[method-assign]
+    assert main(_args(tmp_path, "--approve-usd", "5")) == 2
+    err = capsys.readouterr().err
+    saved = next((tmp_path / "results").glob("*.json"))
+    records = load_results(saved).records
+    assert [r.generation.cost_usd if r.generation else None for r in records] == [
+        Decimal("0.01")
+    ] * 3  # every billed answer kept its cost
+    assert str(saved) in err
+    assert "$0.0300 billed" in err
+    assert "resume" not in err  # a synchronous run has nothing to resume
+    assert "live run refused" not in err
+
+
+def test_an_error_before_a_results_file_was_saved_says_where_to_look(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    _Services(monkeypatch)
+
+    async def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("the provider's own words")
+
+    monkeypatch.setattr(cli, "run_batch", broken)
+    assert main(_args(tmp_path, "--batch", "--approve-usd", "1")) == 2
+    err = capsys.readouterr().err
+    assert "live run refused" not in err
+    assert "stopped on RuntimeError after it began sending" in err
+    assert "the provider's own words" not in err  # not ours to print
+    assert "Console" in err
+
+
+# the judge's end ----------------------------------------------------------------------------------
+
+
+def test_a_judge_that_stops_on_a_ledger_error_exits_3_and_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch, answer=_by_model())
+    real_hold = services.repo.hold
+    holds: list[object] = []
+
+    async def judge_hold_fails(*args: Any, **kwargs: Any) -> Any:
+        holds.append(args)
+        if len(holds) > 1:  # the drafts' hold goes through; the judge's fails
+            raise RuntimeError("the database went away")
+        return await real_hold(*args, **kwargs)
+
+    services.repo.hold = judge_hold_fails  # type: ignore[method-assign]
+    code = main(_args(tmp_path, "--batch", "--judge", "--approve-usd", "5"))
+    out = capsys.readouterr().out
+    assert code == 3
+    assert len(services.client.created) == 1  # the judge's batch was never created
+    assert "judge: 0 verdicts, 3 failures" in out
+    assert "judge BatchNotSent: stopped: the usage ledger failed (RuntimeError)" in out
+    assert "judge: stopped: the usage ledger failed (RuntimeError)" in out
+    assert "this run needs a fresh OK" in out
+
+
+def _judge_line(out: str) -> str:
+    return next(ln for ln in out.splitlines() if ln.startswith("judge ("))
+
+
+def test_the_dry_run_judge_line_prices_repeat_1_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in NAMES:
+        monkeypatch.delenv(name, raising=False)
+    haiku = ["--dry-run", "--model", "claude-haiku-5-5", "--batch", "--judge"]
+    assert main(_args(tmp_path, *haiku, "--repeats", "5")) == 0
+    five = capsys.readouterr().out
+    assert main(_args(tmp_path, *haiku, "--repeats", "1")) == 0
+    one = capsys.readouterr().out
+    assert "calls: 15" in five
+    assert "calls: 3" in one
+    assert _judge_line(five) == _judge_line(one)  # the judge reads repeat 1 of five
+    assert "3 calls" in _judge_line(five)

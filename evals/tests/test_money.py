@@ -28,7 +28,7 @@ from nursing_evals.money import (
     text_tokens,
 )
 from nursing_evals.results import DraftSlot, RunConfig, RunResults
-from nursing_evals.runner import EvalProvider, run
+from nursing_evals.runner import EvalProvider, HoldNotReleased, run
 
 NOW = datetime(2026, 11, 24, 9, 0, tzinfo=UTC)
 OPUS = "claude-opus-5-5"
@@ -362,6 +362,25 @@ async def test_a_sync_run_holds_each_chunk_records_each_answer_and_releases(
 
 
 @pytest.mark.asyncio
+async def test_a_sync_run_whose_last_release_fails_keeps_every_record_and_its_cost(
+    gold: dict[str, GoldCase],
+) -> None:
+    ledger, repo = _ledger()
+
+    async def broken(hold_id: object) -> None:
+        raise RuntimeError("the database went away")
+
+    repo.release = broken  # type: ignore[method-assign]
+    plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
+    with pytest.raises(HoldNotReleased) as stopped:
+        await _sync(gold, _Billing(), ledger, plan)
+    records = stopped.value.results.records
+    assert [r.failure for r in records] == [None, None, None]
+    assert [r.generation for r in records] == [_generation("0.01")] * 3  # no bill is lost
+    assert isinstance(stopped.value.__cause__, RuntimeError)
+
+
+@pytest.mark.asyncio
 async def test_billed_failure_is_recorded(gold: dict[str, GoldCase]) -> None:
     ledger, repo = _ledger()
     plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
@@ -502,18 +521,31 @@ async def test_a_sync_run_stops_at_three_times_the_chunks_it_sent_not_the_whole_
 
 
 @pytest.mark.asyncio
-async def test_a_haiku_five_repeat_judge_is_planned_in_several_chunks_that_each_fit() -> None:
+async def test_the_judge_line_prices_repeat_1_only() -> None:
+    five = await estimate(_config(model=HAIKU, repeats=5, batch=True), load_cases(), judge=True)
+    one = await estimate(_config(model=HAIKU, repeats=1, batch=True), load_cases(), judge=True)
+    assert five.judge is not None
+    assert one.judge is not None
+    assert five.calls == 5 * one.calls  # the drafts: every repeat
+    assert five.judge.calls == one.judge.calls  # the judge: repeat 1 only
+    assert all(p.custom_id.endswith("-r1") for p in five.judge.items)
+    assert five.judge.usd_expected == one.judge.usd_expected
+    assert five.judge.usd_worst == one.judge.usd_worst
+
+
+@pytest.mark.asyncio
+async def test_a_large_judge_is_planned_in_several_chunks_that_each_fit() -> None:
     config = _config(model=HAIKU, repeats=5, batch=True)
     got = await estimate(config, load_cases(), judge=True)
     assert got.judge is not None
-    assert got.judge.usd_worst > Decimal(5)  # as one hold it could never fit the cap
+    cap = got.usd_expected + got.judge.usd_worst / 2  # the judge can't be one hold after the drafts
     assert len(got.judge.items) == got.judge.calls
-    plan = money.judge_plan(got, Decimal(5))
+    plan = money.judge_plan(got, cap)
     assert len(plan) > 1
     assert [cid for c in plan for cid in c.custom_ids] == [p.custom_id for p in got.judge.items]
     before = got.usd_expected  # the drafts are paid first
     for chunk in plan:
-        assert chunk.usd_worst <= Decimal(5) - before
+        assert chunk.usd_worst <= cap - before
         before += chunk.usd_expected
 
 

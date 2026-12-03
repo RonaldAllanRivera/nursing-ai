@@ -16,6 +16,7 @@ class Repeat:
     """The records of one repeat, found by case and note."""
 
     records: dict[tuple[str, int], DraftRecord]
+    number: int  # 1-based, as in each record
 
     def get(self, case_id: str, note_index: int) -> DraftRecord | None:
         return self.records.get((case_id, note_index))
@@ -33,7 +34,7 @@ def split_repeats(records: Sequence[DraftRecord]) -> list[Repeat]:
     by_number: dict[int, dict[tuple[str, int], DraftRecord]] = {}
     for record in records:
         by_number.setdefault(record.repeat, {})[(record.case_id, record.note_index)] = record
-    return [Repeat(by_number[n]) for n in sorted(by_number)]
+    return [Repeat(by_number[n], n) for n in sorted(by_number)]
 
 
 def lines_of(record: DraftRecord | None) -> Iterator[DraftLine]:

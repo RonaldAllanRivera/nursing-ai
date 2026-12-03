@@ -1,7 +1,9 @@
-"""The command line: `python -m nursing_evals run ...` and `python -m nursing_evals resume <id>`.
+"""The command line: `python -m nursing_evals run ...`, `resume <id>`, `gate` and `report`.
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and recorded
 in the app's usage table. `--dry-run` prints the estimate and the chunk plan and builds no client.
+A live run that billed past one and a half times its estimate, or stopped early, exits 3: going
+on needs a fresh OK.
 """
 
 import argparse
@@ -11,7 +13,7 @@ import sys
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from pathlib import Path
 
 import anthropic
@@ -22,19 +24,25 @@ from nursing_core.storage.usage import PgUsageRepository
 from pydantic import SecretStr
 
 from nursing_evals.batches import AnthropicBatchClient, BatchClient, judge_batch, resume, run_batch
-from nursing_evals.cases import load_cases
+from nursing_evals.cases import GoldCase, load_cases
 from nursing_evals.echo import EchoProvider
 from nursing_evals.gate import BASELINE_PATH, load_baseline, run_gate
 from nursing_evals.metrics import compute_metrics
 from nursing_evals.money import (
+    Estimate,
     LiveRefused,
     RunPlan,
+    SpendCheck,
     UsageLedger,
+    batch_spend,
     chunk_plan,
     describe,
     estimate,
+    expected_total,
     guard_live,
     judge_plan,
+    judge_spend,
+    sync_spend,
 )
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider, RecordingProvider
 from nursing_evals.report import render_report
@@ -46,13 +54,27 @@ from nursing_evals.results import (
     make_run_id,
     save_results,
 )
-from nursing_evals.runner import EvalProvider, plain, run
+from nursing_evals.runner import EvalProvider, HoldNotReleased, plain, run
 
 _LIVE_NAMES = ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY")
 _NEEDS_RETRIEVER = "needs the glossary lane's retriever"
 _BATCH_OR_TIMING = (
     "batch and timing runs are live: use --provider anthropic, where the money guards apply"
 )
+# The exit code of a live run that billed past its estimate or stopped early: going on needs a
+# fresh OK of a new estimate.
+NEEDS_A_FRESH_OK = 3
+_CAP_NAME = "AI_MONTHLY_CAP_USD"
+# Errors whose own words are ours to print; any other error is named by its type only, as a
+# provider's or a database's message is not ours to print.
+_OUR_WORDS = (AiBudgetReached, LiveRefused, ValueError, FileExistsError, HoldNotReleased)
+
+
+def _decimal(text: str) -> Decimal:
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -80,13 +102,13 @@ def _parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="print the estimate and chunk plan; send nothing"
     )
     cmd.add_argument(
-        "--cap-left", type=Decimal, metavar="USD", help="plan against this, in a dry run"
+        "--cap-left", type=_decimal, metavar="USD", help="plan against this, in a dry run"
     )
     cmd.add_argument("--expected-output-tokens", type=int, metavar="N")
     cmd.add_argument("--judge", action="store_true", help="after a batch run, judge it in a batch")
     cmd.add_argument(
         "--approve-usd",
-        type=Decimal,
+        type=_decimal,
         metavar="USD",
         help="the most the estimate may expect, as seen in a dry run; a live run needs it",
     )
@@ -149,7 +171,7 @@ async def _ledger(database_url: str, cap: Decimal) -> AsyncGenerator[UsageLedger
 
 
 def _batch_client(api_key: str) -> BatchClient:
-    # No retries: a create that is sent again could make a second batch.
+    # The adapter sends a create once only, and retries the reads.
     return AnthropicBatchClient(anthropic.AsyncAnthropic(api_key=api_key, max_retries=0))
 
 
@@ -160,6 +182,26 @@ def _sync_provider(api_key: str, config: RunConfig) -> EvalProvider:
 # a live run -------------------------------------------------------------------------------------
 
 
+def _env_cap() -> Decimal | str:
+    """The monthly cap from the environment, or what is wrong with it: it must be a finite amount
+    above 0 (NaN, Infinity, 0 or a negative would switch the cap off or refuse everything)."""
+    try:
+        cap = Decimal(os.environ[_CAP_NAME])
+    except InvalidOperation:
+        cap = None
+    if cap is None or not cap.is_finite() or cap <= 0:
+        return f"{_CAP_NAME} must be a finite amount above 0"
+    return cap
+
+
+def _bad_amount(args: argparse.Namespace) -> str | None:
+    """`--approve-usd` and `--cap-left` must each be a finite amount, 0 or more."""
+    for flag, value in (("--approve-usd", args.approve_usd), ("--cap-left", args.cap_left)):
+        if value is not None and (not value.is_finite() or value < 0):
+            return f"{flag} must be a finite amount, 0 or more"
+    return None
+
+
 def _live_settings() -> tuple[str, Decimal] | str:
     """The database url and the cap, or what is wrong. Checks by name only; no value is printed."""
     missing = [name for name in _LIVE_NAMES if not os.environ.get(name)]
@@ -167,10 +209,9 @@ def _live_settings() -> tuple[str, Decimal] | str:
         return f"a live run needs these set in the environment: {', '.join(missing)}"
     if os.environ["AI_MODE"] != "live":
         return "a live run needs AI_MODE=live"
-    try:
-        cap = Decimal(os.environ["AI_MONTHLY_CAP_USD"])
-    except InvalidOperation:
-        return "AI_MONTHLY_CAP_USD is not a number"
+    cap = _env_cap()
+    if isinstance(cap, str):
+        return cap
     return os.environ["DATABASE_URL"], cap
 
 
@@ -183,11 +224,65 @@ def _summary(results: RunResults, path: Path) -> list[str]:
         f"cost: ${cost}",
         f"results: {path}",
     ]
-    if any("stopped:" in f for f in failures):
-        lines.append("the run stopped before it sent every draft; going on needs a fresh OK")
     if any(f.startswith("BatchUnknown") for f in failures):
         lines.append("a batch may exist: check the Anthropic Console's batches before a rerun")
+    judged = results.judge
+    if judged is not None:
+        lines.append(
+            f"judge: {len(judged.verdicts)} verdicts, {len(judged.failures)} failures, "
+            f"cost ${judged.total_cost_usd}"
+        )
+        stops = sorted({f.reason for f in judged.failures.values() if "stopped:" in f.reason})
+        lines.extend(f"judge {reason}" for reason in stops)
     return lines
+
+
+def _billed(results: RunResults) -> Decimal:
+    """Every billed answer of a saved run: its drafts' and its judge's."""
+    drafts = sum((r.generation.cost_usd for r in results.records if r.generation), Decimal(0))
+    return drafts + (results.judge.total_cost_usd if results.judge is not None else Decimal(0))
+
+
+def _saved_runs(directory: Path) -> set[Path]:
+    return set(directory.glob("*.json")) if directory.is_dir() else set()
+
+
+def _stopped_after_sending(err: Exception, directory: Path, before: set[Path]) -> int:
+    """An error once the run had begun to send: money may have been spent, so this is never
+    called a refusal. Says what the saved file holds as billed, and where it is."""
+    what = f"{type(err).__name__}: {err}" if isinstance(err, _OUR_WORDS) else type(err).__name__
+    new = sorted(_saved_runs(directory) - before)
+    if len(new) != 1:
+        return _fail(
+            f"the live run stopped on {what} after it began sending; look in {directory} for "
+            "its results file and check the Anthropic Console's usage"
+        )
+    path = new[0]
+    saved = load_results(path)
+    message = (
+        f"the live run stopped on {what} after it began sending: ${_billed(saved):.4f} billed "
+        f"so far; the results file is saved: {path}"
+    )
+    if saved.config.batch:
+        message += f"\nfinish any batch still open with: python -m nursing_evals resume {path.stem}"
+    return _fail(message)
+
+
+def _ended(
+    results: RunResults,
+    path: Path,
+    checks: Sequence[SpendCheck | None],
+    judge_skipped: bool = False,
+) -> int:
+    """Print the summary and, for each part that billed past its estimate or stopped early, what
+    it billed and why it needs a fresh OK; exit 3 then, else 0."""
+    print(*_summary(results, path), sep="\n")
+    over = [check for check in checks if check is not None and check.needs_a_fresh_ok]
+    for check in over:
+        print(*check.lines(), sep="\n")
+    if judge_skipped and over:
+        print("the judge was not sent: the drafts need a fresh OK first")
+    return NEEDS_A_FRESH_OK if over else 0
 
 
 async def _live(
@@ -205,40 +300,58 @@ async def _live(
         chunks = guard_live(
             config, ai_mode=os.environ["AI_MODE"], ledger=ledger, estimate=got, cap_left=cap_left
         )
-        print(*describe(config, got, chunks), sep="\n")
-        expected = got.usd_expected + (got.judge.usd_expected if got.judge else Decimal(0))
+        print(*describe(config, got, chunks, judge_plan(got, cap_left)), sep="\n")
+        expected = expected_total(got)
         if expected > args.approve_usd:
             return _fail(f"the estimate (${expected:.4f}) passes the approved ${args.approve_usd}")
-        key = os.environ["ANTHROPIC_API_KEY"]
-        if config.batch:
-            results = await run_batch(
-                config,
-                cases,
-                client=_batch_client(key),
-                ledger=ledger,
-                results_dir=args.out,
-                recordings_dir=args.recordings,
-                chunks=[list(c.custom_ids) for c in chunks],
-                expected_output_tokens=got.expected_output_tokens,
+        before = _saved_runs(args.out)
+        try:
+            return await _send(args, config, cases, ledger, RunPlan(got, tuple(chunks)))
+        except Exception as err:
+            return _stopped_after_sending(err, args.out, before)
+
+
+async def _send(
+    args: argparse.Namespace,
+    config: RunConfig,
+    cases: list[GoldCase],
+    ledger: UsageLedger,
+    plan: RunPlan,
+) -> int:
+    """Send the drafts (and, after a batch, the judge); check each part's bill at its end."""
+    key = os.environ["ANTHROPIC_API_KEY"]
+    if config.batch:
+        results = await run_batch(
+            config,
+            cases,
+            client=_batch_client(key),
+            ledger=ledger,
+            results_dir=args.out,
+            recordings_dir=args.recordings,
+            chunks=[list(c.custom_ids) for c in plan.chunks],
+            expected_output_tokens=plan.estimate.expected_output_tokens,
+        )
+        path = args.out / f"{results.run_id}.json"
+        # The stop rule only looks before a chunk: the drafts' end is checked here, and an
+        # overspend or an early stop keeps the judge from being sent at all.
+        drafts = batch_spend(results)
+        skip_judge = args.judge and drafts is not None and drafts.needs_a_fresh_ok
+        checks = [drafts]
+        if args.judge and not skip_judge:
+            await judge_batch(
+                results, cases, client=_batch_client(key), ledger=ledger, results_dir=args.out
             )
-            if args.judge:
-                await judge_batch(
-                    results,
-                    cases,
-                    client=_batch_client(key),
-                    ledger=ledger,
-                    results_dir=args.out,
-                )
-                results = load_results(args.out / f"{results.run_id}.json")
-            path = args.out / f"{results.run_id}.json"
-        else:
-            provider = RecordingProvider(_sync_provider(key, config), args.recordings, config)
-            results = await run(
-                config, cases, provider=provider, ledger=ledger, plan=RunPlan(got, tuple(chunks))
-            )
-            path = save_results(results, args.out, new=True)
-    print(*_summary(results, path), sep="\n")
-    return 0
+            results = load_results(path)
+            checks.append(judge_spend(results))
+        return _ended(results, path, checks, judge_skipped=skip_judge)
+    provider = RecordingProvider(_sync_provider(key, config), args.recordings, config)
+    try:
+        results = await run(config, cases, provider=provider, ledger=ledger, plan=plan)
+    except HoldNotReleased as err:
+        save_results(err.results, args.out, new=True)  # every billed answer is kept on disk
+        raise
+    path = save_results(results, args.out, new=True)
+    return _ended(results, path, [sync_spend(results, plan.estimate)])
 
 
 def _live_run(args: argparse.Namespace, config: RunConfig) -> int:
@@ -257,21 +370,34 @@ def _live_run(args: argparse.Namespace, config: RunConfig) -> int:
         return _fail("a run with this id is already saved: wait a second or move it")
     try:
         return asyncio.run(_live(args, config, *settings))
-    except (AiBudgetReached, LiveRefused, ValueError, FileExistsError) as err:
+    except _OUR_WORDS as err:
         return _fail(f"live run refused: {err}")
     except Exception as err:
         # Only the type: a provider or database message is not ours to print.
-        return _fail(f"the live run stopped on {type(err).__name__}; its saved file can be resumed")
+        return _fail(f"the live run stopped on {type(err).__name__} before it sent anything")
+
+
+def _to_approve(got: Estimate) -> str:
+    """The exact amount `--approve-usd` must cover, rounded up to a hundredth of a cent so the
+    printed amount always passes."""
+    total = expected_total(got).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+    parts = "drafts plus judge" if got.judge is not None else "drafts"
+    return f"to approve this run: --approve-usd {total} (the expected cost, {parts})"
 
 
 def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
     """The estimate and the plan, from the request text alone: no client, no database, no key."""
     cap_left = args.cap_left
-    if cap_left is None and os.environ.get("AI_MONTHLY_CAP_USD"):
-        try:
-            cap_left = Decimal(os.environ["AI_MONTHLY_CAP_USD"])
-        except InvalidOperation:
-            return _fail("AI_MONTHLY_CAP_USD is not a number")
+    basis = f"planned against --cap-left ${cap_left}"
+    if cap_left is None and os.environ.get(_CAP_NAME):
+        cap = _env_cap()
+        if isinstance(cap, str):
+            return _fail(cap)
+        cap_left = cap
+        basis = (
+            f"planned against the whole monthly cap (${cap}), not what this month has left: "
+            "pass --cap-left to plan against that"
+        )
     got = asyncio.run(
         estimate(
             config,
@@ -281,7 +407,7 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
         )
     )
     if cap_left is None:
-        print(*describe(config, got, None), sep="\n")
+        print(*describe(config, got, None), _to_approve(got), sep="\n")
         return 0
     try:
         chunks = chunk_plan(got, cap_left)
@@ -289,7 +415,7 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
     except AiBudgetReached as err:
         print(*describe(config, got, None), sep="\n")
         return _fail(f"refused: {err}")
-    print(*describe(config, got, chunks, judge_chunks), sep="\n")
+    print(*describe(config, got, chunks, judge_chunks), basis, _to_approve(got), sep="\n")
     return 0
 
 
@@ -317,8 +443,8 @@ def _resume(args: argparse.Namespace) -> int:
         return _fail(f"resume refused: {err}")
     except Exception as err:
         return _fail(f"the resume stopped on {type(err).__name__}; run it again")
-    print(*_summary(results, args.out / f"{args.run_id}.json"), sep="\n")
-    return 0
+    path = args.out / f"{args.run_id}.json"
+    return _ended(results, path, [batch_spend(results), judge_spend(results)])
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -329,6 +455,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _gate(args)
     if args.command == "report":
         return _report(args)
+    bad = _bad_amount(args)
+    if bad is not None:
+        return _fail(bad)
     if args.dry_run and args.provider != "anthropic":
         return _fail("--dry-run prices a live run: use --provider anthropic")
     if args.glossary == "retrieved" and args.provider not in ("replay", "anthropic"):

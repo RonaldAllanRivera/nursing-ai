@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Final, Literal, Self
 from uuid import UUID
@@ -84,6 +85,9 @@ class BatchChunk(DomainModel):
     # What each request held when it was sent (a hash per custom id), so a later chat can tell
     # the batch still answers the request it would build now.
     request_sha256: dict[str, str] = Field(default_factory=dict[str, str])
+    # What the chunk's calls were expected to cost (None when it was not priced: no ledger), so
+    # the run's end, or a later resume, can compare it with what they billed.
+    usd_expected: Decimal | None = None
     # A judge batch also keeps who judged it.
     model: str | None = None
     effort: str | None = None

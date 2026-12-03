@@ -42,7 +42,11 @@ def case() -> GoldCase:
             "terms": [TermExpectation(term="c/o", meaning="complains of", flag=False)],
             "tags": frozenset({"shorthand"}),
             "judge_only": [],
-            "notes": [CaseNote(time="0800", text="c/o cough")],
+            "notes": [
+                CaseNote(time="0800", text="c/o cough"),
+                CaseNote(time="0900", text="c/o pain"),
+                CaseNote(time="1000", text="c/o itch"),
+            ],
         }
     )
 
@@ -62,10 +66,10 @@ def _draft() -> FdarDraft:
     return FdarDraft(entries=[FdarEntry(focus=line, data=[], action=[], response=[])])
 
 
-def _record(repeat: int) -> DraftRecord:
+def _record(note_index: int, repeat: int = 1) -> DraftRecord:
     return DraftRecord(
         case_id="T-01",
-        note_index=0,
+        note_index=note_index,
         repeat=repeat,
         failure=None,
         draft=_draft(),
@@ -75,7 +79,7 @@ def _record(repeat: int) -> DraftRecord:
     )
 
 
-def _results(repeats: int) -> RunResults:
+def _results(repeats: int, notes: int = 3) -> RunResults:
     return RunResults(
         run_id="run-1",
         config=RunConfig(provider="fake", repeats=repeats),
@@ -84,7 +88,7 @@ def _results(repeats: int) -> RunResults:
         git_commit="abc",
         started_at=NOW,
         finished_at=NOW,
-        records=[_record(r) for r in range(1, repeats + 1)],
+        records=[_record(n, r) for r in range(1, repeats + 1) for n in range(notes)],
     )
 
 
@@ -101,7 +105,7 @@ def _billed() -> GenerationInfo:
 
 
 class _Flaky:
-    """Fails repeat 2 with a billed failure and repeat 3 with a plain one."""
+    """Fails the second note with a billed failure and the third with a plain one."""
 
     model = "flaky"
     effort = "none"
@@ -112,20 +116,20 @@ class _Flaky:
         return judge_prompt_sha256()
 
     async def judge(self, case: GoldCase, slot: DraftSlot, draft: FdarDraft):
-        if slot.repeat == 2:
+        if slot.note_index == 1:
             raise InvalidModelOutput("not the answer asked", generation=_billed())
-        if slot.repeat == 3:
+        if slot.note_index == 2:
             raise ProviderUnavailable("the AI service call failed")
         return await FakeJudge().judge(case, slot, draft)
 
 
 @pytest.mark.asyncio
 async def test_one_judge_failure_is_kept_not_raised(case: GoldCase) -> None:
-    judged = await judge_run(_results(3), [case], _Flaky())
+    judged = await judge_run(_results(1), [case], _Flaky())
     assert list(judged.verdicts) == ["T-01-n0-r1"]
-    assert judged.failures["T-01-n0-r2"].reason == "InvalidModelOutput: not the answer asked"
-    assert judged.failures["T-01-n0-r2"].generation == _billed()  # the bill is not lost
-    assert judged.failures["T-01-n0-r3"].generation is None
+    assert judged.failures["T-01-n1-r1"].reason == "InvalidModelOutput: not the answer asked"
+    assert judged.failures["T-01-n1-r1"].generation == _billed()  # the bill is not lost
+    assert judged.failures["T-01-n2-r1"].generation is None
     assert judged.total_cost_usd == Decimal("0.002")
 
 
@@ -145,8 +149,8 @@ async def test_judge_failures_show_in_the_metrics(case: GoldCase) -> None:
     results = _results(3)
     judged = await judge_run(results, [case], _Flaky())
     m = compute_metrics(results.model_copy(update={"judge": judged}), [case])
-    assert m.judge_failures == pytest.approx(2 / 3)  # a failure in two of three repeats
-    assert m.spread["judge_failures"] == pytest.approx(0.5774, abs=1e-4)
+    assert m.judge_failures == 2.0  # two failed drafts in repeat 1, the repeat the judge reads
+    assert m.spread["judge_failures"] == 0.0  # one judged repeat: no spread, and no zeros added
     assert compute_metrics(_results(1), [case]).judge_failures is None
 
 

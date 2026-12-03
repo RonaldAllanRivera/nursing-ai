@@ -272,9 +272,24 @@ async def run(
         return await _draft_all(config, cases, provider, retriever, clock, git_commit)
     held = ledger.held(provider, plan)
     try:
-        return await _draft_all(config, cases, held, retriever, clock, git_commit)
-    finally:
+        results = await _draft_all(config, cases, held, retriever, clock, git_commit)
+    except BaseException:
         await held.close()
+        raise
+    try:
+        await held.close()
+    except Exception as err:
+        raise HoldNotReleased(results) from err  # the drafts and their costs go with it
+    return results
+
+
+class HoldNotReleased(Exception):
+    """A synchronous live run drafted every note, but its last hold could not be let go (the hold
+    expires on its own). It carries the run's results, so no billed answer is lost."""
+
+    def __init__(self, results: RunResults) -> None:
+        super().__init__("the run's last hold could not be released; it expires on its own")
+        self.results = results
 
 
 async def collect(
