@@ -2948,3 +2948,71 @@ def test_an_equals_less_than_glued_to_a_dash_equals_or_comparator_is_no_comparat
         assert line.status is LineStatus.NUMBER_MISMATCH, note
         [mismatch] = line.number_mismatches
         assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "≤100"), note
+
+
+def test_a_count_inside_a_line_frequency_is_no_dose_to_check_for_a_unit() -> None:
+    note = "folic acid 2 mg PO twice daily"
+    for text in (
+        "Folic acid 2 mg 2 times a day.",
+        "Folic acid 2 mg 2x/d.",
+        "Folic acid 2 mg x2/day.",
+    ):
+        line = _check(note, text, [note])
+        assert line.status is LineStatus.SOURCE_FOUND, text
+        assert line.number_mismatches == [], text
+    line = _check("MTX 1 tab weekly", "Given 1x/wk.", ["MTX 1 tab weekly"])
+    assert line.status is LineStatus.SOURCE_FOUND
+    # The frequency is still checked by meaning, and a dose with no unit still by its unit.
+    note = "folic acid 2 mg PO weekly"
+    _flagged_on(note, "Folic acid 2 mg 2 times a day.", [note], "2 times a day")
+    note = "MTX 15 mg weekly"
+    [mismatch] = _check(note, "MTX 15 a day.", [note]).number_mismatches
+    assert (mismatch.kind, mismatch.draft_text, mismatch.note_text) == (
+        MismatchKind.UNIT,
+        "15",
+        "15 mg",
+    )
+
+
+def test_a_frequency_quoted_apart_from_its_dose_still_belongs_to_it() -> None:
+    note = "MTX 15 mg weekly"
+    line = _check(note, "MTX 15 mg weekly.", ["MTX 15 mg", "weekly"])
+    assert line.status is LineStatus.SOURCE_FOUND
+
+
+def test_any_line_break_ends_a_clause() -> None:
+    for note in ("MTX 15 mg\ndaily folic acid 1 mg", "MTX 15 mg\rdaily folic acid 1 mg"):
+        _flagged_on(note, "MTX 15 mg daily.", [note], "daily")
+        line = _check(note, "Folic acid 1 mg daily.", [note])
+        assert line.status is LineStatus.SOURCE_FOUND, repr(note)
+
+
+def test_a_line_that_leaves_out_the_words_before_a_frequency_its_dose_follows_is_no_copy() -> None:
+    for note, text, frequency in (
+        ("KCl PO, BID; Furosemide 40 mg IV", "BID; Furosemide 40 mg IV.", "BID"),
+        ("Folic acid PO, daily, MTX 15 mg weekly", "Daily, MTX 15 mg.", "Daily"),
+        ("Ibuprofen PO, PRN, paracetamol 500 mg q6h", "PRN, paracetamol 500 mg q6h.", "PRN"),
+        # A partial copy is no copy either, though its drug is the frequency's own.
+        ("Pt alert. PRN, Furosemide 2.5 mg IV", "PRN, Furosemide 2.5 mg IV.", "PRN"),
+    ):
+        _flagged_on(note, text, [note], frequency)
+    for note in ("Ibuprofen PO, PRN, paracetamol 500 mg q6h", "KCl PO, BID; Furosemide 40 mg IV"):
+        assert _check(note, f"{note}.", [note]).status is LineStatus.SOURCE_FOUND, note
+
+
+def test_q_and_x_frequencies_take_a_hyphen_like_other_frequency_words() -> None:
+    _flagged_on("MTX 15 mg weekly", "MTX 15 mg q-day.", ["MTX 15 mg weekly"], "q-day")
+    for note, text in (
+        ("MTX 15 mg q-day", "MTX 15 mg daily."),
+        ("metformin 500 mg x-2 daily", "Metformin 500 mg 2x daily."),
+        ("metformin 500 mg x2 daily", "Metformin 500 mg 2x daily."),
+    ):
+        assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND, (note, text)
+
+
+def test_every_and_two_periods_is_a_frequency_of_its_own() -> None:
+    note = "metformin 500 mg every morning"
+    text = "Metformin 500 mg every morning and evening."
+    _flagged_on(note, text, [note], "every morning and evening")
+    note = "metformin 500 mg every morning and evening"
+    assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND

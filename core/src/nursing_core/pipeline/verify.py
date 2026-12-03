@@ -10,13 +10,16 @@ and "Paracetamol 2." for "2 tabs", while "PO intake 8 mL." is flagged for its un
 when a note number of its value (one that writes a unit, else any) has no unit ("UO 200"), a unit
 that is no dose, volume, drop or count unit ("T 37.8 C", "HR 88 bpm", "Wt 60 kg"), a
 concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own rate
-("IVF 100 mL/hr" for "IVF 100/hr."). A word whose number can't be compared by
-value ("q4h", "D5W", "SpO2", "two") must appear whole in a found quote. A frequency ("daily", "every
-day", "twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a
-found quote, and a frequency belongs to the number nearest before it in its clause (else the
-nearest after it; a clause ends at a comma, a semicolon, a line break or a sentence's period),
-so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the
-quoted "daily" belongs to the 1, not the 15. A number inside a frequency (the "2" of "2 times a
+("IVF 100 mL/hr" for "IVF 100/hr."). A line number with no unit inside a frequency of the line
+(the "2" of "2 times a day", "2x/d" or "x2/day") is that frequency's count, never a dose, so its
+unit is not checked: "Folic acid 2 mg 2 times a day." passes for "folic acid 2 mg PO twice daily",
+and the frequency is checked by meaning, below. A word whose number can't be compared by value
+("q4h", "D5W", "SpO2", "two") must appear whole in a found quote. A frequency ("daily", "every day",
+"twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a found quote,
+and a frequency belongs to the number nearest before it in its clause (else the nearest after it; a
+clause ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's
+period), so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily":
+the quoted "daily" belongs to the 1, not the 15. A number inside a frequency (the "2" of "2 times a
 day") never owns any frequency, a comma or point inside a number ("5,000", "2.5") is no clause
 end, and owners are compared by value ("5,000" is "5000"). The note's owner is found in the note
 as typed, even past the quote's edges. In the line, a frequency with no number in its clause takes
@@ -26,8 +29,12 @@ to the dose before it. A line with no number at all ("Given weekly.") needs only
 frequency of its meaning. A line copied as it is passes, though: "T 38.5 C, paracetamol given PRN"
 keeps its "PRN" because the note's "PRN" has no number in its clause either, the same nearest
 number, the 38.5, on the same side, and the same words between that number and the end of the
-clause. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the note "MTX
-15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself.
+clause; with that number after the frequency, the same words from the start of the text to that
+number. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the note "MTX
+15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself,
+and "BID; Furosemide 40 mg IV." for "KCl PO, BID; Furosemide 40 mg IV", whose "BID" has "KCl PO"
+before it. So a copy of only part of the note is no copy either: "PRN, Furosemide 2.5 mg IV." is
+flagged for "Pt alert. PRN, Furosemide 2.5 mg IV".
 "a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in the note,
 which never reads a count-less "a day": "MTX 15 mg a day." is flagged for a weekly note, and a
 note's "15 mg a day" stands for no frequency. The frequencies the quotes give are the note's, read
@@ -231,8 +238,15 @@ _ARROW = re.compile(
     rf"(?:[ \t]*(?:-{{1,2}}>|=>)|(?P<trend>{_TREND}))[ \t]*(?:{_COMPARATOR}[ \t]*)?",
     re.IGNORECASE,
 )
-# A space: any whitespace but a line break (the ones `str.splitlines` breaks at).
-_SPACE = r"[^\S\n\r\v\f\x1c-\x1e\x85\u2028\u2029]"
+# The line breaks, the ones `str.splitlines` breaks at, written for a character class.
+_LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
+# A space: any whitespace but a line break.
+_SPACE = rf"[^\S{_LINE_BREAK_CHARACTERS}]"
+# A run of line breaks, as between two note lines ("\r\n").
+_LINE_BREAKS = re.compile(rf"[{_LINE_BREAK_CHARACTERS}]+")
+# Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
+# ends a sentence.
+_CLAUSE_END = re.compile(rf"[,;{_LINE_BREAK_CHARACTERS}]|\.(?=\s|$)")
 # One character of what is written right after a number: not a space, a line break, ",", ";" or
 # ")"; a "." only when more follows it ("i.u."), and a "-" or "=" only when no arrow starts there.
 _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
@@ -409,6 +423,11 @@ def _look_back(text: str, start: int, end: int) -> str:
     if low > start and text[low - 1].isalnum():
         piece = re.sub(r"^\w+", "", piece)
     return piece
+
+
+def _inside(start: int, end: int, outer: Span) -> bool:
+    """Whether text[start:end] lies wholly inside `outer`."""
+    return outer.start <= start and end <= outer.end
 
 
 @dataclass(frozen=True, slots=True)
@@ -815,6 +834,8 @@ def _mismatches(
     ]
     reads = _reads(text, numbers_in(text))
     labels = _labels(text, reads)
+    # The line's frequencies: a number with no unit inside one is its count ("2 times a day").
+    counted = [f.span for f in frequencies_in(text, after_a_unit=True)]
     for read in reads:
         written, span, drafted = read.written, read.span, read.unit
         label = labels[span.start]
@@ -898,6 +919,10 @@ def _mismatches(
                 )
             )
             continue
+        if drafted is None and any(_inside(span.start, span.end, f) for f in counted):
+            # A count ("2 times a day", "2x/d", "x2/day") is no dose, so its unit is not checked:
+            # the frequency it is in is checked by meaning.
+            continue
         # A note number that writes a unit settles it: a bare same-valued number can't excuse a
         # unit the nurse wrote differently elsewhere.
         candidates = [n for n in same_value if n.unit is not None] or same_value
@@ -932,9 +957,6 @@ def _mismatches(
         )
     return sorted(_with_frequencies(text, out, raw, found), key=lambda m: m.draft_span.start)
 
-
-# Where a clause ends: a comma, a semicolon, a line break, or a period that ends a sentence.
-_CLAUSE_END = re.compile(r"[,;\n]|\.(?=\s|$)")
 
 # A word for comparing two stretches of text: a run of letters and digits, so punctuation is
 # ignored.
@@ -1014,17 +1036,18 @@ def _owner(
 def _stretch_words(
     text: str, frequency: Span, owner: Span, tokens: list[tuple[str, Span]]
 ) -> tuple[str, ...]:
-    """The words between a frequency's number and the frequency's clause end, casefolded.
+    """The words between a frequency and its number and on the frequency's far side, casefolded.
 
     With the number before the frequency, that is from the number's end to the end of the
-    frequency's clause; with it after, from the start of the clause to the number's start. The
-    frequency itself is left out.
+    frequency's clause; with it after, from the start of the text to the number's start, so a
+    line that leaves out what is written before the frequency is no copy ("BID; Furosemide 40 mg
+    IV." for "KCl PO, BID; Furosemide 40 mg IV"). The frequency itself is left out.
     """
-    start, end = _clause_of(text, frequency, tokens)
     if owner.end <= frequency.start:
+        _, end = _clause_of(text, frequency, tokens)
         start, end = owner.end, max(end, frequency.end)
     else:
-        start, end = min(start, frequency.start), owner.start
+        start, end = 0, owner.start
     around = f"{text[start : frequency.start]} {text[frequency.end : end]}"
     return tuple(_WORD.findall(around.casefold()))
 
@@ -1043,7 +1066,7 @@ def _note_frequencies(raw: str) -> list[WrittenFrequency]:
 def _wrapped_frequencies(raw: str) -> list[tuple[Span, Span]]:
     """The two sides, before and after the line break, of each frequency the note wraps."""
     sides: list[tuple[Span, Span]] = []
-    breaks = list(re.finditer(r"[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]+", raw))
+    breaks = list(_LINE_BREAKS.finditer(raw))
     for f in frequencies_in(raw, after_a_unit=False):
         inside = [m for m in breaks if f.span.start < m.start() and m.end() <= f.span.end]
         if inside:
@@ -1095,7 +1118,8 @@ def _with_frequencies(
     keeps the nearest number before it in the line, else after it, as its owner. It is also
     given by a quoted frequency of its meaning that has no number in its clause either, with
     the same nearest number past its clause on the same side, and the same words between that
-    number and the end of the clause: the line copies the note.
+    number and the end of the clause, or from the start of the text to that number when it comes
+    after the frequency (`_stretch_words`): the line copies the note.
     """
     in_the_note = _note_frequencies(raw)
     wrapped = _wrapped_frequencies(raw)

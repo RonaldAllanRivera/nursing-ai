@@ -66,35 +66,39 @@ hour, night, shift, morning and evening. "daily", "every day", "everyday", "each
 "nightly", "every shift", "each night", "once an hour"). "every other day" (or any period) is its
 own meaning, not "daily", and "every second day" means the same as "every other day". Morning and
 evening are periods of their own: "every morning" and "each evening" are one a morning and one an
-evening, never "daily". A count is "twice" or "thrice", or a number (digits, read by value so "3"
+evening, never "daily". "every" or "each" and two periods joined by "and" or "&" ("every morning
+and evening", "each morning & every evening") is a meaning of its own, one of each, never either
+alone, so "every morning" is not "every morning and evening". A count is "twice" or "thrice", or
+a number (digits, read by value so "3"
 and "3.0" are one, or a number word from two to ten) before "times" or "x". It is followed by an
 adverb ("daily", "nightly"), by "everyday", by "a", "an", "per", "every", "each" or "every other"
 and a period, or by "/" and a period (spaces around the "/" are fine): "twice a day", "twice daily",
 "2 times every day", "2 times everyday", "2x daily", "2x/day" and "2 times / day" are two a day, "2
 times every night" is two a night, "twice each shift" is two a shift, "2 times every other day" is
 its own counted meaning, and "3 times a week" is not "3 times a day". "per" and a period is a
-frequency only after "once" or a count, and "/" and a period only after a count or "once". There the
-period may be abbreviated, "d" for day, "wk" or "wks" for week, "mo" for month, "hr" or "h" for
-hour: "2x/d", "2x/wk", "twice/wk", "once/day" and "once / d" are two a day, two a week, two a week,
-one a day and one a day. Otherwise neither is a frequency ("15 mg per day", "15 mg/day" and "15
-mg/d" are rates, read after the dose unit). "q" and a period, with or without a space ("q day",
-"qday", "q week", "q night", "q shift"), is one per that period, but "qd" and "QD" stay the
-abbreviation, with its own meaning, and "q4h" is a word with a number. "x" and a count (digits) read
-like a count before "x": "x2 daily", "x 2 daily", "x2/day" and "x2 a day" are two a day, while "x2"
-alone ("ambulated x2") or "x2 tabs" is no frequency. With no "once" or count before it, "a" or "an"
-and a period is a frequency only right after a dose, volume or drop unit written with no rate, and
-then is one per that period: "15 mg a day" is one a day, while "fever for a day" has no frequency.
-That reading takes day, week, month, night and shift but not hour ("1000 units an hour" has no
-frequency, as it is a rate in practice), and never a period followed, past spaces or a line break,
-by the whole word ago, before, prior, earlier, early, later or late: "15 mg a day ago" and "1 L a
-night before" say when, not how often. But "before" followed, past spaces, by the whole word
-breakfast, lunch, dinner, supper, meal, meals, food, bed, bedtime or sleep says how often: "500 mg a
-day before breakfast" is one a day, while "15 mg a day before" and "15 mg a day before the scan" are
-none. That reading is a draft line's only: a quote is read without it, as a quote may stop before
-the "ago" that follows ("last dose 15 mg a day"), so a note's "15 mg a day" never stands for
-"daily", while a line's is checked as one. The abbreviations (OD, QD, BID, TID, QID, QOD, HS, PRN,
-STAT) each mean only their own spelling: "OD" is also the right eye, so it is never "daily". "once"
-alone is no frequency ("vomited once").
+frequency only after "once" or a count, and "/" and a period only after a count or "once". After
+"/" the period may be abbreviated, "d" for day, "wk" or "wks" for week, "mo" for month, "hr" or "h"
+for hour: "2x/d", "2x/wk", "twice/wk", "once/day" and "once / d" are two a day, two a week, two a
+week, one a day and one a day. Otherwise neither is a frequency ("15 mg per day", "15 mg/day" and
+"15 mg/d" are rates, read after the dose unit). "q" and a period, glued or apart as other words are
+("q day", "qday", "q-day", "q week", "q night", "q shift"), is one per that period, but "qd" and
+"QD" stay the abbreviation, with its own meaning, and "q4h" is a word with a number. "x" and a count
+(digits), glued or apart as other words are, read like a count before "x": "x2 daily", "x 2 daily",
+"x-2 daily", "x2/day" and "x2 a day" are two a day, while "x2" alone ("ambulated x2"), "x2 tabs" or
+a duration ("x 3 days", "for 3 days") is no frequency. With no "once" or count before it, "a" or
+"an" and a period is a frequency only right after a dose, volume or drop unit written with no rate,
+and then is one per that period: "15 mg a day" is one a day, while "fever for a day" has no
+frequency. That reading takes day, week, month, night and shift but not hour ("1000 units an hour"
+has no frequency, as it is a rate in practice), and never a period followed, past spaces and line
+breaks, by the whole word ago, before, prior, earlier, early, later or late: "15 mg a day ago" and
+"1 L a night before" say when, not how often. But "before" followed, past spaces and line breaks, by
+the whole word breakfast, lunch, dinner, supper, meal, meals, food, bed, bedtime or sleep says how
+often: "500 mg a day before breakfast" is one a day, while "15 mg a day before" and "15 mg a day
+before the scan" are none. That reading is a draft line's only: a quote is read without it, as a
+quote may stop before the "ago" that follows ("last dose 15 mg a day"), so a note's "15 mg a day"
+never stands for "daily", while a line's is checked as one. The abbreviations (OD, QD, BID, TID,
+QID, QOD, HS, PRN, STAT) each mean only their own spelling: "OD" is also the right eye, so it is
+never "daily". "once" alone is no frequency ("vomited once").
 """
 
 import re
@@ -171,8 +175,12 @@ def _connected(connectors: str) -> str:
 
 _EVERYDAY = r"(?P<everyday>everyday)"
 _EVERY_OTHER = rf"every{_SEP}(?:other|second){_SEP}(?P<other>{_PERIODS})"
-# Read alone, "every" and "each" take a period; after a count "a", "an" and "per" do too.
-_EVERY = f"{_EVERYDAY}|{_connected('every|each')}|{_EVERY_OTHER}"
+# Read alone, "every" and "each" take a period, or two joined by "and" or "&" ("every morning and
+# evening", "each morning and every evening"); after a count "a", "an" and "per" do too.
+_EVERY = (
+    rf"{_EVERYDAY}|(?:every|each){_SEP}(?P<period>{_PERIODS})"
+    rf"(?:{_SEP}(?:and|&){_SEP}(?:(?:every|each){_SEP})?(?P<also>{_PERIODS}))?|{_EVERY_OTHER}"
+)
 _COUNTED_EACH = (
     rf"(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per|every|each')}"
     rf"|{_EVERYDAY}|{_EVERY_OTHER})"
@@ -186,10 +194,12 @@ _FREQUENCY_PATTERNS = tuple(
         rf"(?P<adverb>{'|'.join(_ADVERBS)})",
         _EVERY,
         rf"once(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per')})|{_SLASHED})",
-        # "q" and a period, with or without a space: "q day", "qday". Not "qd" or "q4h".
-        rf"q[ \t]*(?P<period>{_PERIODS})",
-        # "x" and a number, then what may follow a count: "x2 daily", "x 2 a day", "x2/day".
-        rf"x[ \t]*(?P<count>\d+(?:\.\d+)?){_COUNTED_EACH}",
+        # "q" and a period, glued or apart as other words are: "q day", "qday", "q-day". Not
+        # "qd" or "q4h".
+        rf"q(?:{_SEP})?(?P<period>{_PERIODS})",
+        # "x" and a number, then what may follow a count: "x2 daily", "x 2 a day", "x-2 daily",
+        # "x2/day".
+        rf"x(?:{_SEP})?(?P<count>\d+(?:\.\d+)?){_COUNTED_EACH}",
         rf"(?P<times>twice|thrice){_COUNTED_EACH}",
         rf"{_COUNT}(?:{_SEP}times|{_SEP}x|(?<=\d)x){_COUNTED_EACH}",
     )
@@ -438,16 +448,6 @@ def _after_a_unit(text: str) -> list[WrittenFrequency]:
     return out
 
 
-_SLASHED_ABBREVIATIONS = {
-    "d": "day",
-    "wk": "week",
-    "wks": "week",
-    "mo": "month",
-    "hr": "hour",
-    "h": "hour",
-}
-
-
 def _meaning(match: re.Match[str]) -> FrequencyMeaning:
     groups = match.groupdict()
     if groups.get("abbreviation"):
@@ -464,11 +464,15 @@ def _meaning(match: re.Match[str]) -> FrequencyMeaning:
         return (count, _ADVERBS[match["adverb"].casefold()])
     if groups.get("everyday"):
         return (count, "day")
+    if groups.get("also"):
+        return (count, f"{match['period'].casefold()} and {match['also'].casefold()}")
     if groups.get("period"):
         return (count, match["period"].casefold())
     if groups.get("slashed"):
+        # An abbreviated period ("d", "wk", "hr") means what it means as a denominator; a
+        # whole one ("night", "morning") means itself.
         written = match["slashed"].casefold()
-        return (count, _SLASHED_ABBREVIATIONS.get(written, written))
+        return (count, _DENOMINATORS.get(written, written))
     raise ValueError(f"a frequency pattern matched without a reading: {match.group()!r}")
 
 

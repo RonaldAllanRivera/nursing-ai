@@ -557,7 +557,7 @@ def test_a_count_before_every_each_or_every_other_takes_the_same_periods_as_with
 
 
 def test_every_connector_takes_every_period_with_and_without_a_count() -> None:
-    for period in ("day", "week", "month", "hour", "night", "shift"):
+    for period in ("day", "week", "month", "hour", "night", "shift", "morning", "evening"):
         for connector in ("every", "each"):
             assert _only_meaning(f"{connector} {period}") == (1, period)
             assert _only_meaning(f"twice {connector} {period}") == (2, period)
@@ -662,7 +662,7 @@ def test_a_quote_is_read_without_a_or_an_and_a_period_after_a_unit() -> None:
 def test_a_count_then_a_slash_and_a_period_is_a_counted_frequency() -> None:
     assert _meanings("2x/day") == [("2x/day", (0, 6), (2, "day"))]
     assert _meanings("give 2 times / week") == [("2 times / week", (5, 19), (2, "week"))]
-    for period in ("day", "week", "month", "hour", "night", "shift"):
+    for period in ("day", "week", "month", "hour", "night", "shift", "morning", "evening"):
         assert _only_meaning(f"2x/{period}") == (2, period)
         assert _only_meaning(f"3 times/{period}") == (3, period)
         assert _only_meaning(f"twice/{period}") == (2, period)
@@ -816,3 +816,33 @@ def test_after_a_unit_has_no_default() -> None:
     parameter = inspect.signature(frequencies_in).parameters["after_a_unit"]
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
     assert parameter.default is inspect.Parameter.empty
+
+
+def test_q_and_x_take_the_separators_of_other_frequency_words() -> None:
+    for text, meaning in (
+        ("q-day", (1, "day")),
+        ("q - week", (1, "week")),
+        ("x-2 daily", (2, "day")),
+        ("x - 2 a day", (2, "day")),
+    ):
+        assert _only_meaning(text) == meaning, text
+    assert _only_meaning("q\nday") == (1, "day")
+    # A duration is no frequency, and an "x" that starts a word is no count's.
+    for text in ("x 3 days", "x3 days", "for 3 days"):
+        assert frequencies_in(text, after_a_unit=True) == [], text
+    assert [f.text for f in frequencies_in("x-ray 2 daily", after_a_unit=True)] == ["daily"]
+
+
+def test_every_and_two_periods_joined_by_and_is_a_meaning_of_its_own() -> None:
+    for text in (
+        "every morning and evening",
+        "each morning & evening",
+        "every morning and every evening",
+        "every morning and each evening",
+    ):
+        assert _only_meaning(text) == (1, "morning and evening"), text
+    assert _only_meaning("every morning and evening") != _only_meaning("every morning")
+    assert _meanings("every day and nightly") == [
+        ("every day", (0, 9), (1, "day")),
+        ("nightly", (14, 21), (1, "night")),
+    ]
