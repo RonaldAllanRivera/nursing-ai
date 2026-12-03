@@ -16,6 +16,11 @@ import {
   type Schemas,
 } from "./draftingKit";
 
+// The visible "Drafting your note." line. The screen-reader status repeats its words two animation
+// frames later, so a query that also reads the status finds two once those frames have run.
+const DRAFTING_LINE = /Drafting your note\./;
+const VISIBLE_ONLY = { ignore: "script, style, .sr-only" };
+
 describe("Try drafting again, in the write form", () => {
   it("is the action next to a failure worth another try, with no change-the-text hint", async () => {
     await saveAFailedDraft("provider_error");
@@ -34,7 +39,7 @@ describe("Try drafting again, in the write form", () => {
   it("follows the new job to the note, like a first draft", { timeout: 15000 }, async () => {
     const { router } = await saveAFailedDraft("invalid_output");
     await userEvent.click(await form().findByRole("button", { name: AGAIN }, SLOW));
-    expect(await form().findByText(/Drafting your note\./)).toBeVisible();
+    expect(await form().findByText(DRAFTING_LINE, VISIBLE_ONLY)).toBeVisible();
     await waitFor(
       () => {
         expect(router.state.location.pathname).toMatch(/^\/notes\//);
@@ -53,7 +58,7 @@ describe("Try drafting again, in the write form", () => {
       }),
     );
     await userEvent.dblClick(await form().findByRole("button", { name: AGAIN }, SLOW));
-    await form().findByText(/Drafting your note\./);
+    await form().findByText(DRAFTING_LINE, VISIBLE_ONLY);
     expect(sent).toBe(1);
   });
 
