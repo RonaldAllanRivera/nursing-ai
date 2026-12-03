@@ -204,6 +204,14 @@ def test_private_markers_skip_entries_gitignore_holds_in_any_folder() -> None:
     assert private_markers(exclude, gitignore) == ["secret-notes"]
 
 
+def test_private_markers_read_an_any_folder_exclude_entry_like_gitignore_does() -> None:
+    # The same `**/` line in both files is no marker; one only in the exclude file is checked as
+    # its name, so it is found wherever the name is written.
+    exclude = "**/.claude/worktrees/\n**/secret-notes/\n"
+    gitignore = "**/.claude/worktrees/\n"
+    assert private_markers(exclude, gitignore) == ["secret-notes"]
+
+
 def test_tokens_split_emails_and_letter_runs() -> None:
     found = tokens("Mail JOSÉ at Me.Name+x@Host.Example, 42 times_ok")
     assert {"josé", "me.name+x@host.example", "mail", "times", "ok"} <= found

@@ -89,7 +89,8 @@ class History:
 def private_markers(exclude_text: str, gitignore_text: str) -> list[str]:
     """Entries of .git/info/exclude that .gitignore does not also hold, without the slashes.
 
-    A .gitignore entry `**/x` (x in any folder) also holds the entry `x`.
+    A `**/x` entry (x in any folder) is read as `x` in either file, so a .gitignore entry `**/x`
+    holds the entries `x` and `**/x`, and an exclude entry `**/x` is checked as the name `x`.
     """
     ignored = {line.strip().removeprefix("**/").strip("/") for line in gitignore_text.splitlines()}
     markers: list[str] = []
@@ -97,7 +98,7 @@ def private_markers(exclude_text: str, gitignore_text: str) -> list[str]:
         line = raw.strip()
         if not line or line.startswith(("#", "!")):
             continue
-        marker = line.strip("/")
+        marker = line.removeprefix("**/").strip("/")
         if marker and marker not in ignored and marker not in markers:
             markers.append(marker)
     return markers
