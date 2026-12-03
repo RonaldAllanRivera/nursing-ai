@@ -1,14 +1,22 @@
 """The ops tasks: migrate, seed-demo and the smoke check. No test here reaches AWS or the net."""
 
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+import structlog.testing
 from botocore.stub import Stubber
 from nursing_api.aws.clients import dual_stack_client
 from nursing_api.ops import Ops
 from nursing_api.settings import Settings
 from nursing_core.clock import FixedClock
+from nursing_core.glossary import EMBEDDING_MODEL
+from nursing_core.glossary.fake_embedder import FakeEmbedder
+from nursing_core.glossary.local_embedder import LocalEmbedder
+from nursing_core.glossary.seed import load_glossary
+from nursing_core.storage.glossary import PgGlossaryRepository
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from types_boto3_sqs import SQSClient
 from types_boto3_ssm import SSMClient
@@ -186,3 +194,139 @@ async def test_database_check_needs_no_ipv6_and_names_the_database_when_the_engi
         answers[name] = (await ops.run("smoke")).failed
         await engine.dispose()
     assert answers == {"up": [], "down": ["database"]}
+
+
+def real_database_ops(database_url: str, **fakes: Any) -> tuple[Ops, Any]:
+    settings = Settings.model_validate(
+        {
+            "database_url": database_url,
+            "app_role": "ops",
+            "app_env": "demo",
+            "draft_queue_url": QUEUE_URL,
+        }
+    )
+    engine = create_async_engine(database_url)
+    ssm, sqs, _, _ = stubbed_clients()
+    ops = Ops(
+        settings,
+        engine,
+        FixedClock(NOW),
+        network=FakeNetwork(),
+        ssm=ssm,
+        sqs=sqs,
+        environ={"SITE_URL_SSM_PARAMETER": SITE_PARAMETER},
+        **fakes,
+    )
+    return ops, engine
+
+
+@pytest.mark.asyncio
+async def test_seed_demo_imports_the_glossary(database_url: str) -> None:
+    ops, engine = real_database_ops(database_url, seed=AsyncMock(), embedder=FakeEmbedder())
+    try:
+        assert (await ops.run("seed-demo")).ok is True
+        assert await PgGlossaryRepository(engine).count() == len(load_glossary().terms)
+    finally:
+        await engine.dispose()
+
+
+NOT_IMPORTED = {
+    "event": "glossary not imported: no embedding model in the image",
+    "log_level": "warning",
+    "task": "seed-demo",
+}
+
+
+@pytest.mark.asyncio
+async def test_seed_demo_skips_the_import_without_a_model_and_says_so(database_url: str) -> None:
+    """No embedder and no EMBEDDING_CACHE_DIR: the demo still seeds, the glossary is left alone
+    (never the fake embedder in a real database, never a download)."""
+    seed = AsyncMock()
+    ops, engine = real_database_ops(database_url, seed=seed)
+    try:
+        with structlog.testing.capture_logs() as logs:
+            assert (await ops.run("seed-demo")).ok is True
+        seed.assert_awaited_once()
+        assert await PgGlossaryRepository(engine).count() == 0
+        assert NOT_IMPORTED in logs
+    finally:
+        await engine.dispose()
+
+
+def demo_ops_reading(database_url: str, cache_dir: Path, seed: AsyncMock) -> tuple[Ops, Any]:
+    settings = Settings.model_validate(
+        {
+            "database_url": database_url,
+            "app_role": "ops",
+            "app_env": "demo",
+            "embedding_cache_dir": str(cache_dir),
+        }
+    )
+    engine = create_async_engine(database_url)
+    return Ops(settings, engine, FixedClock(NOW), seed=seed), engine
+
+
+@pytest.mark.asyncio
+async def test_seed_demo_with_a_cache_dir_but_no_model_skips_the_import_and_says_so(
+    database_url: str, tmp_path: Path
+) -> None:
+    """The image sets EMBEDDING_CACHE_DIR whether or not a model was baked into it: a folder
+    without the model file is no model, and the demo still seeds."""
+    seed = AsyncMock()
+    ops, engine = demo_ops_reading(database_url, tmp_path / "no-model-here", seed)
+    try:
+        with structlog.testing.capture_logs() as logs:
+            result = await ops.run("seed-demo")
+        assert (result.ok, result.failed) == (True, [])
+        seed.assert_awaited_once()
+        assert await PgGlossaryRepository(engine).count() == 0
+        assert NOT_IMPORTED in logs
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_seed_demo_imports_with_the_baked_model_when_its_file_is_there(
+    database_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = LocalEmbedder(cache_dir=tmp_path).model_file
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"")  # the file is all the check reads; the vectors come from the fake
+    monkeypatch.setattr(LocalEmbedder, "embed", FakeEmbedder().embed)
+    ops, engine = demo_ops_reading(database_url, tmp_path, AsyncMock())
+    try:
+        assert (await ops.run("seed-demo")).ok is True
+        stored = await PgGlossaryRepository(engine).stored()
+        assert len(stored) == len(load_glossary().terms)
+        assert {s.embedding_model for s in stored.values()} == {EMBEDDING_MODEL}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_smoke_reports_extension_versions_and_glossary_rows(database_url: str) -> None:
+    ops, engine = real_database_ops(database_url, embedder=FakeEmbedder())
+    try:
+        await PgGlossaryRepository(engine).upsert([], NOW)  # an empty glossary: zero rows
+        empty = await ops.run("smoke")
+        assert empty.ok is True
+        assert set(empty.extensions) == {"vector", "pg_trgm"}
+        assert all(version for version in empty.extensions.values())
+        assert empty.glossary_rows == 0
+        await ops.run("seed-demo")
+        assert (await ops.run("smoke")).glossary_rows == len(load_glossary().terms)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_smoke_fails_the_database_when_an_extension_is_missing(database_url: str) -> None:
+    ops, engine = real_database_ops(database_url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("DROP EXTENSION pg_trgm CASCADE"))
+        result = await ops.run("smoke")
+        assert (result.ok, result.failed) == (False, ["database"])
+        assert result.extensions == {"vector": result.extensions["vector"]}
+    finally:
+        await engine.dispose()

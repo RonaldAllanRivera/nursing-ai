@@ -221,9 +221,158 @@ export function shownStatus(line: DraftLine): Shown {
   }
 }
 
-/** A line needs the nurse while her review is pending and the code did not find its source. */
+/**
+ * A line needs the nurse while her review is pending and either the code did not find its source
+ * or a term in it has two meanings. (The server's sign gate does not count the second one.)
+ */
 export function needsReview(line: DraftLine): boolean {
-  return line.review === "pending" && line.status !== "source_found";
+  return (
+    line.review === "pending" &&
+    (line.status !== "source_found" || (line.ambiguous_terms ?? []).length > 0)
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The glossary: which entry explained a word, and a term with two meanings.
+
+type GlossaryRef = NonNullable<DraftLine["glossary_refs"]>[number];
+
+export interface Chip {
+  /** The glossary entry (a key for React). */
+  key: string;
+  term: string;
+  meanings: string[];
+  /** "hilo = dizziness · glossary" */
+  text: string;
+}
+
+/** One chip per glossary entry that explained a word in this line. Several meanings are all listed. */
+export function glossaryChips(line: DraftLine): Chip[] {
+  return (line.glossary_refs ?? []).map((ref) => ({
+    key: ref.entry_id,
+    term: ref.term,
+    meanings: ref.meanings,
+    text: `${ref.term} = ${ref.meanings.join(" or ")} · glossary`,
+  }));
+}
+
+const AMBIGUOUS = "Ambiguous term — check";
+
+const WORDY = /[\p{L}\p{N}]/u;
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+/** The term as a whole word, as written (case-sensitive); a symbol edge such as # needs no boundary. */
+function termPattern(term: string, flags: string): RegExp {
+  const chars = Array.from(term);
+  const before = WORDY.test(chars[0] ?? "") ? "(?<![\\p{L}\\p{N}])" : "";
+  const after = WORDY.test(chars.at(-1) ?? "") ? "(?![\\p{L}\\p{N}])" : "";
+  return new RegExp(`${before}${escapeRegExp(term)}${after}`, `u${flags}`);
+}
+
+/** The term is in the text and the nurse has not written a bracketed meaning after it. */
+function termIsOpen(text: string, term: string): boolean {
+  return [...text.matchAll(termPattern(term, "g"))].some(
+    (m) => !text.startsWith(" (", m.index + m[0].length),
+  );
+}
+
+/**
+ * Shown beside the status, never in place of it: a line can differ in a number and be ambiguous.
+ * A pending line shows it; one she confirmed or edited keeps it while its text still holds the
+ * term as written with no meaning after it (information there, not a gate). A removed line has none.
+ */
+export function ambiguousFlag(line: DraftLine): string | null {
+  const terms = line.ambiguous_terms ?? [];
+  if (terms.length === 0 || line.review === "removed") return null;
+  if (line.review === "pending") return AMBIGUOUS;
+  return terms.some((term) => termIsOpen(line.text, term)) ? AMBIGUOUS : null;
+}
+
+function refFor(line: DraftLine, term: string): GlossaryRef | undefined {
+  return (line.glossary_refs ?? []).find((r) => r.term === term && r.meanings.length > 0);
+}
+
+/** "a", "a or b", "a, b or c". */
+function either(items: string[]): string {
+  const last = items.at(-1) ?? "";
+  return items.length < 2 ? last : `${items.slice(0, -1).join(", ")} or ${last}`;
+}
+
+/**
+ * Names each flagged term and its meanings and, when she can act on the line (`ask`), asks which
+ * she meant: a signed or discarded note has nothing to do, so there it only names them. It never
+ * says one was chosen.
+ */
+export function ambiguousReason(
+  line: DraftLine,
+  { ask = true }: { ask?: boolean } = {},
+): string | null {
+  const terms = line.ambiguous_terms ?? [];
+  if (terms.length === 0) return null;
+  const question = ask ? " Which did you mean?" : "";
+  return terms
+    .map((term) => {
+      const ref = refFor(line, term);
+      return ref
+        ? `“${term}” has more than one meaning in the glossary: ${either(ref.meanings)}.${question}`
+        : `“${term}” has more than one meaning.${question}`;
+    })
+    .join(" ");
+}
+
+/** The meaning before its first " (", trimmed: the seed explains a meaning in brackets, and that is not the nurse's wording. */
+export function shortMeaning(meaning: string): string {
+  const at = meaning.indexOf(" (");
+  return (at > 0 ? meaning.slice(0, at) : meaning).trim();
+}
+
+/**
+ * The text with the first whole-word, case-sensitive occurrence of `term` followed by `meaning`
+ * in brackets; `null` when the term isn't in the text.
+ */
+export function replaceMeaning(text: string, term: string, meaning: string): string | null {
+  const found = termPattern(term, "").exec(text);
+  if (!found) return null;
+  const end = found.index + found[0].length;
+  const rest = text.slice(end);
+  // A # glued to a digit ("#3"): keep the brackets from running into it.
+  const gap = /^[\p{L}\p{N}]/u.test(rest) ? " " : "";
+  return `${text.slice(0, end)} (${meaning})${gap}${rest}`;
+}
+
+export interface MeaningChoice {
+  term: string;
+  /** The short meaning: what is written into the line, and what the button says. */
+  meaning: string;
+  /** The button's words: the meaning with a capital. */
+  label: string;
+  /** The line's text with this meaning written in by the nurse's own edit. */
+  text: string;
+}
+
+const MAX_LINE_LENGTH = 500;
+
+/**
+ * One choice per meaning of each flagged term that is in the line's text. Only a pending line
+ * whose source was found gets buttons: on any other line one click must not settle a different
+ * problem (she uses Edit line). A choice that would take the line past 500 characters is left out.
+ */
+export function meaningChoices(line: DraftLine): MeaningChoice[] {
+  if (line.review !== "pending" || line.status !== "source_found") return [];
+  return (line.ambiguous_terms ?? []).flatMap((term) => {
+    const ref = refFor(line, term);
+    if (!ref) return [];
+    return ref.meanings.flatMap((full) => {
+      const meaning = shortMeaning(full);
+      const text = replaceMeaning(line.text, term, meaning);
+      if (text === null || Array.from(text).length > MAX_LINE_LENGTH) return [];
+      const label = meaning.charAt(0).toUpperCase() + meaning.slice(1);
+      return [{ term, meaning, label, text }];
+    });
+  });
 }
 
 /** Every line in the order the form shows them: each entry's focus, then its D, A and R lines. */

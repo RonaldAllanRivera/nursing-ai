@@ -4,6 +4,7 @@ import type { components } from "../api/schema";
 import { signInAs } from "../test/mockSession";
 import { server } from "../test/setup";
 import { demoApi } from "./demo-api";
+import { GLOSSARY_ROUGH_NOTE } from "./fixtures/glossary";
 import { createHandlers } from "./handlers";
 
 function firstPatient(facility: "ph-demo" | "us-demo") {
@@ -539,5 +540,84 @@ describe("patient detail follows the chosen shift", () => {
       params: { path: { patient_id: patient.id } },
     });
     expect(data?.shift.code).toBe("2-10");
+  });
+});
+
+describe("the glossary draft", () => {
+  async function draftFrom(text: string, key: string) {
+    server.use(...createHandlers());
+    await signIn("staff_nurse", "ph-demo");
+    const posted = await api.POST("/api/v1/patients/{patient_id}/rough-notes", {
+      params: {
+        path: { patient_id: firstPatient("ph-demo").id },
+        header: { "Idempotency-Key": key },
+      },
+      body: { text },
+    });
+    const poll = () =>
+      api.GET("/api/v1/draft-jobs/{job_id}", {
+        params: { path: { job_id: posted.data?.id ?? "" } },
+      });
+    await poll();
+    const done = await poll();
+    return api.GET("/api/v1/notes/{note_id}", {
+      params: { path: { note_id: done.data?.note_id ?? "" } },
+    });
+  }
+
+  it("serves a draft with refs, a flagged line and a flagged line that also differs in a number", async () => {
+    const { data } = await draftFrom(GLOSSARY_ROUGH_NOTE, "k-gloss");
+    expect(data?.rough_note.text).toBe(GLOSSARY_ROUGH_NOTE);
+    const lines = data?.draft.entries.flatMap((e) => [e.focus, ...e.data]) ?? [];
+    expect(lines.some((l) => l.glossary_refs?.some((r) => r.term === "hilo" && !r.ambiguous))).toBe(
+      true,
+    );
+    const both = lines.find((l) => l.status === "number_mismatch" && l.ambiguous_terms?.length);
+    expect(both?.ambiguous_terms).toEqual(["MS"]);
+    expect(lines.some((l) => l.status === "source_found" && l.ambiguous_terms?.length)).toBe(true);
+  });
+
+  it("has a meaning written like the seed's, with a bracketed explanation", async () => {
+    const { data } = await draftFrom(GLOSSARY_ROUGH_NOTE, "k-gloss-seed");
+    const meanings = (data?.draft.entries.flatMap((e) => e.data) ?? []).flatMap((l) =>
+      (l.glossary_refs ?? []).flatMap((r) => r.meanings),
+    );
+    expect(meanings.some((m) => m.includes(" ("))).toBe(true);
+  });
+
+  it("puts a line back as the AI wrote it, number status included", async () => {
+    const { data, response } = await draftFrom(GLOSSARY_ROUGH_NOTE, "k-gloss-undo");
+    const noteId = data?.id ?? "";
+    const etag = response.headers.get("ETag");
+    const lineOf = (note: typeof data) =>
+      note?.draft.entries
+        .flatMap((e) => e.data)
+        .find((l) => l.status !== "source_found" || l.review !== "pending");
+    expect(lineOf(data)?.id).toBe("g1-D2");
+    const patch = (
+      body: components["schemas"]["EditLine"] | components["schemas"]["RestoreLine"],
+      ifMatch: string | null,
+    ) =>
+      api.PATCH("/api/v1/notes/{note_id}/lines/{line_id}", {
+        params: { path: { note_id: noteId, line_id: "g1-D2" }, header: { "If-Match": ifMatch } },
+        body,
+      });
+    const edited = await patch({ action: "edit", text: "HR 112 bpm after MS." }, etag);
+    const d2 = (n: typeof data) =>
+      n?.draft.entries.flatMap((e) => e.data).find((l) => l.id === "g1-D2");
+    expect([d2(edited.data)?.review, d2(edited.data)?.status]).toEqual(["edited", "source_found"]);
+    const back = await patch({ action: "restore" }, edited.response.headers.get("ETag"));
+    expect([
+      d2(back.data)?.review,
+      d2(back.data)?.status,
+      d2(back.data)?.number_mismatches.length,
+    ]).toEqual(["pending", "number_mismatch", 1]);
+  });
+
+  it("leaves every other rough note with the demo's own draft", async () => {
+    const { data } = await draftFrom("pt c/o hilo since 2am", "k-plain");
+    const lines = data?.draft.entries.flatMap((e) => [e.focus, ...e.data]) ?? [];
+    expect(lines.every((l) => (l.ambiguous_terms ?? []).length === 0)).toBe(true);
+    expect(data?.rough_note.text).not.toBe(GLOSSARY_ROUGH_NOTE);
   });
 });

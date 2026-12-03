@@ -5,6 +5,7 @@ Nothing here logs note text, names or error messages: only the job id and the er
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -21,14 +22,20 @@ from nursing_core.domain.errors import (
 from nursing_core.domain.jobs import JobFailure
 from nursing_core.domain.notes import Note, NoteStatus, RoughNote
 from nursing_core.domain.patient import PatientRecord
+from nursing_core.glossary.local_embedder import local_embedder_if_present
+from nursing_core.glossary.retrieval import MIN_FUSED, HybridRetriever
 from nursing_core.pipeline.fdar import run_fdar_pipeline
-from nursing_core.ports import Clock, LlmProvider
+from nursing_core.ports import Clock, GlossaryRetriever, LlmProvider
+from nursing_core.prompts import GLOSSARY_PROMPTS
+from nursing_core.storage.glossary import PgGlossaryRepository
 from nursing_core.storage.repositories import (
     PgNoteRepository,
     PgPatientRepository,
     PgUsageRepository,
 )
+from sqlalchemy.ext.asyncio import AsyncEngine
 
+from nursing_api.settings import Settings
 from nursing_api.usage import UsageRecorder
 
 # Claim attempts in all while the database wakes. Each one already waits up to the connect
@@ -63,11 +70,44 @@ class JobProviders(Protocol):
     def for_job(self, patient: PatientRecord, *, job_id: UUID, persona: bool) -> LlmProvider: ...
 
 
+@dataclass(frozen=True)
+class GlossarySetup:
+    """What drafting needs to show the model glossary entries: the search and the prompt that
+    takes them. Without one the worker drafts with the first prompt and no glossary."""
+
+    retriever: GlossaryRetriever
+    prompt_version: str
+
+    def __post_init__(self) -> None:
+        if self.prompt_version not in GLOSSARY_PROMPTS:
+            raise ValueError("this prompt version takes no glossary")
+
+
+def glossary_setup(settings: Settings, engine: AsyncEngine) -> GlossarySetup | None:
+    """The glossary for the drafts: none unless `GLOSSARY_MODE=retrieved`, which needs the
+    embedding model's file in the directory it is baked into. Without it the app refuses to start,
+    rather than failing every job. The embedder loads on its first use, so building this checks
+    the file and reads no model."""
+    if settings.glossary_mode == "off":
+        return None
+    if settings.embedding_cache_dir is None:
+        raise ValueError("GLOSSARY_MODE=retrieved needs EMBEDDING_CACHE_DIR")
+    embedder = local_embedder_if_present(settings.embedding_cache_dir)
+    if embedder is None:
+        raise ValueError(
+            "GLOSSARY_MODE=retrieved, but the embedding model is not in EMBEDDING_CACHE_DIR: "
+            "bake it into the image or set GLOSSARY_MODE=off"
+        )
+    retriever = HybridRetriever(PgGlossaryRepository(engine), embedder, min_fused=MIN_FUSED)
+    return GlossarySetup(retriever, "fdar-v2")
+
+
 class DraftWorker:
     """Runs one draft job: claim it, run the pipeline, save the note.
 
     `report_spend` (the worker role's metric) is called once after every job that ran, with what
     the job's AI calls cost: nothing for a replay, a mock answer or a job that failed before a call.
+    With a `glossary` the draft is asked for with the glossary prompt and the search's hits.
     """
 
     def __init__(
@@ -78,6 +118,8 @@ class DraftWorker:
         clock: Clock,
         providers: JobProviders,
         report_spend: Callable[[Decimal], None] | None = None,
+        *,
+        glossary: GlossarySetup | None = None,
     ) -> None:
         self._notes = notes
         self._patients = patients
@@ -85,6 +127,7 @@ class DraftWorker:
         self._clock = clock
         self._providers = providers
         self._report_spend = report_spend
+        self._glossary = glossary
 
     async def run(self, job_id: UUID) -> None:
         rough = await self._claim(job_id)
@@ -135,7 +178,17 @@ class DraftWorker:
         shift_notes = await self._notes.shift_rough_notes(
             rough.encounter_id, rough.shift, persona=persona
         )
-        result = await run_fdar_pipeline(rough, patient, shift_notes, provider)
+        if self._glossary is None:
+            result = await run_fdar_pipeline(rough, patient, shift_notes, provider)
+        else:
+            result = await run_fdar_pipeline(
+                rough,
+                patient,
+                shift_notes,
+                provider,
+                self._glossary.prompt_version,
+                retriever=self._glossary.retriever,
+            )
         return Note(
             id=uuid4(),
             rough_note_id=rough.id,

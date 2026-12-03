@@ -1,7 +1,7 @@
 # Glossary seed: ward shorthand and Taglish
 #
 # SYNTHETIC: every example sentence is made up. No real patients.
-# Version 0.2, 2026-11-12. Review: independent AI review done (Claude); nurse review pending.
+# Version 0.3, 2026-11-24. Review: independent AI review done (Claude); nurse review pending.
 #
 # What this file is
 #   A word list. It explains what a word MEANS, nothing else. It never says what care to give,
@@ -37,7 +37,7 @@
 #   "ISMP" notes: ISMP List of Error-Prone Abbreviations, Symbols, and Dose Designations
 #   (public 2015 edition; a 2024 edition exists).
 
-version: "0.2"
+version: "0.3"
 review_status: ai_reviewed
 terms:
 
@@ -122,10 +122,11 @@ terms:
     term: "for"
     type: shorthand
     variants: ["for:"]
-    meanings: ["ordered or planned, not done yet (Philippine ward usage before a test, procedure or order: 'for CBC', 'for OR', 'for nebulization')"]
+    meanings: [{text: "before a test, procedure or order: ordered or planned, not done yet ('for CBC', 'for OR', 'for nebulization'); otherwise the ordinary English 'for'", regions: [en-PH]}]
     example: "for repeat CBC tomorrow AM per ROD"
     ambiguous: false
-    note: "Only this meaning before a test, procedure or order. Elsewhere it is the ordinary English 'for' ('given for pain')."
+    version: 3
+    note: "Philippine ward usage. The meaning states its scope first because the word is everywhere: 'given for pain' is the ordinary English 'for'."
 
   - id: G082
     term: "(-)"
@@ -419,9 +420,10 @@ terms:
     term: "CR"
     type: shorthand
     variants: ["C.R.", "cr"]
-    meanings: ["comfort room (toilet; Philippine English)", "controlled release (a long-acting medicine form, written after a medicine name)", "creatinine (a lab test; usually Cr or Crea)"]
+    meanings: [{text: "comfort room (toilet; Philippine English)", regions: [en-PH]}, "controlled release (a long-acting medicine form, written after a medicine name)", "creatinine (a lab test; usually Cr or Crea)"]
     example: "ambulated to CR w/ assist"
     ambiguous: true
+    version: 2
 
   # ---------- Symptoms (shorthand) ----------
 
@@ -429,9 +431,10 @@ terms:
     term: "DOB"
     type: shorthand
     variants: ["dob", "D.O.B."]
-    meanings: ["difficulty of breathing (common in Philippine notes)", "date of birth"]
+    meanings: [{text: "difficulty of breathing (common in Philippine notes)", regions: [en-PH]}, "date of birth"]
     example: "c/o DOB pag nakahiga"
     ambiguous: true
+    version: 2
 
   - id: G040
     term: "LBM"
@@ -478,118 +481,309 @@ terms:
     ambiguous: false
     note: "ISMP: '+' can be misread as the number 4."
 
+  # ---------- US ward shorthand ----------
+  #
+  # Which meanings carry `regions`: a meaning that holds only on Philippine wards gets
+  # [en-PH] (every Taglish word, 'for' before an order, DOB as difficulty of breathing, CR as
+  # comfort room); one that holds only on US wards gets [en-US] (pounds for '#', Tmax); one that
+  # holds everywhere has none (A&Ox4, VSS, OOB, SOB, PRN, T for temperature, ...). A US ward
+  # never sees a Taglish word.
+  #
+  # Ids left unassigned on purpose, so nobody fills them by accident: G102 (HR: heart rate or
+  # hour) and G109 (BS: bowel sounds, blood sugar or breath sounds) wait for a flag rule that
+  # skips them when a number follows ('HR 88', 'BS 142').
+
+  - id: G091
+    term: "A&Ox4"
+    type: shorthand
+    variants: ["A&O x4", "A&O×4", "AOx4", "A&Ox 4", "a&ox4", "A&O4"]
+    meanings: ["alert and oriented to person, place, time and situation (four things the nurse asked about; A&Ox3 is the first three)"]
+    example: "A&Ox4, resting in bed, call light within reach"
+    ambiguous: false
+    note: "It says what the nurse asked and the patient answered. It is not a full mental status."
+
+  - id: G092
+    term: "VSS"
+    type: shorthand
+    variants: ["vss", "V.S.S."]
+    meanings: ["vital signs stable (the nurse's summary of the vital signs; it gives no numbers)"]
+    example: "VSS, no c/o pain"
+    ambiguous: false
+
+  - id: G093
+    term: "SCDs"
+    type: shorthand
+    variants: ["SCD", "scds", "scd", "SCD's"]
+    meanings: ["sequential compression devices (leg sleeves that fill with air and release in turn)"]
+    example: "SCDs on both legs while in bed"
+    ambiguous: false
+
+  - id: G094
+    term: "OOB"
+    type: shorthand
+    variants: ["oob", "O.O.B."]
+    meanings: ["out of bed"]
+    example: "OOB to chair w/ assist x1"
+    ambiguous: false
+
+  - id: G095
+    term: "HOB"
+    type: shorthand
+    variants: ["hob", "H.O.B."]
+    meanings: ["head of the bed ('HOB up' = the head of the bed is raised)"]
+    example: "HOB up, resting comfortably"
+    ambiguous: false
+
+  - id: G096
+    term: "KVO"
+    type: shorthand
+    variants: ["kvo", "K.V.O."]
+    meanings: ["keep vein open (an IV running very slowly, only so the line stays open)"]
+    example: "NS @ KVO via L forearm PIV"
+    ambiguous: false
+
+  - id: G097
+    term: "POC"
+    type: shorthand
+    variants: ["poc", "P.O.C."]
+    meanings: ["point of care (done at the bedside, as in a POC glucose)", "plan of care (the nursing plan for the patient)"]
+    example: "POC glucose done at bedside"
+    ambiguous: true
+
+  - id: G098
+    term: "T"
+    type: shorthand
+    variants: []
+    meanings: ["temperature (a vital sign)"]
+    example: "T 37.4 oral, no c/o chills"
+    ambiguous: false
+    note: "Philippine notes also write BT or temp."
+
+  - id: G099
+    term: "Tmax"
+    type: shorthand
+    variants: ["T max", "T-max", "tmax", "TMAX"]
+    meanings: [{text: "highest temperature in a stated period (e.g. since midnight)", regions: [en-US]}]
+    example: "Tmax 99.1 since midnight"
+    ambiguous: false
+
+  - id: G100
+    term: "IVPB"
+    type: shorthand
+    variants: ["ivpb", "IV PB", "I.V.P.B."]
+    meanings: ["IV piggyback (a small bag of medicine that runs in through the main IV line)"]
+    example: "abx IVPB infusing via L forearm PIV"
+    ambiguous: false
+
+  - id: G101
+    term: "mL/hr"
+    type: shorthand
+    variants: ["ml/hr", "mL/h", "ml/h", "cc/hr"]
+    meanings: ["millilitres per hour (the speed an IV pump runs)"]
+    example: "NS infusing @ 75 mL/hr via pump"
+    ambiguous: false
+    note: "Philippine notes often write the same speed in gtts/min or cc/hr."
+
+  - id: G103
+    term: "SOB"
+    type: shorthand
+    variants: ["sob", "S.O.B."]
+    meanings: ["shortness of breath"]
+    example: "c/o SOB when walking to the bathroom"
+    ambiguous: false
+    note: "Philippine notes often write DOB (difficulty of breathing) for the same thing."
+
+  - id: G104
+    term: "I&O"
+    type: shorthand
+    variants: ["I/O", "I & O", "I&Os", "I/Os", "i&o"]
+    meanings: ["intake and output (what went in and what came out, kept as a running record)"]
+    example: "I&O totals recorded for the shift"
+    ambiguous: false
+
+  - id: G105
+    term: "BRP"
+    type: shorthand
+    variants: ["brp", "B.R.P."]
+    meanings: ["bathroom privileges (allowed to walk to the bathroom instead of using a commode or bedpan)"]
+    example: "BRP w/ standby assist"
+    ambiguous: false
+
+  - id: G106
+    term: "ADLs"
+    type: shorthand
+    variants: ["ADL", "adls", "adl", "ADL's"]
+    meanings: ["activities of daily living (bathing, dressing, eating, toileting, moving about)"]
+    example: "needs help w/ ADLs today"
+    ambiguous: false
+
+  - id: G107
+    term: "N/V"
+    type: shorthand
+    variants: ["n/v", "N&V", "n&v"]
+    meanings: ["nausea and vomiting"]
+    example: "denies N/V, tolerating diet"
+    ambiguous: false
+    note: "N/V/D adds diarrhoea."
+
+  - id: G108
+    term: "PRN"
+    type: shorthand
+    variants: ["prn", "P.R.N."]
+    meanings: ["as needed (an order given only when the patient needs it)"]
+    example: "PRN antiemetic given for nausea"
+    ambiguous: false
+
+  - id: G110
+    term: "WNL"
+    type: shorthand
+    variants: ["wnl", "W.N.L."]
+    meanings: ["within normal limits (the nurse judged the finding normal)"]
+    example: "skin color WNL, warm and dry"
+    ambiguous: false
+
+  - id: G111
+    term: "PIV"
+    type: shorthand
+    variants: ["piv", "P.I.V."]
+    meanings: ["peripheral IV (a short tube in a vein of the hand or arm)"]
+    example: "PIV L forearm, site clean"
+    ambiguous: false
+
+  - id: G112
+    term: "#"
+    type: symbol
+    variants: []
+    meanings: ["number (e.g. 'IVF #3' = the third bottle)", {text: "pounds (weight, as in '176#')", regions: [en-US]}]
+    example: "wt 176# on admission"
+    ambiguous: true
+    note: "The sign alone does not say which. After a weight, # means pounds."
+
   # ---------- Taglish: symptoms and what the nurse sees ----------
 
   - id: G045
     term: "hilo"
     type: taglish
     variants: ["nahihilo", "nahilo", "hillo", "nhihilo", "hilo-hilo"]
-    meanings: ["dizziness; feeling dizzy"]
+    meanings: [{text: "dizziness; feeling dizzy", regions: [en-PH]}]
     example: "c/o hilo pag tumatayo"
     ambiguous: false
+    version: 2
     note: "Not fainting. Fainting is 'nahimatay' or 'nawalan ng malay'."
 
   - id: G088
     term: "nahimatay"
     type: taglish
     variants: ["himatay", "nhimatay", "hinimatay"]
-    meanings: ["fainted"]
+    meanings: [{text: "fainted", regions: [en-PH]}]
     example: "nahimatay daw sa CR sabi ng bantay"
     ambiguous: false
+    version: 2
     note: "Not the same as 'hilo' (dizzy). 'Nawalan ng malay' also means lost consciousness."
 
   - id: G046
     term: "masakit"
     type: taglish
     variants: ["msakit", "sumasakit", "masakt"]
-    meanings: ["painful; hurts; pain"]
+    meanings: [{text: "painful; hurts; pain", regions: [en-PH]}]
     example: "masakit daw ang tiyan, pain 5/10"
     ambiguous: false
+    version: 2
     note: "'Sakit' alone also means illness: 'may sakit sa puso' = has heart disease."
 
   - id: G047
     term: "nagsuka"
     type: taglish
     variants: ["nagsusuka", "sumuka", "nag-suka", "ngsuka"]
-    meanings: ["vomited; is vomiting"]
+    meanings: [{text: "vomited; is vomiting", regions: [en-PH]}]
     example: "nagsuka x1, yellowish"
     ambiguous: false
+    version: 2
     note: "Different from 'nasusuka' (feels like vomiting)."
 
   - id: G048
     term: "nasusuka"
     type: taglish
     variants: ["nsusuka", "nasusuka daw"]
-    meanings: ["feels like vomiting; nauseated"]
+    meanings: [{text: "feels like vomiting; nauseated", regions: [en-PH]}]
     example: "nasusuka daw pero di nagsuka"
     ambiguous: false
+    version: 2
     note: "'Naduduwal' means the same. Different from 'nagsuka' (vomited)."
 
   - id: G049
     term: "lagnat"
     type: taglish
     variants: ["nilalagnat", "may lagnat", "lagnatin", "lgnat"]
-    meanings: ["fever"]
+    meanings: [{text: "fever", regions: [en-PH]}]
     example: "may lagnat kagabi sabi ng bantay"
     ambiguous: false
+    version: 2
     note: "'Sinat' means a slight fever."
 
   - id: G052
     term: "hinihingal"
     type: taglish
     variants: ["hingal", "hinhingal", "hinihingal na"]
-    meanings: ["short of breath; breathless; panting"]
+    meanings: [{text: "short of breath; breathless; panting", regions: [en-PH]}]
     example: "hinihingal pag naglalakad"
     ambiguous: false
+    version: 2
     note: "'Hirap huminga' (difficulty breathing) is close in meaning."
 
   - id: G053
     term: "nanghihina"
     type: taglish
     variants: ["nanhihina", "nanghina", "nanghhina"]
-    meanings: ["feels weak; weakness"]
+    meanings: [{text: "feels weak; weakness", regions: [en-PH]}]
     example: "nanghihina daw, stays in bed"
     ambiguous: false
+    version: 2
 
   - id: G054
     term: "matamlay"
     type: taglish
     variants: ["tamlay", "mtamlay"]
-    meanings: ["listless; low energy; looks weak and tired"]
+    meanings: [{text: "listless; low energy; looks weak and tired", regions: [en-PH]}]
     example: "matamlay, ayaw kumain"
     ambiguous: false
+    version: 2
 
   - id: G055
     term: "nalilito"
     type: taglish
     variants: ["nalito", "nllito", "lito"]
-    meanings: ["confused"]
+    meanings: [{text: "confused", regions: [en-PH]}]
     example: "nalilito, di alam kung nasaan siya"
     ambiguous: false
+    version: 2
 
   - id: G058
     term: "dumumi"
     type: taglish
     variants: ["nagdumi", "nakadumi", "dumudumi", "dumume"]
-    meanings: ["had a bowel movement"]
+    meanings: [{text: "had a bowel movement", regions: [en-PH]}]
     example: "di pa dumudumi since admission"
     ambiguous: false
+    version: 2
 
   - id: G062
     term: "pantal"
     type: taglish
     variants: ["pantal-pantal", "namamantal", "nagpantal"]
-    meanings: ["rash or hives (raised, often itchy bumps on the skin)"]
+    meanings: [{text: "rash or hives (raised, often itchy bumps on the skin)", regions: [en-PH]}]
     example: "may pantal sa braso, makati daw"
     ambiguous: false
+    version: 2
 
   - id: G063
     term: "natumba"
     type: taglish
     variants: ["tumba", "ntumba", "natumba sa"]
-    meanings: ["fell over; fell down"]
+    meanings: [{text: "fell over; fell down", regions: [en-PH]}]
     example: "natumba sa CR per bantay, no LOC"
     ambiguous: false
+    version: 2
     note: "'Nahulog' (fell, e.g. from the bed) and 'nadulas' (slipped) are related words."
 
   # ---------- Taglish: what the nurse did ----------
@@ -598,9 +792,10 @@ terms:
     term: "pinainom"
     type: taglish
     variants: ["pinainum", "pinaenom", "pina-inom", "pnainom"]
-    meanings: ["given (something) to drink; given by mouth"]
+    meanings: [{text: "given (something) to drink; given by mouth", regions: [en-PH]}]
     example: "pinainom ng water 200ml"
     ambiguous: false
+    version: 2
     note: "'Pinainom ng gamot' means given medicine by mouth."
 
   # ---------- Taglish: time words (no exact clock time) ----------
@@ -609,36 +804,40 @@ terms:
     term: "kanina"
     type: taglish
     variants: ["knina", "kanina pa", "kaninang umaga"]
-    meanings: ["earlier today"]
+    meanings: [{text: "earlier today", regions: [en-PH]}]
     example: "kanina pa masakit ang ulo"
     ambiguous: false
+    version: 2
     note: "'Kaninang umaga' = earlier this morning; 'kanina pa' = since earlier. No exact time."
 
   - id: G067
     term: "kagabi"
     type: taglish
     variants: ["kgabi", "kagbi"]
-    meanings: ["last night"]
+    meanings: [{text: "last night", regions: [en-PH]}]
     example: "di nakatulog kagabi"
     ambiguous: false
+    version: 2
     note: "No exact time."
 
   - id: G068
     term: "madaling araw"
     type: taglish
     variants: ["madaling-araw", "mdaling araw", "kaninang madaling araw"]
-    meanings: ["early morning, before sunrise"]
+    meanings: [{text: "early morning, before sunrise", regions: [en-PH]}]
     example: "nagsuka kaninang madaling araw"
     ambiguous: false
+    version: 2
     note: "No exact hour."
 
   - id: G087
     term: "mamaya"
     type: taglish
     variants: ["mamya", "mmya", "mamayang gabi"]
-    meanings: ["later today"]
+    meanings: [{text: "later today", regions: [en-PH]}]
     example: "for OR mamaya"
     ambiguous: false
+    version: 2
     note: "No exact time. 'Mamayang gabi' = tonight."
 
   # ---------- Taglish: people and who said it ----------
@@ -647,67 +846,74 @@ terms:
     term: "bantay"
     type: taglish
     variants: ["bntay"]
-    meanings: ["watcher: the relative or companion who stays with the patient"]
+    meanings: [{text: "watcher: the relative or companion who stays with the patient", regions: [en-PH]}]
     example: "bantay at bedside, side rails up"
     ambiguous: false
+    version: 2
     note: "'Watcher' is the Philippine English word for the same person."
 
   - id: G070
     term: "anak"
     type: taglish
     variants: ["anak niya", "anak nya"]
-    meanings: ["son", "daughter"]
+    meanings: [{text: "son", regions: [en-PH]}, {text: "daughter", regions: [en-PH]}]
     example: "sabi ng anak, di kumain kagabi"
     ambiguous: true
     flag: never
+    version: 2
     note: "Filipino doesn't say which. 'Child' covers both."
 
   - id: G079
     term: "apo"
     type: taglish
     variants: ["apo niya", "apo nya"]
-    meanings: ["grandson", "granddaughter"]
+    meanings: [{text: "grandson", regions: [en-PH]}, {text: "granddaughter", regions: [en-PH]}]
     example: "bantay is Marites (apo)"
     ambiguous: true
     flag: never
+    version: 2
     note: "Filipino doesn't say which. 'Grandchild' covers both."
 
   - id: G085
     term: "asawa"
     type: taglish
     variants: ["asawa niya", "asawa nya"]
-    meanings: ["husband", "wife"]
+    meanings: [{text: "husband", regions: [en-PH]}, {text: "wife", regions: [en-PH]}]
     example: "bantay is asawa"
     ambiguous: true
     flag: never
+    version: 2
     note: "Filipino doesn't say which. 'Spouse' covers both."
 
   - id: G071
     term: "siya"
     type: taglish
     variants: ["sya", "xa", "cya", "niya", "nya"]
-    meanings: ["he", "she"]
+    meanings: [{text: "he", regions: [en-PH]}, {text: "she", regions: [en-PH]}]
     example: "sabi nya nahihilo siya"
     ambiguous: true
     flag: never
+    version: 2
     note: "Filipino pronouns don't show gender, so the word alone never tells you he or she. It doesn't always say who, either: in 'sabi ni Liza di siya nakatulog', siya can be the patient or Liza."
 
   - id: G072
     term: "daw"
     type: taglish
     variants: ["dw"]
-    meanings: ["reportedly; so they say (marks something the nurse was told, not saw)"]
+    meanings: [{text: "reportedly; so they say (marks something the nurse was told, not saw)", regions: [en-PH]}]
     example: "masakit daw ang ulo"
     ambiguous: false
+    version: 2
     note: "'Raw' is the same word after a vowel (masakit raw). Not a variant here because English 'raw' (raw wound) would match."
 
   - id: G073
     term: "sabi"
     type: taglish
     variants: ["sabi ng", "sabi ni", "sbi", "sabe", "sabi niya"]
-    meanings: ["said ('sabi ng bantay' = according to the watcher)"]
+    meanings: [{text: "said ('sabi ng bantay' = according to the watcher)", regions: [en-PH]}]
     example: "sabi ng bantay, di kumain"
     ambiguous: false
+    version: 2
     note: "'Ayon sa' also means 'according to'."
 
   # ---------- Taglish: small words that change the meaning ----------
@@ -716,49 +922,55 @@ terms:
     term: "wala"
     type: taglish
     variants: ["walang", "wla", "wlang", "wala pa"]
-    meanings: ["none; no; without (e.g. 'walang lagnat' = no fever)"]
+    meanings: [{text: "none; no; without (e.g. 'walang lagnat' = no fever)", regions: [en-PH]}]
     example: "walang lagnat, walang DOB"
     ambiguous: false
+    version: 2
 
   - id: G075
     term: "hindi"
     type: taglish
     variants: ["di", "'di", "hnd", "hndi"]
-    meanings: ["not; no (e.g. 'di pa' = not yet)"]
+    meanings: [{text: "not; no (e.g. 'di pa' = not yet)", regions: [en-PH]}]
     example: "di pa nakakautot"
     ambiguous: false
+    version: 2
 
   - id: G076
     term: "pa"
     type: taglish
     variants: []
-    meanings: ["still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)"]
+    meanings: [{text: "still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)", regions: [en-PH]}]
     example: "NPO pa, for OR mamaya"
     ambiguous: false
+    version: 2
     note: "'Isa pa' means one more. 'PA' in capitals is something else (a PA chest X-ray view)."
 
   - id: G077
     term: "ayaw"
     type: taglish
     variants: ["ayw", "ayaw nya", "ayaw niya"]
-    meanings: ["doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"]
+    meanings: [{text: "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)", regions: [en-PH]}]
     example: "ayaw uminom ng gamot"
     ambiguous: false
+    version: 2
 
   - id: G078
     term: "konti"
     type: taglish
     variants: ["kaunti", "konte", "kunti", "onti", "kokonti"]
-    meanings: ["a little; a small amount"]
+    meanings: [{text: "a little; a small amount", regions: [en-PH]}]
     example: "konti lang kinain"
     ambiguous: false
+    version: 2
     note: "Gives no number."
 
   - id: G080
     term: "mga"
     type: taglish
     variants: ["mga bandang"]
-    meanings: ["about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)"]
+    meanings: [{text: "about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)", regions: [en-PH]}]
     example: "natumba daw mga 0100"
     ambiguous: false
+    version: 2
     note: "Before a number it makes the number approximate. 'Bandang' (bandang 0100) also means around."

@@ -16,12 +16,15 @@ import os
 import socket
 import ssl
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Protocol
 from urllib.parse import urlsplit
 
 import structlog
-from nursing_core.ports import Clock
+from nursing_core.glossary.local_embedder import local_embedder_if_present
+from nursing_core.glossary.seed import SEED_PATH
+from nursing_core.ports import Clock, EmbeddingProvider
+from nursing_core.storage.glossary import PgGlossaryRepository, import_glossary
 from nursing_core.storage.migrate import upgrade
 from nursing_core.storage.seed import seed
 from sqlalchemy import text
@@ -41,6 +44,7 @@ GOOGLE_HOST = "accounts.google.com"
 GOOGLE_DISCOVERY = f"https://{GOOGLE_HOST}/.well-known/openid-configuration"
 ANTHROPIC_HOST = "api.anthropic.com"
 TIMEOUT_S = 10.0
+REQUIRED_EXTENSIONS = ("vector", "pg_trgm")
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,10 @@ class OpsResult:
     ok: bool
     failed: list[str] = field(default_factory=list[str])
     refused: bool = False
+    # What `smoke` read from the database: each required extension's version, and the glossary's
+    # row count. Empty and None for the other tasks, and when the database check was replaced.
+    extensions: dict[str, str] = field(default_factory=dict[str, str])
+    glossary_rows: int | None = None
 
 
 class Network(Protocol):
@@ -128,6 +136,7 @@ class Ops:
         check_database: Callable[[], Awaitable[None]] | None = None,
         upgrade: Callable[[str], Awaitable[None]] = upgrade,
         seed: Callable[[AsyncEngine, Clock], Awaitable[None]] = seed,
+        embedder: EmbeddingProvider | None = None,
     ) -> None:
         self._settings = settings
         self._engine = engine
@@ -139,6 +148,9 @@ class Ops:
         self._check_database = check_database or self._ping_database
         self._upgrade = upgrade
         self._seed = seed
+        self._embedder = embedder
+        self._extensions: dict[str, str] = {}
+        self._glossary_rows: int | None = None
 
     async def run(self, task: str) -> OpsResult:
         """Run `task` (one of TASKS) and say how it went."""
@@ -150,8 +162,26 @@ class Ops:
         if task == "migrate":
             return await self._guarded(task, self._upgrade(self._settings.database_url))
         if task == "seed-demo":
-            return await self._guarded(task, self._seed(self._engine, self._clock))
+            return await self._guarded(task, self._seed_demo())
         raise ValueError("unknown ops task")
+
+    async def _seed_demo(self) -> None:
+        await self._seed(self._engine, self._clock)
+        embedder = (
+            self._embedder
+            if self._embedder is not None
+            else local_embedder_if_present(self._settings.embedding_cache_dir)
+        )
+        if embedder is None:
+            # Never the fake embedder in a real database and never a download: with no baked
+            # model file (the image sets EMBEDDING_CACHE_DIR either way), the glossary is left as
+            # it is and the demo still seeds.
+            log.warning("glossary not imported: no embedding model in the image", task="seed-demo")
+            return
+        report = await import_glossary(
+            SEED_PATH, embedder, PgGlossaryRepository(self._engine), self._clock.now()
+        )
+        log.info("glossary imported", task="seed-demo", **asdict(report))
 
     async def _guarded(self, task: str, work: Awaitable[None]) -> OpsResult:
         try:
@@ -183,13 +213,37 @@ class Ops:
                 )
                 failed.append(dependency)
         if not failed:
-            log.info("smoke passed", task="smoke")
-        return OpsResult("smoke", ok=not failed, failed=failed)
+            log.info(
+                "smoke passed",
+                task="smoke",
+                glossary_rows=self._glossary_rows,
+                **self._extensions,
+            )
+        return OpsResult(
+            "smoke",
+            ok=not failed,
+            failed=failed,
+            extensions=self._extensions,
+            glossary_rows=self._glossary_rows,
+        )
 
     async def _ping_database(self) -> None:
         # Aurora sits inside the VPC and is IPv4: only the outbound dependencies need IPv6.
+        # The search needs both extensions and the glossary table: a database without them is not
+        # ready, so the check fails by name ("database") rather than reporting around the gap.
+        self._extensions, self._glossary_rows = {}, None
         async with self._engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
+            found = await conn.execute(
+                text("SELECT extname, extversion FROM pg_extension WHERE extname = ANY(:names)"),
+                {"names": list(REQUIRED_EXTENSIONS)},
+            )
+            self._extensions = {str(name): str(version) for name, version in found}
+        missing = [name for name in REQUIRED_EXTENSIONS if name not in self._extensions]
+        if missing:
+            log.error("database extension missing", task="smoke", extensions=missing)
+            raise LookupError("a required extension is missing")
+        self._glossary_rows = await PgGlossaryRepository(self._engine).count()
 
     async def _google(self) -> None:
         await asyncio.to_thread(self._network.resolve_ipv6, GOOGLE_HOST)
