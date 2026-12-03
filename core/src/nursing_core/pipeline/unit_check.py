@@ -94,11 +94,12 @@ breaks, by the whole word ago, before, prior, earlier, early, later or late: "15
 "1 L a night before" say when, not how often. But "before" followed, past spaces and line breaks, by
 the whole word breakfast, lunch, dinner, supper, meal, meals, food, bed, bedtime or sleep says how
 often: "500 mg a day before breakfast" is one a day, while "15 mg a day before" and "15 mg a day
-before the scan" are none. That reading is a draft line's only: a quote is read without it, as a
-quote may stop before the "ago" that follows ("last dose 15 mg a day"), so a note's "15 mg a day"
-never stands for "daily", while a line's is checked as one. The abbreviations (OD, QD, BID, TID,
-QID, QOD, HS, PRN, STAT) each mean only their own spelling: "OD" is also the right eye, so it is
-never "daily". "once" alone is no frequency ("vomited once").
+before the scan" are none. That reading is a draft line's only: the note, read one note line at a
+time, is read without it, as a note line may stop before the "ago" that follows on the next one
+("last dose 15 mg a day"), so a note's "15 mg a day" never stands for "daily", while a line's is
+checked as one. The abbreviations (OD, QD, BID, TID, QID, QOD, HS, PRN, STAT) each mean only their
+own spelling: "OD" is also the right eye, so it is never "daily". "once" alone is no frequency
+("vomited once").
 """
 
 import re
@@ -134,7 +135,8 @@ _LETTERS = re.compile(r"[^\W\d_]+")
 _WORD = re.compile(r"[^\W_]+")
 # A gas name written as one word, up to and including its digit. The digit is the last character.
 _GAS_NAME = re.compile(
-    r"(?<![^\W_])(?:o2|co2|spo2|sao2|fio2|pao2|paco2|etco2|svo2|scvo2|po2|pco2|pvo2|petco2)(?![^\W_])",
+    r"(?<![^\W_])(?:o2|co2|spo2|sao2|fio2|pao2|paco2|etco2|svo2|scvo2"
+    r"|po2|pco2|pvo2|petco2)(?![^\W_])",
     re.IGNORECASE,
 )
 # An ounce spelling after "fl" or "fluid", past a "." and spaces or a line break: "fl. oz",
@@ -292,6 +294,8 @@ _UNIT_SPELLINGS = frozenset(
     | {"bpm", "cpm", "mmhg", "lpm", "gtts", "kcal", "cm", "mm"}
     | {"degf", "degc", "fahrenheit", "celsius", "kilogram", "kilograms", "pound", "pounds"}
 )
+# The unit spellings that keep whole digits glued after a letter a number ("HR121bpm"): all but
+# the count units, so "x2tabs" stays a word. A count after a space ("2 tabs") is still a unit.
 _GLUED_UNIT_SPELLINGS = _UNIT_SPELLINGS - {
     spelling for spelling, key in _COMPARED_UNITS.items() if key in COUNT_UNITS
 }
@@ -399,7 +403,7 @@ def frequencies_in(text: str, *, after_a_unit: bool) -> list[WrittenFrequency]:
     Where two readings start at the same place the longer wins, and a reading that starts inside
     an earlier one is dropped, so "once daily" is one frequency. "a" or "an" and a period right
     after a dose, volume or drop unit ("15 mg a day") is read only with `after_a_unit`, as a draft
-    line is; a quote is read without it.
+    line is; the note, read one note line at a time, is read without it.
     """
     readings = [
         WrittenFrequency(match.group(), Span(start=match.start(), end=match.end()), _meaning(match))

@@ -2236,8 +2236,9 @@ def test_a_run_of_punctuation_after_a_number_after_an_arrow_is_skipped_for_what_
         assert _kinds(_check(note, text, [note])) == [MismatchKind.VALUE], note
 
 
-def _flagged_on(note: str, text: str, quotes: list[str], word: str, *, own: bool = False) -> None:
-    line = _check(note, text, quotes, own=own)
+def _flagged_on(note: str, text: str, quotes: list[str], word: str) -> None:
+    """Assert the line is flagged by one value finding, on `word`, that offers no note text."""
+    line = _check(note, text, quotes)
     assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
     [mismatch] = line.number_mismatches
     assert mismatch.kind is MismatchKind.VALUE
@@ -2326,27 +2327,28 @@ def test_a_dose_less_drug_never_lends_its_frequency_to_another_dose() -> None:
 
 
 def test_a_drug_without_a_dose_before_a_bare_frequency_is_not_a_copy() -> None:
-    for note, text, quotes in (
-        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg, daily.", None),
-        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg PO, daily.", None),
+    for note, text, quotes, frequency in (
+        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg, daily.", None, "daily"),
+        ("MTX 15 mg weekly, folic acid PO, daily", "MTX 15 mg PO, daily.", None, "daily"),
         (
             "MTX 15 mg weekly, folic acid PO, daily",
             "MTX 15 mg, daily.",
             ["MTX 15 mg weekly", "folic acid PO, daily"],
+            "daily",
         ),
-        ("MTX 15 mg weekly. Folic acid PO, daily", "MTX 15 mg PO, daily.", None),
-        ("MTX 15 mg weekly, folic acid, daily", "MTX 15 mg, daily.", None),
-        ("Furosemide 40 mg IV given. KCl PO, BID", "Furosemide 40 mg IV, BID.", None),
+        ("MTX 15 mg weekly. Folic acid PO, daily", "MTX 15 mg PO, daily.", None, "daily"),
+        ("MTX 15 mg weekly, folic acid, daily", "MTX 15 mg, daily.", None, "daily"),
+        ("Furosemide 40 mg IV given. KCl PO, BID", "Furosemide 40 mg IV, BID.", None, "BID"),
         (
             "Heparin 5,000 units SC q8h. Folic acid PO, daily",
             "Heparin 5,000 units SC, daily.",
             None,
+            "daily",
         ),
-        ("Folic acid PO, daily, MTX 15 mg weekly", "MTX 15 mg, daily.", None),
-        ("MTX 15 mg PO. Folic acid PO. Given daily", "MTX 15 mg PO. Given daily.", None),
+        ("Folic acid PO, daily, MTX 15 mg weekly", "MTX 15 mg, daily.", None, "daily"),
+        ("MTX 15 mg PO. Folic acid PO. Given daily", "MTX 15 mg PO. Given daily.", None, "daily"),
     ):
-        line = _check(note, text, quotes or [note])
-        assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+        _flagged_on(note, text, quotes or [note], frequency)
 
 
 def _unit_findings(line: DraftLine) -> list[tuple[str, str | None]]:
@@ -2501,8 +2503,8 @@ def test_a_gas_name_that_measures_something_is_a_measure_of_its_own() -> None:
 
 
 def test_a_gas_word_outside_the_found_quotes_is_flagged() -> None:
-    line = _check("SpO2 95%, HR 88", "SpO2 95%, HR 88.", ["HR 88"])
-    assert line.status is LineStatus.NUMBER_MISMATCH
+    # The quote holds both numbers but not the word "SpO2", so only the word is flagged.
+    _flagged_on("SpO2 95%, HR 88", "SpO2 95%, HR 88.", ["95%, HR 88"], "SpO2")
 
 
 def test_comparator_words_are_read() -> None:
