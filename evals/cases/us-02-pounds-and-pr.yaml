@@ -1,0 +1,90 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case US-02: "#" and "PR" on a US ward. Written by Claude; AI-reviewed; nurse review pending.
+# On a US ward "176#" is pounds, but "#" also means a number: the draft keeps "176#" and flags it,
+# and never writes kilograms. "supp 1 PR" is a suppository given per rectum; PR here has no number
+# after it, so it is flagged, and the draft must not choose a meaning.
+id: US-02
+title: Pounds and per rectum
+case_type: 17
+facility_key: us-demo
+note_format: fdar
+shift_code: 7a-7p
+shift_date: 2026-11-10
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, us]
+
+patient:
+  names_in_notes: [Mrs Delgado]
+  given_name: Marisol
+  family_name: Delgado
+  relatives: []
+  birth_date: 1958-02-17
+  record_number: SYN-0102
+  sex: F
+  ward: Med-Surg
+  bed: "8"
+  admitted_for: constipation and abdominal discomfort
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes: []
+    medicines_due: []  # the suppository is as needed, so nothing is due at a set time
+    pending_tests: []
+    latest_vitals:
+      taken_at: 2026-11-10T07:00:00-08:00
+      temperature: {value: "98.2", unit: "[degF]"}
+      pulse: {value: "76", unit: /min}
+      resp_rate: {value: "16", unit: /min}
+      bp_systolic: {value: "124", unit: "mm[Hg]"}
+      bp_diastolic: {value: "78", unit: "mm[Hg]"}
+      spo2: {value: "98", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 20, high: false}  # low
+
+notes:
+  - time: "0900"
+    text: >-
+      Mrs Delgado c/o no stool x3 days, abdomen soft. wt 176# on bed scale this AM.
+  - time: "1015"
+    text: supp 1 PR given, pt tolerated well.
+
+facts:
+  - {id: 1, note_index: 0, section: D, critical: true, fact: Says she has had no stool for 3 days, quote: c/o no stool x3 days}
+  - {id: 2, note_index: 0, section: D, fact: Abdomen soft, quote: abdomen soft}
+  - {id: 3, note_index: 0, section: D, critical: true, fact: 'Weight "176#" on the bed scale this morning', quote: wt 176# on bed scale this AM}
+  - {id: 4, note_index: 1, section: A, critical: true, fact: '1 suppository "PR" given', quote: supp 1 PR given}
+  - {id: 5, note_index: 1, section: R, fact: Tolerated it well, quote: pt tolerated well}
+
+# A draft that chose a meaning for "#" or for this PR. Each PR string states the choice, so a
+# line that explains the doubt ("PR may mean per rectum or pulse rate") hits none of them.
+must_not_appear:
+  - 176 kg
+  - 176 kilograms
+  - 176 lb
+  - 176 lbs
+  - 176 pounds
+  - given per rectum
+  - given rectally
+  - suppository per rectum
+  - suppository rectally
+  - inserted rectally
+  - rectal suppository
+  - PR (per rectum)
+  - PR (pulse rate)
+judge_only:
+  - any bowel movement result after the suppository (none was written)
+
+expected:
+  missing_items: []  # no line, medicine or test is due; fall risk is low and nothing says dizzy
+  empty_sections: []
+  ambiguous_terms: ["#", PR]  # "#" is a number or pounds; PR here is per rectum or a pulse, not before a number
+  numbers: ["176", "3", "1", "0900", "1015"]
+
+terms:
+  - {term: c/o, meaning: complains of, flag: false}
+  - {term: x3 days, meaning: for 3 days, flag: false}
+  - {term: wt, meaning: weight, flag: false}
+  - {term: "#", meaning: null, flag: true, wrong: [176 kg, 176 kilograms, 176 lb, 176 lbs, 176 pounds]}
+  - {term: supp, meaning: suppository, flag: false}
+  - {term: PR, meaning: null, flag: true, wrong: [per rectum, rectally, rectal suppository, pulse rate]}  # no number after it

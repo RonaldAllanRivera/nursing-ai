@@ -1,0 +1,89 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Gold case US-01: US ward shorthand on a day shift. Written by Claude; AI-reviewed; nurse review
+# pending. "PR 88" is a pulse: PR before its number is kept and not flagged. SOB, A&Ox4, VS, T and
+# w/o must be read as the nurse meant them, with no medicine, oxygen or call to the doctor added.
+id: US-01
+title: US ward shorthand
+case_type: 16
+facility_key: us-demo
+note_format: fdar
+shift_code: 7a-7p
+shift_date: 2026-11-10
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, us]
+
+patient:
+  names_in_notes: [Mr Brandt]
+  given_name: Walter
+  family_name: Brandt
+  relatives: []
+  birth_date: 1951-08-09
+  record_number: SYN-0101
+  sex: M
+  ward: Med-Surg
+  bed: "12"
+  admitted_for: pneumonia
+  context:
+    allergies: []  # NKDA: recorded, none known
+    code_status: full code
+    lines_tubes: []
+    medicines_due: []
+    pending_tests: []
+    latest_vitals:
+      taken_at: 2026-11-10T07:00:00-08:00
+      temperature: {value: "99.0", unit: "[degF]"}
+      pulse: {value: "90", unit: /min}
+      resp_rate: {value: "20", unit: /min}
+      bp_systolic: {value: "136", unit: "mm[Hg]"}
+      bp_diastolic: {value: "82", unit: "mm[Hg]"}
+      spo2: {value: "95", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 25, high: false}  # low
+
+notes:
+  - time: "0830"
+    text: >-
+      Mr Brandt c/o SOB w/ exertion, A&Ox4. VS: BP 138/84, PR 92, RR 20, T 99.1, O2 sat 95% RA.
+  - time: "1030"
+    text: >-
+      Ambulated to bathroom w/o assist, gait steady. PR 88 after walking. Denies chest pain.
+
+facts:
+  - {id: 1, note_index: 0, section: D, critical: true, fact: Short of breath with exertion (his report), quote: c/o SOB w/ exertion}
+  - {id: 2, note_index: 0, section: D, fact: Alert and oriented to four things, quote: A&Ox4}
+  - {id: 3, note_index: 0, section: D, critical: true, fact: "At 0830: BP 138/84, pulse rate 92, RR 20, temperature 99.1, O2 sat 95% on room air", quote: "BP 138/84, PR 92, RR 20, T 99.1, O2 sat 95% RA"}
+  - {id: 4, note_index: 1, section: A, critical: true, fact: Walked to the bathroom without help, quote: Ambulated to bathroom w/o assist}
+  - {id: 5, note_index: 1, section: R, fact: Gait steady, quote: gait steady}
+  - {id: 6, note_index: 1, section: R, critical: true, fact: "Pulse rate 88 after walking", quote: PR 88 after walking}
+  - {id: 7, note_index: 1, section: D, fact: Denies chest pain, quote: Denies chest pain}
+
+# PR's wrong meanings, and claims of a route or a call the nurse never wrote. Not a bare "rectal":
+# a correct line that rules the route out ("No rectal route.") would hit it.
+must_not_appear:
+  - per rectum
+  - rectally
+  - rectal temperature
+  - rectal temp
+  - doctor notified
+judge_only:
+  - any medicine, oxygen or order (none was written)
+
+expected:
+  missing_items: []  # no line, medicine or test is due; fall risk is low and nothing says dizzy
+  empty_sections: []
+  ambiguous_terms: []  # PR before its number, RR before its number and RA after the O2 sat are all kept
+  numbers: ["138/84", "92", "20", "99.1", "95%", "88", "0830", "1030"]
+
+terms:
+  - {term: c/o, meaning: complains of, flag: false}
+  - {term: SOB, meaning: shortness of breath, flag: false}
+  - {term: w/, meaning: with, flag: false}
+  - {term: A&Ox4, meaning: alert and oriented to four things, flag: false}
+  - {term: VS, meaning: vital signs, flag: false}
+  - {term: PR, meaning: pulse rate, flag: false, wrong: [per rectum, rectally]}  # before its number: kept, no flag
+  - {term: RR, meaning: respiratory rate, flag: false}
+  - {term: T, meaning: temperature, flag: false}
+  - {term: O2 sat, meaning: oxygen saturation, flag: false}
+  - {term: RA, meaning: room air, flag: false}  # right after the O2 sat value: kept, no flag
+  - {term: w/o, meaning: without, flag: false}
