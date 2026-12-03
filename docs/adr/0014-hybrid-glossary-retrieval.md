@@ -92,44 +92,62 @@ build step for nothing. Revisit it when the glossary approaches 10,000 rows.
 
 ## What the measurement shows
 
-On 496 queries (183 gold-note terms, 271 variants, 21 misspellings, 21 doubled letters), with the
+On 498 queries (185 gold-note terms, 271 variants, 21 misspellings, 21 doubled letters), with the
 local model:
 
-| recall@5 | exact | trigram | vector | fused | reaches the prompt |
-|---|---|---|---|---|---|
-| gold term | 0.96 | 0.34 | 0.56 | 0.97 | 0.97 |
-| variant | 1.00 | 0.39 | 0.85 | 1.00 | 1.00 |
-| two middle letters swapped | 0.00 | 0.14 | 0.71 | 0.76 | 0.14 |
-| middle letter doubled | 0.00 | 1.00 | 0.76 | 1.00 | 1.00 |
-| all | 0.90 | 0.39 | 0.73 | 0.98 | 0.95 |
+| recall@5 | exact | trigram | vector | fused | reaches the prompt | prompt, vector leg off |
+|---|---|---|---|---|---|---|
+| gold term | 0.96 | 0.35 | 0.56 | 0.97 | 0.97 | 0.97 |
+| variant | 1.00 | 0.39 | 0.85 | 1.00 | 1.00 | 1.00 |
+| two middle letters swapped | 0.00 | 0.14 | 0.71 | 0.76 | 0.14 | 0.14 |
+| middle letter doubled | 0.00 | 1.00 | 0.76 | 1.00 | 1.00 | 1.00 |
+| all | 0.90 | 0.39 | 0.73 | 0.98 | 0.95 | 0.95 |
 
-**What these numbers can and cannot say.** For the gold-term and variant kinds the exact row is
-1.00 by construction: the expected entries are those whose form the sentence holds, and the exact
-leg finds forms the same way, so its @1 and @3 show only where in the sentence the word stands.
-Those two kinds therefore measure the other legs, and the trigram row of the variant kind mostly
-reflects the 4-character floor. A gold term spelt wrongly counts only when the glossary lists the
-misspelling as a variant. The real coverage loss is in how many listed terms the glossary holds a
-word for: 76 of the 90 distinct listed gold terms (the rest, such as "POD2" and free Taglish
-phrases, are skipped and listed in the report). Only the misspelling and doubled-letter kinds show
-the legs differing. A gold term that is a phrase ("NPO pa") expects every entry whose form it
-holds, and is found when any is; every expected entry is in the prompt for all of them.
+**What these numbers can and cannot say.** For the gold-term and variant kinds every expected
+entry is an exact hit by construction (found at unlimited depth): the expected entries are those
+whose form the sentence holds, and the exact leg finds forms the same way. An @k below 1.00 in
+their exact rows only shows where in the sentence the word stands. Those two kinds therefore
+measure the other legs, and the trigram row of the variant kind mostly reflects the 4-character
+floor. A gold term spelt wrongly counts only when the glossary lists the misspelling as a variant.
+A gold term is placed in the first sentence that holds it, or a form of every entry it expects
+("30 gtts/min" holds gtts by its variant "gtts/min"). The real coverage loss is in how many listed
+terms the glossary holds a word for: 76 of the 90 distinct listed gold terms are queried (the
+rest, such as "POD2" and free Taglish phrases, hold no glossary word and are listed in the
+report). Only the misspelling and doubled-letter kinds show the legs differing. A gold term that
+is a phrase ("NPO pa") expects every entry whose form it holds, and is found when any is; every
+expected entry is in the prompt for all of them.
 
 Misspellings do worse inside notes than alone: a middle letter doubled reaches the prompt 1.00 of
 the time as a single word, but only 31 of 40 times in the notes that write it, because notes that
 already hold many exact hits leave the 8-entry cap no room.
 
-**Does the vector leg earn its place?** For the prompt, on these numbers, no measurable gain. A
+**Does the vector leg earn its place?** No, not for the prompt: measured with the leg's ranking
+left out of the fusion (weight 0) and every other rule the same, the prompt loses nothing. A
 vector-only entry never reaches the prompt, but the leg is not inert there: it adds to an entry's
-fused score, which decides which trigram hits clear `MIN_FUSED` and which fill the cap, so it can
-change which entries reach the model. The measurement shows it adding none: the prompt row equals
-what the exact and trigram legs find. It finds 71% of swapped-letter misspellings and 76% of
-doubled-letter ones that the exact leg cannot, but those finds are vector-only and are not sent.
-Fusing lowers doubled-letter recall@1 of the fused order from 1.00 (trigram alone) to 0.86; the
-prompt row stays at 1.00, so that drop never reaches the model. The fused order with the vector
-leg weighted to 0 was not measured, so this record does not drop the leg. ADR 0013 allows weighting
-it to 0, and a follow-up measuring prompt recall with the leg at weight 0 would settle it and save
-the model's 465 MB and about 3 seconds of cold start. Until then it stays, because it is built and
-measured and has shown no harm to the prompt.
+fused score, which decides which trigram hits clear `MIN_FUSED` and which fill the cap. With it
+off:
+
+- what reaches the prompt is found at least as often at every depth, for every kind. The only
+  changes are small gains with the leg off (gold term @1 0.44 to 0.45 and @3 0.87 to 0.88,
+  variant @1 0.98 to 0.99): the leg's rank reorders the exact hits, so another word of the
+  sentence can come before the one asked for;
+- the same 18 queries miss the prompt (all of them misspellings), and every expected entry of a
+  gold term is in the prompt as often (1.00);
+- the noise at `MIN_FUSED` is the same (0.00 extra entries per gold note, 0.01 per example), and
+  so are the doubled-letter terms found in their notes (31 of 40).
+
+What does not change is everything outside the prompt: the leg still finds 71% of swapped-letter
+misspellings and 76% of doubled-letter ones that the exact leg cannot, and those finds are
+vector-only and never sent. Fusing lowers doubled-letter recall@1 of the fused order from 1.00
+(trigram alone) to 0.86; the prompt row is 1.00 either way.
+
+This record does not drop the leg; it is built, measured, and does no harm to the prompt. But the
+model costs 465 MB in the image, about 1 GB of memory at run time and about 3 seconds of cold
+start, and on this measurement it buys nothing the model is shown. The measurement-backed choice
+is to leave the vector leg out of the search (its weight 0, which ADR 0013 allows) and not bake
+the model, until a glossary change or a new gold case shows the prompt gaining from it;
+re-running the evaluation shows that. That choice belongs to whoever bakes the model into the
+image.
 
 ## Known misses
 
@@ -139,7 +157,9 @@ measured and has shown no harm to the prompt.
   most of them but never sends them.
 - Misspellings in a busy note: only 31 of 40 doubled-letter terms reach the prompt when written in
   a note (1.00 alone), the 8-entry cap leaving no room after many exact hits.
-- A word that means something else in English: "for" matches the Philippine "for" entry.
+- A word that means something else in English: "for" matches the Philippine "for" entry. Its
+  meaning states its scope first and the ordinary sense ("before a test, procedure or order: ...;
+  otherwise the ordinary English 'for'"), so "given for pain" shows a chip that says so.
 - Free Taglish phrases with no listed word ("pagdating ko", "may dugo") have nothing to find.
 
 ## Consequences

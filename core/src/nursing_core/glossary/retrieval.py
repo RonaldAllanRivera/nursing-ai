@@ -145,6 +145,18 @@ class HybridRetriever:
             end = position + 1
         return result + rest[:end]
 
+    def without_vector(self, search: "Search") -> "Search":
+        """The search with the vector leg's ranking left out of the fusion (its weight 0), the
+        other legs as found: what the evaluation measures the leg against. `retrieve` never uses
+        it."""
+        legs: dict[SearchLeg, list[str]] = {**search.legs, "vector": []}
+        return Search(
+            entries=search.entries,
+            spans=search.spans,
+            legs=legs,
+            fused=fuse({name: ranked for name, ranked in legs.items()}, k=self._rrf_k),
+        )
+
 
 @dataclass(frozen=True)
 class Search:
