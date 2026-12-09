@@ -1,0 +1,57 @@
+# Live eval run on the cheap model, built and OFF. Nothing here runs until the repository
+# variable EVALS_LIVE_ENABLED is "true" and someone starts it by hand (workflow_dispatch).
+# Each run is a live, paid call: a person approves it in the `evals` environment (add a required
+# reviewer there; the API key is that environment's secret), and the amount comes from the
+# EVALS_APPROVE_USD variable. The CI database is fresh every run, so the monthly cap there bounds
+# one run only; the limit set in the Anthropic Console is the outer guard.
+name: Evals (live)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-haiku:
+    if: vars.EVALS_LIVE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: evals
+    # Never cancel a paid run that is under way.
+    concurrency:
+      group: evals-live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+      - run: uv sync --locked --all-packages
+      # The usage ledger that holds a live run to its cap lives in this database.
+      - run: docker compose up -d --wait db
+      - run: uv run python -m nursing_core.storage.migrate
+        env:
+          DATABASE_URL: postgresql+asyncpg://app:localdev@127.0.0.1:55432/app
+      # The only step that gets the key (an environment secret), and the only one in live mode.
+      - name: Live run
+        run: >-
+          uv run python -m nursing_evals run --provider anthropic --model claude-haiku-5-5
+          --prompt fdar-v1 --glossary none --batch --approve-usd "$APPROVE_USD"
+          --recordings "$RUNNER_TEMP/recordings" --out "$RUNNER_TEMP/results"
+        env:
+          AI_MODE: live
+          AI_MONTHLY_CAP_USD: ${{ vars.EVALS_MONTHLY_CAP_USD }}
+          APPROVE_USD: ${{ vars.EVALS_APPROVE_USD }}
+          DATABASE_URL: postgresql+asyncpg://app:localdev@127.0.0.1:55432/app
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Report
+        run: uv run python -m nursing_evals report "$RUNNER_TEMP"/results/*.json --out "$RUNNER_TEMP/report.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evals-live
+          path: |
+            ${{ runner.temp }}/results
+            ${{ runner.temp }}/report.md
+          if-no-files-found: ignore
