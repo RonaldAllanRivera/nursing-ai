@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import NoReturn
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, insert, or_, select, text, update
+from sqlalchemy import ColumnElement, FromClause, and_, func, insert, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -101,6 +101,26 @@ async def _new_job(conn: AsyncConnection, rough_note_id: UUID, now: datetime) ->
         )
     ).one()
     return _job(row)
+
+
+def _last_sent(jobs: FromClause) -> ColumnElement[datetime]:
+    """When a job's message last went out: its last re-send, else its creation."""
+    return func.coalesce(jobs.c.sent_at, jobs.c.created_at)
+
+
+def _due(jobs: FromClause, now: datetime) -> ColumnElement[bool]:
+    """A job whose message should go again: `queued`, or `running` with its lease over, and last
+    sent longer than `RESEND_AFTER` ago."""
+    return and_(
+        _last_sent(jobs) < now - RESEND_AFTER,
+        or_(
+            jobs.c.status == JobStatus.QUEUED.value,
+            and_(
+                jobs.c.status == JobStatus.RUNNING.value,
+                or_(jobs.c.claimed_at.is_(None), jobs.c.claimed_at < now - JOB_LEASE),
+            ),
+        ),
+    )
 
 
 def _rough_note(row: AnyRow) -> RoughNote:
@@ -290,35 +310,33 @@ class PgNoteRepository:
             raise NotFound("no such job")
         return _job(row)
 
-    async def resend_due(self, job_ids: list[UUID]) -> list[UUID]:
-        """The jobs, among `job_ids`, whose message should be sent again, marked as sent now.
+    async def resend_due(self, job_ids: list[UUID], *, limit: int) -> list[UUID]:
+        """The jobs, among `job_ids`, whose message should be sent again, marked as sent now: at
+        most `limit` of them, those whose last send is oldest first.
 
         A job is due when it is `queued`, or `running` with its lease over, and its last send
         (`sent_at`, else its creation) is older than `RESEND_AFTER`. One conditional UPDATE both
-        picks and marks, so two polls at once get a job between them only once; the caller then
-        enqueues the ids it got. A duplicate message is harmless (the claim lets one run win).
+        picks and marks, so two polls at once get a job between them only once (the UPDATE checks
+        the row again once the other poll's mark is committed); the caller then enqueues the ids
+        it got. A duplicate message is harmless (the claim lets one run win). A due job left out
+        by the limit stays due for the next poll.
         """
         if not job_ids:
             return []
         now = self._clock.now()
-        last_sent = func.coalesce(_JOB.c.sent_at, _JOB.c.created_at)
+        # The jobs are picked from a second copy of the table, so the subquery stands alone
+        # instead of being tied to the row the UPDATE is looking at.
+        picked = _JOB.alias("picked")
+        longest_waiting = (
+            select(picked.c.id)
+            .where(picked.c.id.in_(job_ids), _due(picked, now))
+            .order_by(_last_sent(picked), picked.c.id)
+            .limit(limit)
+        )
         async with self._engine.begin() as conn:
             result = await conn.execute(
                 update(_JOB)
-                .where(
-                    _JOB.c.id.in_(job_ids),
-                    last_sent < now - RESEND_AFTER,
-                    or_(
-                        _JOB.c.status == JobStatus.QUEUED.value,
-                        and_(
-                            _JOB.c.status == JobStatus.RUNNING.value,
-                            or_(
-                                _JOB.c.claimed_at.is_(None),
-                                _JOB.c.claimed_at < now - JOB_LEASE,
-                            ),
-                        ),
-                    ),
-                )
+                .where(_JOB.c.id.in_(longest_waiting), _due(_JOB, now))
                 .values(sent_at=now)
                 .returning(_JOB.c.id)
             )

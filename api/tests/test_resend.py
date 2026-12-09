@@ -87,6 +87,29 @@ async def test_opening_the_patient_sends_a_stuck_job_again(
 
 
 @pytest.mark.asyncio
+async def test_opening_the_patient_sends_one_stuck_job_per_request(
+    app: FastAPI, client: httpx.AsyncClient, clock: MutableClock
+) -> None:
+    # Each send can wait seconds on a hanging queue, so one request never sends them all.
+    first, queue = await stuck_job(app, client)
+    posted = await post_note(client, PH_CASE.patient_id, PH_CASE.rough_note.text, key="key-2")
+    assert posted.status_code == 202, posted.text
+    second = UUID(posted.json()["id"])
+    clock.advance(timedelta(seconds=61))
+
+    sent_by_each: list[int] = []
+    for _ in range(3):
+        before = len(queue.sent)
+        opened = await client.get(PATIENT)
+        assert opened.status_code == 200
+        sent_by_each.append(len(queue.sent) - before)
+
+    assert sent_by_each == [1, 1, 0]  # the third comes within the minute of both sends
+    assert queue.sent[:2] == [first, second]
+    assert sorted(map(str, queue.sent[2:])) == sorted(map(str, [first, second]))
+
+
+@pytest.mark.asyncio
 async def test_two_polls_at_once_send_a_stuck_job_once(
     app: FastAPI, client: httpx.AsyncClient, clock: MutableClock
 ) -> None:

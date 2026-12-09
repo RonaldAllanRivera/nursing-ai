@@ -131,8 +131,9 @@ class NoteRepository(Protocol):
         """How many draft jobs were created at or after `since` for this author's rough notes."""
         ...
 
-    async def resend_due(self, job_ids: list[UUID]) -> list[UUID]:
-        """The jobs, among `job_ids`, whose message should be sent again, marked as sent now."""
+    async def resend_due(self, job_ids: list[UUID], *, limit: int) -> list[UUID]:
+        """The jobs, among `job_ids`, whose message should be sent again, marked as sent now: at
+        most `limit`, the longest waiting first."""
         ...
 
     async def queued_job_ids(self) -> list[UUID]:

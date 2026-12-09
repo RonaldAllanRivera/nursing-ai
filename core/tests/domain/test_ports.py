@@ -124,7 +124,7 @@ class FakeNotes:
     async def jobs_since(self, author_id: UUID, since: datetime) -> int:
         return 0
 
-    async def resend_due(self, job_ids: list[UUID]) -> list[UUID]:
+    async def resend_due(self, job_ids: list[UUID], *, limit: int) -> list[UUID]:
         return []
 
     async def queued_job_ids(self) -> list[UUID]:

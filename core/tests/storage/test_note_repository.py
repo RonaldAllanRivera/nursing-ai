@@ -784,11 +784,35 @@ async def test_a_queued_job_is_re_sent_once_a_minute(engine: AsyncEngine) -> Non
     world = await build_world(engine)
     job_id = await _queued_at(engine, world)
 
-    assert await _repo_at(engine, 59 * SECOND).resend_due([job_id]) == []  # just sent
-    assert await _repo_at(engine, 61 * SECOND).resend_due([job_id]) == [job_id]
-    assert await _repo_at(engine, 62 * SECOND).resend_due([job_id]) == []  # sent a second ago
-    assert await _repo_at(engine, 120 * SECOND).resend_due([job_id]) == []  # 59 s after the send
-    assert await _repo_at(engine, 122 * SECOND).resend_due([job_id]) == [job_id]
+    assert await _repo_at(engine, 59 * SECOND).resend_due([job_id], limit=1) == []  # just sent
+    assert await _repo_at(engine, 61 * SECOND).resend_due([job_id], limit=1) == [job_id]
+    assert (
+        await _repo_at(engine, 62 * SECOND).resend_due([job_id], limit=1) == []
+    )  # sent a second ago
+    assert (
+        await _repo_at(engine, 120 * SECOND).resend_due([job_id], limit=1) == []
+    )  # 59 s after the send
+    assert await _repo_at(engine, 122 * SECOND).resend_due([job_id], limit=1) == [job_id]
+
+
+@pytest.mark.asyncio
+async def test_a_poll_re_sends_at_most_its_limit_the_longest_waiting_first(
+    engine: AsyncEngine,
+) -> None:
+    world = await build_world(engine)
+    first = await _queued_at(engine, world, "key-1")
+    second = await _queued_at(engine, world, "key-2")
+    third = await _queued_at(engine, world, "key-3")
+    ids = [first, second, third]
+    # The first was sent again at 61 s, so at 125 s the other two have waited longer.
+    assert await _repo_at(engine, 61 * SECOND).resend_due([first], limit=1) == [first]
+    repo = _repo_at(engine, 125 * SECOND)
+
+    picked = [await repo.resend_due(ids, limit=1) for _ in range(4)]
+
+    assert [len(p) for p in picked] == [1, 1, 1, 0]
+    assert {*picked[0], *picked[1]} == {second, third}
+    assert picked[2] == [first]
 
 
 @pytest.mark.asyncio
@@ -797,7 +821,7 @@ async def test_two_polls_at_once_re_send_a_stuck_job_once(engine: AsyncEngine) -
     job_id = await _queued_at(engine, world)
     repo = _repo_at(engine, 90 * SECOND)
 
-    answers = await asyncio.gather(*(repo.resend_due([job_id]) for _ in range(6)))
+    answers = await asyncio.gather(*(repo.resend_due([job_id], limit=1) for _ in range(6)))
 
     assert sorted(len(a) for a in answers) == [0, 0, 0, 0, 0, 1]
 
@@ -808,10 +832,10 @@ async def test_a_running_job_is_re_sent_only_after_its_lease_ran_out(engine: Asy
     job_id = await _queued_at(engine, world)
     assert await PgNoteRepository(engine, CLOCK).claim_job(job_id) is not None
 
-    assert await _repo_at(engine, JOB_LEASE - SECOND).resend_due([job_id]) == []
-    assert await _repo_at(engine, JOB_LEASE + SECOND).resend_due([job_id]) == [job_id]
+    assert await _repo_at(engine, JOB_LEASE - SECOND).resend_due([job_id], limit=1) == []
+    assert await _repo_at(engine, JOB_LEASE + SECOND).resend_due([job_id], limit=1) == [job_id]
     # The send is counted: the lease is still over, but the last send is a second old.
-    assert await _repo_at(engine, JOB_LEASE + 2 * SECOND).resend_due([job_id]) == []
+    assert await _repo_at(engine, JOB_LEASE + 2 * SECOND).resend_due([job_id], limit=1) == []
 
 
 @pytest.mark.asyncio
@@ -827,8 +851,8 @@ async def test_finished_jobs_and_other_ids_are_never_re_sent(engine: AsyncEngine
     await repo.fail_job(failed.id, JobFailure.PROVIDER_ERROR)
     late = _repo_at(engine, 10 * MINUTE)
 
-    assert await late.resend_due([done.id, failed.id, uuid4()]) == []
-    assert await late.resend_due([]) == []
+    assert await late.resend_due([done.id, failed.id, uuid4()], limit=3) == []
+    assert await late.resend_due([], limit=1) == []
 
 
 @pytest.mark.asyncio

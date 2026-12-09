@@ -21,10 +21,12 @@ async def resend_stuck(notes: NotesDep, queue: QueueDep, jobs: list[DraftJob]) -
     went away, a worker that cannot start): the polls that look at a job are what bring it back.
     The database picks the jobs and marks them sent, so a job goes again at most once a minute,
     even when two polls ask at once. A failed send never fails the poll: the next one after the
-    minute tries again.
+    minute tries again. One request sends at most one: a send can wait seconds on a queue that
+    hangs, and the patient page polls for every note of the shift, so the others wait their turn
+    on the next polls rather than holding this answer up.
     """
     open_ids = [j.id for j in jobs if j.status in (JobStatus.QUEUED, JobStatus.RUNNING)]
-    for job_id in await notes.resend_due(open_ids):
+    for job_id in await notes.resend_due(open_ids, limit=1):
         try:
             await queue.enqueue(job_id)
         except Exception as error:  # the poll answers anyway
