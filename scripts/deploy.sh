@@ -171,6 +171,7 @@ build_and_push_image() {
   local password
   password="$(aws_call ecr get-login-password)"
   masked "docker login" docker login --username AWS --password-stdin "${REGISTRY%%/*}" <<<"$password"
+  # No --build-arg: the image does not bake the embedding model (ADR 0014).
   masked "docker build" docker build --quiet --platform linux/amd64 --provenance=false \
     -f api/Dockerfile -t "$IMAGE_URI" .
   masked "docker push" docker push --quiet "$IMAGE_URI"
@@ -202,6 +203,14 @@ if not isinstance(answer, dict) or answer.get("ok") is not True:
     names = ", ".join(str(n) for n in failed) if isinstance(failed, list) else "no answer"
     print(f"deploy: {task} failed ({names})", file=sys.stderr)
     sys.exit(1)
+if task == "smoke":
+    # What the smoke read from the database; a value it did not report prints as ?.
+    found = answer.get("extensions")
+    found = found if isinstance(found, dict) else {}
+    rows = answer.get("glossary_rows")
+    vector, trgm = (str(found.get(name) or "?") for name in ("vector", "pg_trgm"))
+    count = rows if isinstance(rows, int) and not isinstance(rows, bool) else "?"
+    print(f"deploy: smoke read vector {vector}, pg_trgm {trgm}, glossary rows {count}")
 PY
 }
 

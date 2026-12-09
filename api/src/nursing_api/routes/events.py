@@ -48,9 +48,12 @@ async def _ops_answer(request: Request) -> Response:
     ops: Ops = request.app.state.ops
     result = await ops.run(task)
     status = 400 if result.refused else 200 if result.ok else 500
-    return JSONResponse(
-        {"task": result.task, "ok": result.ok, "failed": result.failed}, status_code=status
-    )
+    answer: dict[str, Any] = {"task": result.task, "ok": result.ok, "failed": result.failed}
+    if task == "smoke":
+        # What the smoke read, so the deploy can print it: other tasks' answers stay as they were.
+        answer["extensions"] = result.extensions
+        answer["glossary_rows"] = result.glossary_rows
+    return JSONResponse(answer, status_code=status)
 
 
 async def _worker_answer(request: Request) -> Response:

@@ -169,10 +169,61 @@ async def test_ops_answer_is_the_task_ok_and_failed_names_with_500_when_not_ok()
         200,
         {"task": "migrate", "ok": True, "failed": []},
     )
-    assert (smoke.status_code, smoke.json()) == (
-        500,
-        {"task": "smoke", "ok": False, "failed": ["sqs"]},
-    )
+    assert smoke.status_code == 500
+    assert {k: smoke.json()[k] for k in ("task", "ok", "failed")} == {
+        "task": "smoke",
+        "ok": False,
+        "failed": ["sqs"],
+    }
+
+
+@pytest.mark.asyncio
+async def test_smoke_answer_also_carries_what_it_read_and_other_tasks_do_not() -> None:
+    class ReadingOps(FakeOps):
+        async def run(self, task: str) -> OpsResult:
+            return OpsResult(
+                task=task,
+                ok=True,
+                extensions={"vector": "0.8.0", "pg_trgm": "1.6"},
+                glossary_rows=412,
+            )
+
+    settings = Settings(database_url=UNUSED, app_role="ops")
+    app = create_app(settings)
+    app.state.settings = settings  # no lifespan runs here
+    app.state.ops = ReadingOps()
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        smoke = await client.post("/events", json={"task": "smoke"})
+        seed = await client.post("/events", json={"task": "seed-demo"})
+    assert smoke.status_code == 200
+    assert smoke.json() == {
+        "task": "smoke",
+        "ok": True,
+        "failed": [],
+        "extensions": {"vector": "0.8.0", "pg_trgm": "1.6"},
+        "glossary_rows": 412,
+    }
+    assert seed.json() == {"task": "seed-demo", "ok": True, "failed": []}
+
+
+@pytest.mark.asyncio
+async def test_a_failed_smoke_still_says_what_it_read_and_null_when_it_read_nothing() -> None:
+    settings = Settings(database_url=UNUSED, app_role="ops")
+    app = create_app(settings)
+    app.state.settings = settings  # no lifespan runs here
+    app.state.ops = FakeOps()  # its smoke fails with nothing read
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        smoke = await client.post("/events", json={"task": "smoke"})
+    assert smoke.status_code == 500
+    assert smoke.json() == {
+        "task": "smoke",
+        "ok": False,
+        "failed": ["sqs"],
+        "extensions": {},
+        "glossary_rows": None,
+    }
 
 
 @pytest.mark.asyncio

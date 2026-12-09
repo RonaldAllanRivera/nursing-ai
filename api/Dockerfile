@@ -1,9 +1,9 @@
 # The embedding model in its own stage and layer: it depends on nothing but the hub client, so a
-# code change never fetches it again and a deploy pushes the same model layer. The deploy builds
-# with BAKE_EMBEDDING_MODEL=true; Compose and CI build without it, never touch the network for the
-# model, and get an empty directory. Only the files the model needs, at the pinned revision (equal
-# to nursing_core.glossary.EMBEDDING_REVISION; a test checks). The hub client's version equals the
-# one in uv.lock (a test checks).
+# code change never fetches it again. Building with BAKE_EMBEDDING_MODEL=true bakes it in; no
+# script passes that today (ADR 0014: the deployed image has no model). Compose, CI and the deploy
+# build without it, never touch the network for the model, and get an empty directory. Only the
+# files the model needs, at the pinned revision (equal to nursing_core.glossary.EMBEDDING_REVISION;
+# a test checks). The hub client's version equals the one in uv.lock (a test checks).
 FROM python:3.13-slim-bookworm AS model
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/
 ARG BAKE_EMBEDDING_MODEL=false

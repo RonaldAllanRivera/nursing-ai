@@ -131,6 +131,9 @@ elif tool == "aws":
         task = json.loads(args[args.index("--payload") + 1])["task"]
         ok = task != os.environ.get("FAKE_FAIL_TASK")
         out = {"task": task, "ok": ok, "failed": [] if ok else ["database"]}
+        if task == "smoke" and os.environ.get("FAKE_SMOKE_READ") != "nothing":
+            out["extensions"] = {"vector": "0.8.0", "pg_trgm": "1.6"}
+            out["glossary_rows"] = 412
         if os.environ.get("FAKE_MISSING_OK") == task:
             out = {"errorMessage": "boom"}
         with open(args[-1], "w") as handle:
@@ -726,3 +729,30 @@ def test_what_terraform_apply_prints_never_shows_an_account_id(sandbox: Path) ->
     assert "deploy: done" in run.result.stdout
     assert ACCOUNT not in run.result.stdout + run.result.stderr
     assert "deploy-role/session" in run.result.stdout
+
+
+def test_deploy_never_bakes_the_embedding_model(sandbox: Path) -> None:
+    # The vector leg adds nothing to the prompt and the ambiguous-term chips need no model, so
+    # the deployed image carries none and retrieved mode stays off (ADR 0014).
+    assert "BAKE_EMBEDDING_MODEL" not in SCRIPT.read_text()
+    run = run_deploy(sandbox, "demo")
+    build = next(c for c in run.calls if c.tool == "docker" and c.argv[0] == "build")
+    assert not any("BAKE_EMBEDDING_MODEL" in arg or arg == "--build-arg" for arg in build.argv)
+
+
+def test_deploy_prints_what_the_smoke_read(sandbox: Path) -> None:
+    run = run_deploy(sandbox, "demo")
+    lines = run.result.stdout.splitlines()
+    smoke = lines.index("deploy: smoke")
+    assert lines[smoke + 1] == "deploy: smoke read vector 0.8.0, pg_trgm 1.6, glossary rows 412"
+
+
+def test_deploy_prints_a_question_mark_for_what_the_smoke_did_not_say(sandbox: Path) -> None:
+    run = run_deploy(sandbox, "demo", extra={"FAKE_SMOKE_READ": "nothing"})
+    assert run.result.returncode == 0, run.result.stderr
+    assert "deploy: smoke read vector ?, pg_trgm ?, glossary rows ?" in run.result.stdout
+
+
+def test_only_the_smoke_prints_a_read_line(sandbox: Path) -> None:
+    run = run_deploy(sandbox, "demo")
+    assert run.result.stdout.count(" read vector ") == 1
