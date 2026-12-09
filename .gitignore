@@ -27,3 +27,4 @@ web/test-results/
 # Machine-local Claude Code settings and parallel-chat worktrees, in any folder
 **/.claude/settings.local.json
 **/.claude/worktrees/
+evals/replays/

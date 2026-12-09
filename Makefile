@@ -26,16 +26,22 @@ quote = '$(subst ','\'',$(1))'
 # The environment of the commands that use the local database (Compose publishes it on DB_PORT).
 # They get the URL and the AI settings, and never the API key, even from a shell that exports one.
 # An empty cap stays unset: `.env.example` ships `AI_MONTHLY_CAP_USD=`, which the app refuses.
-LOCAL_DB_VARS = DATABASE_URL=$(call quote,postgresql+asyncpg://app:$(or $(POSTGRES_PASSWORD),localdev)@127.0.0.1:$(DB_PORT)/app) \
+LOCAL_DB_URL = postgresql+asyncpg://app:$(or $(POSTGRES_PASSWORD),localdev)@127.0.0.1:$(DB_PORT)/app
+LOCAL_DB_VARS = DATABASE_URL=$(call quote,$(LOCAL_DB_URL)) \
 	AI_MODE=$(call quote,$(or $(AI_MODE),mock)) \
 	$(if $(AI_MONTHLY_CAP_USD),AI_MONTHLY_CAP_USD=$(call quote,$(AI_MONTHLY_CAP_USD)))
 LOCAL_DB_ENV = env -u ANTHROPIC_API_KEY $(if $(AI_MONTHLY_CAP_USD),,-u AI_MONTHLY_CAP_USD) $(LOCAL_DB_VARS)
-# The one command that may use the key: record-replays. It gets the key through its environment
-# (the target-specific export below), never on the command line, which `ps` and `make -n` show.
+# The commands that may use the key: record-replays, the live step of evals-live and evals-resume.
+# They get the key through their environment (the target-specific exports below), never on the
+# command line, which `ps` and `make -n` show.
 RECORD_ENV = env $(if $(AI_MONTHLY_CAP_USD),,-u AI_MONTHLY_CAP_USD) $(LOCAL_DB_VARS)
+# The embedding model's folder: EMBEDDING_CACHE_DIR, else the one the fetch script fills.
+EMBEDDING_CACHE = $(or $(EMBEDDING_CACHE_DIR),$(HOME)/.cache/nursing-ai-models/intfloat--multilingual-e5-small)
+# The replay arm and the gate need neither a database nor the key.
+EVAL_DEFAULT = --model claude-haiku-5-5 --prompt fdar-v1 --glossary none
 
 .DEFAULT_GOAL := help
-.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed record-replays private-words accept-binary tools public-check public-check-ci hooks setup deploy
+.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed record-replays evals evals-gate evals-live evals-resume eval-sections eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
 
 help: ## List the targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk -F ':.*## ' '{printf "%-16s %s\n", $$1, $$2}'
@@ -103,6 +109,45 @@ seed: migrate ## Add the synthetic demo facilities, people and patients (never u
 record-replays: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 record-replays: ## Record the demo drafts from the live model (calls the live model and costs money; needs AI_MODE=live)
 	@$(RECORD_ENV) uv run python -m nursing_api.record_replays
+
+# $(EVAL) is the run's flags, left unquoted on purpose: they are words for the CLI.
+evals: ## Replay one arm from the committed recordings, $0 (EVAL="--model M --prompt P --glossary G")
+	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals run --provider replay $(or $(EVAL),$(EVAL_DEFAULT)) --out evals/replays
+
+# --allow-empty goes when the first baseline is committed (a test checks the two agree).
+evals-gate: ## Replay the gate arms and compare with evals/baseline.json, $0
+	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals gate --allow-empty
+
+# The retrieved arm imports this checkout's seed into the local database's glossary table (the
+# CLI never falls back to DATABASE_URL for it), so --database-url is always the Compose database;
+# the other arms ignore the flag. The dry run needs no key, so it gets none.
+evals-live: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
+evals-live: ## Live eval run, costs money, needs AI_MODE=live (RUN=name EVAL="flags" [APPROVE_USD=n]); a dry run first
+	@test "$(AI_MODE)" = live || { echo 'evals-live: needs AI_MODE=live; nothing was run' >&2; exit 1; }
+	@test -n $(call quote,$(RUN)) -a -n $(call quote,$(EVAL)) || { echo 'usage: make evals-live RUN=<name> EVAL="<run flags>" [APPROVE_USD=<amount>] [PORT_OFFSET=n]' >&2; exit 2; }
+	@$(LOCAL_DB_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --dry-run --database-url $(call quote,$(LOCAL_DB_URL)) || exit $$?
+	@if test -z $(call quote,$(APPROVE_USD)); then \
+		echo 'evals-live: nothing was sent. To send it: make evals-live RUN=$(RUN) EVAL="$(EVAL)" APPROVE_USD=<the amount above>'; exit 0; \
+	fi; \
+	printf "Type the run's name (%s) to send it; this costs money: " $(call quote,$(RUN)) >&2; \
+	IFS= read -r name || { name=; echo >&2; }; \
+	test "$$name" = $(call quote,$(RUN)) || { echo "evals-live: that is not the run's name; nothing was sent" >&2; exit 1; }; \
+	$(RECORD_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --approve-usd $(call quote,$(APPROVE_USD)) --database-url $(call quote,$(LOCAL_DB_URL))
+
+evals-resume: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
+evals-resume: ## Finish a saved batched run, may send its judge batch and cost money, needs AI_MODE=live (RUN_ID=id)
+	@test "$(AI_MODE)" = live || { echo 'evals-resume: needs AI_MODE=live; nothing was run' >&2; exit 1; }
+	@test -n $(call quote,$(RUN_ID)) || { echo 'usage: make evals-resume RUN_ID=<id> [PORT_OFFSET=n]' >&2; exit 2; }
+	@$(RECORD_ENV) uv run python -m nursing_evals resume $(call quote,$(RUN_ID)) --database-url $(call quote,$(LOCAL_DB_URL))
+
+eval-sections: ## Score the section labels, $0 (RESULTS=live results file, WRITE=1 rewrites docs/evals/sections.md)
+	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals.sections $(if $(RESULTS),--results $(call quote,$(RESULTS))) $(if $(WRITE),--write docs/evals/sections.md)
+
+eval-retrieval: ## Measure glossary retrieval; needs `make up` and the cached model; rewrites docs/evals/retrieval.md
+	@$(LOCAL_DB_ENV) uv run python -m nursing_core.glossary.evaluate --database-url $(call quote,$(LOCAL_DB_URL)) --cache-dir $(call quote,$(EMBEDDING_CACHE))
+
+glossary-import: ## Import the glossary seed into the local database with the cached model (needs `make up`)
+	@$(LOCAL_DB_ENV) EMBEDDING_CACHE_DIR=$(call quote,$(EMBEDDING_CACHE)) uv run python -m nursing_api.glossary_import
 
 # Not part of `e2e` or `check`: it rewrites the pictures in docs/media. The stack stays up afterwards.
 readme-media: ## Rewrite docs/media (needs the stack up in replay mode: make up AI_MODE=replay)

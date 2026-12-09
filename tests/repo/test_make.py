@@ -127,7 +127,10 @@ def test_seed_migrates_first(fake_repo: Path) -> None:
     ]
 
 
-@pytest.mark.parametrize("target", ["spend", "migrate", "seed"])
+@pytest.mark.parametrize(
+    "target",
+    ["spend", "migrate", "seed", "evals", "evals-gate", "eval-retrieval", "glossary-import"],
+)
 def test_database_targets_never_pass_the_api_key(fake_repo: Path, target: str) -> None:
     # Not from .env (the fixture's), and not from a shell that exports one either.
     result = run_make(
@@ -146,7 +149,9 @@ def test_help_lists_the_database_targets() -> None:
     assert "this month's AI spend" in spend
 
 
-@pytest.mark.parametrize("target", ["ports", "help", "spend"])
+@pytest.mark.parametrize(
+    "target", ["ports", "help", "spend", "evals", "evals-gate", "eval-sections", "glossary-import"]
+)
 def test_no_env_value_is_printed(fake_repo: Path, target: str) -> None:
     result = run_make(target, cwd=fake_repo)
     assert result.returncode == 0
@@ -418,3 +423,228 @@ def test_help_says_deploy_costs_money() -> None:
     lines = run_make("help").stdout.splitlines()
     deploy = next(line for line in lines if line.startswith("deploy "))
     assert "costs money" in deploy
+
+
+# --- The eval targets -----------------------------------------------------------------------
+
+DEFAULT_EVAL = "--model claude-haiku-5-5 --prompt fdar-v1 --glossary none"
+KEY = f"sk-ant-{CANARY}-123"  # the fixture's .env value
+DB_1 = "postgresql+asyncpg://app:localdev@127.0.0.1:55442/app"  # PORT_OFFSET=1
+
+
+def uv_lines(result: subprocess.CompletedProcess[str]) -> list[str]:
+    return [line for line in result.stdout.splitlines() if line.startswith("uv ")]
+
+
+def run_make_typing(
+    typed: str, *args: str, cwd: Path, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("MAKEFLAGS", "MAKELEVEL", "PORT_OFFSET", "AI_MODE", "ANTHROPIC_API_KEY")
+    }
+    env.update(extra_env or {})
+    return subprocess.run(  # noqa: S603
+        ["make", "-s", *args],  # noqa: S607
+        cwd=cwd,
+        env=env,
+        input=typed,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_evals_replays_one_arm_without_the_key(fake_repo: Path) -> None:
+    result = run_make("evals", cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": KEY})
+    assert result.returncode == 0, result.stderr
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_evals run --provider replay {DEFAULT_EVAL} --out evals/replays"
+    ]
+
+
+def test_evals_takes_other_flags_from_eval(fake_repo: Path) -> None:
+    result = run_make("evals", "EVAL=--model claude-opus-5-5 --glossary whole", cwd=fake_repo)
+    assert uv_lines(result) == [
+        "uv run python -m nursing_evals run --provider replay"
+        " --model claude-opus-5-5 --glossary whole --out evals/replays"
+    ]
+
+
+def test_replay_results_are_never_committed() -> None:
+    assert "evals/replays/" in (ROOT / ".gitignore").read_text().splitlines()
+
+
+def test_evals_gate_allows_an_empty_baseline_and_never_gets_the_key(fake_repo: Path) -> None:
+    result = run_make("evals-gate", cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": KEY})
+    assert uv_lines(result) == ["uv run python -m nursing_evals gate --allow-empty"]
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+
+
+def test_eval_sections_passes_results_and_write_only_when_given(fake_repo: Path) -> None:
+    plain = run_make("eval-sections", cwd=fake_repo)
+    assert uv_lines(plain) == ["uv run python -m nursing_evals.sections"]
+    full = run_make("eval-sections", "RESULTS=evals/results/a b.json", "WRITE=1", cwd=fake_repo)
+    assert uv_lines(full) == [
+        "uv run python -m nursing_evals.sections --results evals/results/a b.json"
+        " --write docs/evals/sections.md"
+    ]
+    # Quoted for the shell, so a path with a space stays one argument.
+    dry = run_make("-n", "eval-sections", "RESULTS=evals/results/a b.json", cwd=fake_repo)
+    assert "--results 'evals/results/a b.json'" in dry.stdout
+
+
+def test_eval_retrieval_uses_the_local_database_and_the_default_cache(fake_repo: Path) -> None:
+    result = run_make("eval-retrieval", "PORT_OFFSET=1", cwd=fake_repo)
+    home = os.environ["HOME"]
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_core.glossary.evaluate --database-url {DB_1}"
+        f" --cache-dir {home}/.cache/nursing-ai-models/intfloat--multilingual-e5-small"
+    ]
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+
+
+def test_eval_retrieval_takes_the_cache_from_embedding_cache_dir(fake_repo: Path) -> None:
+    result = run_make("eval-retrieval", cwd=fake_repo, extra_env={"EMBEDDING_CACHE_DIR": "/m/c"})
+    assert uv_lines(result)[0].endswith("--cache-dir /m/c")
+
+
+def test_glossary_import_gets_the_database_and_the_model_folder(fake_repo: Path) -> None:
+    env = {"EMBEDDING_CACHE_DIR": "/m/c"}
+    result = run_make("glossary-import", cwd=fake_repo, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    assert uv_lines(result) == ["uv run python -m nursing_api.glossary_import"]
+    assert f"DATABASE_URL={LOCAL_URL}" in result.stdout.splitlines()
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+    echoed = run_make("-n", "glossary-import", cwd=fake_repo, extra_env=env)
+    assert "EMBEDDING_CACHE_DIR='/m/c'" in echoed.stdout
+
+
+def test_glossary_import_defaults_the_model_folder() -> None:
+    echoed = run_make("-n", "glossary-import", extra_env={"EMBEDDING_CACHE_DIR": ""}).stdout
+    home = os.environ["HOME"]
+    assert f"{home}/.cache/nursing-ai-models/intfloat--multilingual-e5-small" in echoed
+
+
+def test_help_lists_the_eval_targets_and_what_they_cost() -> None:
+    rows = {line.split()[0]: line for line in run_make("help").stdout.splitlines()}
+    for target in (
+        "evals",
+        "evals-gate",
+        "evals-live",
+        "evals-resume",
+        "eval-sections",
+        "eval-retrieval",
+        "glossary-import",
+    ):
+        assert target in rows, target
+    assert "costs money" in rows["evals-live"]
+    assert "AI_MODE=live" in rows["evals-live"]
+    assert "judge batch" in rows["evals-resume"]
+    assert "make up" in rows["eval-retrieval"]
+    assert "docs/evals/retrieval.md" in rows["eval-retrieval"]
+
+
+LIVE = ["evals-live", "RUN=haiku-1", f"EVAL={DEFAULT_EVAL} --batch", "AI_MODE=live"]
+
+
+def test_evals_live_refuses_unless_ai_mode_is_live(fake_repo: Path) -> None:
+    result = run_make("evals-live", "RUN=r", "EVAL=--batch", cwd=fake_repo)  # .env says replay
+    assert "Error 1" in result.stderr  # the recipe's exit 1 (make itself exits 2)
+    assert "evals-live: needs AI_MODE=live; nothing was run" in result.stderr
+    assert uv_lines(result) == []
+
+
+@pytest.mark.parametrize("missing", ["RUN", "EVAL"])
+def test_evals_live_needs_a_run_name_and_flags(fake_repo: Path, missing: str) -> None:
+    args = [a for a in LIVE if not a.startswith(f"{missing}=")]
+    result = run_make(*args, cwd=fake_repo)
+    assert "Error 2" in result.stderr  # the recipe's exit 2
+    assert "usage: make evals-live RUN=" in result.stderr
+    assert uv_lines(result) == []
+    assert KEY not in result.stdout + result.stderr
+
+
+def test_evals_live_without_approval_prints_the_dry_run_and_sends_nothing(
+    fake_repo: Path,
+) -> None:
+    result = run_make(*LIVE, "PORT_OFFSET=1", cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_evals run --provider anthropic {DEFAULT_EVAL} --batch"
+        f" --dry-run --database-url {DB_1}"
+    ]
+    # The dry run needs no key, so it gets none.
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+    assert "nothing was sent" in result.stdout
+    assert "APPROVE_USD=" in result.stdout
+    assert KEY not in result.stdout + result.stderr
+
+
+def test_evals_live_sends_only_after_the_runs_name_is_typed(fake_repo: Path) -> None:
+    result = run_make_typing("haiku-1\n", *LIVE, "APPROVE_USD=0.12", "PORT_OFFSET=1", cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    calls = uv_lines(result)
+    assert len(calls) == 2
+    assert "--dry-run" in calls[0]
+    assert "--approve-usd" not in calls[0]
+    assert "--approve-usd 0.12" in calls[1]
+    assert "--dry-run" not in calls[1]
+    assert calls[1].endswith(f"--database-url {DB_1}")
+    # The key reaches the live step through its environment only, never the command line.
+    keys = [line for line in result.stdout.splitlines() if line.startswith("ANTHROPIC_API_KEY=")]
+    assert keys == ["ANTHROPIC_API_KEY=unset", f"ANTHROPIC_API_KEY={KEY}"]
+    assert "Type the run's name (haiku-1) to send it; this costs money: " in result.stderr
+    assert KEY not in "\n".join(calls)
+    dry = run_make("-n", *LIVE, "APPROVE_USD=0.12", cwd=fake_repo)
+    assert KEY not in dry.stdout + dry.stderr
+
+
+@pytest.mark.parametrize("typed", ["", "\n", "haiku\n", "haiku-1 \n", "yes\n"])
+def test_evals_live_sends_nothing_unless_the_name_is_typed_exactly(
+    fake_repo: Path, typed: str
+) -> None:
+    result = run_make_typing(typed, *LIVE, "APPROVE_USD=0.12", cwd=fake_repo)
+    assert "Error 1" in result.stderr
+    assert "evals-live: that is not the run's name; nothing was sent" in result.stderr
+    assert len(uv_lines(result)) == 1
+    assert "--dry-run" in uv_lines(result)[0]
+
+
+def test_evals_live_stops_with_the_dry_runs_exit_code(fake_repo: Path) -> None:
+    uv = fake_repo / ".tools" / "bin" / "uv"
+    uv.write_text('#!/bin/sh\necho "uv $*"\nexit 3\n')
+    result = run_make_typing("haiku-1\n", *LIVE, "APPROVE_USD=0.12", cwd=fake_repo)
+    assert result.returncode != 0
+    assert len(uv_lines(result)) == 1
+
+
+def test_evals_resume_runs_with_the_key_and_the_local_database(fake_repo: Path) -> None:
+    result = run_make(
+        "evals-resume", "RUN_ID=abc123", "AI_MODE=live", "PORT_OFFSET=1", cwd=fake_repo
+    )
+    assert result.returncode == 0, result.stderr
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_evals resume abc123 --database-url {DB_1}"
+    ]
+    assert f"ANTHROPIC_API_KEY={KEY}" in result.stdout.splitlines()
+
+
+def test_evals_resume_refuses_unless_live_and_needs_a_run_id(fake_repo: Path) -> None:
+    cold = run_make("evals-resume", "RUN_ID=abc123", cwd=fake_repo)
+    assert "Error 1" in cold.stderr
+    assert "evals-resume: needs AI_MODE=live; nothing was run" in cold.stderr
+    bare = run_make("evals-resume", "AI_MODE=live", cwd=fake_repo)
+    assert "Error 2" in bare.stderr
+    assert "usage: make evals-resume RUN_ID=" in bare.stderr
+    assert uv_lines(cold) == uv_lines(bare) == []
+
+
+def test_ai_mode_from_the_environment_or_env_file_also_unlocks_live(fake_repo: Path) -> None:
+    from_env = run_make("evals-resume", "RUN_ID=x", cwd=fake_repo, extra_env={"AI_MODE": "live"})
+    assert from_env.returncode == 0, from_env.stderr
+    (fake_repo / ".env").write_text(FAKE_ENV.replace("AI_MODE=replay", "AI_MODE=live"))
+    from_file = run_make("evals-resume", "RUN_ID=x", cwd=fake_repo)
+    assert from_file.returncode == 0, from_file.stderr
