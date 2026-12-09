@@ -36,7 +36,9 @@ Judge scores are not yet checked against a nurse. Sonnet judging Sonnet may favo
 
 ## Where the whole glossary stops paying
 
-At Haiku's prices, when one cache write is shared by 20 notes, a cached whole glossary costs more per note than retrieving 8 entries once it holds 50 entries. Entry size does not change that.
+Counting only the glossary's own tokens, at Haiku's prices, with one cache write shared by 20 notes, a cached whole glossary costs more per note than retrieving 8 entries once it holds 50 entries. Entry size does not change that.
+
+A measurement can differ: the whole glossary's cache breakpoint also covers the instructions before it, which the no-glossary and retrieved arms send uncached on every call.
 
 ## Related reports
 

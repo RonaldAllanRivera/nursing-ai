@@ -6,15 +6,18 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from nursing_core.domain.notes import GenerationInfo
 from nursing_evals.__main__ import main
 from nursing_evals.metrics import RunMetrics
 from nursing_evals.report import (
     EFFORT_NOTE,
     MIXED_EFFORT_NOTE,
     SELF_PREFERENCE,
+    cached_prompt_tokens,
+    prompt_cost_per_draft,
     render_report,
 )
-from nursing_evals.results import RunConfig, RunResults, make_run_id, save_results
+from nursing_evals.results import DraftRecord, RunConfig, RunResults, make_run_id, save_results
 
 SNAPSHOT = Path(__file__).parent / "snapshots" / "report.md"
 START = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
@@ -247,6 +250,110 @@ def test_report_without_a_judged_run_says_so() -> None:
 
 def test_report_crossover_sentence_uses_haikus_prices() -> None:
     assert "50 entries" in _render()
+
+
+def test_the_crossover_says_what_the_formula_counts_and_why_a_measurement_can_differ() -> None:
+    text = _render()
+    assert (
+        "Counting only the glossary's own tokens, at Haiku's prices, with one cache write "
+        "shared by 20 notes, a cached whole glossary costs more per note than retrieving 8 "
+        "entries once it holds 50 entries. Entry size does not change that."
+    ) in text
+    assert (
+        "the whole glossary's cache breakpoint also covers the instructions before it, which "
+        "the no-glossary and retrieved arms send uncached on every call"
+    ) in " ".join(text.split())
+
+
+def _generation(
+    input_tokens: int, *, read: int = 0, created: int = 0, batch: bool = True
+) -> GenerationInfo:
+    return GenerationInfo(
+        provider="anthropic",
+        model=HAIKU,
+        prompt_version="fdar-v2",
+        input_tokens=input_tokens,
+        output_tokens=50,
+        cost_usd=Decimal("0.0001"),
+        latency_ms=0,
+        batch=batch,
+        cache_read_tokens=read,
+        cache_creation_tokens=created,
+    )
+
+
+def _drafted(*generations: GenerationInfo) -> list[DraftRecord]:
+    return [
+        DraftRecord(
+            case_id="GC-01",
+            note_index=i,
+            repeat=1,
+            failure=None,
+            draft=None,
+            checklist=[],
+            generation=g,
+            request_hits=[],
+        )
+        for i, g in enumerate(generations)
+    ]
+
+
+def _with_records(run: RunResults, *generations: GenerationInfo) -> RunResults:
+    return run.model_copy(update={"records": _drafted(*generations)})
+
+
+def _measured(whole_total: str, retrieved_total: str) -> tuple[list[RunResults], list[RunMetrics]]:
+    runs, metrics = _fixture()
+    runs[2] = _with_records(runs[2], _generation(1000, read=800), _generation(1000, created=800))
+    runs[3] = _with_records(runs[3], _generation(1500))
+    metrics[2] = metrics[2].model_copy(update={"cost_per_draft_usd": Decimal(whole_total)})
+    metrics[3] = metrics[3].model_copy(update={"cost_per_draft_usd": Decimal(retrieved_total)})
+    return runs, metrics
+
+
+def test_the_measured_line_gives_prompt_and_total_cost_and_the_cached_size() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    text = render_report(runs, metrics)
+    # Batch prices: (200 uncached + 800 read) = 0.000014; (200 uncached + 800 written) = 0.00006;
+    # the mean is 0.000037. Retrieval: 1,500 uncached tokens at half of $0.10 per million.
+    assert (
+        "the whole glossary's prompt cost $0.000037 and its total $0.000322; retrieval's prompt "
+        "cost $0.000075 and its total $0.000362. The whole arm's cached prompt held 800 tokens."
+    ) in text
+
+
+def test_the_measured_verdict_says_the_whole_glossary_was_cheaper() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    assert "At this size the whole glossary was the cheaper way." in render_report(runs, metrics)
+
+
+def test_the_measured_verdict_says_retrieval_was_cheaper() -> None:
+    runs, metrics = _measured("0.000400", "0.000362")
+    text = render_report(runs, metrics)
+    assert "At this size retrieval was the cheaper way." in text
+    assert "whole glossary was the cheaper way" not in text
+
+
+def test_the_measured_verdict_says_when_they_cost_the_same() -> None:
+    runs, metrics = _measured("0.000362", "0.000362")
+    text = render_report(runs, metrics)
+    assert "cost the same" in text
+    assert "cheaper way" not in text
+
+
+@pytest.mark.parametrize("missing", ["whole", "retrieved"])
+def test_the_measured_line_is_absent_when_an_arm_is_missing(missing: str) -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    keep = [i for i, r in enumerate(runs) if r.config.glossary != missing]
+    text = render_report([runs[i] for i in keep], [metrics[i] for i in keep])
+    assert "Measured in these runs" not in text
+    assert "At this size" not in text
+
+
+def test_the_prompt_cost_uses_sync_prices_for_a_sync_record() -> None:
+    run = _with_records(_run(model=HAIKU), _generation(1000, read=800, batch=False))
+    assert prompt_cost_per_draft(run) == Decimal("0.000028")
+    assert cached_prompt_tokens(run) == 800
 
 
 def test_report_refuses_runs_and_metrics_of_different_lengths() -> None:

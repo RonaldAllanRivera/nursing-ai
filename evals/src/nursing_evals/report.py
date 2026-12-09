@@ -2,6 +2,9 @@
 
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
+from typing import NamedTuple
+
+from nursing_core.providers.pricing import cost_usd
 
 from nursing_evals.crossover import DEFAULT_NOTES_PER_WRITE, crossover_entries
 from nursing_evals.metrics import RunMetrics
@@ -209,15 +212,112 @@ def _judge(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list[st
     return [*lines, *_table(header, rows)]
 
 
-def _crossover(top_k: int) -> list[str]:
+def prompt_cost_per_draft(run: RunResults) -> Decimal | None:
+    """What the prompts of a run's drafted records cost on average: uncached, cache-write and
+    cache-read tokens priced, the answer's output tokens not. None when no record was drafted."""
+    costs = [
+        cost_usd(
+            g.model,
+            g.input_tokens - g.cache_creation_tokens - g.cache_read_tokens,
+            0,
+            g.cache_creation_tokens,
+            g.cache_read_tokens,
+            batch=g.batch,
+        )
+        for r in run.records
+        if (g := r.generation) is not None
+    ]
+    return sum(costs, Decimal(0)) / len(costs) if costs else None
+
+
+def cached_prompt_tokens(run: RunResults) -> int:
+    """The most prompt tokens any record of the run wrote to or read from the cache."""
+    return max(
+        (
+            r.generation.cache_read_tokens + r.generation.cache_creation_tokens
+            for r in run.records
+            if r.generation is not None
+        ),
+        default=0,
+    )
+
+
+class GlossaryCost(NamedTuple):
+    """The measured cost of the whole and retrieved arms of the three-way, per draft."""
+
+    whole_prompt: Decimal
+    whole_total: Decimal
+    retrieved_prompt: Decimal
+    retrieved_total: Decimal
+    cached_prompt_tokens: int
+    verdict: str
+
+
+def glossary_cost(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> GlossaryCost | None:
+    """None unless the three-way holds a whole and a retrieved arm with drafted records."""
+    arms = {
+        r.config.glossary: (r, m)
+        for r, m in zip(runs, metrics, strict=True)
+        if _three_way(r) and r.config.glossary != "none"
+    }
+    if "whole" not in arms or "retrieved" not in arms:
+        return None
+    (whole, whole_m), (retrieved, retrieved_m) = arms["whole"], arms["retrieved"]
+    whole_prompt = prompt_cost_per_draft(whole)
+    retrieved_prompt = prompt_cost_per_draft(retrieved)
+    whole_total = whole_m.cost_per_draft_usd
+    retrieved_total = retrieved_m.cost_per_draft_usd
+    if (
+        whole_prompt is None
+        or retrieved_prompt is None
+        or whole_total is None
+        or retrieved_total is None
+    ):
+        return None
+    if whole_total < retrieved_total:
+        verdict = "At this size the whole glossary was the cheaper way."
+    elif whole_total > retrieved_total:
+        verdict = "At this size retrieval was the cheaper way."
+    else:
+        verdict = "At this size the whole glossary and retrieval cost the same."
+    return GlossaryCost(
+        whole_prompt,
+        whole_total,
+        retrieved_prompt,
+        retrieved_total,
+        cached_prompt_tokens(whole),
+        verdict,
+    )
+
+
+def _money6(value: Decimal) -> str:
+    return f"${value:.6f}"
+
+
+def _crossover(top_k: int, cost: GlossaryCost | None) -> list[str]:
     entries = crossover_entries(1.0, top_k)
-    return [
+    lines = [
         "## Where the whole glossary stops paying",
         "",
-        f"At Haiku's prices, when one cache write is shared by {DEFAULT_NOTES_PER_WRITE} notes, a "
-        f"cached whole glossary costs more per note than retrieving {top_k} entries once it "
-        f"holds {entries} entries. Entry size does not change that.",
+        f"Counting only the glossary's own tokens, at Haiku's prices, with one cache write shared "
+        f"by {DEFAULT_NOTES_PER_WRITE} notes, a cached whole glossary costs more per note than "
+        f"retrieving {top_k} entries once it holds {entries} entries. Entry size does not change "
+        "that.",
+        "",
+        "A measurement can differ: the whole glossary's cache breakpoint also covers the "
+        "instructions before it, which the no-glossary and retrieved arms send uncached on every "
+        "call.",
     ]
+    if cost is not None:
+        lines += [
+            "",
+            "Measured in these runs, per draft: the whole glossary's prompt cost "
+            f"{_money6(cost.whole_prompt)} and its total {_money6(cost.whole_total)}; retrieval's "
+            f"prompt cost {_money6(cost.retrieved_prompt)} and its total "
+            f"{_money6(cost.retrieved_total)}. The whole arm's cached prompt held "
+            f"{cost.cached_prompt_tokens:,} tokens. {cost.verdict}",
+        ]
+    return lines
 
 
 def render_report(
@@ -238,7 +338,7 @@ def render_report(
         _glossary(runs, metrics),
         _variance(),
         _judge(runs, metrics),
-        _crossover(top_k),
+        _crossover(top_k, glossary_cost(runs, metrics)),
         [
             "## Related reports",
             "",
