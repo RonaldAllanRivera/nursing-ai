@@ -1,15 +1,19 @@
 """The whole experiment on the real gold phrases, run once and shared by these tests."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from nursing_evals.cases import LabelledPhrase
+from nursing_evals.sections import evaluate
 from nursing_evals.sections.claude import ClaudeRun, read_export
-from nursing_evals.sections.dataset import SEED, load_phrases
-from nursing_evals.sections.evaluate import SectionsResult, run_experiment
-from nursing_evals.sections.models import MAIN_MODEL, MODEL_NAMES
-from nursing_evals.sections.split import N_FOLDS
+from nursing_evals.sections.dataset import SEED, Prediction, load_phrases
+from nursing_evals.sections.evaluate import SectionsResult, fit_predict, out_of_fold, run_experiment
+from nursing_evals.sections.metrics import scores
+from nursing_evals.sections.models import MAIN_MODEL, MODEL_NAMES, ModelName
+from nursing_evals.sections.split import N_FOLDS, hold_out
 
 FIXTURE = Path(__file__).parent / "fixtures" / "claude-run.sections.json"
 PLANNED = frozenset({"GC-01", "GC-02", "GC-03"})
@@ -118,3 +122,91 @@ def test_without_claude_the_result_has_no_comparison() -> None:
     assert result.claude is None
     assert result.folds == min(N_FOLDS, len(result.split.development))
     assert result.cases == 8
+
+
+@dataclass
+class Audited:
+    """One experiment run with every training call recorded as (train cases, test cases)."""
+
+    result: SectionsResult
+    calls: list[tuple[frozenset[str], frozenset[str]]]
+    development: list[LabelledPhrase]
+    held_out: list[LabelledPhrase]
+    claude: ClaudeRun
+
+
+@pytest.fixture(scope="module")
+def audited(phrases: list[LabelledPhrase]) -> Audited:
+    split = hold_out(phrases, SEED)
+    held_cases = set(split.held_out)
+    development = [p for p in phrases if p.case_id not in held_cases]
+    held_out = [p for p in phrases if p.case_id in held_cases]
+    # Claude labels every phrase of one development case and one held-out case, both right
+    # except the first phrase of each, so the two sides have something to disagree on.
+    labelled_cases = {development[0].case_id, held_out[0].case_id}
+    chosen = [p for p in phrases if p.case_id in labelled_cases]
+    wrong = {(c, next(p for p in chosen if p.case_id == c).quote) for c in labelled_cases}
+    labels = [
+        p.model_copy(update={"section": "D" if p.section != "D" else "A"})
+        if (p.case_id, p.quote) in wrong
+        else p
+        for p in chosen
+    ]
+    claude = ClaudeRun(
+        run_id="run-1",
+        model="claude-opus-5-5",
+        phrases=labels,
+        planned_cases=frozenset(labelled_cases),
+        results_read=True,
+        drafts=0,
+        cost_usd=None,
+        median_latency_ms=None,
+    )
+    calls: list[tuple[frozenset[str], frozenset[str]]] = []
+
+    def spy(
+        name: ModelName,
+        train: Sequence[LabelledPhrase],
+        test: Sequence[LabelledPhrase],
+        seed: int = SEED,
+    ) -> list[Prediction]:
+        calls.append((frozenset(p.case_id for p in train), frozenset(p.case_id for p in test)))
+        return fit_predict(name, train, test, seed)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(evaluate, "fit_predict", spy)
+        result = run_experiment(phrases, SEED, claude)
+    return Audited(result, calls, development, held_out, claude)
+
+
+def test_no_model_trains_on_a_case_it_is_scored_on_or_on_a_held_out_case(
+    audited: Audited,
+) -> None:
+    held_cases = {p.case_id for p in audited.held_out}
+    assert audited.calls
+    for train, test in audited.calls:
+        assert not train & test
+        assert not train & held_cases
+
+
+def test_the_last_learning_curve_point_is_the_cross_validated_run(audited: Audited) -> None:
+    main = next(m for m in audited.result.models if m.name == MAIN_MODEL)
+    assert audited.result.learning_curve[-1].macro_f1 == main.cross_validated.macro_f1
+
+
+def test_claudes_comparison_uses_predictions_by_models_that_never_saw_the_case(
+    audited: Audited,
+) -> None:
+    folds = audited.result.folds
+    never_saw = [
+        *out_of_fold(MAIN_MODEL, audited.development, folds, SEED),
+        *fit_predict(MAIN_MODEL, audited.development, audited.held_out, SEED),
+    ]
+    by_key = {(p.case_id, p.quote): p for p in never_saw}
+    keys = [(p.case_id, p.quote) for p in audited.claude.phrases]
+    assert {key[0] for key in keys} & {p.case_id for p in audited.held_out}  # a held-out phrase
+    comparison = audited.result.claude
+    assert comparison is not None
+    assert comparison.classifier == scores(
+        [by_key[key].truth for key in keys], [by_key[key].predicted for key in keys]
+    )
