@@ -1,5 +1,6 @@
 """The CI workflow is pinned and least-privilege."""
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -337,3 +338,30 @@ def test_the_deploy_tools_match_ci() -> None:
     assert terraform["with"] == {"terraform_version": "1.17.2", "terraform_wrapper": False}
     assert _step(job, "pnpm/action-setup@")["with"]["package_json_file"] == "web/package.json"
     assert "pnpm install --frozen-lockfile" in _runs(job)
+
+
+def _makefile_recipe(target: str) -> str:
+    lines = (ROOT / "Makefile").read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"{target}:"))
+    body = [line for line in lines[start + 1 :] if line.startswith("\t")]
+    return "\n".join(body)
+
+
+def test_evals_gate_job_replays_the_committed_recordings_with_no_services_or_secrets() -> None:
+    job = _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["evals-gate"]
+    runs = [step["run"] for step in job["steps"] if "run" in step]
+    assert runs == ["uv sync --locked --all-packages", "make evals-gate"]
+    assert "services" not in job
+    assert "env" not in job
+    assert "secrets." not in yaml.safe_dump(job)
+    setup = next(s for s in job["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv@"))
+    python = _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["python"]
+    python_setup = next(s for s in python["steps"] if s.get("uses", "").startswith("astral-sh/"))
+    assert setup == python_setup  # the same pinned action and uv version
+
+
+def test_the_gate_allows_an_empty_baseline_only_while_the_baseline_has_no_arms() -> None:
+    baseline = json.loads((ROOT / "evals" / "baseline.json").read_text())
+    allows_empty = "--allow-empty" in _makefile_recipe("evals-gate")
+    # When the first baseline is committed, the flag has to go, or an empty gate could pass.
+    assert allows_empty == (not baseline["arms"])
