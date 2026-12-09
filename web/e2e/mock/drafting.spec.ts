@@ -110,9 +110,12 @@ test("the shift list offers Try drafting again on a row, then offers the draft",
 
   await rowButton.click();
   // The states in between (the list saying Drafting, the form saying the earlier note is being
-  // drafted again) last as long as one poll, so how long they are seen depends on the machine. They are
-  // pinned deterministically in notes/draftingEdited.test.tsx ("says it is being drafted again
-  // while that job runs, then that it has its draft"); here only where it ends up.
+  // drafted again) last as long as one poll, so how long they are seen depends on the machine. They
+  // are pinned deterministically in the unit tests: the list's Drafting in notes/drafting.test.tsx
+  // ("says Drafting while the new job drafts, then offers the draft") and
+  // notes/draftingFollowUp.test.tsx ("moves the focus to the row and announces that it is
+  // drafting"), the form's words in notes/draftingEdited.test.tsx ("says it is being drafted again
+  // while that job runs, then that it has its draft"). Here only where it ends up.
   await expect(list.getByRole("link", { name: "Draft ready" })).toBeVisible({ timeout: 10000 });
   await expect(rowButton).toHaveCount(0);
   // The form drops the old failure and its button: the earlier note has its draft.
