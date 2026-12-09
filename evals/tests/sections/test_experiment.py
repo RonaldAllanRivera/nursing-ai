@@ -32,9 +32,11 @@ def claude() -> ClaudeRun:
         phrases=read_export(FIXTURE),
         planned_cases=PLANNED,
         results_read=True,
-        drafts=3,
         cost_usd=Decimal("0.35"),
+        costed_phrases=15,
         median_latency_ms=2000.0,
+        timed_notes=2,
+        timed_phrases=11,
     )
 
 
@@ -158,9 +160,11 @@ def audited(phrases: list[LabelledPhrase]) -> Audited:
         phrases=labels,
         planned_cases=frozenset(labelled_cases),
         results_read=True,
-        drafts=0,
         cost_usd=None,
+        costed_phrases=0,
         median_latency_ms=None,
+        timed_notes=0,
+        timed_phrases=0,
     )
     calls: list[tuple[frozenset[str], frozenset[str]]] = []
 

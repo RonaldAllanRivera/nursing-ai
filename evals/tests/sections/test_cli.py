@@ -23,7 +23,6 @@ from nursing_core.domain.notes import (
 from nursing_evals.cases import load_cases
 from nursing_evals.results import DraftRecord, RunConfig, RunResults, save_results
 from nursing_evals.sections.cli import main
-from nursing_evals.sections.dataset import load_phrases
 
 REPO = Path(__file__).resolve().parents[3]
 PAGE = REPO / "docs" / "evals" / "sections.md"
@@ -43,7 +42,7 @@ def _line(line_id: str, section: FdarSection, text: str, span: Span | None) -> D
     )
 
 
-def _saved_run(directory: Path) -> Path:
+def _saved_run(directory: Path, provider: str = "anthropic") -> Path:
     """A results file with one drafted note whose one Data line quotes the first gold phrase."""
     case = load_cases()[0]
     quote = case.facts[0].quote
@@ -54,7 +53,7 @@ def _saved_run(directory: Path) -> Path:
         focus=_line("f1", FdarSection.FOCUS, "Focus", None), data=[line], action=[], response=[]
     )
     generation = GenerationInfo(
-        provider="anthropic",
+        provider=provider,  # pyright: ignore[reportArgumentType]
         model="claude-opus-5-5",
         prompt_version="fdar-v1",
         input_tokens=10,
@@ -155,8 +154,44 @@ def test_cli_refuses_a_bad_results_file(tmp_path: Path, capsys: pytest.CaptureFi
     assert len(err.strip().splitlines()) == 1
 
 
-def test_committed_page_names_the_same_data() -> None:
-    page = PAGE.read_text(encoding="utf-8")
-    phrases = load_phrases()
-    cases = len({p.case_id for p in phrases})
-    assert f"- Data: {cases} cases, {len(phrases)} phrases" in page
+def test_cli_reports_a_replay_run_with_cost_and_time_not_measured(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--results", str(_saved_run(tmp_path, "replay"))]) == 0
+    row = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("| Claude"))
+    assert row.count("not measured") == 2
+
+
+def test_cli_refuses_a_run_drafted_by_the_fake_provider(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--results", str(_saved_run(tmp_path, "fake"))]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    lines = captured.err.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("error:")
+    assert "fake" in lines[0]
+
+
+def _why_to_claude(report: str) -> str:
+    start = report.index("## Why D, A and R")
+    return report[start : report.index("## Against Claude")]
+
+
+def test_committed_page_matches_what_the_command_prints(
+    shared_run: tuple[int, str, str, Path],
+) -> None:
+    """The part of the page that doesn't depend on a date, a timing or a Claude run is the same."""
+    printed = _why_to_claude(shared_run[1])
+    # What is compared holds no date, timing or Claude content, or it could never match.
+    assert not re.search(r"\d{4}-\d{2}-\d{2}", printed)
+    assert "run-1" not in printed
+    assert "microseconds" not in printed
+    assert "seconds" not in printed
+    committed = _why_to_claude(PAGE.read_text(encoding="utf-8"))
+    assert committed == printed, (
+        "docs/evals/sections.md is out of date. Regenerate it with "
+        "`uv run python -m nursing_evals.sections --write docs/evals/sections.md` "
+        "(add `--results evals/results/<run>.json` for Claude's numbers), then commit it."
+    )

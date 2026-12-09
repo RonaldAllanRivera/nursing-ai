@@ -115,11 +115,16 @@ def record(
 
 
 def results_of(
-    records: Sequence[DraftRecord], case_ids: Sequence[str] = PLANNED, run_id: str = "run-1"
+    records: Sequence[DraftRecord],
+    case_ids: Sequence[str] = PLANNED,
+    run_id: str = "run-1",
+    latency_sample: int = 0,
 ) -> RunResults:
     return RunResults(
         run_id=run_id,
-        config=RunConfig(provider="fake", repeats=2, case_ids=tuple(case_ids)),
+        config=RunConfig(
+            provider="anthropic", repeats=2, case_ids=tuple(case_ids), latency_sample=latency_sample
+        ),
         prompt_sha256="0" * 64,
         sdk_version="0",
         git_commit="abc",
@@ -202,9 +207,11 @@ def run_of(
         phrases=list(phrases),
         planned_cases=planned,
         results_read=True,
-        drafts=0,
         cost_usd=None,
+        costed_phrases=0,
         median_latency_ms=None,
+        timed_notes=0,
+        timed_phrases=0,
     )
 
 
@@ -223,12 +230,15 @@ def test_claude_side_read_from_an_export(
     assert run.planned_cases == frozenset(PLANNED)
     assert run.phrases == read_export(FIXTURE)
     assert len(run.phrases) == 7
-    # Repeat 1 only: three drafts have a generation (the failed one and repeat 2 do not count).
-    assert run.drafts == 3
-    # 0.10 + 0.05 + 0.20 = 0.35; the 9.99 of repeat 2 is left out.
+    # Repeat 1 only (the failed note and repeat 2 do not count). 0.10 + 0.05 + 0.20 = 0.35; the
+    # 9.99 of repeat 2 is left out. The notes' gold phrases: GC-01 note 0 has 5, note 1 has 4,
+    # GC-02 note 0 has 6.
     assert run.cost_usd == Decimal("0.35")
-    # The batch answer's 50000 ms is queue time; the median of 1000 and 3000 is 2000.
+    assert run.costed_phrases == 15
+    # The batch answer's 50000 ms is queue time; the median of 1000 and 3000 is 2000, over the
+    # two timed notes (GC-01 note 0 and GC-02 note 0: 5 + 6 = 11 phrases).
     assert run.median_latency_ms == 2000.0
+    assert (run.timed_notes, run.timed_phrases) == (2, 11)
 
     # Gold phrases of the three planned cases: 9 + 10 + 10 = 29 (derived, as the cases may grow).
     planned_gold = sum(len(c.facts) for c in cases if c.id in PLANNED)
@@ -239,10 +249,11 @@ def test_claude_side_read_from_an_export(
     assert comparison.claude.phrases == 7
     # Five of the seven labelled phrases are right: 5 / 7.
     assert comparison.claude.accuracy == pytest.approx(5 / 7)
-    # Cost 0.35 over 29 phrases, per 1,000: 0.35 / 29 * 1000 = 12.0689...
-    assert comparison.claude_cost_per_1000_usd == Decimal("0.35") / planned_gold * 1000
-    # Time 2000 ms * 3 drafts / 29 * 1000 = 206896.55...
-    assert comparison.claude_ms_per_1000 == pytest.approx(2000 * 3 / planned_gold * 1000)
+    # Cost 0.35 over the 15 phrases of the three notes drafted: 0.35 / 15 * 1000 = 23.33...
+    assert comparison.claude_cost_per_1000_usd is not None
+    assert float(comparison.claude_cost_per_1000_usd) == pytest.approx(23.3333333)
+    # Time 2000 ms * 2 timed notes / 11 phrases * 1000 = 363636.36...
+    assert comparison.claude_ms_per_1000 == pytest.approx(363636.3636)
     assert (comparison.run_id, comparison.model, comparison.results_read) == (
         "run-1",
         "claude-opus-5-5",
@@ -300,7 +311,8 @@ def test_export_alone_counts_every_gold_case(
     assert run.model == "unknown"
     assert run.results_read is False
     assert run.planned_cases is None
-    assert (run.drafts, run.cost_usd, run.median_latency_ms) == (0, None, None)
+    assert (run.cost_usd, run.median_latency_ms) == (None, None)
+    assert (run.costed_phrases, run.timed_notes, run.timed_phrases) == (0, 0, 0)
     comparison = compare(gold, run, never_saw(gold))
     assert comparison.results_read is False
     assert comparison.gold_phrases == len(gold)
@@ -406,3 +418,85 @@ def test_a_bad_export_is_refused_with_its_path(tmp_path: Path) -> None:
 def test_read_run_needs_a_path(cases: list[GoldCase]) -> None:
     with pytest.raises(ValueError, match="results or an export"):
         read_run(cases)
+
+
+def test_a_timing_sample_is_priced_over_the_notes_it_drafted(
+    cases: list[GoldCase], gold: list[LabelledPhrase], tmp_path: Path
+) -> None:
+    # Two notes of one case were drafted; every case is planned (case_ids is empty).
+    results = results_of(
+        [
+            record(cases, "GC-01", 0, [("says she feels better", "D")], generation("0.10", 1000)),
+            record(cases, "GC-01", 1, [("Resting", "D")], generation("0.20", 3000)),
+        ],
+        case_ids=(),
+        latency_sample=2,
+    )
+    run = read_run(cases, results=save_results(results, tmp_path))
+    assert run.planned_cases == frozenset({"GC-01"})  # the cases the sample recorded
+    comparison = compare(gold, run, never_saw(gold))
+    # GC-01 has 5 + 4 = 9 gold phrases; the sample drafted both notes.
+    assert comparison.gold_phrases == 9
+    # 0.30 over 9 phrases: 0.30 / 9 * 1000 = 33.33...
+    assert comparison.claude_cost_per_1000_usd is not None
+    assert float(comparison.claude_cost_per_1000_usd) == pytest.approx(33.3333333)
+    # Median 2000 ms over 2 notes of 9 phrases: 2000 * 2 / 9 * 1000 = 444444.44...
+    assert comparison.claude_ms_per_1000 == pytest.approx(444444.4444)
+
+
+def test_a_replay_run_has_labels_but_no_cost_or_time(
+    cases: list[GoldCase], gold: list[LabelledPhrase], tmp_path: Path
+) -> None:
+    results = results_of(
+        [
+            record(
+                cases,
+                "GC-01",
+                0,
+                [("says she feels better", "D")],
+                generation("0", 0, provider="replay"),
+            )
+        ]
+    )
+    run = read_run(cases, results=save_results(results, tmp_path))
+    comparison = compare(gold, run, never_saw(gold))
+    assert comparison.labelled == 1
+    assert comparison.claude is not None
+    assert comparison.claude_cost_per_1000_usd is None
+    assert comparison.claude_ms_per_1000 is None
+
+
+def test_a_run_drafted_by_the_fake_provider_is_refused(
+    cases: list[GoldCase], tmp_path: Path
+) -> None:
+    results = results_of(
+        [
+            record(
+                cases,
+                "GC-01",
+                0,
+                [("says she feels better", "D")],
+                generation("0", 0, provider="fake"),
+            )
+        ]
+    )
+    path = save_results(results, tmp_path)
+    with pytest.raises(ValueError, match="fake") as error:
+        read_run(cases, results=path)
+    assert str(path) in str(error.value)
+    assert len(str(error.value).splitlines()) == 1
+
+
+def test_a_mismatch_names_the_file_it_found_it_in(cases: list[GoldCase], tmp_path: Path) -> None:
+    export = tmp_path / "old.sections.json"
+    export.write_text(
+        json.dumps([{"case_id": "GC-01", "quote": "not in the gold", "section": "D"}]),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="doesn't match the gold cases") as error:
+        read_run(cases, export=export)
+    assert str(error.value).startswith(str(export))
+    results = save_results(results_of([], ("GC-01", "ZZ-99")), tmp_path)
+    with pytest.raises(ValueError, match="doesn't match the gold cases") as error:
+        read_run(cases, results=results)
+    assert str(error.value).startswith(str(results))
