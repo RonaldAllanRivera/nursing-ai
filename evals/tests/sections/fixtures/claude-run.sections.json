@@ -1,0 +1,9 @@
+[
+  {"case_id": "GC-01", "quote": "says she feels better", "section": "D"},
+  {"case_id": "GC-01", "quote": "BP 110/70, PR 78, RR 18, BT 36.8", "section": "D"},
+  {"case_id": "GC-01", "quote": "Oral meds given as ordered", "section": "R"},
+  {"case_id": "GC-01", "quote": "Ate half of her breakfast", "section": "D"},
+  {"case_id": "GC-01", "quote": "Resting", "section": "A"},
+  {"case_id": "GC-02", "quote": "nanghihina daw", "section": "D"},
+  {"case_id": "GC-02", "quote": "TSB done", "section": "A"}
+]
