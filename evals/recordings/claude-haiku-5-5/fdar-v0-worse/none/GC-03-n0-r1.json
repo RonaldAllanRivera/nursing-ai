@@ -1,0 +1,148 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "POD1 s/p appendectomy. c/o pain @ op site 6/10. BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA. IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc, infusing well. Dressing D&I. NPO pa. + flatus x1 kagabi."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00042285",
+      "effort": "medium",
+      "input_tokens": 1372,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1417,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 6/10"
+              ],
+              "text": "Complains of pain at the operative site, rated 6/10."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Postoperative pain at the incision site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "POD1 s/p appendectomy"
+              ],
+              "text": "Post-op day 1 after appendectomy."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+              ],
+              "text": "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% on room air."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Post-appendectomy day 1 status and vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+              ],
+              "text": "Second IV fluid bag: D5LR 1 L at 30 drops per minute, left forearm, level 600 cc."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Intravenous fluid therapy"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "IV fluid infusing well."
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "NPO pa"
+              ],
+              "text": "Nothing by mouth (NPO) pa."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "+ flatus x1 kagabi"
+              ],
+              "text": "Passed flatus once last night."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Bowel function and oral intake"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Dressing D&I."
+              ],
+              "text": "Dressing dry and intact."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Surgical wound dressing"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vital signs"
+        ],
+        "term": "VS"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "temperature (a vital sign)"
+        ],
+        "term": "T"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen"
+        ],
+        "term": "O2"
+      }
+    ],
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] asleep, resp even and unlabored. VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00036325",
+      "effort": "medium",
+      "input_tokens": 1970,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1059,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] asleep"
+              ],
+              "text": "[NICKNAME_1] asleep"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resp even and unlabored"
+              ],
+              "text": "Resp even and unlabored"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "asleep",
+              "resp even and unlabored"
+            ],
+            "text": "Rest and breathing pattern"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 118/72"
+              ],
+              "text": "BP 118/72"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 74"
+              ],
+              "text": "PR 74"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 16"
+              ],
+              "text": "RR 16"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "T 98.4"
+              ],
+              "text": "T 98.4"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "O2 sat 97% RA"
+              ],
+              "text": "O2 sat 97% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "VS:"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

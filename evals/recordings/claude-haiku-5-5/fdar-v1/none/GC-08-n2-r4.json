@@ -1,0 +1,104 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "BT 37.6. IVF D5LR @ L arm, level 500cc, infusing well. R leg elevated on pillow."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00032255",
+      "effort": "medium",
+      "input_tokens": 1346,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1021,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.6"
+              ],
+              "text": "Body temperature 37.6"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.6"
+            ],
+            "text": "Body temperature"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR @ L arm, level 500cc"
+              ],
+              "text": "IV fluid D5LR at left arm, level 500cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR @ L arm"
+            ],
+            "text": "IV fluid infusion"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "R leg elevated on pillow"
+              ],
+              "text": "Right leg elevated on pillow"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "R leg elevated on pillow"
+            ],
+            "text": "Right leg positioning"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-08",
+    "note_index": 2,
+    "repeat": 4
+  }
+}

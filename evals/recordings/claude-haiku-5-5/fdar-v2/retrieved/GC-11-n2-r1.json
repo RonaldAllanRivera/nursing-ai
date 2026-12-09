@@ -1,0 +1,82 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "resident on duty (the doctor covering the ward)"
+        ],
+        "term": "ROD"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "before a test, procedure or order: ordered or planned, not done yet ('for CBC', 'for OR', 'for nebulization'); otherwise the ordinary English 'for'"
+        ],
+        "term": "for"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "seen by ROD. for hip x-ray in AM per ROD."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00027885",
+      "effort": "medium",
+      "input_tokens": 1737,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 768,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for hip x-ray in AM",
+                "per ROD"
+              ],
+              "text": "Hip x-ray planned for AM per ROD."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "seen by ROD"
+              ],
+              "text": "Seen by ROD."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "seen by ROD",
+              "for hip x-ray in AM"
+            ],
+            "text": "Physician review and planned hip x-ray"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-11",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

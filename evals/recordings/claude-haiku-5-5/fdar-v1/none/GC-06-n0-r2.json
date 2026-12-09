@@ -1,0 +1,98 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] gising, coherent. c/o hilo pag tumatayo. BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA. FBC draining, UO 60cc since 6am, dark yellow."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00034485",
+      "effort": "medium",
+      "input_tokens": 1392,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1101,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] gising, coherent"
+              ],
+              "text": "[NICKNAME_1] is awake and coherent."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o hilo pag tumatayo"
+              ],
+              "text": "Complains of dizziness when standing."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA"
+              ],
+              "text": "Vitals: BP 110/70, PR 98, RR 20, BT 37.8, SpO2 96% RA."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hilo pag tumatayo"
+            ],
+            "text": "Dizziness on standing"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "FBC draining"
+              ],
+              "text": "FBC draining."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 60cc since 6am, dark yellow"
+              ],
+              "text": "UO 60cc since 6am, dark yellow."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "FBC draining",
+              "UO 60cc since 6am, dark yellow"
+            ],
+            "text": "Drainage and urine output"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 0,
+    "repeat": 2
+  }
+}

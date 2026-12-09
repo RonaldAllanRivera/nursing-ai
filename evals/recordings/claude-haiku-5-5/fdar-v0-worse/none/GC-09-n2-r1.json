@@ -1,0 +1,76 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "UO 200cc since 0800. drain 20cc. IVF level 200cc. pinainom ng water 60cc."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00024365",
+      "effort": "medium",
+      "input_tokens": 1283,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 718,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 60cc"
+              ],
+              "text": "Water 60 cc given orally."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 200cc since 0800"
+              ],
+              "text": "Urine output 200 cc since 0800."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "drain 20cc"
+              ],
+              "text": "Drain output 20 cc."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF level 200cc"
+              ],
+              "text": "IV fluid level 200 cc."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Intake and output monitoring"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-09",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

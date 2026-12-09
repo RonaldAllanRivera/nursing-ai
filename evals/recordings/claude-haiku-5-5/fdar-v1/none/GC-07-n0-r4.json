@@ -1,0 +1,195 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "received from ER per stretcher. [NICKNAME_1] awake & coherent. c/o lagnat x3 days, masakit ang ulo. BT 38.6 PR 104 RR 20 BP 110/70. IVF PNSS 1L @ L hand infusing well. for CBC w/ platelet."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00060835",
+      "effort": "medium",
+      "input_tokens": 1407,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 2152,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER per stretcher"
+              ],
+              "text": "Received from ER on stretcher"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "received from ER per stretcher"
+            ],
+            "text": "Arrival from ER"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake & coherent"
+              ],
+              "text": "Awake and coherent"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake & coherent"
+            ],
+            "text": "Level of consciousness"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for CBC w/ platelet"
+              ],
+              "text": "CBC with platelet"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o lagnat x3 days"
+              ],
+              "text": "Complains of fever for 3 days"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.6"
+              ],
+              "text": "BT 38.6"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "lagnat x3 days"
+            ],
+            "text": "Fever"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o lagnat x3 days, masakit ang ulo"
+              ],
+              "text": "Complains of headache"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "masakit ang ulo"
+            ],
+            "text": "Headache"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 104"
+              ],
+              "text": "PR 104"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "BP 110/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "PR 104",
+              "RR 20",
+              "BP 110/70"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand"
+              ],
+              "text": "IVF PNSS 1L at L hand"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L"
+            ],
+            "text": "IV fluid therapy"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-07",
+    "note_index": 0,
+    "repeat": 4
+  }
+}

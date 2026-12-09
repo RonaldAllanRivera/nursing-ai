@@ -1,0 +1,173 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] c/o pain @ op site 8/10, grimacing. BP 130/90 PR 96 RR 20 BT 37.0. IVF D5LR infusing well R forearm."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00039805",
+      "effort": "medium",
+      "input_tokens": 1991,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1194,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 8/10"
+              ],
+              "text": "Patient complains of pain at op site, 8/10"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "grimacing"
+              ],
+              "text": "Grimacing"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site"
+            ],
+            "text": "Pain at operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR infusing well R forearm"
+              ],
+              "text": "IV fluid D5LR infusing well, right forearm"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR infusing well R forearm"
+            ],
+            "text": "Intravenous fluid infusion"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 130/90"
+              ],
+              "text": "BP 130/90"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 96"
+              ],
+              "text": "PR 96"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.0"
+              ],
+              "text": "BT 37.0"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 130/90 PR 96 RR 20 BT 37.0"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-04",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "di pa dumudumi x2 days. ayaw kumain ng dinner, konti lang. BP 160/100."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002751",
+      "effort": "medium",
+      "input_tokens": 1342,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 832,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di pa dumudumi x2 days"
+              ],
+              "text": "No bowel movement for 2 days"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "di pa dumudumi x2 days"
+            ],
+            "text": "Bowel elimination"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain ng dinner, konti lang"
+              ],
+              "text": "Refused dinner; ate only a small amount"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ayaw kumain ng dinner, konti lang"
+            ],
+            "text": "Oral intake at dinner"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 160/100"
+              ],
+              "text": "BP 160/100"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 160/100"
+            ],
+            "text": "Blood pressure"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

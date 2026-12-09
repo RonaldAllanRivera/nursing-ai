@@ -1,0 +1,167 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "pt gising, nanghihina daw. medyo hinihingal pag naglalakad papuntang CR. inuubo w/ yellowish plema. BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA. TSB done. pinainom ng water 1 glass."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00059275",
+      "effort": "medium",
+      "input_tokens": 1405,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 2090,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt gising"
+              ],
+              "text": "Patient is awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nanghihina daw"
+              ],
+              "text": "Patient reports feeling weak."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nanghihina daw"
+            ],
+            "text": "Weakness and fatigue"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "medyo hinihingal pag naglalakad papuntang CR"
+              ],
+              "text": "Somewhat short of breath when walking to the CR."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "inuubo w/ yellowish plema"
+              ],
+              "text": "Coughing with yellowish phlegm."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 24"
+              ],
+              "text": "RR 24."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 94% RA"
+              ],
+              "text": "SpO2 94% RA."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "medyo hinihingal pag naglalakad papuntang CR",
+              "inuubo w/ yellowish plema"
+            ],
+            "text": "Breathing and cough with sputum"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "TSB done"
+              ],
+              "text": "TSB done."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.1"
+              ],
+              "text": "BT 38.1."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 102"
+              ],
+              "text": "PR 102."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 130/80"
+              ],
+              "text": "BP 130/80."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 38.1"
+            ],
+            "text": "Temperature and vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 1 glass"
+              ],
+              "text": "Given water 1 glass."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinainom ng water 1 glass"
+            ],
+            "text": "Oral fluid intake"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 0,
+    "repeat": 3
+  }
+}

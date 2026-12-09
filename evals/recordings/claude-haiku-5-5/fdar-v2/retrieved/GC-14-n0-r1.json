@@ -1,0 +1,56 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] asleep."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0001627",
+      "effort": "medium",
+      "input_tokens": 1589,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 333,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] asleep."
+              ],
+              "text": "[NICKNAME_1] asleep."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "asleep"
+            ],
+            "text": "Sleep status"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-14",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

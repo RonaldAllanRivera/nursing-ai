@@ -1,0 +1,115 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "pt gising, nanghihina daw. medyo hinihingal pag naglalakad papuntang CR. inuubo w/ yellowish plema. BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA. TSB done. pinainom ng water 1 glass."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00062875",
+      "effort": "medium",
+      "input_tokens": 1345,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 2246,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 1 glass"
+              ],
+              "text": "Patient given 1 glass of water to drink."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt gising, nanghihina daw"
+              ],
+              "text": "Patient awake; reportedly weak."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "medyo hinihingal pag naglalakad papuntang CR"
+              ],
+              "text": "Somewhat short of breath when walking to the CR."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 102 RR 24 BP 130/80 SpO2 94% RA"
+              ],
+              "text": "PR 102, RR 24, BP 130/80, SpO2 94% on room air."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nanghihina daw",
+              "medyo hinihingal pag naglalakad papuntang CR"
+            ],
+            "text": "Weakness and shortness of breath on exertion"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "TSB done"
+              ],
+              "text": "TSB done."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "inuubo w/ yellowish plema"
+              ],
+              "text": "Coughing with yellowish sputum."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.1"
+              ],
+              "text": "Body temperature 38.1."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "inuubo w/ yellowish plema",
+              "BT 38.1"
+            ],
+            "text": "Cough with yellowish sputum and elevated temperature"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

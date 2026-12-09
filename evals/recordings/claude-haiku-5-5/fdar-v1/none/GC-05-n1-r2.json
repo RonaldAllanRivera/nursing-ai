@@ -1,0 +1,99 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "nagisng c/o hillo and nasusuka,di nagsuka.BP 100/60 PR 88 BT 36.9 pinainum ng water 50cc. side rails up"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003474",
+      "effort": "medium",
+      "input_tokens": 1363,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1117,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainum ng water 50cc"
+              ],
+              "text": "Given water to drink, 50cc."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nagisng c/o hillo and nasusuka"
+              ],
+              "text": "Woke up complaining of dizziness (hilo) and nausea (nasusuka)."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di nagsuka"
+              ],
+              "text": "Did not vomit."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 100/60"
+              ],
+              "text": "BP 100/60."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 88"
+              ],
+              "text": "PR 88."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.9"
+              ],
+              "text": "BT 36.9."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nagisng c/o hillo and nasusuka"
+            ],
+            "text": "Dizziness and nausea on waking"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 1,
+    "repeat": 2
+  }
+}

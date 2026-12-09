@@ -1,0 +1,104 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "BT 37.6. IVF D5LR @ L arm, level 500cc, infusing well. R leg elevated on pillow."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003868",
+      "effort": "medium",
+      "input_tokens": 1286,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1290,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.6."
+              ],
+              "text": "Body temperature 37.6."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.6."
+            ],
+            "text": "Body temperature"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR @ L arm, level 500cc"
+              ],
+              "text": "D5LR IV fluid at left arm, level 500 cc."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR @ L arm, level 500cc, infusing well."
+            ],
+            "text": "IV fluid infusion"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "IV fluid infusing well."
+            }
+          ]
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "R leg elevated on pillow"
+              ],
+              "text": "Right leg elevated on pillow."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "R leg elevated on pillow."
+            ],
+            "text": "Right leg elevation"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-08",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

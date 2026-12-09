@@ -1,0 +1,78 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "ayaw kumain ng breakfast, konti lang lugaw kinain. sabi ni [RELATIVE_1] (anak) di nakatulog si pt kagabi kasi inuubo."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002895",
+      "effort": "medium",
+      "input_tokens": 1370,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 884,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain ng breakfast",
+                "konti lang lugaw kinain"
+              ],
+              "text": "Refused to eat breakfast; ate only a little lugaw."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ayaw kumain ng breakfast"
+            ],
+            "text": "Poor oral intake at breakfast"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sabi ni [RELATIVE_1] (anak)",
+                "di nakatulog si pt kagabi kasi inuubo"
+              ],
+              "text": "Per [RELATIVE_1] (anak), patient did not sleep last night because of coughing."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "di nakatulog si pt kagabi kasi inuubo"
+            ],
+            "text": "Disrupted sleep related to coughing"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 1,
+    "repeat": 2
+  }
+}

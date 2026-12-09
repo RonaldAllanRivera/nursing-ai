@@ -1,0 +1,87 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "nalilito na daw sabi ni [RELATIVE_1] (anak), di alam kung nasaan siya. pinagpapawisan, malamig ang kamay. BP 88/50 PR 122 RR 28 SpO2 92% RA. CBG 210. ROD notified @ 1135."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00037425",
+      "effort": "medium",
+      "input_tokens": 1675,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1162,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD notified @ 1135"
+              ],
+              "text": "ROD notified @ 1135."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nalilito na daw sabi ni [RELATIVE_1] (anak)",
+                "di alam kung nasaan siya"
+              ],
+              "text": "Reportedly confused per [RELATIVE_1] (anak); does not know where he/she is."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinagpapawisan, malamig ang kamay"
+              ],
+              "text": "Diaphoretic; cold hands."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 88/50 PR 122 RR 28 SpO2 92% RA"
+              ],
+              "text": "BP 88/50, PR 122, RR 28, SpO2 92% RA."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBG 210"
+              ],
+              "text": "CBG 210."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nalilito na daw",
+              "BP 88/50"
+            ],
+            "text": "Change in mental status and abnormal vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

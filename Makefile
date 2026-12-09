@@ -114,9 +114,9 @@ record-replays: ## Record the demo drafts from the live model (calls the live mo
 evals: ## Replay one arm from the committed recordings, $0 (EVAL="--model M --prompt P --glossary G")
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals run --provider replay $(or $(EVAL),$(EVAL_DEFAULT)) --out evals/replays
 
-# --allow-empty goes when the first baseline is committed (a test checks the two agree).
+# No --allow-empty: the baseline has arms, so an empty one must fail (a test checks the two agree).
 evals-gate: ## Replay the gate arms and compare with evals/baseline.json, $0
-	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals gate --allow-empty
+	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals gate
 
 # The retrieved arm imports this checkout's seed into the local database's glossary table (the
 # CLI never falls back to DATABASE_URL for it), so --database-url is always the Compose database;

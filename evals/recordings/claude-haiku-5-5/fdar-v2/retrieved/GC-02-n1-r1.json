@@ -1,0 +1,143 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": true,
+        "meanings": [
+          "son",
+          "daughter"
+        ],
+        "term": "anak"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "last night"
+        ],
+        "term": "kagabi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"
+        ],
+        "term": "ayaw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "said ('sabi ng bantay' = according to the watcher)"
+        ],
+        "term": "sabi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "a little; a small amount"
+        ],
+        "term": "konti"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "patient"
+        ],
+        "term": "pt"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "not; no (e.g. 'di pa' = not yet)"
+        ],
+        "term": "hindi"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "ayaw kumain ng breakfast, konti lang lugaw kinain. sabi ni [RELATIVE_1] (anak) di nakatulog si pt kagabi kasi inuubo."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.000407",
+      "effort": "medium",
+      "input_tokens": 1945,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1239,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain ng breakfast"
+              ],
+              "text": "Did not want to eat breakfast"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "konti lang lugaw kinain"
+              ],
+              "text": "Ate only a small amount of lugaw"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ayaw kumain ng breakfast"
+            ],
+            "text": "Reduced oral intake at breakfast"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sabi ni [RELATIVE_1] (anak) di nakatulog si pt kagabi"
+              ],
+              "text": "Per [RELATIVE_1] (anak), patient did not sleep last night"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "kasi inuubo"
+              ],
+              "text": "Coughing"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "di nakatulog si pt kagabi",
+              "kasi inuubo"
+            ],
+            "text": "Poor sleep with coughing overnight"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

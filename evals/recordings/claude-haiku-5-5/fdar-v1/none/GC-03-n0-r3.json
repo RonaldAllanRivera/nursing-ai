@@ -1,0 +1,154 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "POD1 s/p appendectomy. c/o pain @ op site 6/10. BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA. IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc, infusing well. Dressing D&I. NPO pa. + flatus x1 kagabi."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0004601",
+      "effort": "medium",
+      "input_tokens": 1432,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1554,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "POD1 s/p appendectomy"
+              ],
+              "text": "Post-operative day 1 after appendectomy"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+              ],
+              "text": "Vital signs: BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Dressing D&I"
+              ],
+              "text": "Dressing is D&I"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "POD1 s/p appendectomy"
+            ],
+            "text": "Post-operative day 1 recovery after appendectomy"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 6/10"
+              ],
+              "text": "Patient complains of pain at the operative site, 6/10"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site 6/10"
+            ],
+            "text": "Pain at the operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #2 D5LR 1L @ 30 gtts/min L forearm"
+              ],
+              "text": "IVF #2 D5LR 1L infusing at 30 gtts/min via L forearm"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "level 600cc"
+              ],
+              "text": "IV fluid level 600cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #2 D5LR 1L @ 30 gtts/min L forearm"
+            ],
+            "text": "Intravenous fluid therapy"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "NPO pa"
+              ],
+              "text": "NPO pa"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "+ flatus x1 kagabi"
+              ],
+              "text": "Positive flatus x1 kagabi"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "NPO pa",
+              "+ flatus x1 kagabi"
+            ],
+            "text": "Bowel function and oral intake"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 0,
+    "repeat": 3
+  }
+}

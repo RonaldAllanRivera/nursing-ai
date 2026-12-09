@@ -1,0 +1,83 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "ok na daw,nkatulog ulet. 02 sat 96%"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002961",
+      "effort": "medium",
+      "input_tokens": 1267,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 931,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nakatulog ulet"
+              ],
+              "text": "Patient fell asleep again."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ok na daw"
+              ],
+              "text": "Reportedly okay now."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nakatulog ulet"
+            ],
+            "text": "Sleep and rest"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "02 sat 96%"
+              ],
+              "text": "O2 sat 96%."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "02 sat 96%"
+            ],
+            "text": "Oxygen saturation"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

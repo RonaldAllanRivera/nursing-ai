@@ -1,0 +1,96 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "BT 37.6. dressing dry. CBG 190."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002949",
+      "effort": "medium",
+      "input_tokens": 1263,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 927,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.6"
+              ],
+              "text": "Body temperature 37.6."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.6"
+            ],
+            "text": "Body temperature"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "dressing dry"
+              ],
+              "text": "Dressing is dry."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "dressing dry"
+            ],
+            "text": "Dressing condition"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBG 190"
+              ],
+              "text": "Capillary blood glucose 190."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBG 190"
+            ],
+            "text": "Blood glucose"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-12",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

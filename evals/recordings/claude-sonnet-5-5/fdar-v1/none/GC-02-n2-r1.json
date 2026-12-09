@@ -1,0 +1,78 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "BT 37.4 after TSB. pt resting, bantay sa tabi, side rails up."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00253",
+      "effort": "medium",
+      "input_tokens": 1335,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 239,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails are up."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.4 after TSB"
+              ],
+              "text": "Body temperature is 37.4 after TSB."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt resting"
+              ],
+              "text": "Patient is resting."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "bantay sa tabi"
+              ],
+              "text": "A watcher is at the bedside."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.4 after TSB"
+            ],
+            "text": "Body temperature after tepid sponge bath"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

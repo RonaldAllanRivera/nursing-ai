@@ -1,0 +1,827 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "patient"
+        ],
+        "term": "pt"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "status post: after (a surgery or procedure)"
+        ],
+        "term": "s/p"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "post-operative day (POD1 = first day after surgery)"
+        ],
+        "term": "POD"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "rule out: a possible diagnosis that is not confirmed yet"
+        ],
+        "term": "r/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "dry and intact (usually about a wound dressing)"
+        ],
+        "term": "D&I"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "watch out for"
+        ],
+        "term": "WOF"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "no known drug allergies"
+        ],
+        "term": "NKDA"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "nothing by mouth (no food or drink)"
+        ],
+        "term": "NPO"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "before a test, procedure or order: ordered or planned, not done yet ('for CBC', 'for OR', 'for nebulization'); otherwise the ordinary English 'for'"
+        ],
+        "term": "for"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "absent or negative (e.g. '(-) flatus' = has not passed gas)"
+        ],
+        "term": "(-)"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "without"
+        ],
+        "term": "w/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vital signs"
+        ],
+        "term": "VS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "12 midnight"
+        ],
+        "term": "12MN"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "12 noon"
+        ],
+        "term": "12NN"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "capillary blood glucose (finger-prick blood sugar)"
+        ],
+        "term": "CBG"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "urine output"
+        ],
+        "term": "UO"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "level of consciousness",
+          "loss of consciousness"
+        ],
+        "term": "LOC"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+        ],
+        "term": "PNSS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "drops (as in IV drops per minute)"
+        ],
+        "term": "gtts"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "microdrops (from a micro-drip set, such as a soluset)"
+        ],
+        "term": "ugtts"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous through tubing (medicine injected into the IV line's port)"
+        ],
+        "term": "IVTT"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "IV push (medicine pushed straight into the vein)",
+          "intravenous pyelogram (a kidney X-ray)"
+        ],
+        "term": "IVP"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "to follow (the next IV bottle, e.g. 'D5LR 1L TF')",
+          "tube feeding"
+        ],
+        "term": "TF"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "Foley catheter (a urinary catheter that drains the bladder)",
+          "full blood count (a blood test; the British name for CBC)"
+        ],
+        "term": "FBC"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen"
+        ],
+        "term": "O2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "tepid sponge bath (sponging the body with lukewarm water)",
+          "total serum bilirubin (a lab test, mostly for newborns)"
+        ],
+        "term": "TSB"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "once a day (common on Philippine prescriptions)",
+          "right eye (oculus dexter)",
+          "overdose"
+        ],
+        "term": "OD"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "at bedtime (hour of sleep)",
+          "half-strength"
+        ],
+        "term": "HS"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "discharge (the patient goes home)",
+          "discontinue (stop)"
+        ],
+        "term": "D/C"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "morphine sulfate",
+          "magnesium sulfate",
+          "mental status",
+          "multiple sclerosis",
+          "mitral stenosis"
+        ],
+        "term": "MS"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "sliding scale insulin",
+          "surgical site infection",
+          "strong solution of iodine"
+        ],
+        "term": "SSI"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "culture and sensitivity (a lab test, e.g. blood CS, urine CS)",
+          "cesarean section"
+        ],
+        "term": "CS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "resident on duty (the doctor covering the ward)"
+        ],
+        "term": "ROD"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "attending physician",
+          "apical pulse",
+          "anteroposterior (an X-ray view)"
+        ],
+        "term": "AP"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "comfort room (toilet; Philippine English)",
+          "controlled release (a long-acting medicine form, written after a medicine name)",
+          "creatinine (a lab test; usually Cr or Crea)"
+        ],
+        "term": "CR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "difficulty of breathing (common in Philippine notes)",
+          "date of birth"
+        ],
+        "term": "DOB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "loose bowel movement (watery stool, diarrhoea)"
+        ],
+        "term": "LBM"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "bowel movement",
+          "breast milk",
+          "bone marrow"
+        ],
+        "term": "BM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "times or for: followed by a count (x1 = once) or a length of time (x 8 hrs = for 8 hours)"
+        ],
+        "term": "x"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "present or positive (e.g. '+ flatus' = has passed gas); with a number, a grade of how much ('2+ pulses', '+2 edema')"
+        ],
+        "term": "+"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "alert and oriented to person, place, time and situation (four things the nurse asked about; A&Ox3 is the first three)"
+        ],
+        "term": "A&Ox4"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vital signs stable (the nurse's summary of the vital signs; it gives no numbers)"
+        ],
+        "term": "VSS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "sequential compression devices (leg sleeves that fill with air and release in turn)"
+        ],
+        "term": "SCDs"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "out of bed"
+        ],
+        "term": "OOB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "head of the bed ('HOB up' = the head of the bed is raised)"
+        ],
+        "term": "HOB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "keep vein open (an IV running very slowly, only so the line stays open)"
+        ],
+        "term": "KVO"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "point of care (done at the bedside, as in a POC glucose)",
+          "plan of care (the nursing plan for the patient)"
+        ],
+        "term": "POC"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "temperature (a vital sign)"
+        ],
+        "term": "T"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "IV piggyback (a small bag of medicine that runs in through the main IV line)"
+        ],
+        "term": "IVPB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "millilitres per hour (the speed an IV pump runs)"
+        ],
+        "term": "mL/hr"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "heart rate (beats per minute)",
+          "hour"
+        ],
+        "term": "HR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "shortness of breath"
+        ],
+        "term": "SOB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intake and output (what went in and what came out, kept as a running record)"
+        ],
+        "term": "I&O"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "bathroom privileges (allowed to walk to the bathroom instead of using a commode or bedpan)"
+        ],
+        "term": "BRP"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "activities of daily living (bathing, dressing, eating, toileting, moving about)"
+        ],
+        "term": "ADLs"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "nausea and vomiting"
+        ],
+        "term": "N/V"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "as needed (an order given only when the patient needs it)"
+        ],
+        "term": "PRN"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "blood sugar (a glucose reading)",
+          "bowel sounds",
+          "breath sounds"
+        ],
+        "term": "BS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "within normal limits (the nurse judged the finding normal)"
+        ],
+        "term": "WNL"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "peripheral IV (a short tube in a vein of the hand or arm)"
+        ],
+        "term": "PIV"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "number (e.g. 'IVF #3' = the third bottle)"
+        ],
+        "term": "#"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "dizziness; feeling dizzy"
+        ],
+        "term": "hilo"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "fainted"
+        ],
+        "term": "nahimatay"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "painful; hurts; pain"
+        ],
+        "term": "masakit"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vomited; is vomiting"
+        ],
+        "term": "nagsuka"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "feels like vomiting; nauseated"
+        ],
+        "term": "nasusuka"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "fever"
+        ],
+        "term": "lagnat"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "short of breath; breathless; panting"
+        ],
+        "term": "hinihingal"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "feels weak; weakness"
+        ],
+        "term": "nanghihina"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "listless; low energy; looks weak and tired"
+        ],
+        "term": "matamlay"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "confused"
+        ],
+        "term": "nalilito"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "had a bowel movement"
+        ],
+        "term": "dumumi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "rash or hives (raised, often itchy bumps on the skin)"
+        ],
+        "term": "pantal"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "fell over; fell down"
+        ],
+        "term": "natumba"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "given (something) to drink; given by mouth"
+        ],
+        "term": "pinainom"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "earlier today"
+        ],
+        "term": "kanina"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "last night"
+        ],
+        "term": "kagabi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "early morning, before sunrise"
+        ],
+        "term": "madaling araw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "later today"
+        ],
+        "term": "mamaya"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "watcher: the relative or companion who stays with the patient"
+        ],
+        "term": "bantay"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "son",
+          "daughter"
+        ],
+        "term": "anak"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "grandson",
+          "granddaughter"
+        ],
+        "term": "apo"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "husband",
+          "wife"
+        ],
+        "term": "asawa"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "he",
+          "she"
+        ],
+        "term": "siya"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "reportedly; so they say (marks something the nurse was told, not saw)"
+        ],
+        "term": "daw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "said ('sabi ng bantay' = according to the watcher)"
+        ],
+        "term": "sabi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "none; no; without (e.g. 'walang lagnat' = no fever)"
+        ],
+        "term": "wala"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "not; no (e.g. 'di pa' = not yet)"
+        ],
+        "term": "hindi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)"
+        ],
+        "term": "pa"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"
+        ],
+        "term": "ayaw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "a little; a small amount"
+        ],
+        "term": "konti"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)"
+        ],
+        "term": "mga"
+      }
+    ],
+    "glossary_whole": true,
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] asleep,bantay @ bedside.02 sat 95%RA RR 20"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 6491,
+      "cost_usd": "0.000328255",
+      "effort": "medium",
+      "input_tokens": 6562,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1169,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "asleep"
+              ],
+              "text": "[NICKNAME_1] is asleep."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "bantay @ bedside"
+              ],
+              "text": "Bantay at bedside."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "02 sat 95%RA"
+              ],
+              "text": "02 sat 95%RA."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "asleep",
+              "RR 20"
+            ],
+            "text": "Sleep and respiratory status"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

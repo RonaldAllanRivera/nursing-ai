@@ -1,0 +1,156 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "drops (as in IV drops per minute)"
+        ],
+        "term": "gtts"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+        ],
+        "term": "PNSS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "number (e.g. 'IVF #3' = the third bottle)"
+        ],
+        "term": "#"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "urine output"
+        ],
+        "term": "UO"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "UO 120cc since 1200. drain 10cc. IVF #3 consumed, IVF #4 PNSS 1L hooked @ 30 gtts/min."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0004484",
+      "effort": "medium",
+      "input_tokens": 1973,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1399,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 120cc since 1200"
+              ],
+              "text": "Urine output 120cc since 1200."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "UO 120cc since 1200"
+            ],
+            "text": "Urine output"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #4 PNSS 1L hooked @ 30 gtts/min"
+              ],
+              "text": "IVF #4 PNSS 1L hooked @ 30 gtts/min."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #3 consumed"
+              ],
+              "text": "IVF #3 consumed."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #3 consumed",
+              "IVF #4 PNSS 1L hooked @ 30 gtts/min"
+            ],
+            "text": "IV fluid intake"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "drain 10cc"
+              ],
+              "text": "Drain 10cc."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "drain 10cc"
+            ],
+            "text": "Drain output"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-09",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

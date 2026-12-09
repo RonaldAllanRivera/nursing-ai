@@ -1,0 +1,122 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "given (something) to drink; given by mouth"
+        ],
+        "term": "pinainom"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous through tubing (medicine injected into the IV line's port)"
+        ],
+        "term": "IVTT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "Metoclopramide 10mg IVTT given. pinainom ng water 30cc, sips per order."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00038495",
+      "effort": "medium",
+      "input_tokens": 1764,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1187,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Metoclopramide 10mg IVTT given"
+              ],
+              "text": "Metoclopramide 10mg given IVTT"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Metoclopramide 10mg"
+              ],
+              "text": "Metoclopramide 10mg"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Metoclopramide 10mg IVTT given"
+            ],
+            "text": "IV medication given"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 30cc"
+              ],
+              "text": "Water 30cc given by mouth"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "water 30cc"
+              ],
+              "text": "Water 30cc"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sips per order"
+              ],
+              "text": "Sips per order"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinainom ng water 30cc"
+            ],
+            "text": "Oral fluid intake"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-09",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

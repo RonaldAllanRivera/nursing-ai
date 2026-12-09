@@ -1,0 +1,76 @@
+{
+  "effort": "medium",
+  "model": "claude-opus-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "VS: BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA. IVF PNSS 1L lvl 300cc infusing well R hand"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.008528",
+      "effort": "medium",
+      "input_tokens": 1364,
+      "latency_ms": 0,
+      "model": "claude-opus-5-5",
+      "output_tokens": 580,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA"
+              ],
+              "text": "BP 110/70, PR 82, RR 18, BT 36.8, O2 sat 96% on room air."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "VS:"
+            ],
+            "text": "Vital signs monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L lvl 300cc infusing well R hand"
+              ],
+              "text": "IVF PNSS 1L, level at 300cc, infusing well at the right hand."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L"
+            ],
+            "text": "IV fluid therapy"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

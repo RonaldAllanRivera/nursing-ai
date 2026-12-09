@@ -1,0 +1,100 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": true,
+        "meanings": [
+          "number (e.g. 'IVF #3' = the third bottle)",
+          "pounds (weight, as in '176#')"
+        ],
+        "term": "#"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      }
+    ],
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] c/o no stool x3 days, abdomen soft. wt 176# on bed scale this AM."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003187",
+      "effort": "medium",
+      "input_tokens": 1734,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 928,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o no stool x3 days"
+              ],
+              "text": "Complains of no stool x3 days"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "abdomen soft"
+              ],
+              "text": "Abdomen soft"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o no stool x3 days"
+            ],
+            "text": "Bowel elimination"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "wt 176# on bed scale this AM"
+              ],
+              "text": "Weight 176# on bed scale this AM"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "wt 176# on bed scale this AM"
+            ],
+            "text": "Weight"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-02",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

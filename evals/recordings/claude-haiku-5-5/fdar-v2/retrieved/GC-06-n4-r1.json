@@ -1,0 +1,136 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen"
+        ],
+        "term": "O2"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "BP 96/60 PR 110 RR 24 SpO2 95% w/ O2. still drowsy, responds to name."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003383",
+      "effort": "medium",
+      "input_tokens": 1806,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 992,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 96/60"
+              ],
+              "text": "BP 96/60"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 110"
+              ],
+              "text": "PR 110"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 24"
+              ],
+              "text": "RR 24"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 95% w/ O2"
+              ],
+              "text": "SpO2 95% with O2"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 96/60 PR 110 RR 24 SpO2 95%"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "still drowsy"
+              ],
+              "text": "Still drowsy"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "responds to name"
+              ],
+              "text": "Responds to name"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "still drowsy, responds to name"
+            ],
+            "text": "Level of consciousness"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 4,
+    "repeat": 1
+  }
+}

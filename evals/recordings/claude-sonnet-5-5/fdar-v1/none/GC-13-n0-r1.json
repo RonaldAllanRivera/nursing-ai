@@ -1,0 +1,88 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "received from ER via wheelchair. [NICKNAME_1] awake, hinihingal, c/o DOB since kanina pa. RR 28 SpO2 91% RA PR 110 BP 120/80. audible wheezing both lungs. for nebulization."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.003245",
+      "effort": "medium",
+      "input_tokens": 1390,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 371,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for nebulization"
+              ],
+              "text": "For nebulization."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER via wheelchair"
+              ],
+              "text": "Received from ER via wheelchair."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake",
+                "hinihingal",
+                "c/o DOB since kanina pa"
+              ],
+              "text": "[NICKNAME_1] is awake and short of breath, complaining of difficulty of breathing since earlier."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 28 SpO2 91% RA PR 110 BP 120/80"
+              ],
+              "text": "RR 28, SpO2 91% on room air, PR 110, BP 120/80."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "audible wheezing both lungs"
+              ],
+              "text": "Audible wheezing in both lungs."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hinihingal",
+              "c/o DOB since kanina pa"
+            ],
+            "text": "Difficulty breathing"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-13",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

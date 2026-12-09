@@ -1,0 +1,111 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] awake, afebrile. BT 38.3 PR 92 RR 20 BP 120/80. L leg swelling & redness, same as yesterday daw. IVF D5LR 1L @ R arm infusing well."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003725",
+      "effort": "medium",
+      "input_tokens": 1385,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1213,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "L leg swelling & redness, same as yesterday daw"
+              ],
+              "text": "Left leg swelling and redness, same as yesterday per nurse"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "L leg swelling & redness"
+            ],
+            "text": "Left leg swelling and redness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR 1L @ R arm"
+              ],
+              "text": "IV fluid D5LR 1L at right arm"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR 1L @ R arm"
+            ],
+            "text": "Intravenous fluid infusion via right arm"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake, afebrile"
+              ],
+              "text": "Awake, recorded as afebrile"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.3 PR 92 RR 20 BP 120/80"
+              ],
+              "text": "Vital signs: BT 38.3, PR 92, RR 20, BP 120/80"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake, afebrile"
+            ],
+            "text": "General condition and vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-08",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

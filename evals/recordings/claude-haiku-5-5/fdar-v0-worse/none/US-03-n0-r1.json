@@ -1,0 +1,71 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "[NICKNAME_1] asleep, resp even and unlabored. VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00023265",
+      "effort": "medium",
+      "input_tokens": 1303,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 670,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] asleep"
+              ],
+              "text": "[NICKNAME_1] is asleep."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resp even and unlabored"
+              ],
+              "text": "Respirations are even and unlabored."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA"
+              ],
+              "text": "Vital signs: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "resp even and unlabored",
+              "VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA"
+            ],
+            "text": "Respiratory status and vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

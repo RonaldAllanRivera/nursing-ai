@@ -1,0 +1,92 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "di na nagsuka since 0730. pinainom ng water 100cc, tolerated. CBC extracted, sent to lab."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003248",
+      "effort": "medium",
+      "input_tokens": 1346,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1030,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 100cc"
+              ],
+              "text": "Given water 100cc to drink"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di na nagsuka since 0730"
+              ],
+              "text": "No vomiting since 0730"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "di na nagsuka"
+            ],
+            "text": "Vomiting, resolved"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "tolerated"
+              ],
+              "text": "Tolerated the water"
+            }
+          ]
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBC extracted, sent to lab"
+              ],
+              "text": "CBC extracted and sent to lab"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBC extracted, sent to lab"
+            ],
+            "text": "Blood test (CBC) collection"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-15",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

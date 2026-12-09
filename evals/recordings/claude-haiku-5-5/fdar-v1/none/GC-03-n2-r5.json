@@ -1,0 +1,73 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "pain 3/10. [NICKNAME_1] ambulated around room w/ assist, tolerated."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00011715",
+      "effort": "medium",
+      "input_tokens": 1338,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 201,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ambulated around room w/ assist"
+              ],
+              "text": "Ambulated around room with assist."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 3/10"
+              ],
+              "text": "Pain 3/10."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain 3/10",
+              "ambulated around room w/ assist"
+            ],
+            "text": "Pain assessment and mobility"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "tolerated"
+              ],
+              "text": "Tolerated ambulation."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 2,
+    "repeat": 5
+  }
+}

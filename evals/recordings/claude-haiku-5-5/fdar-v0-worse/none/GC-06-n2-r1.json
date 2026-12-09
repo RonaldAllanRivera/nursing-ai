@@ -1,0 +1,128 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "nalilito na daw sabi ni [RELATIVE_1] (anak), di alam kung nasaan siya. pinagpapawisan, malamig ang kamay. BP 88/50 PR 122 RR 28 SpO2 92% RA. CBG 210. ROD notified @ 1135."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00044045",
+      "effort": "medium",
+      "input_tokens": 1344,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1493,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nalilito na daw sabi ni [RELATIVE_1] (anak)"
+              ],
+              "text": "Per [RELATIVE_1] (child), the patient is confused."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di alam kung nasaan siya"
+              ],
+              "text": "Patient does not know where they are."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nalilito na daw",
+              "di alam kung nasaan siya"
+            ],
+            "text": "Acute confusion and disorientation"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD notified @ 1135"
+              ],
+              "text": "ROD notified at 1135."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinagpapawisan"
+              ],
+              "text": "Patient is sweating."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "malamig ang kamay"
+              ],
+              "text": "Hands are cold."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 88/50 PR 122 RR 28 SpO2 92% RA"
+              ],
+              "text": "BP 88/50, PR 122, RR 28, SpO2 92% on room air (RA)."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinagpapawisan",
+              "malamig ang kamay",
+              "BP 88/50 PR 122 RR 28 SpO2 92% RA"
+            ],
+            "text": "Abnormal vital signs with diaphoresis and cool extremities"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBG 210"
+              ],
+              "text": "CBG 210."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBG 210"
+            ],
+            "text": "Elevated capillary blood glucose"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

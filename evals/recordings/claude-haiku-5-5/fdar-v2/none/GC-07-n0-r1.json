@@ -1,0 +1,105 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "received from ER per stretcher. [NICKNAME_1] awake & coherent. c/o lagnat x3 days, masakit ang ulo. BT 38.6 PR 104 RR 20 BP 110/70. IVF PNSS 1L @ L hand infusing well. for CBC w/ platelet."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00036315",
+      "effort": "medium",
+      "input_tokens": 1678,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1117,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand"
+              ],
+              "text": "IVF PNSS 1L at left hand"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for CBC w/ platelet"
+              ],
+              "text": "For CBC with platelet"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER per stretcher"
+              ],
+              "text": "Received from ER per stretcher"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake & coherent"
+              ],
+              "text": "Awake and coherent"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o lagnat x3 days"
+              ],
+              "text": "Complains of fever for 3 days"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "masakit ang ulo"
+              ],
+              "text": "Complains of headache"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.6 PR 104 RR 20 BP 110/70"
+              ],
+              "text": "BT 38.6, PR 104, RR 20, BP 110/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Fever and headache, received from ER"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "IV infusing well"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-07",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

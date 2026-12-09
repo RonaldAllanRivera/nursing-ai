@@ -1,0 +1,213 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "dizziness; feeling dizzy"
+        ],
+        "term": "hilo"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "urine output"
+        ],
+        "term": "UO"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "Foley catheter (a urinary catheter that drains the bladder)",
+          "full blood count (a blood test; the British name for CBC)"
+        ],
+        "term": "FBC"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] gising, coherent. c/o hilo pag tumatayo. BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA. FBC draining, UO 60cc since 6am, dark yellow."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00047025",
+      "effort": "medium",
+      "input_tokens": 2225,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1436,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "gising, coherent"
+              ],
+              "text": "Patient awake and coherent"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o hilo pag tumatayo"
+              ],
+              "text": "Complains of dizziness when standing"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "BP 110/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 98"
+              ],
+              "text": "PR 98"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.8"
+              ],
+              "text": "BT 37.8"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 96% RA"
+              ],
+              "text": "SpO2 96% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hilo pag tumatayo"
+            ],
+            "text": "Dizziness when standing"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 60cc since 6am"
+              ],
+              "text": "UO 60cc since 6am"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "dark yellow"
+              ],
+              "text": "Urine dark yellow"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "FBC draining"
+              ],
+              "text": "FBC draining"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "UO"
+            ],
+            "text": "Urine output"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "listless; low energy; looks weak and tired"
+        ],
+        "term": "matamlay"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "given (something) to drink; given by mouth"
+        ],
+        "term": "pinainom"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"
+        ],
+        "term": "ayaw"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "matamlay, ayaw kumain. pinainom ng water 100ml. BP 100/60 PR 108 RR 22 BT 38.4."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003974",
+      "effort": "medium",
+      "input_tokens": 1973,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1195,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 100ml"
+              ],
+              "text": "Given water 100ml by mouth"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "matamlay"
+              ],
+              "text": "Matamlay (listless)"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain"
+              ],
+              "text": "Ayaw kumain (refuses to eat)"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 100/60 PR 108 RR 22 BT 38.4"
+              ],
+              "text": "BP 100/60, PR 108, RR 22, BT 38.4"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "matamlay",
+              "ayaw kumain"
+            ],
+            "text": "Low energy and poor oral intake"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

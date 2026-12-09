@@ -1,0 +1,217 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+        ],
+        "term": "PNSS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vomited; is vomiting"
+        ],
+        "term": "nagsuka"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "early morning, before sunrise"
+        ],
+        "term": "madaling araw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "watcher: the relative or companion who stays with the patient"
+        ],
+        "term": "bantay"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "said ('sabi ng bantay' = according to the watcher)"
+        ],
+        "term": "sabi"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "reportedly; so they say (marks something the nurse was told, not saw)"
+        ],
+        "term": "daw"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] awake. nagsuka daw kaninang madaling araw x2 sabi ng bantay. BT 37.9 PR 98 RR 20 BP 100/70. IVF PNSS 1L @ L hand, level 700cc, infusing well."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00051305",
+      "effort": "medium",
+      "input_tokens": 2301,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1592,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake"
+              ],
+              "text": "[NICKNAME_1] awake."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "[NICKNAME_1] awake"
+            ],
+            "text": "Patient is awake"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nagsuka daw kaninang madaling araw x2",
+                "sabi ng bantay"
+              ],
+              "text": "Reportedly vomited twice early this morning, according to the watcher."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nagsuka daw kaninang madaling araw x2"
+            ],
+            "text": "Reported vomiting overnight"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.9 PR 98 RR 20 BP 100/70"
+              ],
+              "text": "BT 37.9 PR 98 RR 20 BP 100/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.9 PR 98 RR 20 BP 100/70"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand",
+                "level 700cc"
+              ],
+              "text": "IVF PNSS 1L at L hand, level 700cc."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L @ L hand"
+            ],
+            "text": "Intravenous fluid infusion"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-15",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

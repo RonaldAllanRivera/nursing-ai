@@ -1,0 +1,84 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] awake. walang lagnat, walang DOB. denies chest pain & headache. BP 150/90 PR 80 RR 18 BT 36.7."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00027925",
+      "effort": "medium",
+      "input_tokens": 1635,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 790,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake"
+              ],
+              "text": "Patient is awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang lagnat"
+              ],
+              "text": "No fever (walang lagnat)."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang DOB"
+              ],
+              "text": "No DOB (walang DOB)."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "denies chest pain & headache"
+              ],
+              "text": "Denies chest pain and headache."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90 PR 80 RR 18 BT 36.7"
+              ],
+              "text": "BP 150/90, PR 80, RR 18, BT 36.7."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake"
+            ],
+            "text": "Alertness and vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

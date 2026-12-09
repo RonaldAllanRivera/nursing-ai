@@ -1,0 +1,129 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "painful; hurts; pain"
+        ],
+        "term": "masakit"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "earlier today"
+        ],
+        "term": "kanina"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "c/o masakit ang tiyan 4/10. BT 37.5. umihi x2 kanina, yellow."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00041225",
+      "effort": "medium",
+      "input_tokens": 1830,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1283,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o masakit ang tiyan 4/10"
+              ],
+              "text": "Complains of abdominal pain, 4/10."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "masakit ang tiyan"
+            ],
+            "text": "Abdominal pain"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "umihi x2 kanina, yellow"
+              ],
+              "text": "Urinated x2 earlier today, urine yellow."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "umihi x2 kanina, yellow"
+            ],
+            "text": "Urinary output and urine colour"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.5"
+              ],
+              "text": "BT 37.5"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.5"
+            ],
+            "text": "Recorded reading BT 37.5, as written"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-15",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

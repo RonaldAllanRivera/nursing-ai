@@ -1,0 +1,91 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "Ambulated to bathroom w/o assist, gait steady. PR 88 after walking. Denies chest pain."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00025555",
+      "effort": "medium",
+      "input_tokens": 1341,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 754,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Ambulated to bathroom w/o assist"
+              ],
+              "text": "Ambulated to bathroom without assist."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "gait steady"
+              ],
+              "text": "Gait steady."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 88 after walking"
+              ],
+              "text": "PR 88 after walking."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Ambulated to bathroom w/o assist",
+              "gait steady"
+            ],
+            "text": "Mobility and gait"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Denies chest pain"
+              ],
+              "text": "Denies chest pain."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Denies chest pain"
+            ],
+            "text": "Chest pain"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-01",
+    "note_index": 1,
+    "repeat": 3
+  }
+}

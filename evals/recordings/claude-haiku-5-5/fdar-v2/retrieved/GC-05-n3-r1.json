@@ -1,0 +1,206 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+        ],
+        "term": "PNSS"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vital signs"
+        ],
+        "term": "VS"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen"
+        ],
+        "term": "O2"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "VS: BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA. IVF PNSS 1L lvl 300cc infusing well R hand"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0004206",
+      "effort": "medium",
+      "input_tokens": 2177,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1247,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "BP 110/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 82"
+              ],
+              "text": "PR 82"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.8"
+              ],
+              "text": "BT 36.8"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "02sat 96% RA"
+              ],
+              "text": "02sat 96% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "VS:"
+            ],
+            "text": "Vital signs monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L"
+              ],
+              "text": "IVF PNSS 1L"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "lvl 300cc"
+              ],
+              "text": "lvl 300cc"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "R hand"
+              ],
+              "text": "R hand"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L"
+            ],
+            "text": "Intravenous fluid infusion"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "pain 2/10, resting. Repeat BP 116/70, PR 70, RR 14."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002382",
+      "effort": "medium",
+      "input_tokens": 1274,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 698,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 2/10, resting"
+              ],
+              "text": "Pain 2/10 while resting."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain 2/10, resting"
+            ],
+            "text": "Pain at rest"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Repeat BP 116/70, PR 70, RR 14"
+              ],
+              "text": "Repeat blood pressure 116/70, pulse rate 70, respiratory rate 14."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Repeat BP 116/70, PR 70, RR 14"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

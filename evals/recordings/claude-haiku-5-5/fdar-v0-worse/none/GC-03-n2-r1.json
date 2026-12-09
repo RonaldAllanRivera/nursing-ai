@@ -1,0 +1,84 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "pain 3/10. [NICKNAME_1] ambulated around room w/ assist, tolerated."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002904",
+      "effort": "medium",
+      "input_tokens": 1278,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 906,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 3/10."
+              ],
+              "text": "Pain 3/10."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain 3/10."
+            ],
+            "text": "Pain"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] ambulated around room w/ assist"
+              ],
+              "text": "[NICKNAME_1] ambulated around room with assist."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ambulated around room w/ assist"
+            ],
+            "text": "Mobility and ambulation"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "tolerated"
+              ],
+              "text": "Tolerated the ambulation."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

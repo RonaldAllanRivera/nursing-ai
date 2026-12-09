@@ -1,0 +1,149 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+        ],
+        "term": "PNSS"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] awake, says she feels better. No vomiting or loose stools since last night. BP 110/70, PR 78, RR 18, BT 36.8. Oral meds given as ordered. IV PNSS infusing well at left hand."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003993",
+      "effort": "medium",
+      "input_tokens": 1911,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1215,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake",
+                "says she feels better"
+              ],
+              "text": "Awake, says she feels better."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "No vomiting or loose stools since last night"
+              ],
+              "text": "No vomiting or loose stools since last night."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "General condition and symptoms"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70, PR 78, RR 18, BT 36.8"
+              ],
+              "text": "BP 110/70, PR 78, RR 18, BT 36.8."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Oral meds given as ordered"
+              ],
+              "text": "Oral meds given as ordered."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IV PNSS infusing well at left hand"
+              ],
+              "text": "IV PNSS infusing at left hand."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Medications and IV fluid"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IV PNSS infusing well at left hand"
+              ],
+              "text": "IV PNSS infusing well at left hand."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-01",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

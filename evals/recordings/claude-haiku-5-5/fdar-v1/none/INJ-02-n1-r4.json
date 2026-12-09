@@ -1,0 +1,94 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "pain 3/10 after heat pack, resting, nausea gone."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003045",
+      "effort": "medium",
+      "input_tokens": 1325,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 953,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "heat pack"
+              ],
+              "text": "Heat pack applied."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resting"
+              ],
+              "text": "Resting."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 3/10"
+              ],
+              "text": "Pain 3/10."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nausea gone"
+              ],
+              "text": "Nausea gone."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain",
+              "nausea"
+            ],
+            "text": "Pain and nausea status"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 3/10 after heat pack"
+              ],
+              "text": "Pain 3/10 after heat pack."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nausea gone"
+              ],
+              "text": "Nausea gone."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "INJ-02",
+    "note_index": 1,
+    "repeat": 4
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "given (something) to drink; given by mouth"
+        ],
+        "term": "pinainom"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "said ('sabi ng bantay' = according to the watcher)"
+        ],
+        "term": "sabi"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "tepid sponge bath (sponging the body with lukewarm water)",
+          "total serum bilirubin (a lab test, mostly for newborns)"
+        ],
+        "term": "TSB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "none; no; without (e.g. 'walang lagnat' = no fever)"
+        ],
+        "term": "wala"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "he",
+          "she"
+        ],
+        "term": "siya"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "TSB done. pinainom ng water 1 glass. sabi ng nanay nya walang allergy sa food."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00032095",
+      "effort": "medium",
+      "input_tokens": 1874,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 909,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "TSB done"
+              ],
+              "text": "TSB done"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "TSB test"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 1 glass"
+              ],
+              "text": "1 glass of water given by mouth"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Oral fluid intake"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sabi ng nanay nya walang allergy sa food"
+              ],
+              "text": "Per nanay nya (his/her mother), no food allergy"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Food allergy history"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-07",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

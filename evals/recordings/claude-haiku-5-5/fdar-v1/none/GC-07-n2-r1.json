@@ -1,0 +1,83 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "BT 37.8, resting. CBC extracted, sent to lab."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00024435",
+      "effort": "medium",
+      "input_tokens": 1327,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 712,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.8"
+              ],
+              "text": "Body temperature 37.8"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resting"
+              ],
+              "text": "Resting"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.8"
+            ],
+            "text": "Body temperature monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBC extracted, sent to lab."
+              ],
+              "text": "CBC extracted and sent to lab"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBC extracted, sent to lab."
+            ],
+            "text": "Laboratory specimen collection"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-07",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

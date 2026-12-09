@@ -1,0 +1,76 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "matamlay, ayaw kumain. pinainom ng water 100ml. BP 100/60 PR 108 RR 22 BT 38.4."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.002648",
+      "effort": "medium",
+      "input_tokens": 1353,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 259,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 100ml"
+              ],
+              "text": "Patient was given 100ml of water to drink."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "matamlay"
+              ],
+              "text": "Patient is weak."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain"
+              ],
+              "text": "Patient refuses to eat."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 100/60 PR 108 RR 22 BT 38.4"
+              ],
+              "text": "BP 100/60, PR 108, RR 22, BT 38.4."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Weakness, poor appetite and fever"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

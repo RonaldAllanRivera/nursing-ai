@@ -1,0 +1,108 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "given (something) to drink; given by mouth"
+        ],
+        "term": "pinainom"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "urine output"
+        ],
+        "term": "UO"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "UO 200cc since 0800. drain 20cc. IVF level 200cc. pinainom ng water 60cc."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00028675",
+      "effort": "medium",
+      "input_tokens": 1795,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 788,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 200cc since 0800"
+              ],
+              "text": "UO 200cc since 0800"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "drain 20cc"
+              ],
+              "text": "Drain 20cc"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF level 200cc"
+              ],
+              "text": "IVF level 200cc"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 60cc"
+              ],
+              "text": "Water 60cc given by mouth"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "UO 200cc since 0800",
+              "drain 20cc"
+            ],
+            "text": "Fluid intake and output"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-09",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

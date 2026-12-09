@@ -1,0 +1,97 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "BP 110/70 PR 76 RR 18 BT 36.7. for D/C today daw."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002668",
+      "effort": "medium",
+      "input_tokens": 1336,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 800,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "BP 110/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 76"
+              ],
+              "text": "PR 76"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.7"
+              ],
+              "text": "BT 36.7"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 110/70 PR 76 RR 18 BT 36.7"
+            ],
+            "text": "Vital signs monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for D/C today daw"
+              ],
+              "text": "Discharge reported for today"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "for D/C today daw"
+            ],
+            "text": "Discharge planning"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-14",
+    "note_index": 2,
+    "repeat": 2
+  }
+}

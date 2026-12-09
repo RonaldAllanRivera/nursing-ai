@@ -1,0 +1,303 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "post-operative day (POD1 = first day after surgery)"
+        ],
+        "term": "POD"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "drops (as in IV drops per minute)"
+        ],
+        "term": "gtts"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "status post: after (a surgery or procedure)"
+        ],
+        "term": "s/p"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "intravenous fluid (the IV bottle or bag)"
+        ],
+        "term": "IVF"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "dry and intact (usually about a wound dressing)"
+        ],
+        "term": "D&I"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "last night"
+        ],
+        "term": "kagabi"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "nothing by mouth (no food or drink)"
+        ],
+        "term": "NPO"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)"
+        ],
+        "term": "pa"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "number (e.g. 'IVF #3' = the third bottle)"
+        ],
+        "term": "#"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "present or positive (e.g. '+ flatus' = has passed gas); with a number, a grade of how much ('2+ pulses', '+2 edema')"
+        ],
+        "term": "+"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "times or for: followed by a count (x1 = once) or a length of time (x 8 hrs = for 8 hours)"
+        ],
+        "term": "x"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "POD1 s/p appendectomy. c/o pain @ op site 6/10. BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA. IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc, infusing well. Dressing D&I. NPO pa. + flatus x1 kagabi."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0006472",
+      "effort": "medium",
+      "input_tokens": 2729,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 2043,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "POD1 s/p appendectomy"
+              ],
+              "text": "Post-op day 1 after appendectomy"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 6/10"
+              ],
+              "text": "Complains of pain at operative site, 6/10"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site 6/10",
+              "POD1 s/p appendectomy"
+            ],
+            "text": "Post-operative pain at the operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+              ],
+              "text": "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+              ],
+              "text": "IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+            ],
+            "text": "Intravenous fluid infusion"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Dressing D&I"
+              ],
+              "text": "Dressing dry and intact"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Dressing D&I"
+            ],
+            "text": "Operative dressing condition"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "NPO pa"
+              ],
+              "text": "Still NPO"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "+ flatus x1 kagabi"
+              ],
+              "text": "Positive flatus once last night"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "NPO pa",
+              "+ flatus x1 kagabi"
+            ],
+            "text": "Diet and bowel function after surgery"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

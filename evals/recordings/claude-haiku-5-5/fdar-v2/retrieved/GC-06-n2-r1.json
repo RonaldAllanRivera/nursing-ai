@@ -1,0 +1,248 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "confused"
+        ],
+        "term": "nalilito"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "son",
+          "daughter"
+        ],
+        "term": "anak"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "said ('sabi ng bantay' = according to the watcher)"
+        ],
+        "term": "sabi"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "he",
+          "she"
+        ],
+        "term": "siya"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "resident on duty (the doctor covering the ward)"
+        ],
+        "term": "ROD"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "reportedly; so they say (marks something the nurse was told, not saw)"
+        ],
+        "term": "daw"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "capillary blood glucose (finger-prick blood sugar)"
+        ],
+        "term": "CBG"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "not; no (e.g. 'di pa' = not yet)"
+        ],
+        "term": "hindi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "nalilito na daw sabi ni [RELATIVE_1] (anak), di alam kung nasaan siya. pinagpapawisan, malamig ang kamay. BP 88/50 PR 122 RR 28 SpO2 92% RA. CBG 210. ROD notified @ 1135."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0005657",
+      "effort": "medium",
+      "input_tokens": 2309,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1801,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nalilito na daw sabi ni [RELATIVE_1] (anak)"
+              ],
+              "text": "Reportedly confused, according to [RELATIVE_1] (anak)"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di alam kung nasaan siya"
+              ],
+              "text": "Does not know where siya is"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nalilito na daw"
+            ],
+            "text": "Altered mental status"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinagpapawisan"
+              ],
+              "text": "Sweating"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "malamig ang kamay"
+              ],
+              "text": "Hands cold"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinagpapawisan",
+              "malamig ang kamay"
+            ],
+            "text": "Sweating and cool hands"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD notified @ 1135"
+              ],
+              "text": "ROD notified @ 1135"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 88/50"
+              ],
+              "text": "BP 88/50"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 122"
+              ],
+              "text": "PR 122"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 28"
+              ],
+              "text": "RR 28"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 92% RA"
+              ],
+              "text": "SpO2 92% RA"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBG 210"
+              ],
+              "text": "CBG 210"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 88/50",
+              "CBG 210"
+            ],
+            "text": "Vital signs and capillary blood glucose"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

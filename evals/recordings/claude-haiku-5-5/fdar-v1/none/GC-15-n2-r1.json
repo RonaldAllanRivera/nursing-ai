@@ -1,0 +1,90 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "c/o masakit ang tiyan 4/10. BT 37.5. umihi x2 kanina, yellow."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003291",
+      "effort": "medium",
+      "input_tokens": 1342,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1048,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o masakit ang tiyan 4/10"
+              ],
+              "text": "Complains of stomach pain, rated 4/10"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.5"
+              ],
+              "text": "BT 37.5"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "masakit ang tiyan"
+            ],
+            "text": "Abdominal pain"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "umihi x2 kanina"
+              ],
+              "text": "Urinated 2 times earlier today"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "yellow"
+              ],
+              "text": "Urine is yellow"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "umihi x2 kanina"
+            ],
+            "text": "Urinary output"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-15",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "pain 4/10, resting. BP 120/80 PR 84 RR 18. side rails up."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00014455",
+      "effort": "medium",
+      "input_tokens": 1276,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 323,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 4/10, resting"
+              ],
+              "text": "Pain 4/10 while resting."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain 4/10, resting"
+            ],
+            "text": "Pain management"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80 PR 84 RR 18"
+              ],
+              "text": "BP 120/80, PR 84, RR 18."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 120/80 PR 84 RR 18"
+            ],
+            "text": "Vital signs monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "side rails up"
+            ],
+            "text": "Fall prevention"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-04",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

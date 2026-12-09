@@ -1,0 +1,124 @@
+{
+  "effort": "medium",
+  "model": "claude-opus-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "pt gising, nanghihina daw. medyo hinihingal pag naglalakad papuntang CR. inuubo w/ yellowish plema. BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA. TSB done. pinainom ng water 1 glass."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.01275",
+      "effort": "medium",
+      "input_tokens": 1405,
+      "latency_ms": 0,
+      "model": "claude-opus-5-5",
+      "output_tokens": 994,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "TSB done"
+              ],
+              "text": "Tepid sponge bath (TSB) done."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 1 glass"
+              ],
+              "text": "Patient was given 1 glass of water to drink."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.1"
+              ],
+              "text": "Temperature 38.1."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 102"
+              ],
+              "text": "Pulse rate 102."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 38.1"
+            ],
+            "text": "Elevated temperature"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt gising",
+                "nanghihina daw"
+              ],
+              "text": "Patient is awake and reportedly feels weak."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "medyo hinihingal pag naglalakad papuntang CR"
+              ],
+              "text": "Slightly short of breath when walking to the comfort room."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "inuubo w/ yellowish plema"
+              ],
+              "text": "Coughing with yellowish phlegm."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 24",
+                "BP 130/80",
+                "SpO2 94% RA"
+              ],
+              "text": "Respiratory rate 24, blood pressure 130/80, SpO2 94% on room air."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nanghihina daw",
+              "medyo hinihingal pag naglalakad papuntang CR",
+              "inuubo w/ yellowish plema"
+            ],
+            "text": "Weakness, cough and breathlessness on exertion"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

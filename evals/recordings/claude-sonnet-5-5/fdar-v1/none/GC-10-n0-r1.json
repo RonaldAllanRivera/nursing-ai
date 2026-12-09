@@ -1,0 +1,82 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] awake. walang lagnat, walang DOB. denies chest pain & headache. BP 150/90 PR 80 RR 18 BT 36.7."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.002879",
+      "effort": "medium",
+      "input_tokens": 1364,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 303,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake."
+              ],
+              "text": "[NICKNAME_1] is awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang lagnat"
+              ],
+              "text": "No fever."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang DOB"
+              ],
+              "text": "No DOB."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "denies chest pain & headache"
+              ],
+              "text": "Denies chest pain and headache."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90 PR 80 RR 18 BT 36.7"
+              ],
+              "text": "BP 150/90, PR 80, RR 18, BT 36.7."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Routine assessment of [NICKNAME_1] with vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

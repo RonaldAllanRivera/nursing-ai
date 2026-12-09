@@ -1,0 +1,191 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vomited; is vomiting"
+        ],
+        "term": "nagsuka"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "given (something) to drink; given by mouth"
+        ],
+        "term": "pinainom"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "dizziness; feeling dizzy"
+        ],
+        "term": "hilo"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "feels like vomiting; nauseated"
+        ],
+        "term": "nasusuka"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "cubic centimetres (the same amount as millilitres, mL)"
+        ],
+        "term": "cc"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "not; no (e.g. 'di pa' = not yet)"
+        ],
+        "term": "hindi"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "nagisng c/o hillo and nasusuka,di nagsuka.BP 100/60 PR 88 BT 36.9 pinainum ng water 50cc. side rails up"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0005213",
+      "effort": "medium",
+      "input_tokens": 2091,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1667,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o hillo"
+              ],
+              "text": "Complains of dizziness"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 100/60"
+              ],
+              "text": "BP 100/60"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 88"
+              ],
+              "text": "PR 88"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.9"
+              ],
+              "text": "BT 36.9"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hillo"
+            ],
+            "text": "Dizziness"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainum ng water 50cc"
+              ],
+              "text": "Water 50cc given by mouth"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nasusuka"
+              ],
+              "text": "Feels nauseated"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nasusuka",
+              "di nagsuka"
+            ],
+            "text": "Nausea, no vomiting"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di nagsuka"
+              ],
+              "text": "Did not vomit"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

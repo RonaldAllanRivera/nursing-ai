@@ -1,0 +1,98 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] asleep, resp even and unlabored. VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00031215",
+      "effort": "medium",
+      "input_tokens": 1363,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 976,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] asleep"
+              ],
+              "text": "[NICKNAME_1] is asleep."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resp even and unlabored"
+              ],
+              "text": "Respirations even and unlabored."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 118/72"
+              ],
+              "text": "BP 118/72."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 74"
+              ],
+              "text": "PR 74."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 16"
+              ],
+              "text": "RR 16."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "T 98.4"
+              ],
+              "text": "T 98.4."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "O2 sat 97% RA"
+              ],
+              "text": "O2 sat 97% RA."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "resp even and unlabored"
+            ],
+            "text": "Respiratory status and vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 0,
+    "repeat": 5
+  }
+}

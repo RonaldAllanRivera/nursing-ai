@@ -1,0 +1,56 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "MS given IVTT as ordered."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00021005",
+      "effort": "medium",
+      "input_tokens": 1316,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 577,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "MS given IVTT as ordered."
+              ],
+              "text": "MS given IVTT as ordered."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "given IVTT as ordered"
+            ],
+            "text": "Medication administration as ordered"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-04",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

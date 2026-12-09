@@ -1,0 +1,122 @@
+{
+  "effort": "medium",
+  "model": "claude-opus-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] POD2. BP 140/90 PR 90 RR 20 BT 37.4 SpO2 97% RA. IVF #3 D5LR 1L @ 30 gtts/min L forearm, level 600cc. FBC: UO 150cc since 6am. drain 40cc serosanguinous."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.013308",
+      "effort": "medium",
+      "input_tokens": 1414,
+      "latency_ms": 0,
+      "model": "claude-opus-5-5",
+      "output_tokens": 1048,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] POD2"
+              ],
+              "text": "[NICKNAME_1] is on post-operative day 2."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 140/90",
+                "PR 90",
+                "RR 20",
+                "BT 37.4",
+                "SpO2 97% RA"
+              ],
+              "text": "Vital signs: BP 140/90, PR 90, RR 20, BT 37.4, SpO2 97% on room air."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "POD2"
+            ],
+            "text": "Post-operative monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #3 D5LR 1L @ 30 gtts/min L forearm"
+              ],
+              "text": "IV fluid #3: D5LR 1L running at 30 gtts/min, left forearm."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "level 600cc"
+              ],
+              "text": "Current IV fluid level is 600cc."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #3 D5LR 1L"
+            ],
+            "text": "IV fluid therapy"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "FBC: UO 150cc since 6am"
+              ],
+              "text": "Foley catheter in place; urine output 150cc since 6am."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "drain 40cc serosanguinous"
+              ],
+              "text": "Drain output 40cc, serosanguinous."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "FBC: UO",
+              "drain 40cc"
+            ],
+            "text": "Urine and drain output monitoring"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-09",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "CBG 280. ROD informed @ 0905, SSI given as ordered."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00227",
+      "effort": "medium",
+      "input_tokens": 1330,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 188,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD informed @ 0905"
+              ],
+              "text": "ROD informed at 0905."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SSI given as ordered"
+              ],
+              "text": "SSI given as ordered."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBG 280"
+              ],
+              "text": "CBG 280."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBG 280"
+            ],
+            "text": "Elevated capillary blood glucose"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-12",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

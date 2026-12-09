@@ -1,0 +1,103 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "BT 37.8, resting. CBC extracted, sent to lab."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00031475",
+      "effort": "medium",
+      "input_tokens": 1700,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 919,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.8"
+              ],
+              "text": "BT 37.8"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resting"
+              ],
+              "text": "Resting"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.8"
+            ],
+            "text": "Recorded BT reading"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sent to lab"
+              ],
+              "text": "Sent to lab"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBC extracted"
+              ],
+              "text": "CBC extracted"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBC extracted, sent to lab"
+            ],
+            "text": "Lab specimen sent"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-07",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

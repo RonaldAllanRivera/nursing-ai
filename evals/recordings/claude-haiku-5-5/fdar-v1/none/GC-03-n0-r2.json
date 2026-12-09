@@ -1,0 +1,200 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "POD1 s/p appendectomy. c/o pain @ op site 6/10. BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA. IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc, infusing well. Dressing D&I. NPO pa. + flatus x1 kagabi."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00060385",
+      "effort": "medium",
+      "input_tokens": 1432,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 2129,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "POD1 s/p appendectomy"
+              ],
+              "text": "Postoperative day 1 after appendectomy"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 6/10"
+              ],
+              "text": "Complains of pain at operative site, 6/10"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site 6/10",
+              "POD1 s/p appendectomy"
+            ],
+            "text": "Pain at operative site after appendectomy"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80"
+              ],
+              "text": "BP 120/80"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 88"
+              ],
+              "text": "PR 88"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.2"
+              ],
+              "text": "BT 37.2"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 98% @ RA"
+              ],
+              "text": "SpO2 98% on room air"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 120/80",
+              "PR 88",
+              "RR 20",
+              "BT 37.2",
+              "SpO2 98% @ RA"
+            ],
+            "text": "Vital signs and oxygen saturation"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #2 D5LR 1L @ 30 gtts/min L forearm"
+              ],
+              "text": "IV fluid #2 D5LR 1L at 30 gtts/min, left forearm"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "level 600cc"
+              ],
+              "text": "Level 600cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #2 D5LR 1L @ 30 gtts/min L forearm",
+              "infusing well"
+            ],
+            "text": "Intravenous fluid infusion and IV site"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Dressing D&I"
+              ],
+              "text": "Dressing dry and intact"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Dressing D&I"
+            ],
+            "text": "Operative site dressing condition"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "NPO pa"
+              ],
+              "text": "NPO pa"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "+ flatus x1 kagabi"
+              ],
+              "text": "Flatus x1 last night"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "NPO pa",
+              "+ flatus x1 kagabi"
+            ],
+            "text": "Diet status and bowel function"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 0,
+    "repeat": 2
+  }
+}

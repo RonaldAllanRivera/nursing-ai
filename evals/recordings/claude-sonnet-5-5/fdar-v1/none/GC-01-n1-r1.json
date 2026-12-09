@@ -1,0 +1,86 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "Ate half of her breakfast, drinking fluids well. Walks to the bathroom on her own. Resting."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.002715",
+      "effort": "medium",
+      "input_tokens": 1340,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 275,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Ate half of her breakfast"
+              ],
+              "text": "Ate half of her breakfast."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "drinking fluids well"
+              ],
+              "text": "Drinking fluids well."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Nutrition and fluid intake"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Walks to the bathroom on her own"
+              ],
+              "text": "Walks to the bathroom on her own."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Resting"
+              ],
+              "text": "Resting."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Mobility and rest"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-01",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

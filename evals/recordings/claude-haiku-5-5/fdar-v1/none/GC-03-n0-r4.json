@@ -1,0 +1,152 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "POD1 s/p appendectomy. c/o pain @ op site 6/10. BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA. IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc, infusing well. Dressing D&I. NPO pa. + flatus x1 kagabi."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0004806",
+      "effort": "medium",
+      "input_tokens": 1432,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1636,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 6/10"
+              ],
+              "text": "Complains of pain at operative site, 6/10"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site 6/10"
+            ],
+            "text": "Postoperative pain at operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+              ],
+              "text": "IV fluid #2, D5LR 1 L at 30 gtts/min, left forearm, level 600cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #2 D5LR 1L @ 30 gtts/min L forearm"
+            ],
+            "text": "Intravenous fluid therapy"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+              ],
+              "text": "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% on room air"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Dressing D&I"
+              ],
+              "text": "Dressing dry and intact (D&I)"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Dressing D&I"
+            ],
+            "text": "Surgical dressing and wound condition"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "NPO pa."
+              ],
+              "text": "NPO pa"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "+ flatus x1 kagabi"
+              ],
+              "text": "Flatus present x1 kagabi (last night)"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "NPO pa.",
+              "+ flatus x1 kagabi"
+            ],
+            "text": "Diet status and bowel function after surgery"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-03",
+    "note_index": 0,
+    "repeat": 4
+  }
+}

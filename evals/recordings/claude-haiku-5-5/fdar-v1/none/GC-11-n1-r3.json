@@ -1,0 +1,102 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "natumba daw si pt sa CR sabi ni [RELATIVE_1], mga 0100. pt seen sitting on floor of CR pagdating ko. awake, no visible injury. c/o masakit ang L hip. BP 150/90 PR 96 RR 20. assisted back to bed, side rails up. ROD notified @ 0140."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003977",
+      "effort": "medium",
+      "input_tokens": 1419,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1307,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "assisted back to bed, side rails up"
+              ],
+              "text": "Assisted back to bed with side rails up."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD notified @ 0140"
+              ],
+              "text": "ROD notified at 0140."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "natumba daw si pt sa CR",
+                "sabi ni [RELATIVE_1]",
+                "mga 0100"
+              ],
+              "text": "Reportedly fell in the CR per [RELATIVE_1], around 0100."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt seen sitting on floor of CR pagdating ko"
+              ],
+              "text": "Patient seen sitting on floor of CR on arrival."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake, no visible injury"
+              ],
+              "text": "Patient awake, no visible injury."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o masakit ang L hip"
+              ],
+              "text": "Complains of pain in L hip."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90 PR 96 RR 20"
+              ],
+              "text": "BP 150/90, PR 96, RR 20."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "natumba daw si pt sa CR",
+              "c/o masakit ang L hip"
+            ],
+            "text": "Reported fall in CR with L hip pain"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-11",
+    "note_index": 1,
+    "repeat": 3
+  }
+}

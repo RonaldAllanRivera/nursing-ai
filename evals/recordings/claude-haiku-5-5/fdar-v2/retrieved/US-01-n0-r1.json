@@ -1,0 +1,151 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "alert and oriented to person, place, time and situation (four things the nurse asked about; A&Ox3 is the first three)"
+        ],
+        "term": "A&Ox4"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "shortness of breath"
+        ],
+        "term": "SOB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "vital signs"
+        ],
+        "term": "VS"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "temperature (a vital sign)"
+        ],
+        "term": "T"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen"
+        ],
+        "term": "O2"
+      }
+    ],
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] c/o SOB w/ exertion, A&Ox4. VS: BP 138/84, PR 92, RR 20, T 99.1, O2 sat 95% RA."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00033755",
+      "effort": "medium",
+      "input_tokens": 2126,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 925,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o SOB w/ exertion"
+              ],
+              "text": "Complains of SOB with exertion"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "A&Ox4"
+              ],
+              "text": "A&Ox4"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "VS: BP 138/84",
+                "PR 92",
+                "RR 20",
+                "T 99.1",
+                "O2 sat 95% RA"
+              ],
+              "text": "VS: BP 138/84, PR 92, RR 20, T 99.1, O2 sat 95% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "SOB w/ exertion"
+            ],
+            "text": "Shortness of breath with exertion"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-01",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

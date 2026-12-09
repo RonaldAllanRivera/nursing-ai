@@ -1,0 +1,71 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "CBG 280. ROD informed @ 0905, SSI given as ordered."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002473",
+      "effort": "medium",
+      "input_tokens": 1601,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 669,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD informed @ 0905"
+              ],
+              "text": "ROD informed @ 0905"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SSI given as ordered"
+              ],
+              "text": "SSI given as ordered"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBG 280"
+              ],
+              "text": "CBG 280"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "CBG 280"
+            ],
+            "text": "Blood glucose monitoring"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-12",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

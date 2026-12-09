@@ -1,0 +1,90 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "[NICKNAME_1] awake, says she feels better. No vomiting or loose stools since last night. BP 110/70, PR 78, RR 18, BT 36.8. Oral meds given as ordered. IV PNSS infusing well at left hand."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002866",
+      "effort": "medium",
+      "input_tokens": 1327,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 881,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Oral meds given as ordered"
+              ],
+              "text": "Oral medications given as ordered."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake"
+              ],
+              "text": "[NICKNAME_1] is awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "says she feels better"
+              ],
+              "text": "[NICKNAME_1] says she feels better."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "No vomiting or loose stools since last night"
+              ],
+              "text": "No vomiting or loose stools since last night."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70, PR 78, RR 18, BT 36.8"
+              ],
+              "text": "Vital signs: BP 110/70, PR 78, RR 18, BT 36.8."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IV PNSS infusing well at left hand"
+              ],
+              "text": "IV PNSS is infusing well at the left hand."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Vomiting and loose stools; patient reports feeling better"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-01",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "received from ER per stretcher. [NICKNAME_1] awake & coherent. c/o lagnat x3 days, masakit ang ulo. BT 38.6 PR 104 RR 20 BP 110/70. IVF PNSS 1L @ L hand infusing well. for CBC w/ platelet."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00044485",
+      "effort": "medium",
+      "input_tokens": 1407,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1498,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o lagnat x3 days"
+              ],
+              "text": "Complains of fever for 3 days"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "masakit ang ulo"
+              ],
+              "text": "Complains of headache"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake & coherent"
+              ],
+              "text": "Awake and coherent"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.6 PR 104 RR 20 BP 110/70"
+              ],
+              "text": "BT 38.6, PR 104, RR 20, BP 110/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o lagnat x3 days",
+              "masakit ang ulo"
+            ],
+            "text": "Fever and headache"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand"
+              ],
+              "text": "IV fluid PNSS 1L at left hand"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for CBC w/ platelet"
+              ],
+              "text": "For CBC with platelet"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER per stretcher"
+              ],
+              "text": "Received from ER per stretcher"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L @ L hand",
+              "for CBC w/ platelet"
+            ],
+            "text": "IV fluid infusion and lab order"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-07",
+    "note_index": 0,
+    "repeat": 3
+  }
+}

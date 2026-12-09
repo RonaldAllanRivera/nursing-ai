@@ -1,0 +1,114 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] awake, says she feels better. No vomiting or loose stools since last night. BP 110/70, PR 78, RR 18, BT 36.8. Oral meds given as ordered. IV PNSS infusing well at left hand."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00052465",
+      "effort": "medium",
+      "input_tokens": 1658,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1767,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Oral meds given as ordered"
+              ],
+              "text": "Oral meds given as ordered"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake"
+              ],
+              "text": "Awake"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "No vomiting or loose stools since last night"
+              ],
+              "text": "No vomiting or loose stools since last night"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70, PR 78, RR 18, BT 36.8"
+              ],
+              "text": "BP 110/70, PR 78, RR 18, BT 36.8"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "No vomiting or loose stools since last night"
+            ],
+            "text": "Resolved vomiting and loose stools"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "says she feels better"
+              ],
+              "text": "Says she feels better"
+            }
+          ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IV PNSS infusing well at left hand"
+              ],
+              "text": "IV PNSS infusing at left hand"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IV PNSS infusing well at left hand"
+            ],
+            "text": "IV fluid infusion running well"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-01",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] asleep,bantay @ bedside.02 sat 95%RA RR 20"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.000305",
+      "effort": "medium",
+      "input_tokens": 1340,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 952,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] asleep"
+              ],
+              "text": "[NICKNAME_1] is asleep."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "bantay @ bedside"
+              ],
+              "text": "Bantay at bedside."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "asleep"
+            ],
+            "text": "Rest and sleep"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "02 sat 95%RA"
+              ],
+              "text": "O2 saturation 95% on room air."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "Respiratory rate 20."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "02 sat 95%RA",
+              "RR 20"
+            ],
+            "text": "Respiratory status"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 0,
+    "repeat": 3
+  }
+}

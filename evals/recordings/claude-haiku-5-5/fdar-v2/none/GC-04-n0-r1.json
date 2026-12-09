@@ -1,0 +1,103 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] c/o pain @ op site 8/10, grimacing. BP 130/90 PR 96 RR 20 BT 37.0. IVF D5LR infusing well R forearm."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00032545",
+      "effort": "medium",
+      "input_tokens": 1644,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 973,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 8/10"
+              ],
+              "text": "Complains of pain at operative site, 8/10."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "grimacing"
+              ],
+              "text": "Grimacing."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site"
+            ],
+            "text": "Pain at operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 130/90 PR 96 RR 20 BT 37.0"
+              ],
+              "text": "BP 130/90, PR 96, RR 20, BT 37.0."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 130/90 PR 96 RR 20 BT 37.0"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR infusing well R forearm"
+              ],
+              "text": "IV fluid D5LR infusing well at right forearm."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR infusing well R forearm"
+            ],
+            "text": "Intravenous fluid therapy"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-04",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

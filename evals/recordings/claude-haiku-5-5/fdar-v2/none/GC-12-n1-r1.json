@@ -1,0 +1,65 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "R foot dressing soaked, may dugo & yellowish discharge. dressing changed per order."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002573",
+      "effort": "medium",
+      "input_tokens": 1606,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 708,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "dressing changed per order"
+              ],
+              "text": "Dressing changed per order."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "R foot dressing soaked",
+                "may dugo & yellowish discharge"
+              ],
+              "text": "Right foot dressing soaked; blood (dugo) and yellowish discharge present."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "R foot dressing soaked"
+            ],
+            "text": "Right foot dressing saturated with drainage"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-12",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

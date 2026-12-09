@@ -1,0 +1,112 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "seen by ROD. O2 @ 2 lpm via NC started per order. IVF rate increased per ROD order. blood CS extracted. UO 15cc since 10am."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00042455",
+      "effort": "medium",
+      "input_tokens": 1361,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1426,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "O2 @ 2 lpm via NC started per order"
+              ],
+              "text": "Oxygen started at 2 lpm via NC per order"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "seen by ROD"
+              ],
+              "text": "Seen by ROD"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "O2 @ 2 lpm via NC started per order"
+            ],
+            "text": "Oxygen therapy per physician order"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF rate increased per ROD order"
+              ],
+              "text": "IVF rate increased per ROD order"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 15cc since 10am"
+              ],
+              "text": "UO 15cc since 10am"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF rate increased",
+              "UO 15cc since 10am"
+            ],
+            "text": "Fluid intake and urine output"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "blood CS extracted"
+              ],
+              "text": "Blood CS extracted"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "blood CS extracted"
+            ],
+            "text": "Blood specimen collection"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

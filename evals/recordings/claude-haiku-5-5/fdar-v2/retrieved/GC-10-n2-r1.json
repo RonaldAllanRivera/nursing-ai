@@ -1,0 +1,135 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "had a bowel movement"
+        ],
+        "term": "dumumi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"
+        ],
+        "term": "ayaw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "a little; a small amount"
+        ],
+        "term": "konti"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "not; no (e.g. 'di pa' = not yet)"
+        ],
+        "term": "hindi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)"
+        ],
+        "term": "pa"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "di pa dumudumi x2 days. ayaw kumain ng dinner, konti lang. BP 160/100."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00032655",
+      "effort": "medium",
+      "input_tokens": 1871,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 932,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di pa dumudumi x2 days"
+              ],
+              "text": "Not yet had a bowel movement, x2 days"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "di pa dumudumi x2 days"
+            ],
+            "text": "Bowel elimination"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain ng dinner",
+                "konti lang"
+              ],
+              "text": "Refused to eat dinner; intake was a little"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ayaw kumain ng dinner",
+              "konti lang"
+            ],
+            "text": "Oral intake at dinner"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 160/100"
+              ],
+              "text": "BP 160/100"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 160/100"
+            ],
+            "text": "Blood pressure"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

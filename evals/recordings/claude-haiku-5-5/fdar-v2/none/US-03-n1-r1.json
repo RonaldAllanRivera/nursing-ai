@@ -1,0 +1,71 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "Woke c/o pain 5/10 L knee, repositioned w/ pillow, call light within reach."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00022765",
+      "effort": "medium",
+      "input_tokens": 1608,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 589,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "repositioned w/ pillow"
+              ],
+              "text": "Repositioned with a pillow."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "call light within reach"
+              ],
+              "text": "Call light within reach."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Woke c/o pain 5/10 L knee"
+              ],
+              "text": "Woke complaining of pain 5/10 L knee."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain 5/10 L knee"
+            ],
+            "text": "Pain, left knee"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

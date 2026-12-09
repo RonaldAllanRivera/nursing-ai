@@ -477,9 +477,9 @@ def test_replay_results_are_never_committed() -> None:
     assert "evals/replays/" in (ROOT / ".gitignore").read_text().splitlines()
 
 
-def test_evals_gate_allows_an_empty_baseline_and_never_gets_the_key(fake_repo: Path) -> None:
+def test_evals_gate_refuses_an_empty_baseline_and_never_gets_the_key(fake_repo: Path) -> None:
     result = run_make("evals-gate", cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": KEY})
-    assert uv_lines(result) == ["uv run python -m nursing_evals gate --allow-empty"]
+    assert uv_lines(result) == ["uv run python -m nursing_evals gate"]
     assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
 
 

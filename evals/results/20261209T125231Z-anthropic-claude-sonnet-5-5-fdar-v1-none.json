@@ -1,0 +1,250 @@
+{
+  "run_id": "20261209T125231Z-anthropic-claude-sonnet-5-5-fdar-v1-none",
+  "config": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "prompt_version": "fdar-v1",
+    "glossary": "none",
+    "repeats": 1,
+    "batch": false,
+    "latency_sample": 1,
+    "case_ids": []
+  },
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "sdk_version": "2.8.0",
+  "git_commit": "e37dadcf5651c87ede3b7a22728a4e5b5845e890",
+  "planned_ids": [],
+  "batches": [],
+  "judge_batches": [],
+  "started_at": "2026-12-09T12:52:31.717553Z",
+  "finished_at": "2026-12-09T12:52:40.840681Z",
+  "records": [
+    {
+      "case_id": "GC-01",
+      "note_index": 0,
+      "repeat": 1,
+      "failure": null,
+      "draft": {
+        "entries": [
+          {
+            "focus": {
+              "id": "e1-F",
+              "section": "focus",
+              "text": "Patient's general condition and symptom status",
+              "ai_text": "Patient's general condition and symptom status",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e1-D1",
+                "section": "data",
+                "text": "Ms. Villareal is awake and says she feels better.",
+                "ai_text": "Ms. Villareal is awake and says she feels better.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Ms. Villareal awake, says she feels better.",
+                    "span": {
+                      "start": 0,
+                      "end": 43
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D2",
+                "section": "data",
+                "text": "No vomiting or loose stools since last night.",
+                "ai_text": "No vomiting or loose stools since last night.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "No vomiting or loose stools since last night.",
+                    "span": {
+                      "start": 44,
+                      "end": 89
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D3",
+                "section": "data",
+                "text": "BP 110/70, PR 78, RR 18, BT 36.8.",
+                "ai_text": "BP 110/70, PR 78, RR 18, BT 36.8.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "BP 110/70, PR 78, RR 18, BT 36.8.",
+                    "span": {
+                      "start": 90,
+                      "end": 123
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G010",
+                    "term": "PR",
+                    "meanings": [
+                      "pulse rate",
+                      "per rectum (given through the rectum)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G011",
+                    "term": "RR",
+                    "meanings": [
+                      "respiratory rate (breaths per minute)",
+                      "recovery room"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G012",
+                    "term": "BT",
+                    "meanings": [
+                      "body temperature (common on Philippine wards)",
+                      "blood transfusion ('for BT', 'BT started')",
+                      "bleeding time (a lab test, often written 'CT-BT')",
+                      "bedtime"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [
+              {
+                "id": "e1-A1",
+                "section": "action",
+                "text": "Oral meds given as ordered.",
+                "ai_text": "Oral meds given as ordered.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Oral meds given as ordered.",
+                    "span": {
+                      "start": 124,
+                      "end": 151
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ],
+            "response": []
+          },
+          {
+            "focus": {
+              "id": "e2-F",
+              "section": "focus",
+              "text": "Intravenous fluid therapy",
+              "ai_text": "Intravenous fluid therapy",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e2-D1",
+                "section": "data",
+                "text": "IV PNSS infusing well at left hand.",
+                "ai_text": "IV PNSS infusing well at left hand.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "IV PNSS infusing well at left hand.",
+                    "span": {
+                      "start": 152,
+                      "end": 187
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G019",
+                    "term": "PNSS",
+                    "meanings": [
+                      "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [],
+            "response": []
+          }
+        ]
+      },
+      "checklist": [
+        {
+          "rule": "line_or_tube",
+          "subject": "PNSS 1L, left hand",
+          "missing": false,
+          "note_span": {
+            "start": 152,
+            "end": 154
+          }
+        },
+        {
+          "rule": "medicine_due",
+          "subject": "oral antibiotic as ordered PO",
+          "missing": false,
+          "note_span": {
+            "start": 124,
+            "end": 133
+          }
+        }
+      ],
+      "generation": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "prompt_version": "fdar-v1",
+        "input_tokens": 1387,
+        "output_tokens": 396,
+        "cost_usd": "0.006734",
+        "latency_ms": 9031,
+        "effort": "medium",
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "request_hits": [],
+      "output_hits": []
+    }
+  ],
+  "judge": null
+}

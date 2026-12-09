@@ -1,0 +1,90 @@
+{
+  "effort": "medium",
+  "model": "claude-opus-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] c/o pain @ op site 8/10, grimacing. BP 130/90 PR 96 RR 20 BT 37.0. IVF D5LR infusing well R forearm."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.006476",
+      "effort": "medium",
+      "input_tokens": 1373,
+      "latency_ms": 0,
+      "model": "claude-opus-5-5",
+      "output_tokens": 373,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] c/o pain @ op site 8/10"
+              ],
+              "text": "[NICKNAME_1] complains of pain at the operative site, rated 8/10."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "grimacing"
+              ],
+              "text": "Patient is grimacing."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 130/90 PR 96 RR 20 BT 37.0"
+              ],
+              "text": "Vital signs: BP 130/90, PR 96, RR 20, BT 37.0."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o pain @ op site"
+            ],
+            "text": "Acute pain at operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR infusing well R forearm"
+              ],
+              "text": "IVF D5LR infusing well at the right forearm."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR"
+            ],
+            "text": "IV fluid therapy"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-04",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

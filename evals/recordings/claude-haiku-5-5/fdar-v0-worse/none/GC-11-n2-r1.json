@@ -1,0 +1,64 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "seen by ROD. for hip x-ray in AM per ROD."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00020305",
+      "effort": "medium",
+      "input_tokens": 1266,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 559,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for hip x-ray in AM per ROD."
+              ],
+              "text": "Hip x-ray in AM per ROD."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "seen by ROD."
+              ],
+              "text": "Seen by ROD."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "for hip x-ray in AM per ROD."
+            ],
+            "text": "Hip x-ray scheduled for the morning"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-11",
+    "note_index": 2,
+    "repeat": 1
+  }
+}

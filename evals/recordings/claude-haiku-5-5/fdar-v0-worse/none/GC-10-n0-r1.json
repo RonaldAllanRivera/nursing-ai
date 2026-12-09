@@ -1,0 +1,87 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "[NICKNAME_1] awake. walang lagnat, walang DOB. denies chest pain & headache. BP 150/90 PR 80 RR 18 BT 36.7."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003122",
+      "effort": "medium",
+      "input_tokens": 1304,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 988,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake."
+              ],
+              "text": "[NICKNAME_1] awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang lagnat"
+              ],
+              "text": "No fever."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang DOB"
+              ],
+              "text": "No DOB."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "denies chest pain & headache"
+              ],
+              "text": "Denies chest pain and headache."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90 PR 80 RR 18 BT 36.7"
+              ],
+              "text": "BP 150/90, PR 80, RR 18, BT 36.7."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "[NICKNAME_1] awake.",
+              "walang lagnat, walang DOB",
+              "denies chest pain & headache",
+              "BP 150/90 PR 80 RR 18 BT 36.7"
+            ],
+            "text": "Level of consciousness, symptom check and vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

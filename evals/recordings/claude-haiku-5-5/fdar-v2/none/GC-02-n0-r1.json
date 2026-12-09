@@ -1,0 +1,126 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "pt gising, nanghihina daw. medyo hinihingal pag naglalakad papuntang CR. inuubo w/ yellowish plema. BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA. TSB done. pinainom ng water 1 glass."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0006318",
+      "effort": "medium",
+      "input_tokens": 1676,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 2192,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt gising"
+              ],
+              "text": "Patient awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nanghihina daw"
+              ],
+              "text": "Reports feeling weak."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nanghihina daw"
+            ],
+            "text": "Weakness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "medyo hinihingal pag naglalakad papuntang CR"
+              ],
+              "text": "Slightly short of breath when walking to the CR."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "medyo hinihingal pag naglalakad papuntang CR"
+            ],
+            "text": "Shortness of breath on walking"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "TSB done"
+              ],
+              "text": "TSB done."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 1 glass"
+              ],
+              "text": "Given water, 1 glass."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "inuubo w/ yellowish plema"
+              ],
+              "text": "Coughing with yellowish sputum."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA"
+              ],
+              "text": "Vitals: BT 38.1, PR 102, RR 24, BP 130/80, SpO2 94% RA."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "inuubo w/ yellowish plema",
+              "BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA"
+            ],
+            "text": "Cough with yellowish sputum and recorded vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-02",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

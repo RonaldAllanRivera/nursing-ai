@@ -1,0 +1,141 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "dizziness; feeling dizzy"
+        ],
+        "term": "hilo"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"
+        ],
+        "term": "ayaw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "resident on duty (the doctor covering the ward)"
+        ],
+        "term": "ROD"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "reportedly; so they say (marks something the nurse was told, not saw)"
+        ],
+        "term": "daw"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "ayaw inumin ang 6pm meds, nahihilo daw pag umiinom. ROD informed @ 1810."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003984",
+      "effort": "medium",
+      "input_tokens": 1888,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1216,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw inumin ang 6pm meds"
+              ],
+              "text": "Refuses to take the 6pm meds"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ayaw inumin ang 6pm meds"
+            ],
+            "text": "Patient declining 6pm medications"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nahihilo daw pag umiinom"
+              ],
+              "text": "Reportedly dizzy when taking medications"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "nahihilo daw pag umiinom"
+            ],
+            "text": "Reported dizziness when taking medications"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD informed @ 1810"
+              ],
+              "text": "Informed ROD"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD informed @ 1810"
+              ],
+              "text": "ROD informed @ 1810"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ROD informed @ 1810"
+            ],
+            "text": "Resident on duty notified"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

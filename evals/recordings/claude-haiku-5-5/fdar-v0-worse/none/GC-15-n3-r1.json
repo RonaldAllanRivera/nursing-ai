@@ -1,0 +1,73 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "platelet count 90,000. ROD informed @ 1350. for repeat CBC tomorrow AM per ROD."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0002704",
+      "effort": "medium",
+      "input_tokens": 1283,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 825,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD informed @ 1350"
+              ],
+              "text": "ROD informed at 1350."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for repeat CBC tomorrow AM per ROD"
+              ],
+              "text": "Repeat CBC tomorrow morning per ROD."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "platelet count 90,000"
+              ],
+              "text": "Platelet count 90,000."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "platelet count 90,000",
+              "ROD informed @ 1350",
+              "repeat CBC tomorrow AM per ROD"
+            ],
+            "text": "Platelet count result and follow-up with the ROD"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-15",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

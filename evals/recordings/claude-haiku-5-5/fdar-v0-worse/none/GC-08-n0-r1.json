@@ -1,0 +1,83 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "[NICKNAME_1] awake, afebrile. BT 38.3 PR 92 RR 20 BP 120/80. L leg swelling & redness, same as yesterday daw. IVF D5LR 1L @ R arm infusing well."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00033525",
+      "effort": "medium",
+      "input_tokens": 1325,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1076,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake, afebrile. BT 38.3 PR 92 RR 20 BP 120/80"
+              ],
+              "text": "[NICKNAME_1] awake, afebrile. BT 38.3, PR 92, RR 20, BP 120/80."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "L leg swelling & redness, same as yesterday daw"
+              ],
+              "text": "Left leg swelling and redness, reportedly the same as yesterday."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "L leg swelling & redness"
+            ],
+            "text": "Left leg swelling and redness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR 1L @ R arm infusing well"
+              ],
+              "text": "IV fluid D5LR 1 L at right arm, infusing well."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR 1L @ R arm infusing well"
+            ],
+            "text": "IV fluid infusion"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-08",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

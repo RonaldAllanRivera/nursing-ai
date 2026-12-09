@@ -1,0 +1,61 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "pain 2/10, resting. Repeat BP 116/70, PR 70, RR 14."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00022995",
+      "effort": "medium",
+      "input_tokens": 1334,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 653,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 2/10, resting"
+              ],
+              "text": "Pain 2/10, resting."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Repeat BP 116/70, PR 70, RR 14"
+              ],
+              "text": "Repeat BP 116/70, PR 70, RR 14."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Pain level and vital signs reassessment"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 2,
+    "repeat": 5
+  }
+}

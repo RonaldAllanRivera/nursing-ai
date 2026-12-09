@@ -1,0 +1,97 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "pain 2/10, resting. Repeat BP 116/70, PR 70, RR 14."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00029995",
+      "effort": "medium",
+      "input_tokens": 1334,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 933,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 2/10"
+              ],
+              "text": "Pain 2/10"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resting"
+              ],
+              "text": "Resting"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pain 2/10"
+            ],
+            "text": "Pain assessment"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "Repeat BP 116/70"
+              ],
+              "text": "Repeat blood pressure 116/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 70"
+              ],
+              "text": "Pulse rate 70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 14"
+              ],
+              "text": "Respiratory rate 14"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Repeat BP 116/70, PR 70, RR 14"
+            ],
+            "text": "Vital signs monitoring"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-03",
+    "note_index": 2,
+    "repeat": 3
+  }
+}

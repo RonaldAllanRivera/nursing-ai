@@ -1,0 +1,74 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-US",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "[NICKNAME_1] c/o SOB w/ exertion, A&Ox4. VS: BP 138/84, PR 92, RR 20, T 99.1, O2 sat 95% RA."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00026875",
+      "effort": "medium",
+      "input_tokens": 1370,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 801,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o SOB w/ exertion"
+              ],
+              "text": "Complains of shortness of breath with exertion"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "A&Ox4"
+              ],
+              "text": "Alert and oriented x4"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 138/84",
+                "PR 92",
+                "RR 20",
+                "T 99.1",
+                "O2 sat 95% RA"
+              ],
+              "text": "Vital signs: BP 138/84, PR 92, RR 20, T 99.1, O2 sat 95% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "c/o SOB w/ exertion"
+            ],
+            "text": "Shortness of breath with exertion"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "US-01",
+    "note_index": 0,
+    "repeat": 3
+  }
+}

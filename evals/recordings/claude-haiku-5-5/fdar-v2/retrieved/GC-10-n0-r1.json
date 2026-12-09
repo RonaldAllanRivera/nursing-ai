@@ -1,0 +1,205 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "none; no; without (e.g. 'walang lagnat' = no fever)"
+        ],
+        "term": "wala"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "fever"
+        ],
+        "term": "lagnat"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "difficulty of breathing (common in Philippine notes)",
+          "date of birth"
+        ],
+        "term": "DOB"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "body temperature (common on Philippine wards)",
+          "blood transfusion ('for BT', 'BT started')",
+          "bleeding time (a lab test, often written 'CT-BT')",
+          "bedtime"
+        ],
+        "term": "BT"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] awake. walang lagnat, walang DOB. denies chest pain & headache. BP 150/90 PR 80 RR 18 BT 36.7."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00051945",
+      "effort": "medium",
+      "input_tokens": 1969,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1684,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "[NICKNAME_1] awake"
+              ],
+              "text": "[NICKNAME_1] awake"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake"
+            ],
+            "text": "Alertness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang lagnat"
+              ],
+              "text": "No fever"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "walang lagnat"
+            ],
+            "text": "Fever"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "denies chest pain"
+              ],
+              "text": "Denies chest pain"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "denies headache"
+              ],
+              "text": "Denies headache"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang DOB"
+              ],
+              "text": "walang DOB"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "denies chest pain",
+              "denies headache"
+            ],
+            "text": "Symptoms"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90"
+              ],
+              "text": "BP 150/90"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 80"
+              ],
+              "text": "PR 80"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.7"
+              ],
+              "text": "BT 36.7"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 150/90",
+              "PR 80",
+              "RR 18",
+              "BT 36.7"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-10",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

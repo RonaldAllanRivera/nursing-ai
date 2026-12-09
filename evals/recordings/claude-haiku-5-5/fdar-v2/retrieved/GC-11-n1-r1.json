@@ -1,0 +1,218 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "fell over; fell down"
+        ],
+        "term": "natumba"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "said ('sabi ng bantay' = according to the watcher)"
+        ],
+        "term": "sabi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "painful; hurts; pain"
+        ],
+        "term": "masakit"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "patient"
+        ],
+        "term": "pt"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "resident on duty (the doctor covering the ward)"
+        ],
+        "term": "ROD"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+        ],
+        "term": "@"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "reportedly; so they say (marks something the nurse was told, not saw)"
+        ],
+        "term": "daw"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "comfort room (toilet; Philippine English)",
+          "controlled release (a long-acting medicine form, written after a medicine name)",
+          "creatinine (a lab test; usually Cr or Crea)"
+        ],
+        "term": "CR"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)"
+        ],
+        "term": "mga"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "natumba daw si pt sa CR sabi ni [RELATIVE_1], mga 0100. pt seen sitting on floor of CR pagdating ko. awake, no visible injury. c/o masakit ang L hip. BP 150/90 PR 96 RR 20. assisted back to bed, side rails up. ROD notified @ 0140."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0004904",
+      "effort": "medium",
+      "input_tokens": 2318,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1498,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "assisted back to bed"
+              ],
+              "text": "Assisted back to bed"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD notified @ 0140"
+              ],
+              "text": "ROD notified @ 0140"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "natumba daw si pt sa CR",
+                "sabi ni [RELATIVE_1]"
+              ],
+              "text": "Reportedly fell over in the CR, according to [RELATIVE_1]"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "mga 0100"
+              ],
+              "text": "Around 0100"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pt seen sitting on floor of CR pagdating ko"
+              ],
+              "text": "Seen sitting on the floor of the CR on arrival"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake, no visible injury"
+              ],
+              "text": "Awake, no visible injury"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90 PR 96 RR 20"
+              ],
+              "text": "BP 150/90 PR 96 RR 20"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "natumba daw si pt sa CR",
+              "sabi ni [RELATIVE_1]"
+            ],
+            "text": "Possible fall in the CR, reported by a relative"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o masakit ang L hip"
+              ],
+              "text": "Complains of pain in the L hip"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "masakit ang L hip"
+            ],
+            "text": "Left hip pain"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-11",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "matamlay, ayaw kumain. pinainom ng water 100ml. BP 100/60 PR 108 RR 22 BT 38.4."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003062",
+      "effort": "medium",
+      "input_tokens": 1624,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 900,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 100ml"
+              ],
+              "text": "Given water 100ml to drink"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "matamlay"
+              ],
+              "text": "Listless"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ayaw kumain"
+              ],
+              "text": "Refuses to eat"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 100/60"
+              ],
+              "text": "BP 100/60"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 108"
+              ],
+              "text": "PR 108"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 22"
+              ],
+              "text": "RR 22"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.4"
+              ],
+              "text": "BT 38.4"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "matamlay",
+              "ayaw kumain"
+            ],
+            "text": "Low energy and reduced appetite"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-06",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

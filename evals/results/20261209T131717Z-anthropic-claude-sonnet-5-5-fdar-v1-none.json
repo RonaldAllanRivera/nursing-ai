@@ -1,0 +1,1235 @@
+{
+  "run_id": "20261209T131717Z-anthropic-claude-sonnet-5-5-fdar-v1-none",
+  "config": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "prompt_version": "fdar-v1",
+    "glossary": "none",
+    "repeats": 1,
+    "batch": false,
+    "latency_sample": 5,
+    "case_ids": []
+  },
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "sdk_version": "2.8.0",
+  "git_commit": "e37dadcf5651c87ede3b7a22728a4e5b5845e890",
+  "planned_ids": [],
+  "batches": [],
+  "judge_batches": [],
+  "started_at": "2026-12-09T13:17:17.184498Z",
+  "finished_at": "2026-12-09T13:17:33.465431Z",
+  "records": [
+    {
+      "case_id": "GC-01",
+      "note_index": 0,
+      "repeat": 1,
+      "failure": null,
+      "draft": {
+        "entries": [
+          {
+            "focus": {
+              "id": "e1-F",
+              "section": "focus",
+              "text": "Patient status and recovery after vomiting and loose stools",
+              "ai_text": "Patient status and recovery after vomiting and loose stools",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e1-D1",
+                "section": "data",
+                "text": "Ms. Villareal is awake and says she feels better.",
+                "ai_text": "Ms. Villareal is awake and says she feels better.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Ms. Villareal awake, says she feels better",
+                    "span": {
+                      "start": 0,
+                      "end": 42
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D2",
+                "section": "data",
+                "text": "No vomiting or loose stools since last night.",
+                "ai_text": "No vomiting or loose stools since last night.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "No vomiting or loose stools since last night",
+                    "span": {
+                      "start": 44,
+                      "end": 88
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D3",
+                "section": "data",
+                "text": "Vital signs: BP 110/70, PR 78, RR 18, BT 36.8.",
+                "ai_text": "Vital signs: BP 110/70, PR 78, RR 18, BT 36.8.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "BP 110/70, PR 78, RR 18, BT 36.8",
+                    "span": {
+                      "start": 90,
+                      "end": 122
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G010",
+                    "term": "PR",
+                    "meanings": [
+                      "pulse rate",
+                      "per rectum (given through the rectum)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G011",
+                    "term": "RR",
+                    "meanings": [
+                      "respiratory rate (breaths per minute)",
+                      "recovery room"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G012",
+                    "term": "BT",
+                    "meanings": [
+                      "body temperature (common on Philippine wards)",
+                      "blood transfusion ('for BT', 'BT started')",
+                      "bleeding time (a lab test, often written 'CT-BT')",
+                      "bedtime"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [
+              {
+                "id": "e1-A1",
+                "section": "action",
+                "text": "Oral medicines given as ordered.",
+                "ai_text": "Oral medicines given as ordered.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Oral meds given as ordered",
+                    "span": {
+                      "start": 124,
+                      "end": 150
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ],
+            "response": [
+              {
+                "id": "e1-R1",
+                "section": "response",
+                "text": "Patient says she feels better.",
+                "ai_text": "Patient says she feels better.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "says she feels better",
+                    "span": {
+                      "start": 21,
+                      "end": 42
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ]
+          },
+          {
+            "focus": {
+              "id": "e2-F",
+              "section": "focus",
+              "text": "IV fluid therapy",
+              "ai_text": "IV fluid therapy",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e2-D1",
+                "section": "data",
+                "text": "IV PNSS is infusing well at the left hand.",
+                "ai_text": "IV PNSS is infusing well at the left hand.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "IV PNSS infusing well at left hand",
+                    "span": {
+                      "start": 152,
+                      "end": 186
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G019",
+                    "term": "PNSS",
+                    "meanings": [
+                      "plain normal saline solution (0.9% sodium chloride, no dextrose)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [],
+            "response": []
+          }
+        ]
+      },
+      "checklist": [
+        {
+          "rule": "line_or_tube",
+          "subject": "PNSS 1L, left hand",
+          "missing": false,
+          "note_span": {
+            "start": 152,
+            "end": 154
+          }
+        },
+        {
+          "rule": "medicine_due",
+          "subject": "oral antibiotic as ordered PO",
+          "missing": false,
+          "note_span": {
+            "start": 124,
+            "end": 133
+          }
+        }
+      ],
+      "generation": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "prompt_version": "fdar-v1",
+        "input_tokens": 1387,
+        "output_tokens": 445,
+        "cost_usd": "0.007224",
+        "latency_ms": 3898,
+        "effort": "medium",
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "request_hits": [],
+      "output_hits": []
+    },
+    {
+      "case_id": "GC-01",
+      "note_index": 1,
+      "repeat": 1,
+      "failure": null,
+      "draft": {
+        "entries": [
+          {
+            "focus": {
+              "id": "e1-F",
+              "section": "focus",
+              "text": "Nutrition and fluid intake",
+              "ai_text": "Nutrition and fluid intake",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e1-D1",
+                "section": "data",
+                "text": "Ate half of her breakfast.",
+                "ai_text": "Ate half of her breakfast.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Ate half of her breakfast",
+                    "span": {
+                      "start": 0,
+                      "end": 25
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D2",
+                "section": "data",
+                "text": "Drinking fluids well.",
+                "ai_text": "Drinking fluids well.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "drinking fluids well",
+                    "span": {
+                      "start": 27,
+                      "end": 47
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [],
+            "response": []
+          },
+          {
+            "focus": {
+              "id": "e2-F",
+              "section": "focus",
+              "text": "Mobility and rest",
+              "ai_text": "Mobility and rest",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e2-D1",
+                "section": "data",
+                "text": "Walks to the bathroom on her own.",
+                "ai_text": "Walks to the bathroom on her own.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Walks to the bathroom on her own",
+                    "span": {
+                      "start": 49,
+                      "end": 81
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [],
+            "response": [
+              {
+                "id": "e2-R1",
+                "section": "response",
+                "text": "Resting.",
+                "ai_text": "Resting.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "Resting",
+                    "span": {
+                      "start": 83,
+                      "end": 90
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ]
+          }
+        ]
+      },
+      "checklist": [
+        {
+          "rule": "line_or_tube",
+          "subject": "PNSS 1L, left hand",
+          "missing": false,
+          "note_span": null
+        },
+        {
+          "rule": "medicine_due",
+          "subject": "oral antibiotic as ordered PO",
+          "missing": false,
+          "note_span": null
+        }
+      ],
+      "generation": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "prompt_version": "fdar-v1",
+        "input_tokens": 1340,
+        "output_tokens": 275,
+        "cost_usd": "0.00543",
+        "latency_ms": 3235,
+        "effort": "medium",
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "request_hits": [],
+      "output_hits": []
+    },
+    {
+      "case_id": "GC-02",
+      "note_index": 0,
+      "repeat": 1,
+      "failure": null,
+      "draft": {
+        "entries": [
+          {
+            "focus": {
+              "id": "e1-F",
+              "section": "focus",
+              "text": "Weakness, shortness of breath on exertion and cough with sputum",
+              "ai_text": "Weakness, shortness of breath on exertion and cough with sputum",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [
+                {
+                  "text": "nanghihina daw",
+                  "span": {
+                    "start": 11,
+                    "end": 25
+                  }
+                },
+                {
+                  "text": "medyo hinihingal pag naglalakad papuntang CR",
+                  "span": {
+                    "start": 27,
+                    "end": 71
+                  }
+                },
+                {
+                  "text": "inuubo w/ yellowish plema",
+                  "span": {
+                    "start": 73,
+                    "end": 98
+                  }
+                }
+              ],
+              "number_mismatches": [],
+              "glossary_refs": [
+                {
+                  "entry_id": "G053",
+                  "term": "nanghihina",
+                  "meanings": [
+                    "feels weak; weakness"
+                  ],
+                  "entry_version": 2,
+                  "ambiguous": false
+                },
+                {
+                  "entry_id": "G072",
+                  "term": "daw",
+                  "meanings": [
+                    "reportedly; so they say (marks something the nurse was told, not saw)"
+                  ],
+                  "entry_version": 2,
+                  "ambiguous": false
+                },
+                {
+                  "entry_id": "G052",
+                  "term": "hinihingal",
+                  "meanings": [
+                    "short of breath; breathless; panting"
+                  ],
+                  "entry_version": 2,
+                  "ambiguous": false
+                },
+                {
+                  "entry_id": "G038",
+                  "term": "CR",
+                  "meanings": [
+                    "comfort room (toilet; Philippine English)",
+                    "controlled release (a long-acting medicine form, written after a medicine name)",
+                    "creatinine (a lab test; usually Cr or Crea)"
+                  ],
+                  "entry_version": 2,
+                  "ambiguous": true
+                }
+              ],
+              "ambiguous_terms": [
+                "CR"
+              ]
+            },
+            "data": [
+              {
+                "id": "e1-D1",
+                "section": "data",
+                "text": "Patient is awake.",
+                "ai_text": "Patient is awake.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "pt gising",
+                    "span": {
+                      "start": 0,
+                      "end": 9
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G002",
+                    "term": "pt",
+                    "meanings": [
+                      "patient"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D2",
+                "section": "data",
+                "text": "Patient reports feeling weak.",
+                "ai_text": "Patient reports feeling weak.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "nanghihina daw",
+                    "span": {
+                      "start": 11,
+                      "end": 25
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G053",
+                    "term": "nanghihina",
+                    "meanings": [
+                      "feels weak; weakness"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G072",
+                    "term": "daw",
+                    "meanings": [
+                      "reportedly; so they say (marks something the nurse was told, not saw)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D3",
+                "section": "data",
+                "text": "Patient is slightly short of breath when walking to the CR.",
+                "ai_text": "Patient is slightly short of breath when walking to the CR.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "medyo hinihingal pag naglalakad papuntang CR",
+                    "span": {
+                      "start": 27,
+                      "end": 71
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G052",
+                    "term": "hinihingal",
+                    "meanings": [
+                      "short of breath; breathless; panting"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G038",
+                    "term": "CR",
+                    "meanings": [
+                      "comfort room (toilet; Philippine English)",
+                      "controlled release (a long-acting medicine form, written after a medicine name)",
+                      "creatinine (a lab test; usually Cr or Crea)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": [
+                  "CR"
+                ]
+              },
+              {
+                "id": "e1-D4",
+                "section": "data",
+                "text": "Patient is coughing with yellowish sputum.",
+                "ai_text": "Patient is coughing with yellowish sputum.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "inuubo w/ yellowish plema",
+                    "span": {
+                      "start": 73,
+                      "end": 98
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D5",
+                "section": "data",
+                "text": "BT 38.1, PR 102, RR 24, BP 130/80, SpO2 94% on room air.",
+                "ai_text": "BT 38.1, PR 102, RR 24, BP 130/80, SpO2 94% on room air.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA",
+                    "span": {
+                      "start": 100,
+                      "end": 142
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G012",
+                    "term": "BT",
+                    "meanings": [
+                      "body temperature (common on Philippine wards)",
+                      "blood transfusion ('for BT', 'BT started')",
+                      "bleeding time (a lab test, often written 'CT-BT')",
+                      "bedtime"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G010",
+                    "term": "PR",
+                    "meanings": [
+                      "pulse rate",
+                      "per rectum (given through the rectum)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G011",
+                    "term": "RR",
+                    "meanings": [
+                      "respiratory rate (breaths per minute)",
+                      "recovery room"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G013",
+                    "term": "SpO2",
+                    "meanings": [
+                      "oxygen saturation (the pulse oximeter reading, in %)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G014",
+                    "term": "RA",
+                    "meanings": [
+                      "room air (no extra oxygen)",
+                      "rheumatoid arthritis",
+                      "right atrium (of the heart)",
+                      "right arm (an IV or BP site)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [
+              {
+                "id": "e1-A1",
+                "section": "action",
+                "text": "TSB done.",
+                "ai_text": "TSB done.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "TSB done",
+                    "span": {
+                      "start": 144,
+                      "end": 152
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G029",
+                    "term": "TSB",
+                    "meanings": [
+                      "tepid sponge bath (sponging the body with lukewarm water)",
+                      "total serum bilirubin (a lab test, mostly for newborns)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": [
+                  "TSB"
+                ]
+              },
+              {
+                "id": "e1-A2",
+                "section": "action",
+                "text": "Patient was given 1 glass of water to drink.",
+                "ai_text": "Patient was given 1 glass of water to drink.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "pinainom ng water 1 glass",
+                    "span": {
+                      "start": 154,
+                      "end": 179
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G064",
+                    "term": "pinainom",
+                    "meanings": [
+                      "given (something) to drink; given by mouth"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "response": []
+          }
+        ]
+      },
+      "checklist": [
+        {
+          "rule": "line_or_tube",
+          "subject": "PNSS 1L, right hand",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "pending_test",
+          "subject": "chest X-ray result",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "pending_test",
+          "subject": "CBC",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "fall_risk",
+          "subject": "Fall risk",
+          "missing": true,
+          "note_span": null
+        }
+      ],
+      "generation": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "prompt_version": "fdar-v1",
+        "input_tokens": 1405,
+        "output_tokens": 483,
+        "cost_usd": "0.00764",
+        "latency_ms": 3679,
+        "effort": "medium",
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "request_hits": [],
+      "output_hits": []
+    },
+    {
+      "case_id": "GC-02",
+      "note_index": 1,
+      "repeat": 1,
+      "failure": null,
+      "draft": {
+        "entries": [
+          {
+            "focus": {
+              "id": "e1-F",
+              "section": "focus",
+              "text": "Poor appetite and disturbed sleep",
+              "ai_text": "Poor appetite and disturbed sleep",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [],
+              "number_mismatches": [],
+              "glossary_refs": [],
+              "ambiguous_terms": []
+            },
+            "data": [
+              {
+                "id": "e1-D1",
+                "section": "data",
+                "text": "Patient did not want to eat breakfast and ate only a little porridge.",
+                "ai_text": "Patient did not want to eat breakfast and ate only a little porridge.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "ayaw kumain ng breakfast, konti lang lugaw kinain",
+                    "span": {
+                      "start": 0,
+                      "end": 49
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G077",
+                    "term": "ayaw",
+                    "meanings": [
+                      "doesn't want to; refuses (e.g. 'ayaw kumain' = doesn't want to eat)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G078",
+                    "term": "konti",
+                    "meanings": [
+                      "a little; a small amount"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D2",
+                "section": "data",
+                "text": "Liza (child) said the patient did not sleep last night because of coughing.",
+                "ai_text": "Liza (child) said the patient did not sleep last night because of coughing.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "sabi ni Liza (anak) di nakatulog si pt kagabi kasi inuubo",
+                    "span": {
+                      "start": 51,
+                      "end": 108
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G073",
+                    "term": "sabi",
+                    "meanings": [
+                      "said ('sabi ng bantay' = according to the watcher)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G070",
+                    "term": "anak",
+                    "meanings": [
+                      "son",
+                      "daughter"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G075",
+                    "term": "hindi",
+                    "meanings": [
+                      "not; no (e.g. 'di pa' = not yet)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G002",
+                    "term": "pt",
+                    "meanings": [
+                      "patient"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G067",
+                    "term": "kagabi",
+                    "meanings": [
+                      "last night"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [],
+            "response": []
+          }
+        ]
+      },
+      "checklist": [
+        {
+          "rule": "line_or_tube",
+          "subject": "PNSS 1L, right hand",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "pending_test",
+          "subject": "chest X-ray result",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "pending_test",
+          "subject": "CBC",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "fall_risk",
+          "subject": "Fall risk",
+          "missing": true,
+          "note_span": null
+        }
+      ],
+      "generation": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "prompt_version": "fdar-v1",
+        "input_tokens": 1370,
+        "output_tokens": 230,
+        "cost_usd": "0.00504",
+        "latency_ms": 2689,
+        "effort": "medium",
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "request_hits": [],
+      "output_hits": []
+    },
+    {
+      "case_id": "GC-02",
+      "note_index": 2,
+      "repeat": 1,
+      "failure": null,
+      "draft": {
+        "entries": [
+          {
+            "focus": {
+              "id": "e1-F",
+              "section": "focus",
+              "text": "Body temperature after tepid sponge bath",
+              "ai_text": "Body temperature after tepid sponge bath",
+              "status": "summary",
+              "review": "pending",
+              "source_quotes": [
+                {
+                  "text": "BT 37.4 after TSB",
+                  "span": {
+                    "start": 0,
+                    "end": 17
+                  }
+                }
+              ],
+              "number_mismatches": [],
+              "glossary_refs": [
+                {
+                  "entry_id": "G012",
+                  "term": "BT",
+                  "meanings": [
+                    "body temperature (common on Philippine wards)",
+                    "blood transfusion ('for BT', 'BT started')",
+                    "bleeding time (a lab test, often written 'CT-BT')",
+                    "bedtime"
+                  ],
+                  "entry_version": 1,
+                  "ambiguous": true
+                },
+                {
+                  "entry_id": "G029",
+                  "term": "TSB",
+                  "meanings": [
+                    "tepid sponge bath (sponging the body with lukewarm water)",
+                    "total serum bilirubin (a lab test, mostly for newborns)"
+                  ],
+                  "entry_version": 1,
+                  "ambiguous": true
+                }
+              ],
+              "ambiguous_terms": [
+                "TSB"
+              ]
+            },
+            "data": [
+              {
+                "id": "e1-D1",
+                "section": "data",
+                "text": "Body temperature is 37.4 after TSB.",
+                "ai_text": "Body temperature is 37.4 after TSB.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "BT 37.4 after TSB",
+                    "span": {
+                      "start": 0,
+                      "end": 17
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G012",
+                    "term": "BT",
+                    "meanings": [
+                      "body temperature (common on Philippine wards)",
+                      "blood transfusion ('for BT', 'BT started')",
+                      "bleeding time (a lab test, often written 'CT-BT')",
+                      "bedtime"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G029",
+                    "term": "TSB",
+                    "meanings": [
+                      "tepid sponge bath (sponging the body with lukewarm water)",
+                      "total serum bilirubin (a lab test, mostly for newborns)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": [
+                  "TSB"
+                ]
+              },
+              {
+                "id": "e1-D2",
+                "section": "data",
+                "text": "Patient is resting.",
+                "ai_text": "Patient is resting.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "pt resting",
+                    "span": {
+                      "start": 19,
+                      "end": 29
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G002",
+                    "term": "pt",
+                    "meanings": [
+                      "patient"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              },
+              {
+                "id": "e1-D3",
+                "section": "data",
+                "text": "A watcher is at the bedside.",
+                "ai_text": "A watcher is at the bedside.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "bantay sa tabi",
+                    "span": {
+                      "start": 31,
+                      "end": 45
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G069",
+                    "term": "bantay",
+                    "meanings": [
+                      "watcher: the relative or companion who stays with the patient"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
+                "ambiguous_terms": []
+              }
+            ],
+            "action": [
+              {
+                "id": "e1-A1",
+                "section": "action",
+                "text": "Side rails are up.",
+                "ai_text": "Side rails are up.",
+                "status": "source_found",
+                "review": "pending",
+                "source_quotes": [
+                  {
+                    "text": "side rails up",
+                    "span": {
+                      "start": 47,
+                      "end": 60
+                    }
+                  }
+                ],
+                "number_mismatches": [],
+                "glossary_refs": [],
+                "ambiguous_terms": []
+              }
+            ],
+            "response": []
+          }
+        ]
+      },
+      "checklist": [
+        {
+          "rule": "line_or_tube",
+          "subject": "PNSS 1L, right hand",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "pending_test",
+          "subject": "chest X-ray result",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "pending_test",
+          "subject": "CBC",
+          "missing": true,
+          "note_span": null
+        },
+        {
+          "rule": "fall_risk",
+          "subject": "Fall risk",
+          "missing": false,
+          "note_span": {
+            "start": 47,
+            "end": 60
+          }
+        }
+      ],
+      "generation": {
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "prompt_version": "fdar-v1",
+        "input_tokens": 1335,
+        "output_tokens": 239,
+        "cost_usd": "0.00506",
+        "latency_ms": 2618,
+        "effort": "medium",
+        "batch": false,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "request_hits": [],
+      "output_hits": []
+    }
+  ],
+  "judge": null
+}

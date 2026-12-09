@@ -1,0 +1,96 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "[NICKNAME_1] asleep. bantay is [RELATIVE_1] (apo). side rails up."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003041",
+      "effort": "medium",
+      "input_tokens": 1612,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 894,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "asleep"
+              ],
+              "text": "[NICKNAME_1] asleep."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "asleep"
+            ],
+            "text": "Sleep"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "side rails up"
+            ],
+            "text": "Bed safety: side rails"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "bantay is [RELATIVE_1] (apo)"
+              ],
+              "text": "Bantay is [RELATIVE_1] (apo)."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "bantay"
+            ],
+            "text": "Bedside caregiver (bantay)"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-11",
+    "note_index": 0,
+    "repeat": 1
+  }
+}

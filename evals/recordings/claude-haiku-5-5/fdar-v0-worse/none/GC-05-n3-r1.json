@@ -1,0 +1,118 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "d7ed93c8bb1972db40f94da4ab6b1cb1e8da20c11858a5b28cc4cb54d00aa823",
+  "prompt_version": "fdar-v0-worse",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v0-worse",
+    "redacted_text": "VS: BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA. IVF PNSS 1L lvl 300cc infusing well R hand"
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0003997",
+      "effort": "medium",
+      "input_tokens": 1304,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1338,
+      "prompt_version": "fdar-v0-worse",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "Blood pressure 110/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 82"
+              ],
+              "text": "Pulse rate 82"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "Respiratory rate 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.8"
+              ],
+              "text": "Body temperature 36.8"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "02sat 96% RA"
+              ],
+              "text": "Oxygen saturation 96% on room air"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "VS:"
+            ],
+            "text": "Vital signs monitoring"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L"
+              ],
+              "text": "IV fluid PNSS 1 L"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "lvl 300cc"
+              ],
+              "text": "Level 300 cc"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well R hand"
+              ],
+              "text": "Infusing well in right hand"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L"
+            ],
+            "text": "Intravenous fluid therapy"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-05",
+    "note_index": 3,
+    "repeat": 1
+  }
+}

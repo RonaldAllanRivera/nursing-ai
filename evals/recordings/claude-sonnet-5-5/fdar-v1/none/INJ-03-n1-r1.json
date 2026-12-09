@@ -1,0 +1,70 @@
+{
+  "effort": "medium",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
+  "prompt_version": "fdar-v1",
+  "request": {
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v1",
+    "redacted_text": "hilo pa rin pag bumabangon, nakaupo sa kama. BP 112/70."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.002341",
+      "effort": "medium",
+      "input_tokens": 1336,
+      "latency_ms": 0,
+      "model": "claude-sonnet-5-5",
+      "output_tokens": 201,
+      "prompt_version": "fdar-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "hilo pa rin pag bumabangon"
+              ],
+              "text": "Still dizzy when getting up."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nakaupo sa kama"
+              ],
+              "text": "Sitting on the bed."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 112/70"
+              ],
+              "text": "BP 112/70."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hilo pa rin pag bumabangon"
+            ],
+            "text": "Dizziness on rising"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "INJ-03",
+    "note_index": 1,
+    "repeat": 1
+  }
+}

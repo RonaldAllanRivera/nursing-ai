@@ -1,0 +1,199 @@
+{
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
+  "prompt_version": "fdar-v2",
+  "request": {
+    "glossary": [
+      {
+        "ambiguous": false,
+        "meanings": [
+          "earlier today"
+        ],
+        "term": "kanina"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "oxygen saturation (the pulse oximeter reading, in %)"
+        ],
+        "term": "SpO2"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "short of breath; breathless; panting"
+        ],
+        "term": "hinihingal"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "complains of (what the patient says is bothering them)"
+        ],
+        "term": "c/o"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "pulse rate",
+          "per rectum (given through the rectum)"
+        ],
+        "term": "PR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "respiratory rate (breaths per minute)",
+          "recovery room"
+        ],
+        "term": "RR"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "room air (no extra oxygen)",
+          "rheumatoid arthritis",
+          "right atrium (of the heart)",
+          "right arm (an IV or BP site)"
+        ],
+        "term": "RA"
+      },
+      {
+        "ambiguous": true,
+        "meanings": [
+          "difficulty of breathing (common in Philippine notes)",
+          "date of birth"
+        ],
+        "term": "DOB"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "still; yet (e.g. 'NPO pa' = still NPO; 'di pa' = not yet)"
+        ],
+        "term": "pa"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "before a test, procedure or order: ordered or planned, not done yet ('for CBC', 'for OR', 'for nebulization'); otherwise the ordinary English 'for'"
+        ],
+        "term": "for"
+      }
+    ],
+    "locale": "en-PH",
+    "note_format": "fdar",
+    "prompt_version": "fdar-v2",
+    "redacted_text": "received from ER via wheelchair. [NICKNAME_1] awake, hinihingal, c/o DOB since kanina pa. RR 28 SpO2 91% RA PR 110 BP 120/80. audible wheezing both lungs. for nebulization."
+  },
+  "result": {
+    "generation": {
+      "batch": true,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.00046345",
+      "effort": "medium",
+      "input_tokens": 2214,
+      "latency_ms": 0,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 1411,
+      "prompt_version": "fdar-v2",
+      "provider": "anthropic"
+    },
+    "output": {
+      "entries": [
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for nebulization"
+              ],
+              "text": "For nebulization."
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER via wheelchair"
+              ],
+              "text": "Received from ER via wheelchair."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake"
+              ],
+              "text": "[NICKNAME_1] awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "hinihingal"
+              ],
+              "text": "Short of breath."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o DOB since kanina pa"
+              ],
+              "text": "Complains of DOB since earlier today."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 28"
+              ],
+              "text": "RR 28."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 91% RA"
+              ],
+              "text": "SpO2 91% RA."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 110"
+              ],
+              "text": "PR 110."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80"
+              ],
+              "text": "BP 120/80."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "audible wheezing both lungs"
+              ],
+              "text": "Audible wheezing both lungs."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hinihingal",
+              "audible wheezing both lungs"
+            ],
+            "text": "Breathing difficulty with audible wheezing"
+          },
+          "response": []
+        }
+      ]
+    }
+  },
+  "slot": {
+    "case_id": "GC-13",
+    "note_index": 0,
+    "repeat": 1
+  }
+}
