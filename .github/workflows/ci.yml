@@ -29,6 +29,15 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pyright
+      # The pinned embedding model for the local-model tests. It is downloaded only on a cache
+      # miss, and only from here: no test downloads anything, and they skip without it.
+      - id: model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/nursing-ai-models
+          key: embedding-model-614241f622f53c4eeff9890bdc4f31cfecc418b3
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: uv run python scripts/fetch_embedding_model.py
       - run: uv run pytest --cov --cov-report=term-missing
       - name: Safety code coverage (at least 90%)
         run: uv run coverage report --include='*/nursing_core/domain/*,*/nursing_core/pipeline/*,*/nursing_core/storage/signing.py' --fail-under=90
