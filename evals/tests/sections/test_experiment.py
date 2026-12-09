@@ -42,7 +42,7 @@ def claude() -> ClaudeRun:
 
 @pytest.fixture(scope="module")
 def experiment(phrases: list[LabelledPhrase], claude: ClaudeRun) -> SectionsResult:
-    return run_experiment(phrases, SEED, claude)
+    return run_experiment(phrases, SEED, [claude])
 
 
 def test_experiment_scores_every_model_and_holds_out_whole_cases(
@@ -90,8 +90,8 @@ def test_experiment_scores_every_model_and_holds_out_whole_cases(
 def test_the_claude_comparison_covers_every_phrase_the_run_labelled(
     experiment: SectionsResult, phrases: list[LabelledPhrase], claude: ClaudeRun
 ) -> None:
-    comparison = experiment.claude
-    assert comparison is not None
+    assert len(experiment.claude) == 1
+    comparison = experiment.claude[0]
     assert comparison.run_id == "run-1"
     assert comparison.labelled == len(claude.phrases)
     assert comparison.gold_phrases == sum(1 for p in phrases if p.case_id in PLANNED)
@@ -103,7 +103,7 @@ def test_the_claude_comparison_covers_every_phrase_the_run_labelled(
 def test_experiment_is_deterministic_apart_from_timing(
     experiment: SectionsResult, phrases: list[LabelledPhrase], claude: ClaudeRun
 ) -> None:
-    again = run_experiment(phrases, SEED, claude)
+    again = run_experiment(phrases, SEED, [claude])
     assert again.timing is not experiment.timing
     assert again.model_copy(update={"timing": experiment.timing}) == experiment
 
@@ -122,7 +122,7 @@ def test_without_claude_the_result_has_no_comparison() -> None:
         for quote, section in rows
     ]
     result = run_experiment(small)
-    assert result.claude is None
+    assert result.claude == []
     assert len(result.split.development) == 3
     assert result.folds == 3
     assert result.cases == 4
@@ -181,7 +181,7 @@ def audited(phrases: list[LabelledPhrase]) -> Audited:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(evaluate, "fit_predict", spy)
-        result = run_experiment(phrases, SEED, claude)
+        result = run_experiment(phrases, SEED, [claude])
     return Audited(result, calls, development, held_out, claude)
 
 
@@ -211,8 +211,16 @@ def test_claudes_comparison_uses_predictions_by_models_that_never_saw_the_case(
     by_key = {(p.case_id, p.quote): p for p in never_saw}
     keys = [(p.case_id, p.quote) for p in audited.claude.phrases]
     assert {key[0] for key in keys} & {p.case_id for p in audited.held_out}  # a held-out phrase
-    comparison = audited.result.claude
-    assert comparison is not None
+    comparison = audited.result.claude[0]
     assert comparison.classifier == scores(
         [by_key[key].truth for key in keys], [by_key[key].predicted for key in keys]
     )
+
+
+def test_every_claude_run_is_compared_on_the_same_never_saw_it_predictions(
+    phrases: list[LabelledPhrase], claude: ClaudeRun
+) -> None:
+    other = claude.model_copy(update={"run_id": "run-2", "model": "claude-haiku-5-5"})
+    result = run_experiment(phrases, SEED, [claude, other])
+    assert [c.run_id for c in result.claude] == ["run-1", "run-2"]
+    assert result.claude[0].classifier == result.claude[1].classifier

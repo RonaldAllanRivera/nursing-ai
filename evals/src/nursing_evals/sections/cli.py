@@ -19,7 +19,12 @@ def _parser() -> argparse.ArgumentParser:
         description="Score a plain section classifier on the gold phrases and print the report.",
     )
     parser.add_argument("--cases", type=Path, default=CASES_DIR, help="folder of gold cases")
-    parser.add_argument("--results", type=Path, help="a live run's results file (Claude's side)")
+    parser.add_argument(
+        "--results",
+        type=Path,
+        action="append",
+        help="a live run's results file (Claude's side); give it once per run to compare several",
+    )
     parser.add_argument(
         "--export",
         type=Path,
@@ -34,10 +39,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     cases = load_cases(args.cases)
     phrases = labelled_phrases(cases)
-    claude: ClaudeRun | None = None
-    if args.results is not None or args.export is not None:
+    results: list[Path] = args.results or []
+    claude: list[ClaudeRun] = []
+    if len(results) > 1 and args.export is not None:
+        print("error: --export goes with one --results file, not several", file=sys.stderr)
+        return 2
+    if results or args.export is not None:
         try:
-            claude = read_run(cases, results=args.results, export=args.export)
+            if results:
+                claude = [read_run(cases, results=r, export=args.export) for r in results]
+            else:
+                claude = [read_run(cases, export=args.export)]
         except ValueError as error:
             print("error: " + " ".join(str(error).split()), file=sys.stderr)  # one line
             return 2

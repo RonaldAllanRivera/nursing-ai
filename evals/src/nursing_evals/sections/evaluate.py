@@ -157,7 +157,7 @@ class SectionsResult(DomainModel):
     climbing: bool
     worst: list[Prediction]
     timing: Timing
-    claude: ClaudeComparison | None
+    claude: list[ClaudeComparison]  # one per Claude run given; empty when none
 
 
 def _macro_f1(result: Scores) -> float:
@@ -191,7 +191,7 @@ def _time_main_model(
 
 
 def run_experiment(
-    phrases: Sequence[LabelledPhrase], seed: int = SEED, claude: ClaudeRun | None = None
+    phrases: Sequence[LabelledPhrase], seed: int = SEED, claude: Sequence[ClaudeRun] = ()
 ) -> SectionsResult:
     """Hold some cases aside, score every model on the rest by cross-validation, then once on
     the held-out cases; add the learning curve, the worst phrases, timing and Claude."""
@@ -237,7 +237,5 @@ def run_experiment(
         climbing=still_climbing(curve),
         worst=worst_phrases(main_out_of_fold),
         timing=_time_main_model(development, phrases, seed),
-        claude=None
-        if claude is None
-        else compare(phrases, claude, main_out_of_fold + main_held_out),
+        claude=[compare(phrases, run, main_out_of_fold + main_held_out) for run in claude],
     )

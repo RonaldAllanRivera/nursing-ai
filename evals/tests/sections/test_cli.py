@@ -42,7 +42,12 @@ def _line(line_id: str, section: FdarSection, text: str, span: Span | None) -> D
     )
 
 
-def _saved_run(directory: Path, provider: str = "anthropic") -> Path:
+def _saved_run(
+    directory: Path,
+    provider: str = "anthropic",
+    run_id: str = "run-1",
+    model: str = "claude-opus-5-5",
+) -> Path:
     """A results file with one drafted note whose one Data line quotes the first gold phrase."""
     case = load_cases()[0]
     quote = case.facts[0].quote
@@ -54,7 +59,7 @@ def _saved_run(directory: Path, provider: str = "anthropic") -> Path:
     )
     generation = GenerationInfo(
         provider=provider,  # pyright: ignore[reportArgumentType]
-        model="claude-opus-5-5",
+        model=model,
         prompt_version="fdar-v1",
         input_tokens=10,
         output_tokens=5,
@@ -75,8 +80,8 @@ def _saved_run(directory: Path, provider: str = "anthropic") -> Path:
     )
     now = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
     run = RunResults(
-        run_id="run-1",
-        config=RunConfig(provider="fake", repeats=1, case_ids=(case.id,)),
+        run_id=run_id,
+        config=RunConfig(provider="fake", model=model, repeats=1, case_ids=(case.id,)),
         prompt_sha256="0" * 64,
         sdk_version="0",
         git_commit="abc",
@@ -195,3 +200,34 @@ def test_committed_page_matches_what_the_command_prints(
         "`uv run python -m nursing_evals.sections --write docs/evals/sections.md` "
         "(add `--results evals/results/<run>.json` for Claude's numbers), then commit it."
     )
+
+
+def test_cli_compares_the_classifier_with_each_results_file_given(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = _saved_run(tmp_path, run_id="run-a", model="claude-haiku-5-5")
+    second = _saved_run(tmp_path, run_id="run-b", model="claude-opus-5-5")
+    assert main(["--results", str(first), "--results", str(second)]) == 0
+    out = capsys.readouterr().out
+    rows = [line for line in out.splitlines() if line.startswith(("| Logistic", "| Claude"))]
+    assert [r.split(" | ")[0] for r in rows] == [
+        "| Logistic regression (never saw the case)",
+        "| Claude (claude-haiku-5-5, run run-a)",
+        "| Claude (claude-opus-5-5, run run-b)",
+    ]
+    assert "--results evals/results/run-a.json --results evals/results/run-b.json" in out
+
+
+def test_cli_refuses_an_export_beside_several_results_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = _saved_run(tmp_path, run_id="run-a")
+    second = _saved_run(tmp_path, run_id="run-b")
+    export = tmp_path / "run-a.sections.json"
+    export.write_text("[]", encoding="utf-8")
+    args = ["--results", str(first), "--results", str(second), "--export", str(export)]
+    assert main(args) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert len(captured.err.strip().splitlines()) == 1

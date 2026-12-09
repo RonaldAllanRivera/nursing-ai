@@ -113,47 +113,69 @@ def _scores_cells(scored: Scores | None) -> list[str]:
     return [_DASH, _DASH] if scored is None else [_two(scored.accuracy), _two(scored.macro_f1)]
 
 
+def _claude_row(comparison: ClaudeComparison) -> list[str]:
+    share = (
+        round(comparison.labelled * 100 / comparison.gold_phrases) if comparison.gold_phrases else 0
+    )
+    cost = comparison.claude_cost_per_1000_usd
+    time = comparison.claude_ms_per_1000
+    return [
+        f"Claude ({comparison.model}, run {comparison.run_id})",
+        str(comparison.labelled),
+        f"{comparison.labelled} of {comparison.gold_phrases} ({share} %)",
+        *_scores_cells(comparison.claude),
+        "not measured" if cost is None else _dollars(cost),
+        "not measured" if time is None else _duration(time),
+    ]
+
+
+def _skipped_note(comparison: ClaudeComparison, *, several: bool) -> str | None:
+    """Which phrases a run left unlabelled; nothing to say when it labelled them all."""
+    skipped = comparison.gold_phrases - comparison.labelled
+    if skipped <= 0:
+        return None
+    count = f"{skipped} phrase" if skipped == 1 else f"{skipped} phrases"
+    got = "It is" if skipped == 1 else "They are"
+    label = f"{comparison.model}, run {comparison.run_id}: the other " if several else "The other "
+    return (
+        f"{label}{count} of the planned cases got no label from Claude. "
+        f"{got} counted in coverage, never dropped."
+    )
+
+
 def _against_claude(result: SectionsResult) -> str:
-    comparison: ClaudeComparison | None = result.claude
-    if comparison is None:
+    comparisons = result.claude
+    if not comparisons:
         return (
             "Not measured yet: the live eval runs save each run to `evals/results/<run>.json`; "
             "run this command with `--results` pointing at one."
         )
-    share = (
-        round(comparison.labelled * 100 / comparison.gold_phrases) if comparison.gold_phrases else 0
-    )
     header = (
         "| | phrases scored | coverage | accuracy | macro F1 | cost per 1,000 phrases "
         "| time per 1,000 phrases |\n|---|---|---|---|---|---|---|"
     )
-    cost = comparison.claude_cost_per_1000_usd
-    time = comparison.claude_ms_per_1000
+    first = comparisons[0]
     rows = [
         [
             "Logistic regression (never saw the case)",
-            str(comparison.labelled),
+            str(first.labelled),
             "every phrase",
-            *_scores_cells(comparison.classifier),
+            *_scores_cells(first.classifier),
             "$0.00",
             _duration(result.timing.predict_ms_per_1000),
         ],
-        [
-            f"Claude ({comparison.model}, run {comparison.run_id})",
-            str(comparison.labelled),
-            f"{comparison.labelled} of {comparison.gold_phrases} ({share} %)",
-            *_scores_cells(comparison.claude),
-            "not measured" if cost is None else _dollars(cost),
-            "not measured" if time is None else _duration(time),
-        ],
+        *(_claude_row(c) for c in comparisons),
     ]
-    skipped = comparison.gold_phrases - comparison.labelled
-    notes = [
-        "Accuracy and macro F1 are on the phrases Claude's drafts quoted. The other "
-        f"{skipped} phrases of the planned cases got no label from Claude. They are counted in "
-        "coverage, never dropped."
-    ]
-    if not comparison.results_read:
+    several = len(comparisons) > 1
+    skipped = [n for c in comparisons if (n := _skipped_note(c, several=several)) is not None]
+    basis = "Accuracy and macro F1 are on the phrases Claude's drafts quoted."
+    notes = [basis, *skipped] if several else [" ".join([basis, *skipped])]
+    if several:
+        notes.append(
+            "The classifier row is scored on the phrases the first run labelled; a run that "
+            "labelled other phrases is not compared on exactly the same ones."
+        )
+    if any(not c.results_read for c in comparisons):
         notes.append("Coverage counted against every gold case (no results file).")
     notes.append("Claude's cost and time are the whole draft's, not only the section labels'.")
     return _table(header, rows) + "\n\n" + "\n\n".join(notes)
@@ -190,13 +212,26 @@ def _curve_note(result: SectionsResult) -> str:
     )
 
 
+def _claude_cost(result: SectionsResult) -> str:
+    """Claude's cost per 1,000 phrases for the sentence on cost: one figure, or the range over
+    the runs, each end named by its model. Empty when no run was priced."""
+    priced = [
+        (c.claude_cost_per_1000_usd, c.model)
+        for c in result.claude
+        if c.claude_cost_per_1000_usd is not None
+    ]
+    if not priced:
+        return ""
+    cheapest, dearest = min(priced), max(priced)
+    if len(result.claude) == 1:
+        return f" (Claude's draft cost {_dollars(cheapest[0])} per 1,000 phrases)"
+    low = f"{_dollars(cheapest[0])} ({cheapest[1]})"
+    high = f"{_dollars(dearest[0])} ({dearest[1]})"
+    return f" (Claude's draft cost from {low} to {high} per 1,000 phrases)"
+
+
 def _when_plain_ml(result: SectionsResult) -> str:
-    claude = result.claude
-    claude_cost = (
-        ""
-        if claude is None or claude.claude_cost_per_1000_usd is None
-        else f" (Claude's draft cost {_dollars(claude.claude_cost_per_1000_usd)} per 1,000 phrases)"
-    )
+    claude_cost = _claude_cost(result)
     return "\n".join(
         [
             "Choose plain machine learning when:",
@@ -225,10 +260,11 @@ def render(result: SectionsResult, today: date) -> str:
     counts = ", ".join(f"{s} {result.per_section[s]}" for s in SECTIONS)
     held_out = ", ".join(result.split.held_out)
     command = "python -m nursing_evals.sections"
-    if result.claude is not None and result.claude.results_read:
-        command += f" --results evals/results/{result.claude.run_id}.json"
-    elif result.claude is not None:  # read from an export alone
-        command += f" --export evals/results/{result.claude.run_id}{EXPORT_SUFFIX}"
+    for comparison in result.claude:
+        if comparison.results_read:
+            command += f" --results evals/results/{comparison.run_id}.json"
+        else:  # read from an export alone
+            command += f" --export evals/results/{comparison.run_id}{EXPORT_SUFFIX}"
     sections = [
         "# Section labels: a plain classifier and Claude",
         f"Generated by `{command} --write docs/evals/sections.md`; edits are overwritten.",
