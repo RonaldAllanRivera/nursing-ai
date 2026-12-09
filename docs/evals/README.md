@@ -39,9 +39,15 @@ uv run python -m nursing_evals run --provider fake
 # "needs a recorded run" when the prompt, model, effort or request has changed
 uv run python -m nursing_evals run --provider replay --model claude-haiku-5-5
 
-# the report over saved runs
-uv run python -m nursing_evals report evals/results/*.json --out docs/evals/report.md
+# the report over saved runs (--json also writes the numbers for a public page)
+uv run python -m nursing_evals report evals/results/*.json --out /tmp/report.md --json /tmp/results.json
 ```
+
+The published `docs/evals/report.md` and `docs/evals/results.json` are made from the live runs
+that results.json lists, not from every file in `evals/results/` (the first smoke test is left
+out). Give the command those runs, in that order, with `--out docs/evals/report.md --json
+docs/evals/results.json`; a test fails when the committed files differ from what it makes. Its
+Section accuracy column is each full run's own section labels scored against the gold phrases.
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and
 recorded; it is the only mode that spends money.
