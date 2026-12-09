@@ -62,6 +62,14 @@ def test_ms_in_a_quote_flags_the_line_ambiguous() -> None:
     assert "G033" in _ids(line)
 
 
+@pytest.mark.parametrize(
+    ("note", "quote"),
+    [("Pain 8/10.MS given IVTT.", "8/10.MS given"), ("Meds:MS 2mg IVTT.", "Meds:MS 2mg")],
+)
+def test_ms_glued_to_a_pain_score_or_a_label_still_flags_the_line(note: str, quote: str) -> None:
+    assert _annotate(note, quote).ambiguous_terms == ["MS"]
+
+
 def test_ms_flagged_in_both_locales() -> None:
     note = "MS given IVTT as ordered."
     for locale in Locale:

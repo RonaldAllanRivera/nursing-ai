@@ -1,10 +1,12 @@
 """The one tokenizer: a note (or a glossary form) as tokens with offsets, and matching a form.
 
 Tokens are runs of non-space characters, except that `#` and `@` are tokens of their own (so
-"176#" is "176", "#"), digits glued to letters split there ("600cc" is "600", "cc"; "95%RA" is
-"95%", "RA"; "SpO2" and "POD2" stay whole), a full stop between words written together splits
-them ("nagsuka.BP"), "(-)" and "(+)" are whole tokens, and brackets, commas, semicolons,
-parentheses, quotes, `?` and `!` are not part of a word. `c/o`, `U/O` and `SpO2` stay whole.
+"176#" is "176", "#"), a reading glued to the word after it splits there ("600cc" is "600", "cc";
+"120/80HR" is "120/80", "HR"; "8/10.MS" is "8/10", "MS"; "95%RA" is "95%", "RA"; "SpO2", "D5W"
+and "POD2", which start with letters, stay whole), a full stop between words written together
+splits them ("nagsuka.BP"), a colon before a word splits there ("Meds:MS"; "BP:120/80" stays
+whole), "(-)" and "(+)" are whole tokens, and brackets, commas, semicolons, parentheses, quotes,
+`?` and `!` are not part of a word. `c/o`, `U/O` and `SpO2` stay whole.
 Redaction placeholders (`[PATIENT_1]`) are not tokens: they never match anything.
 
 Words are compared with `normal_form` (case-folded, no trailing full stop or colon), with one
@@ -26,16 +28,21 @@ from nursing_core.domain.glossary import normal_form
 # Shaped like `nursing_core.pipeline.redact` makes them; a test pins the two together.
 PLACEHOLDER = re.compile(r"\[[A-Z_]+_\d+\]")
 
-# A full stop splits two words written together ("nagsuka.BP", "bedside.02"): it follows two or
-# more letters and is followed by a letter or digit. "M.S.", "N.P.O.", "c.c." and "37.2" stay whole.
-_SPLIT_STOP = r"(?<=[^\W\d_]{2})\.(?=[^\W_])"
+# Where two words written together split, the full stop or colon dropped: a full stop after two or
+# more letters and before a letter or digit ("nagsuka.BP", "bedside.02"), a full stop after a
+# digit and before a letter ("8/10.MS"), and a colon before a letter ("Meds:MS", "D:pt").
+# "M.S.", "N.P.O.", "c.c.", "37.2" and "BP:120/80" stay whole.
+_SPLIT = r"(?<=[^\W\d_]{2})\.(?=[^\W_])|(?<=\d)\.(?=[^\W\d_])|:(?=[^\W\d_])"
 _TOKEN = re.compile(
     rf"(?P<placeholder>{PLACEHOLDER.pattern})"
     r"|(?P<sign>\([-+]\))"  # "(-)" and "(+)" are whole, like "c/o"; a bare dash is no token
     r"|(?P<symbol>[#@])"
     r"|(?P<percent>\d[\d.]*%)"
-    r"|(?P<unit>\d+(?=[^\W\d_]))"  # "300cc" is "300", "cc"; "SpO2" (letters first) is whole
-    rf'|(?P<word>(?:(?!{_SPLIT_STOP})[^\s#@,;()\[\]?!"])+)'
+    # A reading glued to the word after it splits there: "300cc" is "300", "cc"; "120/80HR",
+    # "12:30PM", "0.5mg", "4-6hrs" and "8/10.MS" likewise. A token that starts with letters
+    # ("SpO2", "D5W", "q4h") is whole.
+    r"|(?P<unit>\d(?:[\d/.:-]*\d)?(?=[.:]?[^\W\d_]))"
+    rf'|(?P<word>(?:(?!{_SPLIT})[^\s#@,;()\[\]?!"])+)'
 )
 _TITLE = re.compile(r"Ms\.?")
 # After the title: a stop or space, then a placeholder or the first letter of a word.

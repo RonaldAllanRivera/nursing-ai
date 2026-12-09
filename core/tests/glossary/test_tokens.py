@@ -110,6 +110,37 @@ def test_abbreviations_and_decimals_with_stops_stay_whole() -> None:
     assert words("M.S. N.P.O. c.c. BT 37.2") == ["M.S.", "N.P.O.", "c.c.", "BT", "37.2"]
 
 
+def test_a_reading_glued_to_the_next_word_splits_there() -> None:
+    assert words("pain 8/10.MS given") == ["pain", "8/10", "MS", "given"]
+    assert words("BP 120/80HR 88") == ["BP", "120/80", "HR", "88"]
+    assert words("at 12:30PM, 0.5mg, 4-6hrs") == ["at", "12:30", "PM", "0.5", "mg", "4-6", "hrs"]
+    assert words("1.Pt asleep") == ["1", "Pt", "asleep"]
+
+
+def test_a_colon_glued_before_a_word_splits_there() -> None:
+    assert words("Meds:MS 2mg IV") == ["Meds", "MS", "2", "mg", "IV"]
+    assert words("D:pt awake") == ["D", "pt", "awake"]
+
+
+def test_letters_first_and_a_colon_or_stop_before_a_digit_stay_whole() -> None:
+    assert words("D5W 1L, SpO2 97%, q4h, BP:120/80, T 37.2") == [
+        "D5W",
+        "1",
+        "L",
+        "SpO2",
+        "97%",
+        "q4h",
+        "BP:120/80",
+        "T",
+        "37.2",
+    ]
+
+
+@pytest.mark.parametrize("text", ["pain 8/10.MS given", "Meds:MS 2mg IV"])
+def test_ms_glued_to_a_reading_or_a_label_is_found(text: str) -> None:
+    assert len(find_form(text, note_tokens(text), "MS")) == 1
+
+
 def test_question_and_exclamation_marks_and_quotes_are_separators() -> None:
     assert words('MS? "PR" ok!') == ["MS", "PR", "ok"]
     text = "MS?"
