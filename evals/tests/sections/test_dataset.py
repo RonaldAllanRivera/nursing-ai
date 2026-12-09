@@ -28,6 +28,11 @@ def test_every_phrase_is_d_a_or_r_and_in_its_note() -> None:
             assert found, key
 
 
+def test_a_phrase_is_told_apart_by_its_case_and_quote() -> None:
+    keys = [(p.case_id, p.quote) for p in load_phrases()]
+    assert len(set(keys)) == len(keys)  # the comparison with Claude keys on these
+
+
 def test_phrases_come_in_case_id_order() -> None:
     case_ids = [p.case_id for p in load_phrases()]
     assert case_ids == sorted(case_ids)

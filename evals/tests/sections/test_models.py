@@ -11,7 +11,7 @@ import nursing_evals.sections
 import pytest
 from nursing_evals.cases import LabelledPhrase, Section
 from nursing_evals.sections import evaluate
-from nursing_evals.sections.dataset import SECTIONS, Prediction, load_phrases
+from nursing_evals.sections.dataset import SECTIONS, SEED, Prediction, load_phrases
 from nursing_evals.sections.evaluate import fit_predict, out_of_fold
 from nursing_evals.sections.models import (
     MAIN_MODEL,
@@ -100,6 +100,20 @@ def test_true_probability_only_for_models_that_give_one(
             assert all(v is not None and 0.0 <= v <= 1.0 for v in given), name
         else:
             assert all(v is None for v in given), name
+
+
+def test_true_probability_is_the_probability_of_the_gold_section() -> None:
+    train = _phrases(_TRAIN, "t")
+    # Gold says Response, but the words are an Action's, so the model predicts A and is wrong.
+    wrong = _phrases([("paracetamol given", "R")], "u")
+    [prediction] = fit_predict(MAIN_MODEL, train, wrong)
+    assert prediction.predicted == "A"
+    assert prediction.truth == "R"
+    model = make_model(MAIN_MODEL, SEED)
+    model.fit([p.quote for p in train], [p.section for p in train])
+    [probabilities] = model.probabilities(["paracetamol given"]) or [{}]
+    assert probabilities["A"] > probabilities["R"]  # so the two readings differ
+    assert prediction.true_probability == pytest.approx(probabilities["R"])
 
 
 _FORBIDDEN = {"pickle", "joblib", "skops", "cloudpickle", "dill", "shelve", "marshal"}

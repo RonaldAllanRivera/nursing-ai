@@ -18,20 +18,20 @@ the development cases grouped by case, then scored once on held-out cases. The g
 AI-written until a registered nurse reviews them, and the set is small, so every number carries
 a wide interval. The current numbers are in `docs/evals/sections.md`, which
 `python -m nursing_evals.sections --write docs/evals/sections.md` regenerates at no cost. On the
-page's run (see its date) the main model (logistic regression) reaches a cross-validated macro F1 of about 0.70, well above the
-majority-section baseline (about 0.25). It is good at Data and Action and weak at Response, which
-often reads like Data ("BP 150/90. no complaints daw. asleep.").
+page's run (see its date) the main model (logistic regression) reaches a cross-validated macro F1
+of about 0.70, well above the majority-section baseline (about 0.25). It is good at Data and
+Action and weak at Response, which often reads like Data ("BP 150/90. no complaints daw. asleep.").
 
 ## Decision
 
 **The app keeps Claude's section labels.** They arrive with the draft in the one call that is
 already made, and Claude reads meaning across sentences, which is what separates a Response from
-a Data phrase. A second system for the same job would add a path to maintain for no measured
-gain.
+a Data phrase. A second system for the same job would add a path to maintain with no measured
+gain yet.
 
 **The plain classifier stays an eval and a measured option.** It is retrained on every run from
-the gold cases (the page shows the time to label 1,000 phrases), nothing is saved to a model file and nothing
-is loaded from one, so there is no artifact to version, trust or leak.
+the gold cases (the page shows the microseconds it takes to label a phrase), nothing is saved to a
+model file and nothing is loaded from one, so there is no artifact to version, trust or leak.
 
 **The rule for choosing plain ML for a labelling job:**
 
@@ -55,7 +55,11 @@ again. It needs its own measurement of how often a flag is right before anything
   are the whole draft's, not the labels' share. A gold phrase that Claude's draft never quoted
   counts against its coverage and is never dropped, so Claude's accuracy cannot be read without
   the coverage beside it.
-- Until a registered nurse reviews the gold labels, both sides are measured against AI-written labels, and
-  a one-point difference means nothing at this size.
-- More labelled phrases would help only while the learning curve still climbs; the report says
-  which it is.
+- Claude's cost and time come only from live drafts of the first repeat, each divided by the gold
+  phrases of the notes it covers. A run that was replayed shows its labels, with cost and time
+  "not measured".
+- Until a registered nurse reviews the gold labels, both sides are measured against AI-written
+  labels, and a one-point difference means nothing at this size.
+- More labelled phrases would help only while the learning curve still climbs; the report gives the
+  last step's gain beside the line it counts as climbing, and says when the interval is too wide
+  to call it.

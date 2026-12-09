@@ -109,7 +109,8 @@ def test_experiment_is_deterministic_apart_from_timing(
 
 
 def test_without_claude_the_result_has_no_comparison() -> None:
-    # Eight cases of three phrases each: few cases, so the folds shrink to the development cases.
+    # Four cases of three phrases each: one is held out, so three development cases are left and
+    # the folds shrink from five to three.
     rows: list[tuple[str, str]] = [
         ("BP 120/80, PR 80", "D"),
         ("paracetamol given", "A"),
@@ -117,13 +118,14 @@ def test_without_claude_the_result_has_no_comparison() -> None:
     ]
     small = [
         LabelledPhrase(case_id=f"GC-{i:02d}", quote=f"{quote} #{i}", section=section)  # pyright: ignore[reportArgumentType]
-        for i in range(1, 9)
+        for i in range(1, 5)
         for quote, section in rows
     ]
     result = run_experiment(small)
     assert result.claude is None
-    assert result.folds == min(N_FOLDS, len(result.split.development))
-    assert result.cases == 8
+    assert len(result.split.development) == 3
+    assert result.folds == 3
+    assert result.cases == 4
 
 
 @dataclass

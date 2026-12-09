@@ -30,7 +30,7 @@ _PREDICTED: list[Section] = ["D", "D", "A", "D", "A", "A", "R", "R", "R", "A"]
 
 
 def _sklearn_macro(truth: list[Section], predicted: list[Section]) -> float:
-    return float(f1_score(truth, predicted, average="macro", zero_division=0))  # pyright: ignore
+    return float(f1_score(truth, predicted, average="macro", zero_division=0))  # pyright: ignore[reportArgumentType]
 
 
 def test_metrics_match_a_hand_worked_matrix() -> None:

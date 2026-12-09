@@ -1,4 +1,4 @@
-"""Predictions on phrases the model has not seen: never by a model that saw the phrase's case."""
+"""The experiment: every model scored on cases it never trained on, then the report's numbers."""
 
 import random
 import time

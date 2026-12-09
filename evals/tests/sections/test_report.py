@@ -88,6 +88,7 @@ def _result(claude: ClaudeComparison | None, *, climbing: bool = False) -> Secti
         models=_models(),
         learning_curve=[
             CurvePoint(fraction=0.25, train_cases=3.5, train_phrases=30.2, macro_f1=0.5),
+            CurvePoint(fraction=0.75, train_cases=10.5, train_phrases=90.9, macro_f1=0.69),
             CurvePoint(fraction=1.0, train_cases=14.0, train_phrases=121.4, macro_f1=0.7),
         ],
         climbing=climbing,
@@ -148,6 +149,42 @@ def test_report_with_nothing_labelled_shows_dashes() -> None:
 def test_report_says_still_climbing_from_the_result() -> None:
     assert "more labelled phrases would likely help" in render(_result(None, climbing=True), TODAY)
     assert "more labelled phrases would likely help" not in render(_result(None), TODAY)
+
+
+def test_report_says_the_last_steps_gain_and_that_the_interval_is_wider() -> None:
+    held = render(_result(None), TODAY)
+    # The fixture's curve ends 0.69 to 0.70; the main model's interval is 0.71-0.88 wide: 0.17.
+    assert "The last step added 0.01 macro F1, under the 0.02" in held
+    assert "interval is 0.17 wide, wider than that" in held
+    assert "a hint, not a finding" in held
+    assert "levelling off" not in held
+    assert "would add little" not in held
+    result = _result(None, climbing=True)
+    curve = [
+        *result.learning_curve[:-1],
+        result.learning_curve[-1].model_copy(update={"macro_f1": 0.75}),
+    ]
+    climbing = render(result.model_copy(update={"learning_curve": curve}), TODAY)
+    assert "The last step added 0.06 macro F1, at least the 0.02" in climbing
+    assert "more labelled phrases would likely help" in climbing
+    assert "a hint, not a finding" not in climbing
+
+
+def test_report_names_the_command_that_made_it() -> None:
+    plain = render(_result(None), TODAY)
+    assert "`python -m nursing_evals.sections --write docs/evals/sections.md`" in plain
+    with_claude = render(_result(_comparison()), TODAY)
+    assert (
+        "`python -m nursing_evals.sections --results evals/results/run-1.json "
+        "--write docs/evals/sections.md`"
+    ) in with_claude
+
+
+def test_report_says_the_classifier_row_never_saw_the_case() -> None:
+    report = render(_result(_comparison()), TODAY)
+    row = next(line for line in report.splitlines() if line.startswith("| Logistic regression"))
+    assert row.startswith("| Logistic regression (never saw the case) |")
+    assert "out of fold" not in report
 
 
 def test_report_ends_with_one_newline() -> None:

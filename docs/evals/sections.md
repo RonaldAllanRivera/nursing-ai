@@ -58,7 +58,7 @@ Rows are the gold section, columns the predicted section.
 | 75 % | 10.0 | 95.6 | 0.69 |
 | 100 % | 13.6 | 127.2 | 0.70 |
 
-The curve is levelling off, so more phrases of the same kind would add little.
+The last step added 0.01 macro F1, under the 0.02 we'd call still climbing; the cross-validated interval is 0.14 wide, wider than that, so this is a hint, not a finding.
 
 ## The 10 phrases it got most wrong
 
@@ -84,7 +84,7 @@ Not measured yet: the live eval runs save each run to `evals/results/<run>.json`
 Choose plain machine learning when:
 
 - the volume is high and the label set is fixed (here: D, A and R);
-- a label should cost microseconds, not seconds: about 45.7 microseconds a phrase here;
+- a label should cost microseconds, not seconds: about 68.4 microseconds a phrase here;
 - a call should cost $0;
 - it must run offline, on the machine that holds the data, with nothing leaving the server;
 - the same phrase must get the same answer every time.
