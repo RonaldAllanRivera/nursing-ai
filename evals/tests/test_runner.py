@@ -24,7 +24,7 @@ from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline import fdar as core_fdar
 from nursing_core.prompts import prompt_sha256
 from nursing_evals.__main__ import main
-from nursing_evals.cases import GoldCase, load_cases
+from nursing_evals.cases import GoldCase, load_cases, to_patient_record, to_rough_notes
 from nursing_evals.echo import CapturingEcho, EchoProvider
 from nursing_evals.recordings import EvalReplayProvider, RecordingProvider
 from nursing_evals.results import DraftSlot, RunConfig, load_results
@@ -101,9 +101,15 @@ async def test_runs_every_note_of_every_case_with_its_earlier_notes(
     seen: list[tuple[str, int]] = []
     real = core_fdar.run_fdar_pipeline
 
-    async def spy(note: RoughNote, patient: object, earlier: Sequence[RoughNote], *args: object):
+    async def spy(
+        note: RoughNote,
+        patient: object,
+        earlier: Sequence[RoughNote],
+        *args: object,
+        **kwargs: object,
+    ):
         seen.append((note.text[:12], len(earlier)))
-        return await real(note, patient, earlier, *args)  # pyright: ignore[reportArgumentType]
+        return await real(note, patient, earlier, *args, **kwargs)  # pyright: ignore[reportArgumentType]
 
     monkeypatch.setattr(runner_module, "run_fdar_pipeline", spy)
     cases = [gold_cases["GC-01"], gold_cases["GC-02"]]
@@ -178,6 +184,47 @@ async def test_whole_glossary_mode_sends_every_entry_for_the_locale(
         assert request.glossary_whole is True
         assert [g.term for g in request.glossary] == [e.term for e in entries]
         assert all(g.meanings for g in request.glossary)
+
+
+class _Kept:
+    """A core provider that keeps every request and echoes the note."""
+
+    def __init__(self) -> None:
+        self.requests: list[DraftRequest] = []
+
+    async def draft_fdar(self, request: DraftRequest) -> ProviderResult:
+        self.requests.append(request)
+        return await EchoProvider().draft_fdar(request)
+
+
+async def _pipeline_requests(case: GoldCase, **arm: object) -> list[DraftRequest]:
+    """The requests the pipeline itself builds for every note of a case, given the arm."""
+    facility = runner_module.facility_for(case.facility_key)
+    patient = to_patient_record(case, facility)
+    notes = to_rough_notes(case, facility)
+    kept = _Kept()
+    for index, note in enumerate(notes):
+        await core_fdar.run_fdar_pipeline(note, patient, notes[:index], kept, "fdar-v2", **arm)  # pyright: ignore[reportArgumentType]
+    return kept.requests
+
+
+@pytest.mark.asyncio
+async def test_whole_arm_request_is_the_one_the_pipeline_builds(
+    gold_cases: dict[str, GoldCase], capture: CapturingEcho, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The pipeline's whole mode reads its own packaged seed. Cut down to three entries, it shows
+    # that the runner sends what the pipeline built and adds no glossary of its own.
+    seed = load_glossary()
+    smaller = seed.model_copy(update={"terms": seed.terms[:3]})
+    monkeypatch.setattr(core_fdar, "_packaged_glossary", lambda: smaller)
+    case = gold_cases["GC-01"]
+    config = RunConfig(provider="fake", prompt_version="fdar-v2", glossary="whole")
+    await _go(config, [case], capture)
+    sent = [request for _, request in capture.calls]
+    assert sent == await _pipeline_requests(case, glossary_whole=True)
+    for request in sent:
+        assert request.glossary_whole is True
+        assert [g.term for g in request.glossary] == [e.term for e in smaller.terms]
 
 
 @pytest.mark.asyncio
@@ -331,6 +378,31 @@ async def test_retrieved_arm_sends_only_exact_or_trigram_hits(
 
 
 @pytest.mark.asyncio
+async def test_retrieved_arm_hands_the_runs_retriever_to_the_pipeline(
+    gold_cases: dict[str, GoldCase], capture: CapturingEcho, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    terms = load_glossary().terms
+    retriever = _Retriever([_match(0, {"exact"}), _match(1, {"vector"}), _match(2, {"trigram"})])
+    given: list[object] = []
+    real = core_fdar.run_fdar_pipeline
+
+    async def spy(*args: object, **kwargs: object):
+        given.append(kwargs.get("retriever"))
+        return await real(*args, **kwargs)  # pyright: ignore[reportArgumentType]
+
+    monkeypatch.setattr(runner_module, "run_fdar_pipeline", spy)
+    case = gold_cases["GC-14"]
+    config = RunConfig(provider="fake", prompt_version="fdar-v2", glossary="retrieved")
+    await _go(config, [case], capture, retriever=retriever)
+    assert given == [retriever] * len(case.notes)
+    sent = [request for _, request in capture.calls]
+    assert sent == await _pipeline_requests(case, retriever=retriever)
+    for request in sent:
+        assert [g.term for g in request.glossary] == [terms[0].term, terms[2].term]
+        assert request.glossary_whole is False
+
+
+@pytest.mark.asyncio
 async def test_retrieved_arm_over_a_fixture_uses_the_fixture_entries(
     gold_cases: dict[str, GoldCase],
     capture: CapturingEcho,
@@ -443,8 +515,11 @@ def test_cli_refuses_a_retrieved_arm_without_a_retriever(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     args = ["--prompt", "fdar-v2", "--glossary", "retrieved", "--out", str(tmp_path)]
-    assert main(["run", "--provider", "fake", *args]) != 0
-    assert "retriever" in capsys.readouterr().err
+    assert main(["run", "--provider", "fake", *args]) == 2
+    assert capsys.readouterr().err == (
+        "error: the retrieved glossary arm searches the glossary database: draft it with "
+        "--provider anthropic, or replay its recordings with --provider replay\n"
+    )
     assert list(tmp_path.iterdir()) == []
 
 

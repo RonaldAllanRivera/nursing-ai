@@ -13,8 +13,13 @@ import anthropic
 import nursing_evals.__main__ as cli
 import pytest
 from nursing_core.domain.errors import AiBudgetReached
+from nursing_core.domain.facility import Locale
+from nursing_core.domain.glossary import GlossaryMatch
 from nursing_core.domain.model_output import DraftRequest, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
+from nursing_core.glossary.fake_embedder import FakeEmbedder
+from nursing_core.glossary.seed import load_glossary
+from nursing_core.ports import EmbeddingProvider, GlossaryRetriever
 from nursing_evals.__main__ import main
 from nursing_evals.batches import BatchAnswer, FakeBatchClient
 from nursing_evals.echo import EchoProvider
@@ -262,17 +267,6 @@ def test_a_live_run_refuses_an_estimate_over_the_approved_amount(
     assert "passes the approved" in capsys.readouterr().err
     assert services.client.created == []
     assert services.repo.holds == {}
-
-
-def test_a_retrieved_arm_is_refused_live_until_the_retriever_is_wired(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _live_env(monkeypatch)
-    code = main(
-        _args(tmp_path, "--prompt", "fdar-v2", "--glossary", "retrieved", "--approve-usd", "1")
-    )
-    assert code == 2
-    assert "needs the glossary lane's retriever" in capsys.readouterr().err
 
 
 def test_the_judge_runs_only_as_a_batch(
@@ -765,3 +759,338 @@ def test_a_full_sync_run_and_a_batch_run_write_recordings(
     batch = tmp_path / "batch"
     assert main(_args(batch, "--batch", "--approve-usd", "1")) == 0  # one case, as a batch
     assert len(_recorded(batch)) == 3
+
+
+# the retrieved glossary arm ----------------------------------------------------------------------
+
+RETRIEVED = ("--prompt", "fdar-v2", "--glossary", "retrieved")
+HILO = next(entry for entry in load_glossary().terms if entry.id == "G045")
+
+
+class _Search:
+    """Stands in for the glossary search over the database: finds hilo in every note, and keeps
+    the database it was opened on, the model folder it was given and whether it was closed."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.opened: list[str] = []
+        self.closed = 0
+        self.cache_dirs: list[Path] = []
+
+        def embedder(cache_dir: Path) -> EmbeddingProvider | None:
+            self.cache_dirs.append(cache_dir)
+            return FakeEmbedder()
+
+        @asynccontextmanager
+        async def search(
+            database_url: str, embedder: EmbeddingProvider
+        ) -> AsyncGenerator[GlossaryRetriever]:
+            self.opened.append(database_url)
+            try:
+                yield self
+            finally:
+                self.closed += 1
+
+        monkeypatch.setattr(cli, "_embedder", embedder)
+        monkeypatch.setattr(cli, "_glossary_search", search)
+
+    async def retrieve(self, redacted_text: str, locale: Locale) -> list[GlossaryMatch]:
+        return [GlossaryMatch(entry=HILO, legs=frozenset({"exact"}), score=1.0, spans=())]
+
+
+def _no_model(cache_dir: Path) -> EmbeddingProvider | None:
+    return None
+
+
+def _one_error_line(err: str) -> str:
+    assert err.startswith("error: ")
+    assert err.count("\n") == 1
+    return err
+
+
+GLOSSARY_DB = "postgresql+asyncpg://glossary-only/db"
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [("--dry-run", "--cap-left", "5"), ("--batch", "--approve-usd", "1")],
+    ids=["dry run", "live run"],
+)
+def test_a_retrieved_arm_needs_its_own_database_url_and_never_takes_database_url(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    mode: tuple[str, ...],
+) -> None:
+    # DATABASE_URL names the ledger's database: the search replaces its database's glossary
+    # table with this checkout's seed, so it is never pointed there without being asked.
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    search = _Search(monkeypatch)
+    assert main(_args(tmp_path, *RETRIEVED, *mode)) == 2
+    captured = capsys.readouterr()
+    err = _one_error_line(captured.err)
+    assert "--database-url" in err
+    assert "glossary table" in err
+    assert "this checkout's seed" in err
+    assert "embedding model" not in err  # the model is there
+    assert "user:pw" not in captured.out + captured.err
+    assert "calls:" not in captured.out
+    assert search.opened == []
+    assert services.keys == []
+    assert services.client.created == []
+    assert services.repo.holds == {}
+
+
+def test_a_live_retrieved_run_without_the_embedding_model_sends_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    search = _Search(monkeypatch)
+    monkeypatch.setattr(cli, "_embedder", _no_model)
+    models = tmp_path / "models"
+    args = _args(tmp_path, *RETRIEVED, "--batch", "--approve-usd", "1")
+    args += ["--database-url", GLOSSARY_DB, "--embedding-cache-dir", str(models)]
+    assert main(args) == 2
+    err = _one_error_line(capsys.readouterr().err)
+    assert "embedding model" in err
+    assert str(models) in err
+    assert "--database-url" not in err  # it was given
+    assert services.keys == []
+    assert services.client.created == []
+    assert services.repo.holds == {}
+    assert search.opened == []
+
+
+@pytest.mark.parametrize(
+    ("flag", "env", "expected"),
+    [
+        (None, None, "~/.cache/nursing-ai-models/intfloat--multilingual-e5-small"),
+        (None, "/models/from-env", "/models/from-env"),
+        ("/models/from-flag", "/models/from-env", "/models/from-flag"),
+    ],
+    ids=["default", "environment", "flag"],
+)
+def test_the_embedding_model_is_read_from_the_flag_the_environment_or_the_default(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    flag: str | None,
+    env: str | None,
+    expected: str,
+) -> None:
+    for name in NAMES:
+        monkeypatch.delenv(name, raising=False)
+    if env is None:
+        monkeypatch.delenv("EMBEDDING_CACHE_DIR", raising=False)
+    else:
+        monkeypatch.setenv("EMBEDDING_CACHE_DIR", env)
+    search = _Search(monkeypatch)
+    extra = [] if flag is None else ["--embedding-cache-dir", flag]
+    url = "postgresql+asyncpg://glossary-only/db"
+    args = _args(tmp_path, *RETRIEVED, "--dry-run", "--database-url", url, *extra)
+    assert main(args) == 0
+    assert "calls: 3" in capsys.readouterr().out
+    assert search.cache_dirs == [Path(expected).expanduser()]
+    assert search.opened == [url]
+    assert search.closed == 1
+
+
+def test_a_live_retrieved_batch_run_sends_what_the_search_found_and_closes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    search = _Search(monkeypatch)
+    args = _args(tmp_path, *RETRIEVED, "--batch", "--approve-usd", "1")
+    assert main([*args, "--database-url", GLOSSARY_DB]) == 0
+    assert "drafts: 3" in capsys.readouterr().out
+    assert search.opened == [GLOSSARY_DB]  # never DATABASE_URL, the ledger's
+    assert search.closed == 1
+    (batch,) = services.client.created
+    assert len(batch) == 3
+    assert all(HILO.meanings[0].text in json.dumps(item["params"]) for item in batch)
+
+
+class _Keeping(_Billing):
+    """The billing stand-in, keeping every request it was sent."""
+
+    def __init__(self) -> None:
+        super().__init__(cost="0.0001")
+        self.requests: list[DraftRequest] = []
+
+    async def draft(self, slot: DraftSlot, request: DraftRequest) -> ProviderResult:
+        self.requests.append(request)
+        return await super().draft(slot, request)
+
+
+def test_a_live_retrieved_sync_run_sends_what_the_search_found_and_closes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    provider = _Keeping()
+    services.provider = provider
+    search = _Search(monkeypatch)
+    url = "postgresql+asyncpg://glossary-only/db"
+    args = _args(tmp_path, *RETRIEVED, "--approve-usd", "1", "--database-url", url)
+    assert main(args) == 0
+    assert "drafts: 3" in capsys.readouterr().out
+    assert search.opened == [url]
+    assert search.closed == 1
+    assert [[g.term for g in r.glossary] for r in provider.requests] == [["hilo"]] * 3
+
+
+def test_a_retrieved_run_closes_its_search_on_error_and_its_resume_searches_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch, crash_on_status=True)
+    search = _Search(monkeypatch)
+    args = _args(tmp_path, *RETRIEVED, "--batch", "--approve-usd", "1")
+    assert main([*args, "--database-url", GLOSSARY_DB]) == 2
+    assert "RuntimeError" in capsys.readouterr().err
+    assert (len(search.opened), search.closed) == (1, 1)
+    saved = next((tmp_path / "results").glob("*.json"))
+    services.client.crash_on_status = False
+    again = ["resume", saved.stem, "--out", str(tmp_path / "results")]
+    again += ["--recordings", str(tmp_path / "recordings")]
+    # Its draft batch is still open: the drafts are built again, so the search is needed.
+    assert main(again) == 2
+    assert "--database-url" in _one_error_line(capsys.readouterr().err)
+    with monkeypatch.context() as no_model:
+        no_model.setattr(cli, "_embedder", _no_model)
+        assert main([*again, "--database-url", GLOSSARY_DB]) == 2
+        assert "embedding model" in _one_error_line(capsys.readouterr().err)
+    assert len(search.opened) == 1
+    assert main([*again, "--database-url", GLOSSARY_DB]) == 0
+    assert (len(search.opened), search.closed) == (2, 2)
+    assert search.opened[1] == GLOSSARY_DB
+    assert load_results(saved).finished_at is not None
+    assert len(services.client.created) == 1  # never a second batch
+
+
+def test_a_judge_only_resume_of_a_retrieved_run_needs_no_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _live_env(monkeypatch)
+
+    def judge_poll_dies(batch_id: str) -> None:
+        if batch_id == "msgbatch_2":  # the drafts' batch is msgbatch_1
+            raise RuntimeError("the chat died while polling the judge")
+
+    services = _Services(monkeypatch, answer=_by_model(), on_status=judge_poll_dies)
+    search = _Search(monkeypatch)
+    args = _args(tmp_path, *RETRIEVED, "--batch", "--judge", "--approve-usd", "5")
+    assert main([*args, "--database-url", GLOSSARY_DB]) == 2
+    capsys.readouterr()
+    saved = next((tmp_path / "results").glob("*.json"))
+    pending = load_results(saved)
+    assert all(b.recorded for b in pending.batches)
+    assert pending.judge_batches
+    assert not all(b.recorded for b in pending.judge_batches)
+    services.client.on_status = None
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a resume with every draft batch recorded built a search")
+
+    monkeypatch.setattr(cli, "_embedder", boom)
+    monkeypatch.setattr(cli, "_glossary_search", boom)
+    again = ["resume", saved.stem, "--out", str(tmp_path / "results")]
+    assert main([*again, "--recordings", str(tmp_path / "recordings")]) == 0  # no --database-url
+    assert "judge: 3 verdicts, 0 failures" in capsys.readouterr().out
+    assert search.opened == [GLOSSARY_DB]  # the run's own search only
+
+
+@pytest.mark.parametrize("arm", ["none", "whole"])
+def test_the_none_and_whole_arms_never_build_a_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], arm: str
+) -> None:
+    for name in NAMES:
+        monkeypatch.delenv(name, raising=False)
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise AssertionError("an arm that searches nothing built a search")
+
+    monkeypatch.setattr(cli, "_embedder", boom)
+    monkeypatch.setattr(cli, "_glossary_search", boom)
+    prompt = "fdar-v2" if arm == "whole" else "fdar-v1"
+    assert main(_args(tmp_path, "--prompt", prompt, "--glossary", arm, "--dry-run")) == 0
+    assert "calls: 3" in capsys.readouterr().out
+
+
+# a database URL never reaches an error line -----------------------------------------------------
+
+# A password with an unencoded "@" leaves its tail where the port goes; SQLAlchemy's error about
+# that port quotes it.
+BAD_URL = "postgresql+asyncpg://admin:p@ss:S3CRETword@localhost/db"
+
+
+def _fake_model(cache_dir: Path) -> EmbeddingProvider | None:
+    return FakeEmbedder()
+
+
+def _resume_of_an_open_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *arm: str,
+) -> list[str]:
+    """Save a batch run of the arm whose draft batch is still open; return its resume command."""
+    with monkeypatch.context() as first:
+        _Services(first, crash_on_status=True)
+        _Search(first)
+        assert main(_args(tmp_path, *arm, "--batch", "--approve-usd", "1")) == 2
+    capsys.readouterr()
+    saved = next((tmp_path / "results").glob("*.json"))
+    resume_args = ["resume", saved.stem, "--out", str(tmp_path / "results")]
+    return [*resume_args, "--recordings", str(tmp_path / "recordings")]
+
+
+@pytest.mark.parametrize("command", ["dry run", "live run", "resume"])
+def test_a_malformed_search_database_url_prints_none_of_it(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    _live_env(monkeypatch)
+    if command == "resume":
+        arm = (*RETRIEVED, "--database-url", GLOSSARY_DB)
+        argv = _resume_of_an_open_run(tmp_path, monkeypatch, capsys, *arm)
+    elif command == "dry run":
+        argv = _args(tmp_path, *RETRIEVED, "--dry-run", "--cap-left", "5")
+    else:
+        argv = _args(tmp_path, *RETRIEVED, "--batch", "--approve-usd", "1")
+    services = _Services(monkeypatch)
+    monkeypatch.setattr(cli, "_embedder", _fake_model)  # the real search, over the fake model
+    assert main([*argv, "--database-url", BAD_URL]) == 2
+    captured = capsys.readouterr()
+    assert "S3CRET" not in captured.out + captured.err
+    assert "ValueError" in _one_error_line(captured.err)
+    assert services.client.created == []
+    assert services.repo.holds == {}
+
+
+@pytest.mark.parametrize("command", ["run", "resume"])
+def test_a_malformed_ledger_database_url_prints_none_of_it(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    _live_env(monkeypatch)
+    if command == "resume":
+        argv = _resume_of_an_open_run(tmp_path, monkeypatch, capsys)
+    else:
+        argv = _args(tmp_path, "--batch", "--approve-usd", "1")
+    monkeypatch.setenv("DATABASE_URL", BAD_URL)
+
+    def no_client(api_key: str) -> None:
+        raise AssertionError("a client was made for a database that can't be opened")
+
+    monkeypatch.setattr(cli, "_batch_client", no_client)
+    assert main(argv) == 2
+    captured = capsys.readouterr()
+    assert "S3CRET" not in captured.out + captured.err
+    assert "ValueError" in _one_error_line(captured.err)

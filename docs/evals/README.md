@@ -97,6 +97,28 @@ file but writes no recordings, so it never overwrites a full arm's. A batch item
 expired leaves no recording for its draft; re-run that case on its own with
 `--batch --cases <case id>` before you make a baseline.
 
+**The retrieved glossary arm.** `--glossary retrieved` (with `--prompt fdar-v2`) searches the
+glossary the way the app does, so its live run, its dry run and its resume each need a migrated
+Postgres with pgvector and the local embedding model:
+
+- `--database-url`, always given on the command line: the packaged seed is imported into that
+  database's glossary table first, as the retrieval eval does, so the table then holds exactly
+  this checkout's seed. It never falls back to `DATABASE_URL`, which stays the usage ledger's
+  database, so a run can't quietly rewrite the glossary of whatever database the ledger points at;
+- `--embedding-cache-dir` (default: `EMBEDDING_CACHE_DIR`, else
+  `~/.cache/nursing-ai-models/intfloat--multilingual-e5-small`): nothing is downloaded.
+
+When either is missing the command prints one `error:` line naming it, exits 2 and sends nothing.
+A database that can't be opened or read (a malformed URL, an unmigrated schema) is one `error:`
+line too, naming only the error's class, never the URL or the driver's message, which can quote a
+password. A resume whose draft batches are all recorded only has the judge batch left, so it
+searches nothing and needs neither. The `none` and `whole` arms never open a database for the
+glossary. A case with its own glossary file (INJ-03) is searched in that file. A replay
+(`--provider replay`) searches nothing: it builds each request with the seed entries its
+recording sent for that note, so a seed entry that changed or went since the recording makes the
+slot "need a recorded run", like any other changed request. A recording that can't be read fails
+its own slot and the replay goes on.
+
 ## The gate
 
 ```bash

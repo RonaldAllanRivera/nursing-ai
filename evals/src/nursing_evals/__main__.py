@@ -5,6 +5,11 @@ A live run (`--provider anthropic`) is estimated first, held against the monthly
 in the app's usage table. `--dry-run` prints the estimate and the chunk plan and builds no client.
 A live run that billed past one and a half times its estimate, or stopped early, exits 3: going
 on needs a fresh OK.
+
+The retrieved glossary arm searches the glossary as the app does, in a migrated pgvector database
+(`--database-url`) with the local embedding model (`--embedding-cache-dir`; nothing is
+downloaded), after importing the packaged seed into it. A live run, its dry run and its resume all
+search; a replay builds each request with the entries its recording sent.
 """
 
 import argparse
@@ -20,9 +25,15 @@ from pathlib import Path
 import anthropic
 from nursing_core.db import create_engine
 from nursing_core.domain.errors import AiBudgetReached
+from nursing_core.glossary.local_embedder import local_embedder_if_present
+from nursing_core.glossary.retrieval import MIN_FUSED, HybridRetriever
+from nursing_core.glossary.seed import SEED_PATH, load_glossary
+from nursing_core.ports import EmbeddingProvider, GlossaryRetriever
 from nursing_core.providers.anthropic import AnthropicProvider
+from nursing_core.storage.glossary import PgGlossaryRepository, import_glossary
 from nursing_core.storage.usage import PgUsageRepository
 from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from nursing_evals.batches import AnthropicBatchClient, BatchClient, judge_batch, resume, run_batch
 from nursing_evals.cases import GoldCase, load_cases
@@ -54,6 +65,7 @@ from nursing_evals.money import (
 from nursing_evals.recordings import (
     RECORDINGS_DIR,
     EvalReplayProvider,
+    RecordedRetriever,
     RecordingProvider,
     writes_recordings,
 )
@@ -69,7 +81,9 @@ from nursing_evals.results import (
 from nursing_evals.runner import EvalProvider, HoldNotReleased, plain, run
 
 _LIVE_NAMES = ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY")
-_NEEDS_RETRIEVER = "needs the glossary lane's retriever"
+# The embedding model's folder on a developer's machine, as the retrieval eval and the core tests
+# read it (fastembed's cache layout).
+DEFAULT_EMBEDDING_CACHE_DIR = Path("~/.cache/nursing-ai-models/intfloat--multilingual-e5-small")
 _BATCH_OR_TIMING = (
     "batch and timing runs are live: use --provider anthropic, where the money guards apply"
 )
@@ -87,6 +101,21 @@ def _decimal(text: str) -> Decimal:
         return Decimal(text)
     except InvalidOperation:
         raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
+
+
+def _glossary_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--database-url",
+        help="the retrieved glossary arm's search database, migrated, with pgvector: its "
+        "glossary table is replaced with this checkout's seed. That arm needs it and never "
+        "falls back to $DATABASE_URL, the usage ledger's database",
+    )
+    parser.add_argument(
+        "--embedding-cache-dir",
+        type=Path,
+        help="the embedding model's folder, for the retrieved glossary arm (default: "
+        f"$EMBEDDING_CACHE_DIR, else {DEFAULT_EMBEDDING_CACHE_DIR})",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -124,10 +153,12 @@ def _parser() -> argparse.ArgumentParser:
         metavar="USD",
         help="the most the estimate may expect, as seen in a dry run; a live run needs it",
     )
+    _glossary_options(cmd)
     again = commands.add_parser("resume", help="finish a batched run that a chat left saved")
     again.add_argument("run_id")
     again.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     again.add_argument("--out", type=Path, default=RESULTS_DIR)
+    _glossary_options(again)
     check = commands.add_parser("gate", help="replay the committed recordings and compare")
     check.add_argument("--baseline", type=Path, default=BASELINE_PATH)
     check.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
@@ -202,12 +233,33 @@ def _fail(message: str) -> int:
     return 2
 
 
-# the live services (tests replace these three) ------------------------------------------------
+# the live services (tests replace these) --------------------------------------------------------
+
+
+class _DatabaseUnusable(Exception):
+    """A database could not be opened or read. The message names the error's class only: the
+    message of SQLAlchemy or of the driver can quote the URL, its password included."""
+
+    def __init__(self, what: str, error: BaseException) -> None:
+        super().__init__(f"{what} ({type(error).__name__})")
+
+
+_LEDGER_DATABASE = "the usage ledger's database (DATABASE_URL) can't be used"
+_SEARCH_DATABASE = "the glossary search's database (--database-url) can't be used"
+
+
+def _engine(database_url: str, what: str, *, null_pool: bool = False) -> AsyncEngine:
+    """An engine for the URL. A URL that can't be read (a password's unencoded "@" puts its tail
+    where the port goes) raises an error that quotes none of it."""
+    try:
+        return create_engine(database_url, null_pool=null_pool)
+    except Exception as err:
+        raise _DatabaseUnusable(what, err) from None
 
 
 @asynccontextmanager
 async def _ledger(database_url: str, cap: Decimal) -> AsyncGenerator[UsageLedger]:
-    engine = create_engine(database_url)
+    engine = _engine(database_url, _LEDGER_DATABASE)
     try:
         yield UsageLedger(PgUsageRepository(engine), cap)
     finally:
@@ -221,6 +273,80 @@ def _batch_client(api_key: str) -> BatchClient:
 
 def _sync_provider(api_key: str, config: RunConfig) -> EvalProvider:
     return plain(AnthropicProvider(SecretStr(api_key), config.model, effort=config.effort))
+
+
+def _embedder(cache_dir: Path) -> EmbeddingProvider | None:
+    """The local embedding model read from `cache_dir`, or None when it is not there: nothing is
+    downloaded."""
+    return local_embedder_if_present(cache_dir)
+
+
+@asynccontextmanager
+async def _glossary_search(
+    database_url: str, embedder: EmbeddingProvider
+) -> AsyncGenerator[GlossaryRetriever]:
+    """The glossary lane's search over a migrated pgvector database, as the retrieval eval builds
+    it: the packaged seed is imported first, so the glossary table holds exactly this checkout's
+    seed. An error while it is built names its class only; the engine is disposed on the way out,
+    also on an error."""
+    engine = _engine(database_url, _SEARCH_DATABASE, null_pool=True)
+    try:
+        try:
+            repo = PgGlossaryRepository(engine)
+            await import_glossary(SEED_PATH, embedder, repo, datetime.now(UTC))
+            retriever = HybridRetriever(repo, embedder, min_fused=MIN_FUSED, seed=load_glossary())
+        except Exception as err:
+            raise _DatabaseUnusable(_SEARCH_DATABASE, err) from None
+        yield retriever
+    finally:
+        await engine.dispose()
+
+
+# the retrieved glossary arm's search ------------------------------------------------------------
+
+type _SearchSettings = tuple[str, EmbeddingProvider]
+
+
+def _search_settings(args: argparse.Namespace, config: RunConfig) -> _SearchSettings | str | None:
+    """The search database's url and the embedding model for a retrieved arm; None for an arm
+    that searches nothing; or one `error:` line naming what is missing. No value is printed.
+
+    The database is only ever the one `--database-url` names, never `DATABASE_URL`: the search
+    replaces its glossary table with this checkout's seed, and `DATABASE_URL` is the usage
+    ledger's database."""
+    if config.glossary != "retrieved":
+        return None
+    database_url: str | None = args.database_url
+    folder = args.embedding_cache_dir or Path(
+        os.environ.get("EMBEDDING_CACHE_DIR") or DEFAULT_EMBEDDING_CACHE_DIR
+    )
+    folder = folder.expanduser()
+    embedder = _embedder(folder)
+    missing: list[str] = []
+    if not database_url:
+        missing.append(
+            "--database-url, naming the database whose glossary table it replaces with this "
+            "checkout's seed (it never uses DATABASE_URL)"
+        )
+    if embedder is None:
+        missing.append(
+            f"the embedding model, which is not in {folder} (nothing is downloaded here): "
+            "pass --embedding-cache-dir or set EMBEDDING_CACHE_DIR"
+        )
+    if not database_url or embedder is None:
+        return "error: the retrieved glossary arm needs " + "; and ".join(missing)
+    return database_url, embedder
+
+
+@asynccontextmanager
+async def _search(settings: _SearchSettings | None) -> AsyncGenerator[GlossaryRetriever | None]:
+    """The glossary search for the command's run, open while it runs; none for an arm that
+    searches nothing, which never touches a database."""
+    if settings is None:
+        yield None
+        return
+    async with _glossary_search(*settings) as retriever:
+        yield retriever
 
 
 # a live run -------------------------------------------------------------------------------------
@@ -330,16 +456,21 @@ def _ended(
 
 
 async def _live(
-    args: argparse.Namespace, config: RunConfig, database_url: str, cap: Decimal
+    args: argparse.Namespace,
+    config: RunConfig,
+    database_url: str,
+    cap: Decimal,
+    search: _SearchSettings | None,
 ) -> int:
     cases = load_cases()
-    async with _ledger(database_url, cap) as ledger:
+    async with _ledger(database_url, cap) as ledger, _search(search) as retriever:
         cap_left = await ledger.cap_left()
         got = await estimate(
             config,
             cases,
             expected_output_tokens=args.expected_output_tokens,
             judge=args.judge,
+            retriever=retriever,
         )
         chunks = guard_live(
             config, ai_mode=os.environ["AI_MODE"], ledger=ledger, estimate=got, cap_left=cap_left
@@ -349,8 +480,9 @@ async def _live(
         if expected > args.approve_usd:
             return _fail(f"the estimate (${expected:.4f}) passes the approved ${args.approve_usd}")
         before = _saved_runs(args.out)
+        plan = RunPlan(got, tuple(chunks))
         try:
-            return await _send(args, config, cases, ledger, RunPlan(got, tuple(chunks)))
+            return await _send(args, config, cases, ledger, plan, retriever)
         except Exception as err:
             return _stopped_after_sending(err, args.out, before)
 
@@ -361,6 +493,7 @@ async def _send(
     cases: list[GoldCase],
     ledger: UsageLedger,
     plan: RunPlan,
+    retriever: GlossaryRetriever | None,
 ) -> int:
     """Send the drafts (and, after a batch, the judge); check each part's bill at its end."""
     key = os.environ["ANTHROPIC_API_KEY"]
@@ -370,6 +503,7 @@ async def _send(
             cases,
             client=_batch_client(key),
             ledger=ledger,
+            retriever=retriever,
             results_dir=args.out,
             recordings_dir=args.recordings,
             chunks=[list(c.custom_ids) for c in plan.chunks],
@@ -395,7 +529,9 @@ async def _send(
         RecordingProvider(inner, args.recordings, config) if writes_recordings(config) else inner
     )
     try:
-        results = await run(config, cases, provider=provider, ledger=ledger, plan=plan)
+        results = await run(
+            config, cases, provider=provider, retriever=retriever, ledger=ledger, plan=plan
+        )
     except HoldNotReleased as err:
         save_results(err.results, args.out, new=True)  # every billed answer is kept on disk
         raise
@@ -404,8 +540,6 @@ async def _send(
 
 
 def _live_run(args: argparse.Namespace, config: RunConfig) -> int:
-    if config.glossary == "retrieved":
-        return _fail(f"the retrieved glossary arm {_NEEDS_RETRIEVER}")
     if args.judge and not config.batch:
         return _fail("the judge runs as a batch: add --batch")
     if args.dry_run:
@@ -417,8 +551,13 @@ def _live_run(args: argparse.Namespace, config: RunConfig) -> int:
         return _fail("a live run needs --approve-usd: run with --dry-run first, then approve")
     if (args.out / f"{make_run_id(config, datetime.now(UTC))}.json").exists():
         return _fail("a run with this id is already saved: wait a second or move it")
+    search = _search_settings(args, config)
+    if isinstance(search, str):
+        return _fail(search)
     try:
-        return asyncio.run(_live(args, config, *settings))
+        return asyncio.run(_live(args, config, *settings, search))
+    except _DatabaseUnusable as err:
+        return _fail(f"error: {err}; the live run sent nothing")
     except _OUR_WORDS as err:
         return _fail(f"live run refused: {err}")
     except Exception as err:
@@ -434,8 +573,25 @@ def _to_approve(got: Estimate) -> str:
     return f"to approve this run: --approve-usd {total} (the expected cost, {parts})"
 
 
+async def _estimate(
+    args: argparse.Namespace, config: RunConfig, search: _SearchSettings | None
+) -> Estimate:
+    async with _search(search) as retriever:
+        return await estimate(
+            config,
+            load_cases(),
+            expected_output_tokens=args.expected_output_tokens,
+            judge=args.judge,
+            retriever=retriever,
+        )
+
+
 def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
-    """The estimate and the plan, from the request text alone: no client, no database, no key."""
+    """The estimate and the plan, from the request text alone: no client and no key, and no
+    database but the retrieved arm's glossary search."""
+    search = _search_settings(args, config)
+    if isinstance(search, str):
+        return _fail(search)
     cap_left = args.cap_left
     basis = f"planned against --cap-left ${cap_left}"
     if cap_left is None and os.environ.get(_CAP_NAME):
@@ -447,14 +603,15 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
             f"planned against the whole monthly cap (${cap}), not what this month has left: "
             "pass --cap-left to plan against that"
         )
-    got = asyncio.run(
-        estimate(
-            config,
-            load_cases(),
-            expected_output_tokens=args.expected_output_tokens,
-            judge=args.judge,
-        )
-    )
+    try:
+        got = asyncio.run(_estimate(args, config, search))
+    except _DatabaseUnusable as err:
+        return _fail(f"error: {err}")
+    except _OUR_WORDS as err:
+        return _fail(f"error: the dry run was refused: {err}")
+    except Exception as err:
+        # Only the type: the glossary database's message can hold its address and password.
+        return _fail(f"error: the dry run stopped on {type(err).__name__}")
     if cap_left is None:
         print(*describe(config, got, None), _to_approve(got), sep="\n")
         return 0
@@ -469,18 +626,31 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
 
 
 def _resume(args: argparse.Namespace) -> int:
-    if not (args.out / f"{args.run_id}.json").is_file():
+    saved = args.out / f"{args.run_id}.json"
+    if not saved.is_file():
         return _fail(f"no saved run {args.run_id!r} in {args.out}")
     settings = _live_settings()
     if isinstance(settings, str):
         return _fail(settings)
+    try:
+        saved_run = load_results(saved)
+    except (OSError, ValueError) as err:
+        return _fail(f"resume refused: the results file can't be read: {err}")
+    # A retrieved arm's drafts are built again, with the same search, only to read a draft
+    # batch's answers (`resume` asks for the search by the same rule): once every draft batch is
+    # recorded, a resume that has only the judge left needs no database and no model.
+    drafts_open = not all(b.recorded for b in saved_run.batches)
+    search = _search_settings(args, saved_run.config) if drafts_open else None
+    if isinstance(search, str):
+        return _fail(search)
 
     async def go() -> RunResults:
-        async with _ledger(*settings) as ledger:
+        async with _ledger(*settings) as ledger, _search(search) as retriever:
             return await resume(
                 args.run_id,
                 client=_batch_client(os.environ["ANTHROPIC_API_KEY"]),
                 ledger=ledger,
+                retriever=retriever,
                 results_dir=args.out,
                 recordings_dir=args.recordings,
                 cases=load_cases(),
@@ -488,6 +658,8 @@ def _resume(args: argparse.Namespace) -> int:
 
     try:
         results = asyncio.run(go())
+    except _DatabaseUnusable as err:
+        return _fail(f"error: {err}; the resume read nothing")
     except (ValueError, FileExistsError) as err:
         return _fail(f"resume refused: {err}")
     except Exception as err:
@@ -512,7 +684,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.dry_run and args.provider != "anthropic":
         return _fail("--dry-run prices a live run: use --provider anthropic")
     if args.glossary == "retrieved" and args.provider not in ("replay", "anthropic"):
-        return _fail("the retrieved glossary arm needs a retriever; only a replay run can skip it")
+        return _fail(
+            "error: the retrieved glossary arm searches the glossary database: draft it with "
+            "--provider anthropic, or replay its recordings with --provider replay"
+        )
     try:
         config = RunConfig(
             provider=args.provider,
@@ -536,7 +711,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.provider == "replay"
         else plain(EchoProvider())
     )
-    results = asyncio.run(run(config, load_cases(), provider=provider))
+    # A replay searches nothing: the retrieved arm's entries come from its own recordings.
+    retriever = (
+        RecordedRetriever(args.recordings, config) if config.glossary == "retrieved" else None
+    )
+    results = asyncio.run(run(config, load_cases(), provider=provider, retriever=retriever))
     path = save_results(results, args.out)
     print(*_summary(results, path), sep="\n")
     return 0

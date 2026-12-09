@@ -1,8 +1,10 @@
 """The runner: drafts every note of every gold case through the app's own pipeline.
 
 A failed draft is a record with its failure, never a crash, so one bad answer can't lose a run.
-The glossary arm is added to each request here, next to the provider, until the pipeline takes a
-retriever itself.
+The pipeline builds each request's glossary from the arm it is given: the whole packaged seed, or
+what the run's retriever finds. A case with its own glossary file (a prompt-injection case's
+poisoned entry) is searched in that file; its whole arm is the only glossary added here, next to
+the provider, as the pipeline's whole mode reads the packaged seed alone.
 """
 
 import re
@@ -115,38 +117,24 @@ class _FixtureRetriever:
 
 
 class _Bound:
-    """The provider one draft uses: adds the glossary arm, and keeps what it sent and got."""
+    """The provider one draft uses: keeps what it sent and got. Given a case's own glossary file
+    for the whole arm, it sends that whole file in place of the request's glossary."""
 
     def __init__(
-        self,
-        provider: EvalProvider,
-        slot: DraftSlot,
-        arm: str,
-        glossary: GlossaryFile | None,
-        retriever: GlossaryRetriever | None,
+        self, provider: EvalProvider, slot: DraftSlot, whole: GlossaryFile | None = None
     ) -> None:
         self._provider = provider
         self._slot = slot
-        self._arm = arm
-        self._glossary = glossary
-        self._retriever = retriever
+        self._whole = whole
         self.request: DraftRequest | None = None
         self.result: ProviderResult | None = None
 
-    async def _with_glossary(self, request: DraftRequest) -> DraftRequest:
-        if self._arm == "whole" and self._glossary is not None:
-            entries = _contexts(self._glossary.terms, request.locale)
-            return request.model_copy(update={"glossary": entries, "glossary_whole": True})
-        if self._arm == "retrieved" and self._retriever is not None:
-            found = await self._retriever.retrieve(request.redacted_text, request.locale)
-            # A hit only the vector search found never reaches the prompt.
-            kept = [m.entry for m in found if m.legs & {"exact", "trigram"}]
-            return request.model_copy(update={"glossary": _contexts(kept, request.locale)})
-        return request
-
     async def draft_fdar(self, request: DraftRequest) -> ProviderResult:
-        self.request = await self._with_glossary(request)
-        self.result = await self._provider.draft(self._slot, self.request)
+        if self._whole is not None:
+            entries = _contexts(self._whole.terms, request.locale)
+            request = request.model_copy(update={"glossary": entries, "glossary_whole": True})
+        self.request = request
+        self.result = await self._provider.draft(self._slot, request)
         return self.result
 
 
@@ -324,24 +312,35 @@ async def _draft_all(
         facility = facility_for(case.facility_key)
         patient = to_patient_record(case, facility)
         notes = to_rough_notes(case, facility)
-        glossary = glossary_for(case) if config.glossary != "none" else None
-        case_retriever = retriever
-        if glossary is not None and case.glossary_fixture is not None:
-            case_retriever = _FixtureRetriever(glossary)
+        own = case.glossary_fixture is not None and config.glossary != "none"
+        fixture = glossary_for(case) if own else None
+        # A case's own file is searched in place of the run's retriever, and sent whole by the
+        # runner: the pipeline's whole mode reads the packaged seed only.
+        search = None
+        if config.glossary == "retrieved":
+            search = retriever if fixture is None else _FixtureRetriever(fixture)
+        fixture_whole = fixture if config.glossary == "whole" else None
+        seed_whole = config.glossary == "whole" and fixture is None
         identifiers = _identifiers(case)
         for repeat in range(1, (1 if budget else config.repeats) + 1):
             for index, note in enumerate(notes):
                 if budget is not None and len(records) >= budget:
                     break
                 slot = DraftSlot(case_id=case.id, note_index=index, repeat=repeat)
-                bound = _Bound(provider, slot, config.glossary, glossary, case_retriever)
+                bound = _Bound(provider, slot, fixture_whole)
                 failure: str | None = None
                 draft = None
                 checklist = []
                 generation = None
                 try:
                     done = await run_fdar_pipeline(
-                        note, patient, notes[:index], bound, config.prompt_version
+                        note,
+                        patient,
+                        notes[:index],
+                        bound,
+                        config.prompt_version,
+                        retriever=search,
+                        glossary_whole=seed_whole,
                     )
                     draft, checklist, generation = done.draft, done.checklist, done.generation
                 except Exception as err:

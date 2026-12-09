@@ -1,7 +1,9 @@
 """Eval recordings: one file per draft slot, so a run can be replayed later at no cost.
 
-A recording stores the prompt's hash, the model, the effort and the exact request. Replay answers
-only when all of them still match; otherwise the run "needs a recorded run" again.
+A recording stores the prompt's hash, the model, the effort and the exact request, its glossary
+included. Replay answers only when all of them still match; otherwise the run "needs a recorded
+run" again. A retrieved arm's replay does not search the database again: it builds each request
+with the entries its recording sent, looked up in today's seed.
 """
 
 import json
@@ -10,8 +12,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 from nursing_core.domain.errors import BilledError, InvalidModelOutput, ModelRefused, ReplayMissing
+from nursing_core.domain.facility import Locale
+from nursing_core.domain.glossary import GlossaryFile, GlossaryMatch
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
 from nursing_core.domain.notes import GenerationInfo
+from nursing_core.glossary.seed import load_glossary
 from nursing_core.prompts import prompt_sha256
 
 from nursing_evals.results import DraftSlot, RunConfig, arm_key
@@ -20,7 +25,6 @@ if TYPE_CHECKING:
     from nursing_evals.runner import EvalProvider
 
 RECORDINGS_DIR: Final = Path(__file__).resolve().parents[2] / "recordings"
-_GLOSSARY_FIELDS: Final = ("glossary", "glossary_whole")
 # The billed failures a slot can end in; each is recorded, so the slot replays as the same error.
 _BILLED_FAILURES: Final[dict[str, type[BilledError]]] = {
     "ModelRefused": ModelRefused,
@@ -39,8 +43,12 @@ def writes_recordings(config: RunConfig) -> bool:
     return config.batch or (config.latency_sample == 0 and not config.case_ids)
 
 
+def _arm_dir(root: Path, config: RunConfig) -> Path:
+    return root / config.model / config.prompt_version / config.glossary
+
+
 def recording_path(root: Path, config: RunConfig, slot: DraftSlot) -> Path:
-    return root / config.model / config.prompt_version / config.glossary / f"{slot.custom_id}.json"
+    return _arm_dir(root, config) / f"{slot.custom_id}.json"
 
 
 def _write_recording(
@@ -85,8 +93,41 @@ def save_failure_recording(
     return _write_recording(root, config, slot, request, {"failure": failure})
 
 
-def _without_glossary(payload: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in payload.items() if k not in _GLOSSARY_FIELDS}
+def _recorded_terms(path: Path) -> tuple[tuple[str, Locale], tuple[str, ...]] | None:
+    """A recording's note (its redacted text and locale) and the glossary terms sent with it, or
+    None when the file can't be read that far. Such a file is left out of the replay's search:
+    its own slot then fails on its own, when the replay reads it, and the run goes on."""
+    try:
+        request = json.loads(path.read_text(encoding="utf-8"))["request"]
+        key = (request["redacted_text"], Locale(request["locale"]))
+        return key, tuple(g["term"] for g in request.get("glossary", ()))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+class RecordedRetriever:
+    """The glossary search of a retrieved arm's replay: for a note's redacted text and locale, the
+    seed entries whose terms the arm's recordings sent with that text, in the order sent, each as
+    an exact hit. An entry the seed has changed or dropped since then gives a request that no
+    longer matches its recording, so it is replayed as a mismatch, never passed over."""
+
+    def __init__(self, root: Path, config: RunConfig, seed: GlossaryFile | None = None) -> None:
+        self._terms: dict[tuple[str, Locale], tuple[str, ...]] = {}
+        folder = _arm_dir(root, config)
+        for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+            recorded = _recorded_terms(path)
+            if recorded is not None:
+                # Repeats of one note sent one search's entries; the first recording of a text
+                # keeps.
+                self._terms.setdefault(*recorded)
+        self._seed = {entry.term: entry for entry in (seed or load_glossary()).terms}
+
+    async def retrieve(self, redacted_text: str, locale: Locale) -> list[GlossaryMatch]:
+        return [
+            GlossaryMatch(entry=self._seed[term], legs=frozenset({"exact"}), score=1.0, spans=())
+            for term in self._terms.get((redacted_text, locale), ())
+            if term in self._seed
+        ]
 
 
 def _free(generation: GenerationInfo) -> GenerationInfo:
@@ -118,12 +159,7 @@ class EvalReplayProvider:
             raise self._needs(slot, "the prompt has changed")
         if stored.get("model") != self.config.model or stored.get("effort") != self.config.effort:
             raise self._needs(slot, "another model or effort")
-        recorded = stored["request"]
-        sent = request_payload(request)
-        if self.config.glossary == "retrieved":
-            # The search is not run again: the recording holds the entries that were sent.
-            recorded, sent = _without_glossary(recorded), _without_glossary(sent)
-        if recorded != sent:
+        if stored["request"] != request_payload(request):
             raise self._needs(slot, "the request has changed")
         if "failure" in stored:
             raise self._recorded_failure(stored["failure"])

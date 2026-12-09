@@ -1,7 +1,6 @@
 """Money guards over a real local Postgres (a throwaway database from the test container): the
 holds and the rows are read back from the app's own tables. No model and no Batches API."""
 
-import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -17,7 +16,6 @@ from nursing_core.domain.model_output import DraftRequest, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.providers.pricing import cost_usd
 from nursing_core.storage import tables
-from nursing_core.storage.testdb import create_template, fresh_database
 from nursing_core.storage.usage import PgUsageRepository
 from nursing_evals.batches import BatchAnswer, FakeBatchClient, run_batch
 from nursing_evals.cases import GoldCase, load_cases
@@ -37,19 +35,13 @@ DRAFT_JSON = (
 )
 
 
-@pytest.fixture(scope="session")
-def template_database(postgres_url: str) -> str:
-    return asyncio.run(create_template(postgres_url))
-
-
 @pytest_asyncio.fixture
-async def engine(postgres_url: str, template_database: str) -> AsyncIterator[AsyncEngine]:
-    async with fresh_database(postgres_url, template_database) as url:
-        engine = create_engine(url)
-        try:
-            yield engine
-        finally:
-            await engine.dispose()
+async def engine(database_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_engine(database_url)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
 
 
 def _clock() -> datetime:
