@@ -36,7 +36,7 @@ from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from nursing_evals.batches import AnthropicBatchClient, BatchClient, judge_batch, resume, run_batch
-from nursing_evals.cases import GoldCase, load_cases
+from nursing_evals.cases import GoldCase, labelled_phrases, load_cases
 from nursing_evals.echo import EchoProvider
 from nursing_evals.gate import (
     BASELINE_PATH,
@@ -79,6 +79,7 @@ from nursing_evals.results import (
     save_results,
 )
 from nursing_evals.runner import EvalProvider, HoldNotReleased, plain, run
+from nursing_evals.sections.claude import claude_scores, read_run
 
 _LIVE_NAMES = ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY")
 # The embedding model's folder on a developer's machine, as the retrieval eval and the core tests
@@ -221,7 +222,20 @@ def _report(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as err:
         return _fail(f"a results file can't be read: {err}")
     cases = load_cases()
-    text = render_report(runs, [compute_metrics(run_, cases) for run_ in runs])
+    gold = labelled_phrases(cases)
+    accuracy: dict[str, float] = {}
+    for path, run_ in zip(args.results, runs, strict=True):
+        if run_.config.latency_sample:  # a timing sample's quality numbers are dashes
+            continue
+        try:
+            scored = claude_scores(gold, read_run(cases, results=path))
+        except ValueError:  # a run that isn't Claude's (the fake provider) or isn't the gold's
+            continue
+        if scored is not None:
+            accuracy[run_.run_id] = scored.accuracy
+    text = render_report(
+        runs, [compute_metrics(run_, cases) for run_ in runs], section_accuracy=accuracy
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text, encoding="utf-8")
     print(f"wrote {args.out}")

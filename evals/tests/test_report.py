@@ -6,8 +6,19 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from nursing_core.domain.notes import GenerationInfo
+from nursing_core.domain.notes import (
+    DraftLine,
+    FdarDraft,
+    FdarEntry,
+    FdarSection,
+    GenerationInfo,
+    LineReview,
+    LineStatus,
+    SourceQuote,
+    Span,
+)
 from nursing_evals.__main__ import main
+from nursing_evals.cases import labelled_phrases, load_cases
 from nursing_evals.metrics import RunMetrics
 from nursing_evals.report import (
     EFFORT_NOTE,
@@ -18,6 +29,7 @@ from nursing_evals.report import (
     render_report,
 )
 from nursing_evals.results import DraftRecord, RunConfig, RunResults, make_run_id, save_results
+from nursing_evals.sections.claude import claude_scores, read_run
 
 SNAPSHOT = Path(__file__).parent / "snapshots" / "report.md"
 START = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
@@ -369,3 +381,85 @@ def test_cli_report_writes_the_file(tmp_path: Path) -> None:
     assert main(["report", *map(str, saved), "--out", str(out)]) == 0
     text = out.read_text(encoding="utf-8")
     assert "## Glossary: none, whole or retrieved" in text
+
+
+def _run_quoting_the_first_gold_phrase(right: bool) -> RunResults:
+    """A run of one note whose one Data/Action/Response line quotes the first gold phrase under
+    the gold section (`right`) or under a different one."""
+    case = load_cases()[0]
+    fact = case.facts[0]
+    wrong = {"D": FdarSection.ACTION, "A": FdarSection.RESPONSE, "R": FdarSection.DATA}
+    right_one = {"D": FdarSection.DATA, "A": FdarSection.ACTION, "R": FdarSection.RESPONSE}
+    section = right_one[fact.section] if right else wrong[fact.section]
+    start = case.notes[0].text.find(fact.quote)
+    assert start >= 0
+    quote = SourceQuote(text=fact.quote, span=Span(start=start, end=start + len(fact.quote)))
+    line = DraftLine(
+        id="l1",
+        section=section,
+        text=fact.quote,
+        ai_text=fact.quote,
+        status=LineStatus.SOURCE_FOUND,
+        review=LineReview.PENDING,
+        source_quotes=[quote],
+        number_mismatches=[],
+        ambiguous_terms=[],
+    )
+    focus = DraftLine(
+        id="f1",
+        section=FdarSection.FOCUS,
+        text="Focus",
+        ai_text="Focus",
+        status=LineStatus.SOURCE_FOUND,
+        review=LineReview.PENDING,
+        source_quotes=[],
+        number_mismatches=[],
+        ambiguous_terms=[],
+    )
+    entry = FdarEntry(
+        focus=focus,
+        data=[line] if section is FdarSection.DATA else [],
+        action=[line] if section is FdarSection.ACTION else [],
+        response=[line] if section is FdarSection.RESPONSE else [],
+    )
+    record = DraftRecord(
+        case_id=case.id,
+        note_index=0,
+        repeat=1,
+        failure=None,
+        draft=FdarDraft(entries=[entry]),
+        checklist=[],
+        generation=_generation(10, batch=False),
+        request_hits=[],
+    )
+    run = _run(model=HAIKU, prompt_version="fdar-v1", case_ids=(case.id,))
+    return run.model_copy(update={"records": [record]})
+
+
+@pytest.mark.parametrize(("right", "expected"), [(True, "1.00"), (False, "0.00")])
+def test_cli_report_fills_section_accuracy_with_the_number_the_sections_code_gives(
+    tmp_path: Path, right: bool, expected: str
+) -> None:
+    run = _run_quoting_the_first_gold_phrase(right)
+    saved = save_results(run, tmp_path / "in")
+    out = tmp_path / "report.md"
+    assert main(["report", str(saved), "--out", str(out)]) == 0
+    row = _rows(out.read_text(encoding="utf-8"), "Comparison")[0]
+    accuracy = row[14]
+    # The same number `python -m nursing_evals.sections --results <file>` prints for Claude.
+    claude = read_run(load_cases(), results=saved)
+    scored = claude_scores(labelled_phrases(load_cases()), claude)
+    assert scored is not None
+    assert accuracy == f"{scored.accuracy:.2f}" == expected
+
+
+def test_cli_report_keeps_a_dash_for_a_timing_sample_and_for_a_run_without_labels(
+    tmp_path: Path,
+) -> None:
+    sample = _run(model=HAIKU, prompt_version="fdar-v1", latency_sample=10)
+    empty = _run(model=HAIKU, prompt_version="fdar-v2", glossary="none", batch=True)
+    saved = [save_results(r, tmp_path / "in") for r in (sample, empty)]
+    out = tmp_path / "report.md"
+    assert main(["report", *map(str, saved), "--out", str(out)]) == 0
+    rows = _rows(out.read_text(encoding="utf-8"), "Comparison")
+    assert [row[14] for row in rows] == ["—", "—"]

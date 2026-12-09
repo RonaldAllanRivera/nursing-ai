@@ -171,6 +171,17 @@ def _check_matches(gold: Sequence[LabelledPhrase], run: ClaudeRun, *files: Path)
         raise ValueError(named + MISMATCH)
 
 
+def claude_scores(gold: Sequence[LabelledPhrase], run: ClaudeRun) -> Scores | None:
+    """Claude's scores on the phrases its drafts labelled: no classifier needed. None when
+    nothing was labelled."""
+    _check_matches(gold, run)
+    if not run.phrases:
+        return None
+    gold_by_key = {(p.case_id, p.quote): p for p in gold}
+    truth: list[Section] = [gold_by_key[(p.case_id, p.quote)].section for p in run.phrases]
+    return scores(truth, [p.section for p in run.phrases])
+
+
 def compare(
     gold: Sequence[LabelledPhrase], run: ClaudeRun, never_saw_the_case: Sequence[Prediction]
 ) -> ClaudeComparison:
@@ -191,11 +202,9 @@ def compare(
         raise ValueError("the classifier has no prediction for some gold phrase")
 
     gold_phrases = sum(1 for p in gold if p.case_id in planned)
-    claude: Scores | None = None
     classifier: Scores | None = None
     if run.phrases:
         truth: list[Section] = [gold_by_key[key].section for key in keys]
-        claude = scores(truth, [p.section for p in run.phrases])
         classifier = scores(truth, [predictions[key].predicted for key in keys])
     cost = None
     time_ms = None
@@ -209,7 +218,7 @@ def compare(
         results_read=run.results_read,
         gold_phrases=gold_phrases,
         labelled=len(run.phrases),
-        claude=claude,
+        claude=claude_scores(gold, run),
         classifier=classifier,
         claude_cost_per_1000_usd=cost,
         claude_ms_per_1000=time_ms,
