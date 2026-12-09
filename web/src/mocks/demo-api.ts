@@ -432,7 +432,26 @@ export const demoApi: DemoApi = {
                 }
               ],
               "number_mismatches": [],
-              "glossary_refs": [],
+              "glossary_refs": [
+                {
+                  "entry_id": "G001",
+                  "term": "c/o",
+                  "meanings": [
+                    "complains of (what the patient says is bothering them)"
+                  ],
+                  "entry_version": 1,
+                  "ambiguous": false
+                },
+                {
+                  "entry_id": "G045",
+                  "term": "hilo",
+                  "meanings": [
+                    "dizziness; feeling dizzy"
+                  ],
+                  "entry_version": 2,
+                  "ambiguous": false
+                }
+              ],
               "ambiguous_terms": []
             },
             "data": [
@@ -453,7 +472,26 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G001",
+                    "term": "c/o",
+                    "meanings": [
+                      "complains of (what the patient says is bothering them)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G045",
+                    "term": "hilo",
+                    "meanings": [
+                      "dizziness; feeling dizzy"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -487,7 +525,18 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G102",
+                    "term": "HR",
+                    "meanings": [
+                      "heart rate (beats per minute)",
+                      "hour"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -507,7 +556,17 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G098",
+                    "term": "T",
+                    "meanings": [
+                      "temperature (a vital sign)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -527,7 +586,35 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G047",
+                    "term": "nagsuka",
+                    "meanings": [
+                      "vomited; is vomiting"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G043",
+                    "term": "x",
+                    "meanings": [
+                      "times or for: followed by a count (x1 = once) or a length of time (x 8 hrs = for 8 hours)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G080",
+                    "term": "mga",
+                    "meanings": [
+                      "about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -547,7 +634,35 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G018",
+                    "term": "IVF",
+                    "meanings": [
+                      "intravenous fluid (the IV bottle or bag)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G042",
+                    "term": "@",
+                    "meanings": [
+                      "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G021",
+                    "term": "gtts",
+                    "meanings": [
+                      "drops (as in IV drops per minute)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               }
             ],
@@ -569,7 +684,17 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G064",
+                    "term": "pinainom",
+                    "meanings": [
+                      "given (something) to drink; given by mouth"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -698,7 +823,17 @@ export const demoApi: DemoApi = {
                 }
               ],
               "number_mismatches": [],
-              "glossary_refs": [],
+              "glossary_refs": [
+                {
+                  "entry_id": "G075",
+                  "term": "hindi",
+                  "meanings": [
+                    "not; no (e.g. 'di pa' = not yet)"
+                  ],
+                  "entry_version": 2,
+                  "ambiguous": false
+                }
+              ],
               "ambiguous_terms": []
             },
             "data": [
@@ -719,7 +854,17 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G075",
+                    "term": "hindi",
+                    "meanings": [
+                      "not; no (e.g. 'di pa' = not yet)"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               }
             ],
@@ -786,7 +931,17 @@ export const demoApi: DemoApi = {
                 }
               ],
               "number_mismatches": [],
-              "glossary_refs": [],
+              "glossary_refs": [
+                {
+                  "entry_id": "G098",
+                  "term": "T",
+                  "meanings": [
+                    "temperature (a vital sign)"
+                  ],
+                  "entry_version": 1,
+                  "ambiguous": false
+                }
+              ],
               "ambiguous_terms": []
             },
             "data": [
@@ -821,7 +976,17 @@ export const demoApi: DemoApi = {
                     }
                   }
                 ],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G098",
+                    "term": "T",
+                    "meanings": [
+                      "temperature (a vital sign)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               }
             ],
@@ -843,8 +1008,21 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
-                "ambiguous_terms": []
+                "glossary_refs": [
+                  {
+                    "entry_id": "G029",
+                    "term": "TSB",
+                    "meanings": [
+                      "tepid sponge bath (sponging the body with lukewarm water)",
+                      "total serum bilirubin (a lab test, mostly for newborns)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": [
+                  "TSB"
+                ]
               },
               {
                 "id": "e2-A2",
@@ -863,7 +1041,18 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G070",
+                    "term": "anak",
+                    "meanings": [
+                      "son",
+                      "daughter"
+                    ],
+                    "entry_version": 2,
+                    "ambiguous": true
+                  }
+                ],
                 "ambiguous_terms": []
               }
             ],
@@ -956,7 +1145,17 @@ export const demoApi: DemoApi = {
                 }
               ],
               "number_mismatches": [],
-              "glossary_refs": [],
+              "glossary_refs": [
+                {
+                  "entry_id": "G001",
+                  "term": "c/o",
+                  "meanings": [
+                    "complains of (what the patient says is bothering them)"
+                  ],
+                  "entry_version": 1,
+                  "ambiguous": false
+                }
+              ],
               "ambiguous_terms": []
             },
             "data": [
@@ -977,7 +1176,35 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G002",
+                    "term": "pt",
+                    "meanings": [
+                      "patient"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G091",
+                    "term": "A&Ox4",
+                    "meanings": [
+                      "alert and oriented to person, place, time and situation (four things the nurse asked about; A&Ox3 is the first three)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G001",
+                    "term": "c/o",
+                    "meanings": [
+                      "complains of (what the patient says is bothering them)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -997,7 +1224,46 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G098",
+                    "term": "T",
+                    "meanings": [
+                      "temperature (a vital sign)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  },
+                  {
+                    "entry_id": "G102",
+                    "term": "HR",
+                    "meanings": [
+                      "heart rate (beats per minute)",
+                      "hour"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G011",
+                    "term": "RR",
+                    "meanings": [
+                      "respiratory rate (breaths per minute)",
+                      "recovery room"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  },
+                  {
+                    "entry_id": "G013",
+                    "term": "SpO2",
+                    "meanings": [
+                      "oxygen saturation (the pulse oximeter reading, in %)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -1127,7 +1393,17 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
+                "glossary_refs": [
+                  {
+                    "entry_id": "G093",
+                    "term": "SCDs",
+                    "meanings": [
+                      "sequential compression devices (leg sleeves that fill with air and release in turn)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": false
+                  }
+                ],
                 "ambiguous_terms": []
               },
               {
@@ -1147,8 +1423,21 @@ export const demoApi: DemoApi = {
                   }
                 ],
                 "number_mismatches": [],
-                "glossary_refs": [],
-                "ambiguous_terms": []
+                "glossary_refs": [
+                  {
+                    "entry_id": "G097",
+                    "term": "POC",
+                    "meanings": [
+                      "point of care (done at the bedside, as in a POC glucose)",
+                      "plan of care (the nursing plan for the patient)"
+                    ],
+                    "entry_version": 1,
+                    "ambiguous": true
+                  }
+                ],
+                "ambiguous_terms": [
+                  "POC"
+                ]
               }
             ],
             "response": [

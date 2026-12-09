@@ -339,12 +339,15 @@ def test_draft_saved_before_p3_reads_with_empty_glossary_fields() -> None:
     # A draft stored before draft lines had glossary fields: its JSON has no such keys.
     case = load_demo_cases()[0]
     stored = case.expected_draft.model_dump(mode="json")
-    for entry in stored["entries"]:
-        for item in [entry["focus"], *entry["data"], *entry["action"], *entry["response"]]:
-            item.pop("glossary_refs", None)
-            item.pop("ambiguous_terms", None)
+    items = [
+        item
+        for entry in stored["entries"]
+        for item in [entry["focus"], *entry["data"], *entry["action"], *entry["response"]]
+    ]
+    for item in items:
+        del item["glossary_refs"], item["ambiguous_terms"]
     draft = FdarDraft.model_validate(stored)
-    first = draft.entries[0].focus
-    assert first.glossary_refs == []
-    assert first.ambiguous_terms == []
-    assert draft == case.expected_draft
+    for item in items:
+        item["glossary_refs"] = []
+        item["ambiguous_terms"] = []
+    assert draft.model_dump(mode="json") == stored

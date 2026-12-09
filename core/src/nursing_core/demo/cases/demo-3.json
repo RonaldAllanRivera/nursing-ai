@@ -210,7 +210,19 @@
               }
             }
           ],
-          "number_mismatches": []
+          "number_mismatches": [],
+          "glossary_refs": [
+            {
+              "entry_id": "G001",
+              "term": "c/o",
+              "meanings": [
+                "complains of (what the patient says is bothering them)"
+              ],
+              "entry_version": 1,
+              "ambiguous": false
+            }
+          ],
+          "ambiguous_terms": []
         },
         "data": [
           {
@@ -229,7 +241,37 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G002",
+                "term": "pt",
+                "meanings": [
+                  "patient"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G091",
+                "term": "A&Ox4",
+                "meanings": [
+                  "alert and oriented to person, place, time and situation (four things the nurse asked about; A&Ox3 is the first three)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G001",
+                "term": "c/o",
+                "meanings": [
+                  "complains of (what the patient says is bothering them)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-D2",
@@ -247,7 +289,48 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G098",
+                "term": "T",
+                "meanings": [
+                  "temperature (a vital sign)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G102",
+                "term": "HR",
+                "meanings": [
+                  "heart rate (beats per minute)",
+                  "hour"
+                ],
+                "entry_version": 1,
+                "ambiguous": true
+              },
+              {
+                "entry_id": "G011",
+                "term": "RR",
+                "meanings": [
+                  "respiratory rate (breaths per minute)",
+                  "recovery room"
+                ],
+                "entry_version": 1,
+                "ambiguous": true
+              },
+              {
+                "entry_id": "G013",
+                "term": "SpO2",
+                "meanings": [
+                  "oxygen saturation (the pulse oximeter reading, in %)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-D3",
@@ -365,7 +448,19 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G093",
+                "term": "SCDs",
+                "meanings": [
+                  "sequential compression devices (leg sleeves that fill with air and release in turn)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e2-A2",
@@ -383,7 +478,22 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G097",
+                "term": "POC",
+                "meanings": [
+                  "point of care (done at the bedside, as in a POC glucose)",
+                  "plan of care (the nursing plan for the patient)"
+                ],
+                "entry_version": 1,
+                "ambiguous": true
+              }
+            ],
+            "ambiguous_terms": [
+              "POC"
+            ]
           }
         ],
         "response": [

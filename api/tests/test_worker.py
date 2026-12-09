@@ -31,7 +31,7 @@ from nursing_core.domain.facility import Locale
 from nursing_core.domain.glossary import GlossaryMatch
 from nursing_core.domain.jobs import JobFailure, JobStatus, is_retryable
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
-from nursing_core.domain.notes import DraftLine, FdarDraft, FdarEntry, GenerationInfo, RoughNote
+from nursing_core.domain.notes import GenerationInfo, RoughNote
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.glossary.fake_embedder import FakeEmbedder
 from nursing_core.glossary.local_embedder import LocalEmbedder
@@ -72,33 +72,6 @@ class SpyProvider:
         return await self._inner.draft_fdar(request)
 
 
-def without_glossary(expected: FdarDraft, drafted: FdarDraft) -> FdarDraft:
-    """`expected` with the glossary fields of the matching lines of `drafted`: the committed
-    drafts have none, and the draft the worker saves has the refs and flags code gives it."""
-    by_id = {line.id: line for entry in drafted.entries for line in entry.lines()}
-
-    def same(line: DraftLine) -> DraftLine:
-        found = by_id[line.id]
-        return line.model_copy(
-            update={
-                "glossary_refs": found.glossary_refs,
-                "ambiguous_terms": found.ambiguous_terms,
-            }
-        )
-
-    return FdarDraft(
-        entries=[
-            FdarEntry(
-                focus=same(entry.focus),
-                data=[same(line) for line in entry.data],
-                action=[same(line) for line in entry.action],
-                response=[same(line) for line in entry.response],
-            )
-            for entry in expected.entries
-        ]
-    )
-
-
 class FailingProvider:
     def __init__(self, error: Exception) -> None:
         self.error = error
@@ -131,8 +104,7 @@ async def test_job_runs_to_a_draft_with_fake_provider(
         job = await post_and_finish(app, client, case)
     assert job["status"] == "succeeded", job
     note = await app.state.notes.get_note(UUID(str(job["note_id"])))
-    # The committed drafts predate the glossary fields: compare without them.
-    assert note.draft == without_glossary(case.expected_draft, note.draft)
+    assert note.draft == case.expected_draft
     assert note.checklist == case.expected_checklist
     assert note.status == "draft"
     assert note.version == 1

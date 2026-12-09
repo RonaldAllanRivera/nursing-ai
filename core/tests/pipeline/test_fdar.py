@@ -18,9 +18,7 @@ from nursing_core.domain.model_output import (
 )
 from nursing_core.domain.notes import (
     ChecklistRule,
-    DraftLine,
     FdarDraft,
-    FdarEntry,
     LineStatus,
     MismatchKind,
     RoughNote,
@@ -127,25 +125,6 @@ def _note(case: DemoCase, **update: Any) -> RoughNote:
     return case.rough_note.model_copy(update=update)
 
 
-def _without_glossary(draft: FdarDraft) -> FdarDraft:
-    """The draft with the two glossary fields cleared, as the committed expected drafts have it."""
-    return FdarDraft(
-        entries=[
-            FdarEntry(
-                focus=_cleared(entry.focus),
-                data=[_cleared(line) for line in entry.data],
-                action=[_cleared(line) for line in entry.action],
-                response=[_cleared(line) for line in entry.response],
-            )
-            for entry in draft.entries
-        ]
-    )
-
-
-def _cleared(line: DraftLine) -> DraftLine:
-    return line.model_copy(update={"glossary_refs": [], "ambiguous_terms": []})
-
-
 def _missing(result: PipelineResult, rule: ChecklistRule) -> bool:
     return any(item.missing for item in result.checklist if item.rule is rule)
 
@@ -157,7 +136,7 @@ async def test_demo_cases_reproduce_expected_output(case: DemoCase) -> None:
         case.rough_note, _patient(case), [], FakeProvider(case.model_output, case.patient)
     )
     assert isinstance(result, PipelineResult)
-    assert _without_glossary(result.draft) == case.expected_draft
+    assert result.draft == case.expected_draft
     assert result.checklist == case.expected_checklist
 
 
@@ -388,7 +367,7 @@ async def test_without_a_retriever_the_lines_and_checklist_are_unchanged(case: D
         [],
         False,
     )
-    assert _without_glossary(result.draft) == case.expected_draft
+    assert result.draft == case.expected_draft
     assert result.checklist == case.expected_checklist
     for line in (ln for entry in result.draft.entries for ln in entry.lines()):
         expected = next(

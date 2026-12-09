@@ -9,7 +9,7 @@ import { pageStatus } from "../test/status";
 import { MOCK_EMAILS } from "../mocks/staff";
 import { DEMO_ENDED } from "../session/pin";
 import { noteQuery } from "./note";
-import { linesInOrder } from "./trace";
+import { linesInOrder, needsReview } from "./trace";
 import { chooseAndUnlock, DEMO_PIN, demoPinHint } from "../test/signIn";
 
 const NOTE_1 = "00000000-0000-4000-8000-000000000015";
@@ -57,7 +57,7 @@ async function openChanged(
 
 const resolveAll = (note: Note) => {
   for (const line of linesInOrder(note.draft)) {
-    if (line.status !== "source_found") line.review = "confirmed";
+    if (needsReview(line)) line.review = "confirmed";
   }
   return note;
 };

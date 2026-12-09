@@ -263,6 +263,7 @@ describe("the trace view", () => {
       (note) => {
         const d1 = linesInOrder(note.draft).find((l) => l.id === "e1-D1");
         if (!d1) throw new Error("no D1");
+        d1.glossary_refs = []; // no glossary chips: the quotes are the card's only list
         d1.source_quotes = [
           { text: "the AI's own string", span: { start: 3, end: 21 } },
           { text: "not anywhere in the note", span: null },
@@ -284,6 +285,7 @@ describe("the trace view", () => {
       (note) => {
         const d1 = linesInOrder(note.draft).find((l) => l.id === "e1-D1");
         if (!d1) throw new Error("no D1");
+        d1.glossary_refs = []; // no glossary chips: the quotes are the card's only list
         d1.source_quotes = [{ text: "not anywhere in the note", span: null }];
         return note;
       },

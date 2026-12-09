@@ -297,8 +297,10 @@ def test_demo_lines_check_to_their_expected_lines() -> None:
                     source_quotes=[restore(q, mapping) for q in model_line.source_quotes],
                     own_wording=model_line.own_wording,
                 )
+                # The source check gives a line its status; the glossary is added after it.
+                unglossed = expected.model_copy(update={"glossary_refs": [], "ambiguous_terms": []})
                 assert (
-                    check_line(expected.id, expected.section, restored, note, units) == expected
+                    check_line(expected.id, expected.section, restored, note, units) == unglossed
                 ), (
                     case.key,
                     expected.id,

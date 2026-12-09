@@ -189,7 +189,28 @@
               }
             }
           ],
-          "number_mismatches": []
+          "number_mismatches": [],
+          "glossary_refs": [
+            {
+              "entry_id": "G001",
+              "term": "c/o",
+              "meanings": [
+                "complains of (what the patient says is bothering them)"
+              ],
+              "entry_version": 1,
+              "ambiguous": false
+            },
+            {
+              "entry_id": "G045",
+              "term": "hilo",
+              "meanings": [
+                "dizziness; feeling dizzy"
+              ],
+              "entry_version": 2,
+              "ambiguous": false
+            }
+          ],
+          "ambiguous_terms": []
         },
         "data": [
           {
@@ -208,7 +229,28 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G001",
+                "term": "c/o",
+                "meanings": [
+                  "complains of (what the patient says is bothering them)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G045",
+                "term": "hilo",
+                "meanings": [
+                  "dizziness; feeling dizzy"
+                ],
+                "entry_version": 2,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-D2",
@@ -240,7 +282,20 @@
                   "end": 38
                 }
               }
-            ]
+            ],
+            "glossary_refs": [
+              {
+                "entry_id": "G102",
+                "term": "HR",
+                "meanings": [
+                  "heart rate (beats per minute)",
+                  "hour"
+                ],
+                "entry_version": 1,
+                "ambiguous": true
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-D3",
@@ -258,7 +313,19 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G098",
+                "term": "T",
+                "meanings": [
+                  "temperature (a vital sign)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-D4",
@@ -276,7 +343,37 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G047",
+                "term": "nagsuka",
+                "meanings": [
+                  "vomited; is vomiting"
+                ],
+                "entry_version": 2,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G043",
+                "term": "x",
+                "meanings": [
+                  "times or for: followed by a count (x1 = once) or a length of time (x 8 hrs = for 8 hours)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G080",
+                "term": "mga",
+                "meanings": [
+                  "about; around (before a number or a time, e.g. 'mga 0100' = around 0100); otherwise it marks a plural ('mga gamot' = medicines)"
+                ],
+                "entry_version": 2,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-D5",
@@ -294,7 +391,37 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G018",
+                "term": "IVF",
+                "meanings": [
+                  "intravenous fluid (the IV bottle or bag)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G042",
+                "term": "@",
+                "meanings": [
+                  "at (a time or a rate, e.g. '@ 8am', '@ 30 gtts/min')"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              },
+              {
+                "entry_id": "G021",
+                "term": "gtts",
+                "meanings": [
+                  "drops (as in IV drops per minute)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           }
         ],
         "action": [
@@ -314,7 +441,19 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G064",
+                "term": "pinainom",
+                "meanings": [
+                  "given (something) to drink; given by mouth"
+                ],
+                "entry_version": 2,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           },
           {
             "id": "e1-A2",

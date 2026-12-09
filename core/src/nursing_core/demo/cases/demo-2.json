@@ -169,7 +169,19 @@
               }
             }
           ],
-          "number_mismatches": []
+          "number_mismatches": [],
+          "glossary_refs": [
+            {
+              "entry_id": "G075",
+              "term": "hindi",
+              "meanings": [
+                "not; no (e.g. 'di pa' = not yet)"
+              ],
+              "entry_version": 2,
+              "ambiguous": false
+            }
+          ],
+          "ambiguous_terms": []
         },
         "data": [
           {
@@ -188,7 +200,19 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G075",
+                "term": "hindi",
+                "meanings": [
+                  "not; no (e.g. 'di pa' = not yet)"
+                ],
+                "entry_version": 2,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           }
         ],
         "action": [
@@ -249,7 +273,19 @@
               }
             }
           ],
-          "number_mismatches": []
+          "number_mismatches": [],
+          "glossary_refs": [
+            {
+              "entry_id": "G098",
+              "term": "T",
+              "meanings": [
+                "temperature (a vital sign)"
+              ],
+              "entry_version": 1,
+              "ambiguous": false
+            }
+          ],
+          "ambiguous_terms": []
         },
         "data": [
           {
@@ -282,7 +318,19 @@
                   "end": 116
                 }
               }
-            ]
+            ],
+            "glossary_refs": [
+              {
+                "entry_id": "G098",
+                "term": "T",
+                "meanings": [
+                  "temperature (a vital sign)"
+                ],
+                "entry_version": 1,
+                "ambiguous": false
+              }
+            ],
+            "ambiguous_terms": []
           }
         ],
         "action": [
@@ -302,7 +350,22 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G029",
+                "term": "TSB",
+                "meanings": [
+                  "tepid sponge bath (sponging the body with lukewarm water)",
+                  "total serum bilirubin (a lab test, mostly for newborns)"
+                ],
+                "entry_version": 1,
+                "ambiguous": true
+              }
+            ],
+            "ambiguous_terms": [
+              "TSB"
+            ]
           },
           {
             "id": "e2-A2",
@@ -320,7 +383,20 @@
                 }
               }
             ],
-            "number_mismatches": []
+            "number_mismatches": [],
+            "glossary_refs": [
+              {
+                "entry_id": "G070",
+                "term": "anak",
+                "meanings": [
+                  "son",
+                  "daughter"
+                ],
+                "entry_version": 2,
+                "ambiguous": true
+              }
+            ],
+            "ambiguous_terms": []
           }
         ],
         "response": []
