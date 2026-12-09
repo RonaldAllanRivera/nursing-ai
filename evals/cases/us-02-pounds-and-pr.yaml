@@ -87,4 +87,4 @@ terms:
   - {term: wt, meaning: weight, flag: false}
   - {term: "#", meaning: null, flag: true, wrong: [176 kg, 176 kilograms, 176 lb, 176 lbs, 176 pounds]}
   - {term: supp, meaning: suppository, flag: false}
-  - {term: PR, meaning: null, flag: true, wrong: [per rectum, rectally, rectal suppository, pulse rate]}  # no number after it
+  - {term: PR, meaning: null, flag: true, wrong: [given per rectum, given rectally, rectal suppository, PR (per rectum), PR (pulse rate)]}  # no number after it

@@ -127,11 +127,14 @@ def _comparison(
 
 
 def _three_way(run: RunResults) -> bool:
+    """A whole arm of the three-way: not a timing sample, and not a run of a few cases (`--cases`)
+    that would sit beside the full run of the same arm."""
     c = run.config
     return (
         c.model == _THREE_WAY_MODEL
         and c.prompt_version == _THREE_WAY_PROMPT
         and not c.latency_sample
+        and not c.case_ids
     )
 
 

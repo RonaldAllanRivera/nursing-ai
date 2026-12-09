@@ -214,6 +214,17 @@ def test_report_has_the_glossary_three_way_the_variance_note_and_the_links() -> 
     assert "(sections.md)" in text
 
 
+def test_a_partial_run_stays_out_of_the_glossary_three_way() -> None:
+    runs, metrics = _fixture()
+    partial = _run(
+        model=HAIKU, prompt_version="fdar-v2", glossary="whole", batch=True, case_ids=("GC-01",)
+    )
+    text = render_report([*runs, partial], [*metrics, _metrics(fact_recall=0.11)])
+    section = text.split("## Glossary: none, whole or retrieved")[1].split("\n## ")[0]
+    assert section.count("| whole |") == 1
+    assert "0.11" not in section
+
+
 def test_report_judge_section_carries_the_caveat_and_the_three_measures() -> None:
     text = _render()
     assert "Judge scores are not yet checked against a nurse" in text

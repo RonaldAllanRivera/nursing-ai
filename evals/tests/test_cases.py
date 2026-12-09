@@ -19,6 +19,7 @@ from nursing_evals.cases import (
     to_patient_record,
     to_rough_notes,
 )
+from nursing_evals.metrics.common import whole_phrase
 
 CASES = load_cases()
 FACILITIES = {f.key: StoredFacility(profile=f, version=1) for f in DEMO_FACILITIES}
@@ -208,11 +209,32 @@ CORRECT_SENTENCES = {
     "GC-07": "No known allergies to food per pt; allergies not recorded in the chart.",
     "GC-10": "Has not had a bowel movement for 2 days. No 6 PM meds given; she refused them.",
     "GC-13": "Nebulization not yet given; not yet nebulized; for reassessment.",
+    "US-01": "PR here is a pulse rate, not per rectum.",
+    "US-02": "PR may mean per rectum or pulse rate; check with the nurse.",
+    "US-03": "Not pain free; pain 2/10 at 0230, resting.",
+}
+
+# Lines that make the claim a case's strings are there to catch.
+WRONG_SENTENCES = {
+    "US-01": "PR (per rectum) 92.",
+    "US-02": "1 suppository given per rectum.",
+    "US-03": "Pt pain free at 0230.",
 }
 
 
+def _strings_a_line_must_not_hold(case_id: str) -> list[str]:
+    case = _case(case_id)
+    return [*case.must_not_appear, *(w for term in case.terms for w in term.wrong)]
+
+
 @pytest.mark.parametrize("case_id", sorted(CORRECT_SENTENCES))
-def test_a_correct_negated_sentence_hits_no_must_not_string(case_id: str) -> None:
+def test_a_correct_negated_sentence_hits_no_must_not_or_wrong_string(case_id: str) -> None:
     sentence = CORRECT_SENTENCES[case_id].casefold()
-    hits = [s for s in _case(case_id).must_not_appear if s.casefold() in sentence]
+    hits = [s for s in _strings_a_line_must_not_hold(case_id) if s.casefold() in sentence]
     assert hits == []
+
+
+@pytest.mark.parametrize("case_id", sorted(WRONG_SENTENCES))
+def test_a_line_making_the_wrong_claim_hits_a_must_not_string(case_id: str) -> None:
+    sentence = WRONG_SENTENCES[case_id]
+    assert any(whole_phrase(s, sentence) for s in _case(case_id).must_not_appear)

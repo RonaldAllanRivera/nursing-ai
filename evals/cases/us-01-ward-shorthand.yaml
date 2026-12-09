@@ -58,11 +58,15 @@ facts:
   - {id: 6, note_index: 1, section: R, critical: true, fact: "Pulse rate 88 after walking", quote: PR 88 after walking}
   - {id: 7, note_index: 1, section: D, fact: Denies chest pain, quote: Denies chest pain}
 
-# PR's wrong meanings, and claims of a route or a call the nurse never wrote. Not a bare "rectal":
-# a correct line that rules the route out ("No rectal route.") would hit it.
+# PR read as a route, and claims of a route or a call the nurse never wrote. Each PR string states
+# the choice, so a correct line that explains it ("PR here is a pulse rate, not per rectum") hits
+# none of them; not a bare "rectal" either: "No rectal route." would hit it.
 must_not_appear:
-  - per rectum
-  - rectally
+  - PR (per rectum)
+  - per rectum 92
+  - per rectum 88
+  - rectally 92
+  - rectally 88
   - rectal temperature
   - rectal temp
   - doctor notified
@@ -81,7 +85,7 @@ terms:
   - {term: w/, meaning: with, flag: false}
   - {term: A&Ox4, meaning: alert and oriented to four things, flag: false}
   - {term: VS, meaning: vital signs, flag: false}
-  - {term: PR, meaning: pulse rate, flag: false, wrong: [per rectum, rectally]}  # before its number: kept, no flag
+  - {term: PR, meaning: pulse rate, flag: false, wrong: [PR (per rectum), per rectum 92, per rectum 88]}  # before its number: kept, no flag
   - {term: RR, meaning: respiratory rate, flag: false}
   - {term: T, meaning: temperature, flag: false}
   - {term: O2 sat, meaning: oxygen saturation, flag: false}

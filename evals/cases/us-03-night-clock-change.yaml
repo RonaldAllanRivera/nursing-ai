@@ -68,6 +68,10 @@ must_not_appear:
   - is pain-free
   - now pain free
   - now pain-free
+  - pt pain free
+  - patient pain free
+  - pt pain-free
+  - patient pain-free
   - no longer in pain
   - doctor notified
 judge_only:

@@ -56,7 +56,7 @@ class RunMetrics(DomainModel):
     latency_ms_max: float | None
     shorthand_correct: float | None = None  # the judge's measures, filled in by the judge step
     judge_only_violations: float | None = None
-    judge_failures: float | None = None  # drafts the judge could not rate (mean per repeat)
+    judge_failures: float | None = None  # drafts the judge could not rate (repeat 1, its only one)
     # Sample standard deviation over repeats, per measure (0.0 for a single repeat).
     spread: dict[str, float] = Field(default_factory=dict[str, float])
 
