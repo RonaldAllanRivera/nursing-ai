@@ -3,8 +3,8 @@
 # COMPOSE_PROJECT_NAME and the three ports are exported to child processes.
 # Precedence: command line > environment > .env > default (the order pydantic-settings uses).
 # A makefile assignment beats an environment variable, so keep the environment's
-# value of these three across the include and put it back afterwards.
-ENV_SETTINGS := PORT_OFFSET AI_MODE AI_MONTHLY_CAP_USD ANTHROPIC_API_KEY
+# value of these settings across the include and put it back afterwards.
+ENV_SETTINGS := PORT_OFFSET AI_MODE AI_MONTHLY_CAP_USD ANTHROPIC_API_KEY EMBEDDING_CACHE_DIR
 $(foreach v,$(ENV_SETTINGS),$(if $(filter environment,$(origin $v)),$(eval saved_$v := $($v))))
 -include .env
 $(foreach v,$(ENV_SETTINGS),$(if $(filter-out undefined,$(origin saved_$v)),$(eval $v := $(saved_$v))))
@@ -123,22 +123,22 @@ evals-gate: ## Replay the gate arms and compare with evals/baseline.json, $0
 # the other arms ignore the flag. The dry run needs no key, so it gets none.
 evals-live: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 evals-live: ## Live eval run, costs money, needs AI_MODE=live (RUN=name EVAL="flags" [APPROVE_USD=n]); a dry run first
-	@test "$(AI_MODE)" = live || { echo 'evals-live: needs AI_MODE=live; nothing was run' >&2; exit 1; }
-	@test -n $(call quote,$(RUN)) -a -n $(call quote,$(EVAL)) || { echo 'usage: make evals-live RUN=<name> EVAL="<run flags>" [APPROVE_USD=<amount>] [PORT_OFFSET=n]' >&2; exit 2; }
-	@$(LOCAL_DB_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --dry-run --database-url $(call quote,$(LOCAL_DB_URL)) || exit $$?
+	@test $(call quote,$(AI_MODE)) = live || { echo 'evals-live: needs AI_MODE=live; nothing was run' >&2; exit 1; }
+	@test -n $(call quote,$(RUN)) && test -n $(call quote,$(EVAL)) || { echo 'usage: make evals-live RUN=<name> EVAL="<run flags>" [APPROVE_USD=<amount>] [PORT_OFFSET=n]' >&2; exit 2; }
+	@$(LOCAL_DB_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --dry-run --database-url $(call quote,$(LOCAL_DB_URL)) --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE)) || exit $$?
 	@if test -z $(call quote,$(APPROVE_USD)); then \
-		echo 'evals-live: nothing was sent. To send it: make evals-live RUN=$(RUN) EVAL="$(EVAL)" APPROVE_USD=<the amount above>'; exit 0; \
+		printf 'evals-live: nothing was sent. To send it: make evals-live RUN=%s EVAL="%s" APPROVE_USD=<the amount above> PORT_OFFSET=%s\n' $(call quote,$(RUN)) $(call quote,$(EVAL)) $(call quote,$(PORT_OFFSET)); exit 0; \
 	fi; \
 	printf "Type the run's name (%s) to send it; this costs money: " $(call quote,$(RUN)) >&2; \
 	IFS= read -r name || { name=; echo >&2; }; \
 	test "$$name" = $(call quote,$(RUN)) || { echo "evals-live: that is not the run's name; nothing was sent" >&2; exit 1; }; \
-	$(RECORD_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --approve-usd $(call quote,$(APPROVE_USD)) --database-url $(call quote,$(LOCAL_DB_URL))
+	$(RECORD_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --approve-usd $(call quote,$(APPROVE_USD)) --database-url $(call quote,$(LOCAL_DB_URL)) --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE))
 
 evals-resume: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 evals-resume: ## Finish a saved batched run, may send its judge batch and cost money, needs AI_MODE=live (RUN_ID=id)
-	@test "$(AI_MODE)" = live || { echo 'evals-resume: needs AI_MODE=live; nothing was run' >&2; exit 1; }
+	@test $(call quote,$(AI_MODE)) = live || { echo 'evals-resume: needs AI_MODE=live; nothing was run' >&2; exit 1; }
 	@test -n $(call quote,$(RUN_ID)) || { echo 'usage: make evals-resume RUN_ID=<id> [PORT_OFFSET=n]' >&2; exit 2; }
-	@$(RECORD_ENV) uv run python -m nursing_evals resume $(call quote,$(RUN_ID)) --database-url $(call quote,$(LOCAL_DB_URL))
+	@$(RECORD_ENV) uv run python -m nursing_evals resume $(call quote,$(RUN_ID)) --database-url $(call quote,$(LOCAL_DB_URL)) --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE))
 
 eval-sections: ## Score the section labels, $0 (RESULTS=live results file, WRITE=1 rewrites docs/evals/sections.md)
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals.sections $(if $(RESULTS),--results $(call quote,$(RESULTS))) $(if $(WRITE),--write docs/evals/sections.md)

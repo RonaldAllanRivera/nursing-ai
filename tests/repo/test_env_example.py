@@ -48,3 +48,9 @@ def test_the_comments_say_what_the_settings_do() -> None:
     assert "retrieved mode" in cache
     assert "glossary import" in cache
     assert "nothing is ever downloaded by the app" in cache
+
+
+def test_the_ai_mode_comment_names_every_command_that_uses_live() -> None:
+    comment = _comment_above("AI_MODE")
+    for command in ("make record-replays", "make evals-live", "evals-resume"):
+        assert command in comment

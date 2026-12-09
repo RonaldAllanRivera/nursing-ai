@@ -25,7 +25,10 @@ LOCAL_URL = "postgresql+asyncpg://app:localdev@127.0.0.1:55432/app"
 
 
 def run_make(
-    *args: str, cwd: Path = ROOT, extra_env: dict[str, str] | None = None
+    *args: str,
+    cwd: Path = ROOT,
+    extra_env: dict[str, str] | None = None,
+    typed: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     dropped = (
         "MAKEFLAGS",
@@ -43,6 +46,7 @@ def run_make(
         ["make", "-s", *args],  # noqa: S607
         cwd=cwd,
         env=env,
+        input=typed,
         capture_output=True,
         text=True,
         check=False,
@@ -129,7 +133,16 @@ def test_seed_migrates_first(fake_repo: Path) -> None:
 
 @pytest.mark.parametrize(
     "target",
-    ["spend", "migrate", "seed", "evals", "evals-gate", "eval-retrieval", "glossary-import"],
+    [
+        "spend",
+        "migrate",
+        "seed",
+        "evals",
+        "evals-gate",
+        "eval-sections",
+        "eval-retrieval",
+        "glossary-import",
+    ],
 )
 def test_database_targets_never_pass_the_api_key(fake_repo: Path, target: str) -> None:
     # Not from .env (the fixture's), and not from a shell that exports one either.
@@ -430,6 +443,7 @@ def test_help_says_deploy_costs_money() -> None:
 DEFAULT_EVAL = "--model claude-haiku-5-5 --prompt fdar-v1 --glossary none"
 KEY = f"sk-ant-{CANARY}-123"  # the fixture's .env value
 DB_1 = "postgresql+asyncpg://app:localdev@127.0.0.1:55442/app"  # PORT_OFFSET=1
+MODEL_DIR = f"{os.environ['HOME']}/.cache/nursing-ai-models/intfloat--multilingual-e5-small"
 
 
 def uv_lines(result: subprocess.CompletedProcess[str]) -> list[str]:
@@ -439,21 +453,7 @@ def uv_lines(result: subprocess.CompletedProcess[str]) -> list[str]:
 def run_make_typing(
     typed: str, *args: str, cwd: Path, extra_env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ("MAKEFLAGS", "MAKELEVEL", "PORT_OFFSET", "AI_MODE", "ANTHROPIC_API_KEY")
-    }
-    env.update(extra_env or {})
-    return subprocess.run(  # noqa: S603
-        ["make", "-s", *args],  # noqa: S607
-        cwd=cwd,
-        env=env,
-        input=typed,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_make(*args, cwd=cwd, extra_env=extra_env, typed=typed)
 
 
 def test_evals_replays_one_arm_without_the_key(fake_repo: Path) -> None:
@@ -522,8 +522,10 @@ def test_glossary_import_gets_the_database_and_the_model_folder(fake_repo: Path)
     assert "EMBEDDING_CACHE_DIR='/m/c'" in echoed.stdout
 
 
-def test_glossary_import_defaults_the_model_folder() -> None:
-    echoed = run_make("-n", "glossary-import", extra_env={"EMBEDDING_CACHE_DIR": ""}).stdout
+def test_glossary_import_defaults_the_model_folder(fake_repo: Path) -> None:
+    echoed = run_make(
+        "-n", "glossary-import", cwd=fake_repo, extra_env={"EMBEDDING_CACHE_DIR": ""}
+    ).stdout
     home = os.environ["HOME"]
     assert f"{home}/.cache/nursing-ai-models/intfloat--multilingual-e5-small" in echoed
 
@@ -574,7 +576,7 @@ def test_evals_live_without_approval_prints_the_dry_run_and_sends_nothing(
     assert result.returncode == 0, result.stderr
     assert uv_lines(result) == [
         f"uv run python -m nursing_evals run --provider anthropic {DEFAULT_EVAL} --batch"
-        f" --dry-run --database-url {DB_1}"
+        f" --dry-run --database-url {DB_1} --embedding-cache-dir {MODEL_DIR}"
     ]
     # The dry run needs no key, so it gets none.
     assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
@@ -592,7 +594,8 @@ def test_evals_live_sends_only_after_the_runs_name_is_typed(fake_repo: Path) -> 
     assert "--approve-usd" not in calls[0]
     assert "--approve-usd 0.12" in calls[1]
     assert "--dry-run" not in calls[1]
-    assert calls[1].endswith(f"--database-url {DB_1}")
+    assert calls[1].endswith(f"--database-url {DB_1} --embedding-cache-dir {MODEL_DIR}")
+    assert calls[0].endswith(f"--embedding-cache-dir {MODEL_DIR}")
     # The key reaches the live step through its environment only, never the command line.
     keys = [line for line in result.stdout.splitlines() if line.startswith("ANTHROPIC_API_KEY=")]
     assert keys == ["ANTHROPIC_API_KEY=unset", f"ANTHROPIC_API_KEY={KEY}"]
@@ -628,6 +631,7 @@ def test_evals_resume_runs_with_the_key_and_the_local_database(fake_repo: Path) 
     assert result.returncode == 0, result.stderr
     assert uv_lines(result) == [
         f"uv run python -m nursing_evals resume abc123 --database-url {DB_1}"
+        f" --embedding-cache-dir {MODEL_DIR}"
     ]
     assert f"ANTHROPIC_API_KEY={KEY}" in result.stdout.splitlines()
 
@@ -648,3 +652,55 @@ def test_ai_mode_from_the_environment_or_env_file_also_unlocks_live(fake_repo: P
     (fake_repo / ".env").write_text(FAKE_ENV.replace("AI_MODE=replay", "AI_MODE=live"))
     from_file = run_make("evals-resume", "RUN_ID=x", cwd=fake_repo)
     assert from_file.returncode == 0, from_file.stderr
+
+
+@pytest.mark.parametrize("target", ["eval-retrieval", "glossary-import"])
+def test_the_shells_model_folder_beats_the_env_files(fake_repo: Path, target: str) -> None:
+    # `.env.example` ships `EMBEDDING_CACHE_DIR=`; a shell value must still win over it.
+    for env_line in ("EMBEDDING_CACHE_DIR=\n", "EMBEDDING_CACHE_DIR=/from/env/file\n"):
+        (fake_repo / ".env").write_text(FAKE_ENV + env_line)
+        echoed = run_make("-n", target, cwd=fake_repo, extra_env={"EMBEDDING_CACHE_DIR": "/m/c"})
+        assert "/m/c" in echoed.stdout
+        assert "/from/env" not in echoed.stdout
+
+
+def test_the_live_targets_pass_the_model_folder_from_the_environment(fake_repo: Path) -> None:
+    result = run_make(
+        "evals-resume",
+        "RUN_ID=x",
+        "AI_MODE=live",
+        cwd=fake_repo,
+        extra_env={"EMBEDDING_CACHE_DIR": "/m/c"},
+    )
+    assert uv_lines(result)[0].endswith("--embedding-cache-dir /m/c")
+
+
+def test_the_environments_ai_mode_beats_the_env_files_and_is_refused_unless_live(
+    fake_repo: Path,
+) -> None:
+    (fake_repo / ".env").write_text(FAKE_ENV.replace("AI_MODE=replay", "AI_MODE=live"))
+    result = run_make(
+        "evals-live", "RUN=r", "EVAL=--batch", cwd=fake_repo, extra_env={"AI_MODE": "mock"}
+    )
+    assert "evals-live: needs AI_MODE=live; nothing was run" in result.stderr
+    assert uv_lines(result) == []
+
+
+@pytest.mark.parametrize("run", ["it's", "x'; echo PWNED; '", "a b"])
+def test_the_send_hint_keeps_odd_run_names_and_flags_as_text(fake_repo: Path, run: str) -> None:
+    result = run_make(
+        "evals-live", f"RUN={run}", "EVAL=--batch --cases 'x'", "AI_MODE=live", "PORT_OFFSET=1",
+        cwd=fake_repo,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    assert "PWNED" not in result.stdout.replace(run, "")
+    hint = next(line for line in result.stdout.splitlines() if "nothing was sent" in line)
+    assert f"RUN={run} " in hint
+    assert "APPROVE_USD=<the amount above> PORT_OFFSET=1" in hint
+    assert len(uv_lines(result)) == 1
+
+
+def test_an_odd_ai_mode_runs_nothing(fake_repo: Path) -> None:
+    result = run_make("evals-resume", "RUN_ID=x", "AI_MODE=`echo PWNED > pwned`", cwd=fake_repo)
+    assert "needs AI_MODE=live" in result.stderr
+    assert not (fake_repo / "pwned").exists()

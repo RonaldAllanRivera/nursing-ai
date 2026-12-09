@@ -109,3 +109,9 @@ def test_the_script_defaults_to_the_folder_the_tests_and_make_read() -> None:
 def test_the_script_turns_hub_telemetry_off_before_importing_the_client() -> None:
     source = (ROOT / "scripts" / "fetch_embedding_model.py").read_text()
     assert source.index("HF_HUB_DISABLE_TELEMETRY") < source.index("from huggingface_hub")
+
+
+def test_the_script_forces_telemetry_off_even_when_the_environment_says_otherwise() -> None:
+    source = (ROOT / "scripts" / "fetch_embedding_model.py").read_text()
+    assert 'os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"' in source
+    assert "setdefault" not in source

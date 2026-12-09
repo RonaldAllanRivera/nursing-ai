@@ -343,7 +343,11 @@ def test_the_deploy_tools_match_ci() -> None:
 def _makefile_recipe(target: str) -> str:
     lines = (ROOT / "Makefile").read_text().splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(f"{target}:"))
-    body = [line for line in lines[start + 1 :] if line.startswith("\t")]
+    body: list[str] = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        body.append(line)
     return "\n".join(body)
 
 

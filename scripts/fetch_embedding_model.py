@@ -13,8 +13,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
+# huggingface_hub comes with fastembed (nursing-core[embeddings]), so it is not declared apart.
 from huggingface_hub import snapshot_download  # pyright: ignore[reportUnknownVariableType]
 from nursing_core.glossary import EMBEDDING_MODEL, EMBEDDING_REVISION
 
