@@ -7,7 +7,8 @@ and "POD2", which start with letters, stay whole), a full stop between words wri
 splits them ("nagsuka.BP"), a colon before a word splits there ("Meds:MS"; "BP:120/80" stays
 whole), "(-)" and "(+)" are whole tokens, and brackets, commas, semicolons, parentheses, quotes,
 `?` and `!` are not part of a word. `c/o`, `U/O` and `SpO2` stay whole.
-Redaction placeholders (`[PATIENT_1]`) are not tokens: they never match anything.
+Redaction placeholders (`[PATIENT_1]`) are not tokens: they never match anything, and a letter
+with a full stop right before a name placeholder is a middle initial, never a glossary word.
 
 Words are compared with `normal_form` (case-folded, no trailing full stop or colon), with one
 exception: a form written as a plain word (small letters, or a first capital: "pt", "Pt") does
@@ -45,6 +46,9 @@ _TOKEN = re.compile(
     rf'|(?P<word>(?:(?!{_SPLIT})[^\s#@,;()\[\]?!"])+)'
 )
 _TITLE = re.compile(r"Ms\.?")
+_INITIAL = re.compile(r"[^\W\d_]\.")  # one letter and a full stop: "T."
+# Right after a token: the placeholder redaction puts for a person's name.
+_BEFORE_NAME = re.compile(r"\s*\[(?:PATIENT|NICKNAME|RELATIVE)_\d+\]")
 # After the title: a stop or space, then a placeholder or the first letter of a word.
 _AFTER_TITLE = re.compile(rf"(?:\.\s*|\s+|(?<=\.)\s*)(?:{PLACEHOLDER.pattern}|(?P<first>\S))")
 
@@ -78,6 +82,13 @@ def is_title(text: str, token: Token) -> bool:
     return after is not None and (after.group("first") is None or after.group("first").isupper())
 
 
+def is_initial(text: str, token: Token) -> bool:
+    """Is this token a middle initial: one letter and a full stop directly before a name
+    placeholder? "[PATIENT_1] T. [PATIENT_1]" and "T. [PATIENT_1]" are a name; "T. 37.8" and
+    "T 37.4" are the vital sign."""
+    return bool(_INITIAL.fullmatch(token.text)) and _BEFORE_NAME.match(text, token.end) is not None
+
+
 def _letters(word: str) -> str:
     return "".join(ch for ch in word if ch.isalpha())
 
@@ -108,7 +119,8 @@ def find_form(text: str, tokens: Sequence[Token], form: str) -> list[tuple[int, 
 
     `tokens` are `note_tokens(text)`. The form's tokens must follow one another with only
     whitespace between, so a placeholder or a comma in the way is not skipped. A match starting
-    on a title ("Ms. Villareal") is not a hit. A form written in small letters (or with a first
+    on a title ("Ms. Villareal") or on a middle initial ("[PATIENT_1] T. [PATIENT_1]") is not a
+    hit. A form written in small letters (or with a first
     capital: "pt", "Pt") does not match a word of two or more letters written in capitals only
     ("PT" is not `pt`, "PA" is not Taglish `pa`) unless the glossary lists that capitals form.
     """
@@ -126,7 +138,7 @@ def find_form(text: str, tokens: Sequence[Token], form: str) -> list[tuple[int, 
             continue
         if any(text[a.end : b.start].strip() for a, b in pairwise(run)):
             continue
-        if is_title(text, run[0]):
+        if is_title(text, run[0]) or is_initial(text, run[0]):
             continue
         spans.append((run[0].start, run[-1].end))
     return spans

@@ -84,6 +84,22 @@ def test_ms_written_as_a_title_is_not_ms(text: str) -> None:
     assert find_form(text, tokens, "MS") == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["[PATIENT_1] T. [PATIENT_1] awake", "T. [PATIENT_1] awake", "si [RELATIVE_1] B.[RELATIVE_2]"],
+)
+def test_a_middle_initial_before_a_name_placeholder_is_no_hit(text: str) -> None:
+    letter = "B" if "B." in text else "T"
+    assert find_form(text, note_tokens(text), letter) == []
+
+
+def test_a_redacted_middle_initial_is_no_hit_and_the_vital_sign_still_is() -> None:
+    redacted = redact("Teodora T. Dimaculangan, T 37.4, T. 37.8", TEODORA).text
+    assert redacted.startswith("[PATIENT_1] T. [PATIENT_")  # redact keeps the initial
+    hits = find_form(redacted, note_tokens(redacted), "T")
+    assert [redacted[a:b] for a, b in hits] == ["T", "T."]
+
+
 @pytest.mark.parametrize("text", ["MS given IVTT", "ms given", "Ms. given", "MS. Villareal"])
 def test_other_writings_are_ms(text: str) -> None:
     tokens = note_tokens(text)
