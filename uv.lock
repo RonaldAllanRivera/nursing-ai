@@ -1622,6 +1622,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "nursing-core", extra = ["embeddings"] },
     { name = "scikit-learn" },
+    { name = "threadpoolctl" },
 ]
 
 [package.metadata]
@@ -1629,6 +1630,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=2.8.0" },
     { name = "nursing-core", extras = ["embeddings"], editable = "core" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
+    { name = "threadpoolctl", specifier = ">=3.8.0" },
 ]
 
 [[package]]
