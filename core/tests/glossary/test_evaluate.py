@@ -403,13 +403,23 @@ async def test_noise_with_the_vector_leg_off(engine: AsyncEngine, tmp_path: Path
     assert (off.typos_found, off.typos_total) == (0, 1)
 
 
-def rendered_with_the_leg_off(*, prompt_off: float, misses_off: tuple[Miss, ...]) -> str:
-    """A report of one misspelling query, found by the prompt at @1; with the leg off it is
-    found `prompt_off` of the time and misses `misses_off`."""
-    rows = {row: {1: 1.0} for row in ROWS} | {"prompt, vector leg off": {1: prompt_off}}
+def rendered_with_the_leg_off(
+    *,
+    prompt_off: float,
+    misses_off: tuple[Miss, ...],
+    prompt: float = 1.0,
+    queries: int = 1,
+    noise_off: tuple[NoiseRow, ...] = (NoiseRow(MIN_FUSED, 0.0, 0.01, 30, 40),),
+) -> str:
+    """A report of `queries` misspelling queries, a `prompt` share of them found by the prompt at
+    @1; with the leg off a `prompt_off` share is found and `misses_off` are missed."""
+    rows = {row: {1: 1.0} for row in ROWS} | {
+        "prompt": {1: prompt},
+        "prompt, vector leg off": {1: prompt_off},
+    }
     report = RecallReport(
         ks=(1,),
-        counts={"misspelling": 1, "all": 1},
+        counts={"misspelling": queries, "all": queries},
         recall={"misspelling": rows, "all": rows},
         misses=(),
         all_in_prompt={"gold term": 1.0},
@@ -425,7 +435,7 @@ def rendered_with_the_leg_off(*, prompt_off: float, misses_off: tuple[Miss, ...]
         report=report,
         gold=GoldQueries([], [], [], [], listed=0, queried=[]),
         noise=[NoiseRow(MIN_FUSED, 0.0, 0.01, 31, 40)],
-        noise_vector_off=[NoiseRow(MIN_FUSED, 0.0, 0.01, 30, 40)],
+        noise_vector_off=noise_off,
         example_count=99,
         cases_dir=Path("evals/cases"),
     )
@@ -446,10 +456,26 @@ def test_the_report_says_plainly_whether_the_leg_off_changes_the_prompt() -> Non
     changed = rendered_with_the_leg_off(prompt_off=0.0, misses_off=(missed,))
     assert (
         "Recall of what reaches the prompt with the leg off: changes for "
-        "misspelling @1 1.00 to 0.00; all @1 1.00 to 0.00."
+        "misspelling @1 1.00 to 0.00 (1 to 0 of 1); all @1 1.00 to 0.00 (1 to 0 of 1)."
     ) in changed
     assert "| queries the prompt misses | 0 | 1 |" in changed
     assert "- misspelling `nahihillo`: missed with the leg off" in changed
+
+
+def test_one_query_lost_with_the_leg_off_counts_even_when_the_shares_round_the_same() -> None:
+    report = rendered_with_the_leg_off(prompt=0.999, prompt_off=0.998, misses_off=(), queries=1000)
+    assert "the same as with it" not in report
+    assert "misspelling @1 1.00 to 1.00 (999 to 998 of 1000)" in report
+
+
+def test_the_leg_off_noise_row_is_the_one_at_min_fused() -> None:
+    report = rendered_with_the_leg_off(
+        prompt_off=1.0,
+        misses_off=(),
+        noise_off=(NoiseRow(0.5, 9.0, 9.0, 1, 40), NoiseRow(MIN_FUSED, 0.0, 0.01, 30, 40)),
+    )
+    assert "| doubled-letter terms found in their notes | 31 of 40 | 30 of 40 |" in report
+    assert "| extra per gold note | 0.00 | 0.00 |" in report
 
 
 GTTS = entry("G021", "gtts", "drops", ("gtts/min",))

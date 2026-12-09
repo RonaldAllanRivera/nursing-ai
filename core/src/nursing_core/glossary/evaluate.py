@@ -517,15 +517,24 @@ def render_report(
     return "\n".join(lines)
 
 
+def _found(report: RecallReport, kind: str, row: str, k: int) -> int:
+    """How many of the kind's queries `row` finds at k. The share is that count divided by the
+    kind's queries, so multiplying back and rounding gives the count exactly."""
+    return round(report.recall[kind][row][k] * report.counts[kind])
+
+
 def _vector_off_section(
     report: RecallReport, noise: Sequence[NoiseRow], noise_vector_off: Sequence[NoiseRow]
 ) -> list[str]:
-    """What reaches the prompt with the vector leg left out of the fusion, next to it kept."""
+    """What reaches the prompt with the vector leg left out of the fusion, next to it kept. A
+    change is told by the count of queries found, so one query can't round away."""
     changed = [
-        f"{kind} @{k} {rows['prompt'][k]:.2f} to {rows[VECTOR_OFF][k]:.2f}"
+        f"{kind} @{k} {rows['prompt'][k]:.2f} to {rows[VECTOR_OFF][k]:.2f} "
+        f"({_found(report, kind, 'prompt', k)} to {_found(report, kind, VECTOR_OFF, k)} "
+        f"of {report.counts[kind]})"
         for kind, rows in report.recall.items()
         for k in report.ks
-        if f"{rows['prompt'][k]:.2f}" != f"{rows[VECTOR_OFF][k]:.2f}"
+        if _found(report, kind, "prompt", k) != _found(report, kind, VECTOR_OFF, k)
     ]
     on = {(m.kind, m.text) for m in report.misses}
     off = {(m.kind, m.text) for m in report.misses_vector_off}
@@ -556,8 +565,8 @@ def _vector_off_section(
             f"| gold terms with every expected entry in it | {whole:.2f} | {whole_off:.2f} |"
         )
     kept = next((n for n in noise if n.threshold == MIN_FUSED), None)
-    if kept is not None and noise_vector_off:
-        off_row = noise_vector_off[0]
+    off_row = next((n for n in noise_vector_off if n.threshold == MIN_FUSED), None)
+    if kept is not None and off_row is not None:
         lines += [
             f"| extra per gold note | {kept.extra_per_gold_note:.2f} "
             f"| {off_row.extra_per_gold_note:.2f} |",

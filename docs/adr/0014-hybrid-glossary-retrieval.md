@@ -130,7 +130,10 @@ off:
 - what reaches the prompt is found at least as often at every depth, for every kind. The only
   changes are small gains with the leg off (gold term @1 0.44 to 0.45 and @3 0.87 to 0.88,
   variant @1 0.98 to 0.99): the leg's rank reorders the exact hits, so another word of the
-  sentence can come before the one asked for;
+  sentence can come before the one asked for. Re-checked query by query on 2026-12-09 (542
+  queries from 21 gold cases), so a one-query loss can't round away: no count drops with the
+  leg off, and the gains are gold term @1 96 to 98 of 225 and @3 191 to 193, variant @1 270 to
+  271 of 275;
 - the same 18 queries miss the prompt (all of them misspellings), and every expected entry of a
   gold term is in the prompt as often (1.00);
 - the noise at `MIN_FUSED` is the same (0.00 extra entries per gold note, 0.01 per example), and

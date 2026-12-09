@@ -108,7 +108,7 @@ Gold terms with every expected entry in the prompt: 1.00.
 
 The same selection rules with the vector leg's ranking left out of the fusion (weight 0): exact hits still come first, and the other entries are ranked, cut by `MIN_FUSED` and capped by the exact and trigram legs alone. The `prompt, vector leg off` rows above come from this.
 
-Recall of what reaches the prompt with the leg off: changes for gold term @1 0.43 to 0.44; gold term @3 0.85 to 0.86; variant @1 0.98 to 0.99; all @1 0.72 to 0.73; all @3 0.90 to 0.91.
+Recall of what reaches the prompt with the leg off: changes for gold term @1 0.43 to 0.44 (96 to 98 of 225); gold term @3 0.85 to 0.86 (191 to 193 of 225); variant @1 0.98 to 0.99 (270 to 271 of 275); all @1 0.72 to 0.73 (390 to 393 of 542); all @3 0.90 to 0.91 (490 to 492 of 542).
 
 | at `MIN_FUSED` | vector leg kept | vector leg off |
 |---|---|---|
