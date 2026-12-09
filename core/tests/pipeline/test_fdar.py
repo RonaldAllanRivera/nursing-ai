@@ -37,11 +37,12 @@ CASES = load_demo_cases()
 CASE_IDS = [case.key for case in CASES]
 # Line id -> (glossary entry ids, ambiguous terms) each demo draft gains from the packaged seed.
 # TSB (G029) and POC (G097) are the flags the demo drafts gain; PT (physical therapy) is no
-# longer the patient (G002).
+# longer the patient (G002); HR (G102) is shown but not flagged, since its number follows.
 DEMO_GLOSSARY_SNAPSHOT: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     "demo-1": {
         "e1-F": (["G001", "G045"], []),
         "e1-D1": (["G001", "G045"], []),
+        "e1-D2": (["G102"], []),
         "e1-D3": (["G098"], []),
         "e1-D4": (["G047", "G043", "G080"], []),
         "e1-D5": (["G018", "G042", "G021"], []),
@@ -58,7 +59,7 @@ DEMO_GLOSSARY_SNAPSHOT: dict[str, dict[str, tuple[list[str], list[str]]]] = {
     "demo-3": {
         "e1-F": (["G001"], []),
         "e1-D1": (["G002", "G091", "G001"], []),
-        "e1-D2": (["G098", "G011", "G013"], []),
+        "e1-D2": (["G098", "G102", "G011", "G013"], []),
         "e2-A1": (["G093"], []),
         "e2-A2": (["G097"], ["POC"]),
     },

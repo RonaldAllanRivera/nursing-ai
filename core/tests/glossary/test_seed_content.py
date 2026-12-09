@@ -22,7 +22,7 @@ SEED = load_glossary()
 BY_TERM = {entry.term: entry for entry in SEED.terms}
 
 # Vital-sign abbreviations are not flagged when their number follows ("PR 88").
-VITALS = {"PR", "RR", "BT"}
+VITALS = {"PR", "RR", "BT", "HR", "BS"}
 # Words written neutrally: the glossary shows them, never flags them.
 PEOPLE = {"anak", "apo", "asawa", "siya"}
 # The only rules an ambiguous entry may carry besides `always`.
@@ -30,7 +30,7 @@ RA = "unless_after_spo2"
 
 US_TERMS = [
     "A&Ox4", "VSS", "SCDs", "OOB", "HOB", "KVO", "POC", "T", "Tmax", "IVPB", "mL/hr",
-    "SOB", "I&O", "BRP", "ADLs", "N/V", "PRN", "WNL", "PIV",
+    "SOB", "I&O", "BRP", "ADLs", "N/V", "PRN", "WNL", "PIV", "HR", "BS",
 ]  # fmt: skip
 
 
@@ -62,7 +62,7 @@ def test_seed_content_pr_and_pound_sign_by_locale() -> None:
             assert len(_meanings(term, locale)) == 2, (term, locale)
     pound = BY_TERM["#"]
     assert pound.ambiguous
-    assert pound.flag == "always"
+    assert pound.flag == "unless_number_follows"
     assert len(_meanings("#", Locale.EN_PH)) == 1
     assert len(_meanings("#", Locale.EN_US)) == 2
     assert any("pounds" in m for m in _meanings("#", Locale.EN_US))
@@ -73,8 +73,9 @@ def test_seed_content_pr_and_pound_sign_by_locale() -> None:
     bottle = _annotate("IVF #3 started", "IVF #3", Locale.EN_PH)
     assert bottle.ambiguous_terms == []
     assert pound.id in [ref.entry_id for ref in bottle.glossary_refs]
-    # On a US ward "#" has two meanings, so "IVF #3" is flagged there too.
-    assert _annotate("IVF #3 started", "IVF #3", Locale.EN_US).ambiguous_terms == ["#"]
+    # On a US ward "#" has two meanings, but a number after it makes it a count, not pounds.
+    assert _annotate("IVF #3 started", "IVF #3", Locale.EN_US).ambiguous_terms == []
+    assert _annotate("#16 Fr foley inserted", "#16 Fr foley", Locale.EN_US).ambiguous_terms == []
 
 
 def test_every_entry_validates() -> None:
@@ -100,10 +101,11 @@ def test_vitals_carry_unless_number_follows_and_people_words_never() -> None:
     for term in PEOPLE:
         assert BY_TERM[term].flag == "never", term
     for entry in SEED.terms:
-        if entry.term in VITALS | PEOPLE | {"RA"}:
+        if entry.term in VITALS | PEOPLE | {"RA", "#"}:
             continue
         assert entry.flag == "always", entry.term
     assert BY_TERM["RA"].flag == RA
+    assert BY_TERM["#"].flag == "unless_number_follows"
     # a vital sign before its number is shown but not flagged; without one it is
     pr = _annotate("BP 110/70 PR 88 RR 20", "PR 88 RR 20", Locale.EN_US)
     assert pr.ambiguous_terms == []
@@ -195,14 +197,16 @@ def test_for_states_its_scope_first_and_the_ordinary_english_sense() -> None:
     assert line.ambiguous_terms == []
 
 
-def test_blood_sugar_and_heart_rate_wait_for_a_rule_and_their_ids_stay_unused() -> None:
-    assert "BS" not in BY_TERM
-    assert "HR" not in BY_TERM
-    ids = {e.id for e in SEED.terms}
-    assert not ids & {"G102", "G109"}
-    text = SEED_PATH.read_text(encoding="utf-8")
-    assert "G102" in text
-    assert "G109" in text
+def test_heart_rate_and_blood_sugar_are_flagged_only_without_their_number() -> None:
+    assert BY_TERM["HR"].id == "G102"
+    assert BY_TERM["BS"].id == "G109"
+    for locale in Locale:
+        reading = _annotate("HR 96, BS 142 before lunch", "HR 96, BS 142", locale)
+        assert {"G102", "G109"} <= {ref.entry_id for ref in reading.glossary_refs}
+        assert reading.ambiguous_terms == []
+        assert _annotate("BS present x4 quadrants", "BS present", locale).ambiguous_terms == ["BS"]
+        # "hr" for an hour has no number after it, so it is flagged: the price of the rule.
+        assert _annotate("NPO x 8 hr", "NPO x 8 hr", locale).ambiguous_terms == ["HR"]
 
 
 def test_the_pound_note_says_pounds_only_after_a_weight() -> None:

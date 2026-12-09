@@ -248,7 +248,14 @@ def test_every_problem_is_reported_at_once() -> None:
 
 def test_ambiguous_entries_carry_the_checklists_flag_rule() -> None:
     flags = {t.term: t.flag for t in load_glossary().terms if t.ambiguous}
-    assert {k for k, v in flags.items() if v == "unless_number_follows"} == {"PR", "RR", "BT"}
+    assert {k for k, v in flags.items() if v == "unless_number_follows"} == {
+        "PR",
+        "RR",
+        "BT",
+        "HR",
+        "BS",
+        "#",
+    }
     assert {k for k, v in flags.items() if v == "unless_after_spo2"} == {"RA"}
     assert {k for k, v in flags.items() if v == "never"} == {"anak", "apo", "asawa", "siya"}
     assert flags["MS"] == "always"

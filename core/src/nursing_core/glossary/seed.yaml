@@ -1,7 +1,8 @@
 # Glossary seed: ward shorthand and Taglish
 #
 # SYNTHETIC: every example sentence is made up. No real patients.
-# Version 0.3, 2026-11-24. Review: independent AI review done (Claude); nurse review pending.
+# Version 0.4, 2026-12-09 (HR and BS added; # is flagged only without a number after it).
+# Review: independent AI review of 0.3 done (Claude); nurse review pending.
 #
 # What this file is
 #   A word list. It explains what a word MEANS, nothing else. It never says what care to give,
@@ -37,7 +38,7 @@
 #   "ISMP" notes: ISMP List of Error-Prone Abbreviations, Symbols, and Dose Designations
 #   (public 2015 edition; a 2024 edition exists).
 
-version: "0.3"
+version: "0.4"
 review_status: ai_reviewed
 terms:
 
@@ -488,10 +489,6 @@ terms:
   # comfort room); one that holds only on US wards gets [en-US] (pounds for '#', Tmax); one that
   # holds everywhere has none (A&Ox4, VSS, OOB, SOB, PRN, T for temperature, ...). A US ward
   # never sees a Taglish word.
-  #
-  # Ids left unassigned on purpose, so nobody fills them by accident: G102 (HR: heart rate or
-  # hour) and G109 (BS: bowel sounds, blood sugar or breath sounds) wait for a flag rule that
-  # skips them when a number follows ('HR 88', 'BS 142').
 
   - id: G091
     term: "A&Ox4"
@@ -584,6 +581,16 @@ terms:
     ambiguous: false
     note: "Philippine notes often write the same speed in gtts/min or cc/hr."
 
+  - id: G102
+    term: "HR"
+    type: shorthand
+    variants: ["H.R.", "HR:"]
+    meanings: ["heart rate (beats per minute)", "hour"]
+    example: "HR 96, BP 142/84"
+    ambiguous: true
+    flag: unless_number_follows
+    note: "Before its number ('HR 96') it is the heart rate; 'x 8 hr' is an hour. Philippine notes often write PR for the heart rate."
+
   - id: G103
     term: "SOB"
     type: shorthand
@@ -634,6 +641,16 @@ terms:
     example: "PRN antiemetic given for nausea"
     ambiguous: false
 
+  - id: G109
+    term: "BS"
+    type: shorthand
+    variants: ["B.S.", "BS:"]
+    meanings: ["blood sugar (a glucose reading)", "bowel sounds", "breath sounds"]
+    example: "BS 142 before lunch"
+    ambiguous: true
+    flag: unless_number_follows
+    note: "Before its number ('BS 142') it is a blood sugar reading; without one it can be bowel or breath sounds. CBG is the finger-prick blood sugar."
+
   - id: G110
     term: "WNL"
     type: shorthand
@@ -657,7 +674,8 @@ terms:
     meanings: ["number (e.g. 'IVF #3' = the third bottle)", {text: "pounds (weight, as in '176#')", regions: [en-US]}]
     example: "wt 176# on admission"
     ambiguous: true
-    note: "The sign alone does not say which. After a weight, # means pounds."
+    flag: unless_number_follows
+    note: "The sign alone does not say which. After a weight, # means pounds; before a number ('IVF #3', '#16 Fr') it is a count or a size."
 
   # ---------- Taglish: symptoms and what the nurse sees ----------
 
