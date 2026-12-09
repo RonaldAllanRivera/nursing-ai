@@ -16,7 +16,7 @@ from nursing_core.domain import DomainModel
 
 from nursing_evals.cases import GoldCase, LabelledPhrase, Section, labelled_phrases
 from nursing_evals.metrics import export_sections
-from nursing_evals.results import DraftRecord, load_results
+from nursing_evals.results import DraftRecord, RunResults, load_results
 from nursing_evals.sections.dataset import Prediction
 from nursing_evals.sections.metrics import Scores, scores
 
@@ -99,6 +99,7 @@ def read_run(
         run = load_results(results)
     except (OSError, ValueError) as error:
         raise ValueError(f"{results}: {error}") from error
+    _refuse_stray_records(run, cases, results)
     # The labels are repeat 1's, so the cost and time are too.
     first = [r for r in run.records if r.repeat == 1 and r.generation is not None]
     if any(r.generation is not None and r.generation.provider == "fake" for r in first):
@@ -131,6 +132,22 @@ def read_run(
     )
     _check_matches(labelled_phrases(cases), read, *(p for p in (results, export) if p is not None))
     return read
+
+
+def _refuse_stray_records(run: RunResults, cases: Sequence[GoldCase], path: Path) -> None:
+    """Every record must draft a gold note, once per repeat: a stray or a repeated record would
+    add its cost and time to Claude's side (the metrics refuse the same records)."""
+    notes = {c.id: len(c.notes) for c in cases}
+    seen: set[tuple[str, int, int]] = set()
+    for r in run.records:
+        where = f"record {r.case_id} note {r.note_index} repeat {r.repeat}"
+        if not 0 <= r.note_index < notes.get(r.case_id, 0):
+            raise ValueError(f"{path}: {where} is for no gold note")
+        if (r.case_id, r.note_index, r.repeat) in seen:
+            raise ValueError(
+                f"{path}: {r.case_id} note {r.note_index} repeat {r.repeat} is drafted twice"
+            )
+        seen.add((r.case_id, r.note_index, r.repeat))
 
 
 def _gold_phrases(cases: Sequence[GoldCase], records: Sequence[DraftRecord]) -> int:

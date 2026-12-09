@@ -391,6 +391,31 @@ def test_read_run_refuses_results_planning_a_case_the_gold_lacks(
         read_run(cases, results=results)
 
 
+@pytest.mark.parametrize(("case_id", "note_index"), [("GC-01", 9), ("ZZ-99", 0), ("GC-01", -1)])
+def test_a_record_for_no_gold_note_is_refused_with_its_path(
+    cases: list[GoldCase], tmp_path: Path, case_id: str, note_index: int
+) -> None:
+    # A stray record would add its cost and time to Claude's side (a $20 run read as $40).
+    good = record(cases, "GC-01", 0, [("says she feels better", "D")], generation("20.00", 1000))
+    stray = good.model_copy(update={"case_id": case_id, "note_index": note_index})
+    path = save_results(results_of([good, stray], case_ids=()), tmp_path)
+    with pytest.raises(ValueError, match="no gold note") as error:
+        read_run(cases, results=path)
+    assert str(path) in str(error.value)
+    assert f"{case_id} note {note_index}" in str(error.value)
+    assert len(str(error.value).splitlines()) == 1
+
+
+def test_a_note_drafted_twice_at_one_repeat_is_refused(
+    cases: list[GoldCase], tmp_path: Path
+) -> None:
+    once = record(cases, "GC-01", 0, [("says she feels better", "D")], generation("0.10", 1000))
+    path = save_results(results_of([once, once], case_ids=()), tmp_path)
+    with pytest.raises(ValueError, match="GC-01 note 0 repeat 1 is drafted twice") as error:
+        read_run(cases, results=path)
+    assert str(path) in str(error.value)
+
+
 def test_a_bad_results_file_is_refused_with_its_path(cases: list[GoldCase], tmp_path: Path) -> None:
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"run_id": "x", "surprise": 1}), encoding="utf-8")

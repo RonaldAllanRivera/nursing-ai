@@ -180,6 +180,33 @@ def test_report_names_the_command_that_made_it() -> None:
     ) in with_claude
 
 
+def test_an_export_only_report_names_the_export_it_was_made_from() -> None:
+    export_only = render(
+        _result(
+            _comparison(results_read=False, claude_cost_per_1000_usd=None, claude_ms_per_1000=None)
+        ),
+        TODAY,
+    )
+    assert (
+        "`python -m nursing_evals.sections --export evals/results/run-1.sections.json "
+        "--write docs/evals/sections.md`"
+    ) in export_only
+    assert "--results" not in export_only.splitlines()[2]
+
+
+def test_a_gain_just_under_the_line_never_prints_as_the_line() -> None:
+    # 0.69 to 0.7096: a gain of 0.0196 rounds to 0.02, the line itself, yet is under it.
+    result = _result(None)
+    curve = [
+        *result.learning_curve[:-1],
+        result.learning_curve[-1].model_copy(update={"macro_f1": 0.7096}),
+    ]
+    held = render(result.model_copy(update={"learning_curve": curve}), TODAY)
+    assert "The last step added 0.020 macro F1, under the 0.02" not in held
+    assert "added 0.02 macro F1, under the 0.02" not in held
+    assert "The last step added 0.0196 macro F1, under the 0.02" in held
+
+
 def test_report_says_the_classifier_row_never_saw_the_case() -> None:
     report = render(_result(_comparison()), TODAY)
     row = next(line for line in report.splitlines() if line.startswith("| Logistic regression"))
