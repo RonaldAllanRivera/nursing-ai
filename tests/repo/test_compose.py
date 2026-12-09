@@ -7,8 +7,6 @@ from typing import Any
 import pytest
 import yaml
 
-from conftest import compose_db_image
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -18,7 +16,7 @@ def services() -> dict[str, Any]:
 
 
 def test_db_image_is_an_exact_pgvector_pg17_tag() -> None:
-    assert re.fullmatch(r"pgvector/pgvector:\d+\.\d+\.\d+-pg17-bookworm", compose_db_image())
+    assert re.fullmatch(r"pgvector/pgvector:\d+\.\d+\.\d+-pg17-bookworm", services()["db"]["image"])
 
 
 def test_the_api_starts_only_after_the_migration_and_the_seed() -> None:

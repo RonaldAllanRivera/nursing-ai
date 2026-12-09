@@ -1,4 +1,5 @@
-"""Fixtures for the storage tests: one migrated template database, a fresh copy per test."""
+"""Fixtures every core test folder shares: one migrated template database per session, a fresh
+copy of it per test, and an engine on that copy."""
 
 import asyncio
 from collections.abc import AsyncIterator
