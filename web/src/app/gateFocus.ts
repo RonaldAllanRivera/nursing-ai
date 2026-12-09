@@ -41,7 +41,12 @@ export function useRestoreFocusAfterGate(
 
   // Layout effect: the page is already in the DOM (same commit), so the focus never visibly jumps.
   const stopWaiting = useRef<(() => void) | null>(null);
+  const waitingOn = useRef<string | null>(null);
   useLayoutEffect(() => {
+    // She left the page it was waiting for (a link tap in Safari moves no focus, so nothing else
+    // stops the wait): the element that loads next is another page's. This runs in the commit
+    // that changes the address, before the observer can see the new page's elements.
+    if (waitingOn.current !== null && waitingOn.current !== scope) stopWaiting.current?.();
     if (wasUp.current && !gateUp) {
       const was = last.current;
       const wanted = was?.id && was.scope === scope ? was.id : null;
@@ -64,6 +69,7 @@ export function useRestoreFocusAfterGate(
         clearTimeout(timer);
         document.removeEventListener("focusin", moved);
         stopWaiting.current = null;
+        waitingOn.current = null;
       };
       const moved = (event: FocusEvent) => {
         if (event.target !== root) stop();
@@ -79,6 +85,7 @@ export function useRestoreFocusAfterGate(
       observer.observe(root, { childList: true, subtree: true });
       document.addEventListener("focusin", moved);
       stopWaiting.current = stop;
+      waitingOn.current = scope;
     }
   }, [gateUp, page, scope]);
 
