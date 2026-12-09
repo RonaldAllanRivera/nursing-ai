@@ -23,6 +23,7 @@ class JobFailure(StrEnum):
     INVALID_OUTPUT = "invalid_output"
     PROVIDER_ERROR = "provider_error"
     REPLAY_MISSING = "replay_missing"
+    NOTE_UNSENDABLE = "note_unsendable"  # the note holds a tag that frames prompt v2's data
 
 
 # The failures a new attempt can fix. A refusal, a missing recording or a spent budget would fail

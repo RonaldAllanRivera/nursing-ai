@@ -46,10 +46,12 @@ describe("a draft job's retryable flag", () => {
       ["model_refused", false],
       ["ai_budget_reached", false],
       ["replay_missing", false],
+      ["note_unsendable", false],
     ] as const) {
       await begin({ failDraft: failure });
       const job = await save();
-      expect((await poll(job.id)).retryable).toBe(retryable);
+      const polled = await poll(job.id);
+      expect([polled.failure, polled.retryable]).toEqual([failure, retryable]);
     }
     await begin();
     const ok = await save();

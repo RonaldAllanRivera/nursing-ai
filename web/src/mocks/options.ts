@@ -31,13 +31,15 @@ export interface MockOptions {
 export const MOCK_OPTIONS_GLOBAL = "__SOURCELINE_MOCK__";
 
 const ACCOUNT_GATES: readonly string[] = ["open", "set_pin", "enter_pin", "pin_locked"];
-const FAILURES: readonly string[] = [
-  "ai_budget_reached",
-  "model_refused",
-  "invalid_output",
-  "provider_error",
-  "replay_missing",
-];
+// Every failure a draft job can end with: a Record, so a new `JobFailure` can't be left out.
+const FAILURES: Record<Schemas["JobFailure"], true> = {
+  ai_budget_reached: true,
+  model_refused: true,
+  invalid_output: true,
+  provider_error: true,
+  replay_missing: true,
+  note_unsendable: true,
+};
 
 /**
  * Keeps the well-formed fields of whatever the page global holds and drops the rest: a page can
@@ -62,7 +64,7 @@ export function readMockOptions(value: unknown): MockOptions {
       }
     }
   }
-  if (typeof given["failDraft"] === "string" && FAILURES.includes(given["failDraft"])) {
+  if (typeof given["failDraft"] === "string" && Object.hasOwn(FAILURES, given["failDraft"])) {
     options.failDraft = given["failDraft"] as Schemas["JobFailure"];
   }
   if (typeof given["dailyLimit"] === "boolean") options.dailyLimit = given["dailyLimit"];

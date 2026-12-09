@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 NOW = datetime(2026, 11, 15, 8, 0, tzinfo=UTC)
 HASH = "a" * 64
-LATEST = "0005"
+LATEST = "0006"
 
 
 def _id() -> uuid.UUID:
@@ -1041,6 +1041,50 @@ async def test_0005_adds_the_glossary_and_keeps_every_note(postgres_url: str) ->
                 entries = (await conn.execute(select(tables.glossary_entry))).all()
         finally:
             await engine.dispose()
-    assert head[0] == "0005"
+    assert head[0] == LATEST
     assert rough == [ids["rough_note"]]
     assert entries == []
+
+
+def test_0006_has_no_downgrade() -> None:
+    from importlib import import_module
+
+    migration = import_module(
+        "nursing_core.storage.migrations.versions.0006_a_note_prompt_v2_cannot_send"
+    )
+    with pytest.raises(NotImplementedError):
+        migration.downgrade()
+
+
+@pytest.mark.asyncio
+async def test_0006_lets_a_job_fail_as_unsendable_and_keeps_every_job(postgres_url: str) -> None:
+    # Only the failure check widens: a job that failed before the upgrade keeps its row and value.
+    async with fresh_database(postgres_url, "template1") as url:
+        await upgrade(url, "0005")
+        engine = create_engine(url)
+        try:
+            ids = await _build_world(engine)
+            before = _failed(ids)
+            async with engine.begin() as conn:
+                await conn.execute(insert(tables.draft_job).values(before))
+            await upgrade(url)
+            async with engine.begin() as conn:
+                await conn.execute(
+                    insert(tables.draft_job).values(
+                        _job(ids, JobStatus.FAILED, failure=JobFailure.NOTE_UNSENDABLE)
+                    )
+                )
+            async with engine.connect() as conn:
+                head = (await conn.execute(text("SELECT version_num FROM alembic_version"))).one()
+                failures = (
+                    await conn.execute(
+                        select(tables.draft_job.c.id, tables.draft_job.c.failure).order_by(
+                            tables.draft_job.c.failure
+                        )
+                    )
+                ).all()
+        finally:
+            await engine.dispose()
+    assert head[0] == LATEST
+    assert [f for _, f in failures] == ["note_unsendable", "provider_error"]
+    assert before["id"] in [i for i, _ in failures]

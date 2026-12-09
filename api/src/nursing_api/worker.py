@@ -16,6 +16,7 @@ from nursing_core.domain.errors import (
     DatabaseWaking,
     InvalidModelOutput,
     ModelRefused,
+    NoteUnsendable,
     NotFound,
     ReplayMissing,
 )
@@ -52,6 +53,7 @@ FAILURES: dict[type[Exception], JobFailure] = {
     ModelRefused: JobFailure.MODEL_REFUSED,
     InvalidModelOutput: JobFailure.INVALID_OUTPUT,
     ReplayMissing: JobFailure.REPLAY_MISSING,
+    NoteUnsendable: JobFailure.NOTE_UNSENDABLE,
 }
 
 

@@ -67,6 +67,11 @@ class ReplayMissing(DomainError):
     """Replay mode has no recording for this request."""
 
 
+class NoteUnsendable(DomainError):
+    """The note holds a tag the prompt uses to mark it as data ("</rough_note>"), so it can't be
+    sent: the same note would fail the same way again. No provider is called."""
+
+
 class PhiLeak(DomainError):
     """A known identity string reached a provider. The message never says which one."""
 

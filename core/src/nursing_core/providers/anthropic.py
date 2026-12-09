@@ -28,6 +28,7 @@ from nursing_core.domain.errors import (
     AiBudgetReached,
     InvalidModelOutput,
     ModelRefused,
+    NoteUnsendable,
     ProviderUnavailable,
 )
 from nursing_core.domain.glossary import GlossaryContext
@@ -110,14 +111,14 @@ def user_content(request: DraftRequest) -> str | list[dict[str, Any]]:
     """The user message. A prompt without a glossary (v1) gets the note as text, byte for byte as
     the demo's recordings were asked; v2 gets the glossary block (its own cache breakpoint when it
     is the whole glossary) and then the note. Raises ValueError for a glossary on a prompt that
-    takes none."""
+    takes none, and NoteUnsendable for a v2 note holding a tag that frames it."""
     note = _user_text(request)
     if request.prompt_version not in GLOSSARY_PROMPTS:
         if request.glossary or request.glossary_whole:
             raise ValueError("this prompt version takes no glossary")
         return note
     if _FRAME_TAG.search(request.redacted_text):
-        raise ValueError("a note for prompt v2 can't contain the tags that frame it")
+        raise NoteUnsendable("a note for prompt v2 can't contain the tags that frame it")
     blocks: list[dict[str, Any]] = []
     if request.glossary:
         block: dict[str, Any] = {"type": "text", "text": _glossary_text(request.glossary)}

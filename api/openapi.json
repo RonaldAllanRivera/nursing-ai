@@ -689,7 +689,8 @@
           "model_refused",
           "invalid_output",
           "provider_error",
-          "replay_missing"
+          "replay_missing",
+          "note_unsendable"
         ],
         "title": "JobFailure",
         "type": "string"

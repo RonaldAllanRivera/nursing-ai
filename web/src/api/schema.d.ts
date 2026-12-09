@@ -760,7 +760,7 @@ export interface components {
          * JobFailure
          * @enum {string}
          */
-        JobFailure: "ai_budget_reached" | "model_refused" | "invalid_output" | "provider_error" | "replay_missing";
+        JobFailure: "ai_budget_reached" | "model_refused" | "invalid_output" | "provider_error" | "replay_missing" | "note_unsendable";
         /**
          * JobStatus
          * @enum {string}

@@ -15,7 +15,12 @@ export interface MockOptions {
   account?: { user: string; gate?: "open" | "set_pin" | "enter_pin" | "pin_locked" };
   /** Keep in step with `JobFailure` in src/api/schema.d.ts, which `failDraft` in src/mocks/options.ts uses (e2e can not import app code). */
   failDraft?:
-    "ai_budget_reached" | "model_refused" | "invalid_output" | "provider_error" | "replay_missing";
+    | "ai_budget_reached"
+    | "model_refused"
+    | "invalid_output"
+    | "provider_error"
+    | "replay_missing"
+    | "note_unsendable";
 }
 
 export const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

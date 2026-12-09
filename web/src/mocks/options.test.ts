@@ -17,6 +17,12 @@ describe("readMockOptions", () => {
     expect(readMockOptions(given)).toEqual(given);
   });
 
+  it("keeps every failure a draft job can end with", () => {
+    expect(readMockOptions({ failDraft: "note_unsendable" })).toEqual({
+      failDraft: "note_unsendable",
+    });
+  });
+
   it("drops bad fields and anything unknown", () => {
     expect(
       readMockOptions({

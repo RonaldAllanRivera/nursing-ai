@@ -22,6 +22,10 @@ describe("failureMessage", () => {
     ],
     ["provider_error", "The AI service didn't answer. Your note is saved."],
     ["replay_missing", "No recorded draft matches this note. Your note is saved."],
+    [
+      "note_unsendable",
+      "This note holds a tag the app uses to mark notes for the AI (such as <rough_note>), so it wasn't sent. Your note is saved.",
+    ],
   ] as const)("says it for %s", (code, message) => {
     expect(failureMessage(code)).toBe(message);
   });

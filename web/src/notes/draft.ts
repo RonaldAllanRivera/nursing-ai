@@ -16,6 +16,8 @@ const MESSAGES: Record<JobFailure, string> = {
   invalid_output: "The AI's draft failed the app's checks, so it wasn't kept. Your note is saved.",
   provider_error: "The AI service didn't answer. Your note is saved.",
   replay_missing: "No recorded draft matches this note. Your note is saved.",
+  note_unsendable:
+    "This note holds a tag the app uses to mark notes for the AI (such as <rough_note>), so it wasn't sent. Your note is saved.",
 };
 
 /** One plain line for a failed draft. An unknown code still says the note is saved. */
