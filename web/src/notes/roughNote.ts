@@ -53,11 +53,15 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < 2 && isTransient(error);
 }
 
+/** Names the rough note's save, the one write a lock screen keeps (it holds only the typed note). */
+export const roughNoteSaveKey = ["rough-note-save"] as const;
+
 export function useSaveRoughNote(
   patientId: string,
   onSent: (text: string, job: Schemas["DraftJobOut"]) => void,
 ) {
   return useMutation({
+    mutationKey: roughNoteSaveKey,
     mutationFn: async ({ text, key }: { text: string; key: string }) =>
       unwrap(
         await api.POST("/api/v1/patients/{patient_id}/rough-notes", {

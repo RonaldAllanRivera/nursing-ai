@@ -5,6 +5,7 @@ import { resetRequestClock } from "../api/requestClock";
 import { queryRetryDelay, retryQuery } from "../api/retry";
 import { isWaking, wakeRetryDelay } from "../api/waking";
 import { HELD_NOTE_ROOT } from "../notes/heldNote";
+import { roughNoteSaveKey } from "../notes/roughNote";
 import { gateFromProblem, patchGate } from "../session/gate";
 import { isPastExpiry, sessionHours } from "../session/expiry";
 import {
@@ -87,6 +88,18 @@ export function createQueryClient() {
   });
   // The unsent rough note outlives the page's unmounting for as long as a gate screen takes.
   queryClient.setQueryDefaults([HELD_NOTE_ROOT], { gcTime: Infinity });
+  // A write still pending when the lock came (the one the 423 answered, and any queued behind it
+  // in its note's queue) survives `dropBehindLock`. It goes once it settles behind the lock, with
+  // what it sent (a line's edited text). The rough note's save stays: it holds only the typed
+  // note, which the lock screen keeps anyway.
+  queryClient.getMutationCache().subscribe((event) => {
+    if (event.type !== "updated") return;
+    if (event.action.type !== "success" && event.action.type !== "error") return;
+    const gate = queryClient.getQueryData<Session | null>(sessionKey)?.gate;
+    if (gate === undefined || gate === "open") return;
+    if (event.mutation.options.mutationKey?.[0] === roughNoteSaveKey[0]) return;
+    queryClient.getMutationCache().remove(event.mutation);
+  });
   // The one place that decides a different person is signed in: whoever wrote the session (a
   // refetch, sign-in, unlock, set PIN, shift change, a 401), when its user differs from the last
   // one (another person, or nobody), the last person's data is dropped at once, synchronously,

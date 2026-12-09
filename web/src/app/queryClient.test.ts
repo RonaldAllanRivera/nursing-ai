@@ -6,6 +6,7 @@ import { patchGate } from "../session/gate";
 import { sessionKey, sessionQuery, type Session } from "../session/session";
 import { server } from "../test/setup";
 import { retryQuery } from "../api/retry";
+import { roughNoteSaveKey } from "../notes/roughNote";
 import { createQueryClient } from "./queryClient";
 
 const problem = (status: number, code: Problem["code"]): Problem => ({
@@ -132,6 +133,60 @@ describe("behind a lock screen", () => {
     expect(client.getQueryData(["personas"])).toEqual([1]);
     expect(client.getQueryData(["sign-in-options"])).toEqual({ demo: true });
     expect(client.getQueryData<Session>(sessionKey)?.gate).toBe("idle_locked");
+  });
+
+  it("drops the write the lock answered, and the writes queued behind it, once they settle", async () => {
+    const client = createQueryClient();
+    client.setQueryData(sessionKey, session);
+    const writes = client.getMutationCache();
+    const locked = () => Promise.reject(new ApiError(423, problem(423, "idle_locked")));
+    const lineWrite = { mutationFn: locked, scope: { id: "note-n1" } };
+    // The lock comes while the first is still pending, so dropping the finished writes then
+    // can't reach it; the second waits in the note's queue and meets the lock too.
+    await Promise.all([
+      writes
+        .build(client, lineWrite)
+        .execute({ edited: "line text" })
+        .catch(() => undefined),
+      writes
+        .build(client, lineWrite)
+        .execute({ edited: "next line" })
+        .catch(() => undefined),
+    ]);
+    expect(client.getQueryData<Session>(sessionKey)?.gate).toBe("idle_locked");
+    await expect.poll(() => writes.getAll()).toHaveLength(0);
+  });
+
+  it("keeps the rough note's save, which holds only the note the lock screen keeps", async () => {
+    const client = createQueryClient();
+    client.setQueryData(sessionKey, session);
+    const writes = client.getMutationCache();
+    await writes
+      .build(client, {
+        mutationKey: roughNoteSaveKey,
+        mutationFn: () => Promise.reject(new ApiError(423, problem(423, "idle_locked"))),
+      })
+      .execute({ text: "BP 90/60", key: "k1" })
+      .catch(() => undefined);
+    await writes
+      .build(client, { mutationFn: () => Promise.reject(new Error("x")) })
+      .execute({ edited: "line text" })
+      .catch(() => undefined);
+    await expect
+      .poll(() => writes.getAll().map((w) => w.options.mutationKey))
+      .toEqual([roughNoteSaveKey]);
+  });
+
+  it("keeps a finished write while the gate is open", async () => {
+    const client = createQueryClient();
+    client.setQueryData(sessionKey, session);
+    const writes = client.getMutationCache();
+    await writes
+      .build(client, { mutationFn: () => Promise.reject(new Error("x")) })
+      .execute({ edited: "line text" })
+      .catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(writes.getAll()).toHaveLength(1);
   });
 
   it("drops nothing when the gate opens again, or moves between locked gates", () => {
