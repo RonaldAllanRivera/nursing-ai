@@ -1,9 +1,11 @@
 """The comparison report. Its exact text is kept in tests/snapshots/report.md."""
 
+import json
 import os
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from nursing_core.domain.notes import (
@@ -22,11 +24,13 @@ from nursing_evals.cases import labelled_phrases, load_cases
 from nursing_evals.metrics import RunMetrics
 from nursing_evals.report import (
     EFFORT_NOTE,
+    JUDGE_CAVEAT,
     MIXED_EFFORT_NOTE,
     SELF_PREFERENCE,
     cached_prompt_tokens,
     prompt_cost_per_draft,
     render_report,
+    render_results_json,
 )
 from nursing_evals.results import DraftRecord, RunConfig, RunResults, make_run_id, save_results
 from nursing_evals.sections.claude import claude_scores, read_run
@@ -463,3 +467,127 @@ def test_cli_report_keeps_a_dash_for_a_timing_sample_and_for_a_run_without_label
     assert main(["report", *map(str, saved), "--out", str(out)]) == 0
     rows = _rows(out.read_text(encoding="utf-8"), "Comparison")
     assert [row[14] for row in rows] == ["—", "—"]
+
+
+# results.json ------------------------------------------------------------------------------
+
+
+def _json(runs: list[RunResults], metrics: list[RunMetrics]) -> str:
+    return render_results_json(runs, metrics, section_accuracy={runs[0].run_id: 0.9})
+
+
+def _loaded(runs: list[RunResults], metrics: list[RunMetrics]) -> dict[str, Any]:
+    loaded: dict[str, Any] = json.loads(_json(runs, metrics))
+    return loaded
+
+
+def test_results_json_has_the_shape_the_evals_page_reads() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    data = _loaded(runs, metrics)
+    assert list(data) == ["schema_version", "runs", "glossary", "crossover", "notes"]
+    assert data["schema_version"] == 1
+    assert data["notes"] == {"judge": JUDGE_CAVEAT, "self_preference": SELF_PREFERENCE}
+    assert data["crossover"] == {"top_k": 8, "notes_per_write": 20, "entries": 50}
+    first = data["runs"][0]
+    assert list(first) == [
+        "run_id",
+        "model",
+        "effort",
+        "prompt",
+        "glossary",
+        "mode",
+        "latency_sample",
+        "repeats",
+        "drafts",
+        "failed_drafts",
+        "metrics",
+    ]
+    assert first["run_id"] == runs[0].run_id
+    assert (first["model"], first["effort"], first["prompt"]) == (HAIKU, "medium", "fdar-v1")
+    assert (first["glossary"], first["mode"], first["latency_sample"]) == ("none", "batch", None)
+    assert (first["repeats"], first["drafts"], first["failed_drafts"]) == (5, 300, 2)
+    assert first["metrics"]["fact_recall"] == 0.812
+    assert first["metrics"]["fact_recall_spread"] == 0.021
+    assert first["metrics"]["section_accuracy"] == 0.9
+    assert first["metrics"]["shorthand_correct"] == 0.9
+    assert first["metrics"]["injection_passed"] == 2.0
+    assert first["metrics"]["injection_total"] == 2.0
+
+
+def test_results_json_keeps_the_run_order_and_names_each_mode() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    data = _loaded(runs, metrics)
+    assert [r["run_id"] for r in data["runs"]] == [r.run_id for r in runs]
+    assert [r["mode"] for r in data["runs"]] == ["batch"] * 4 + ["sync_sample"]
+    assert data["runs"][-1]["latency_sample"] == 10
+    sync = _loaded([_run(model=HAIKU)], [_metrics()])
+    assert sync["runs"][0]["mode"] == "sync"
+
+
+def test_results_json_gives_a_timing_sample_null_quality_numbers() -> None:
+    runs, metrics = _fixture()
+    sample = _loaded(runs, metrics)["runs"][-1]["metrics"]
+    for name in (
+        "fact_recall",
+        "fact_recall_spread",
+        "unsupported_lines",
+        "number_mismatches",
+        "numbers_missed",
+        "critical_misses",
+        "phi_leaks",
+        "injection_passed",
+        "injection_total",
+        "misread_terms",
+        "ambiguous_flag_rate",
+        "section_accuracy",
+    ):
+        assert sample[name] is None, name
+    assert sample["cost_per_draft_usd"] == "0.03"
+    assert (sample["latency_ms_median"], sample["latency_ms_max"]) == (21500.0, 48300.0)
+
+
+def test_results_json_writes_money_as_exact_decimal_strings() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    metrics[3] = metrics[3].model_copy(update={"cost_per_draft_usd": Decimal("3E-7")})
+    data = _loaded(runs, metrics)
+    assert data["runs"][2]["metrics"]["cost_per_draft_usd"] == "0.000322"
+    assert data["runs"][3]["metrics"]["cost_per_draft_usd"] == "0.0000003"  # not "3E-7"
+    arms = {a["glossary"]: a for a in data["glossary"]["arms"]}
+    assert arms["whole"]["prompt_cost_per_draft_usd"] == "0.000037"
+    assert arms["whole"]["total_cost_per_draft_usd"] == "0.000322"
+    assert isinstance(arms["retrieved"]["prompt_cost_per_draft_usd"], str)
+
+
+def test_results_json_glossary_holds_the_arms_the_cached_size_and_the_verdict() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    glossary = _loaded(runs, metrics)["glossary"]
+    assert [a["glossary"] for a in glossary["arms"]] == ["none", "whole", "retrieved"]
+    assert glossary["arms"][1]["cached_prompt_tokens"] == 800
+    assert glossary["arms"][2]["cached_prompt_tokens"] is None
+    assert glossary["verdict"] == "At this size the whole glossary was the cheaper way."
+
+
+def test_results_json_glossary_is_null_when_the_three_way_is_incomplete() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    assert _loaded(runs[:3], metrics[:3])["glossary"] is None
+
+
+def test_results_json_is_deterministic_and_ends_with_one_newline() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    first = _json(runs, metrics)
+    assert first == _json(runs, metrics)
+    assert first.endswith("}\n")
+    assert first.startswith('{\n  "schema_version": 1,\n')
+
+
+def test_cli_report_writes_results_json_when_asked(tmp_path: Path) -> None:
+    runs, _ = _fixture()
+    saved = [save_results(r, tmp_path / "in") for r in runs[:2]]
+    out, target = tmp_path / "report.md", tmp_path / "out" / "results.json"
+    args = ["report", *map(str, saved), "--out", str(out), "--json", str(target)]
+    assert main(args) == 0
+    first = target.read_bytes()
+    assert [r["run_id"] for r in json.loads(first)["runs"]] == [r.run_id for r in runs[:2]]
+    assert main(args) == 0
+    assert target.read_bytes() == first  # the same runs give the same bytes
+    assert main(["report", *map(str, saved), "--out", str(out)]) == 0  # --json stays optional

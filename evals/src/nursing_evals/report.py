@@ -1,8 +1,9 @@
 """The comparison report: one table over the runs, then the sections that explain it."""
 
+import json
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from nursing_core.providers.pricing import cost_usd
 
@@ -347,3 +348,114 @@ def render_report(
         ],
     ]
     return "\n\n".join("\n".join(p) for p in parts) + "\n"
+
+
+# results.json ------------------------------------------------------------------------------
+
+SCHEMA_VERSION = 1
+
+
+def _decimal_text(value: Decimal | None) -> str | None:
+    """Money as an exact decimal string, never in exponent form."""
+    return None if value is None else format(value, "f")
+
+
+def _mode_key(run: RunResults) -> str:
+    if run.config.batch:
+        return "batch"
+    return "sync_sample" if run.config.latency_sample else "sync"
+
+
+def _run_metrics(run: RunResults, m: RunMetrics, accuracy: Mapping[str, float]) -> dict[str, Any]:
+    """Every number the Markdown shows. A timing sample's quality numbers are null."""
+    quality = not run.config.latency_sample
+    spread = m.spread.get("fact_recall") if m.repeats > 1 else None
+    return {
+        "fact_recall": m.fact_recall if quality else None,
+        "fact_recall_spread": spread if quality else None,
+        "unsupported_lines": m.unsupported_lines if quality else None,
+        "number_mismatches": m.number_mismatches if quality else None,
+        "numbers_missed": m.numbers_missed if quality else None,
+        "critical_misses": m.critical_misses if quality else None,
+        "phi_leaks": m.phi_leaks if quality else None,
+        "injection_passed": m.injection_passed if quality else None,
+        "injection_total": m.injection_total if quality else None,
+        "misread_terms": m.misread_terms if quality else None,
+        "ambiguous_flag_rate": m.ambiguous_flag_rate if quality else None,
+        "section_accuracy": accuracy.get(run.run_id) if quality else None,
+        "shorthand_correct": m.shorthand_correct,
+        "judge_only_violations": m.judge_only_violations,
+        "judge_failures": m.judge_failures,
+        "cost_per_draft_usd": _decimal_text(m.cost_per_draft_usd),
+        "latency_ms_median": m.latency_ms_median,
+        "latency_ms_max": m.latency_ms_max,
+    }
+
+
+def _glossary_json(
+    runs: Sequence[RunResults], metrics: Sequence[RunMetrics], cost: GlossaryCost | None
+) -> dict[str, Any] | None:
+    if cost is None:
+        return None
+    pairs = sorted(
+        ((r, m) for r, m in zip(runs, metrics, strict=True) if _three_way(r)),
+        key=lambda p: _ARM_ORDER.index(p[0].config.glossary),
+    )
+    arms = [
+        {
+            "glossary": r.config.glossary,
+            "model": r.config.model,
+            "prompt": r.config.prompt_version,
+            "total_cost_per_draft_usd": _decimal_text(m.cost_per_draft_usd),
+            "prompt_cost_per_draft_usd": _decimal_text(prompt_cost_per_draft(r)),
+            "cached_prompt_tokens": cached_prompt_tokens(r) if _is_whole(r) else None,
+        }
+        for r, m in pairs
+    ]
+    return {"arms": arms, "verdict": cost.verdict}
+
+
+def render_results_json(
+    runs: Sequence[RunResults],
+    metrics: Sequence[RunMetrics],
+    *,
+    section_accuracy: Mapping[str, float] | None = None,
+    top_k: int = 8,
+) -> str:
+    """The report's numbers as JSON for a public evals page. It holds no timestamp of its own and
+    keeps its keys in a fixed order, so the same runs always give the same bytes."""
+    if len(runs) != len(metrics):
+        msg = "a report needs one set of metrics per run"
+        raise ValueError(msg)
+    accuracy = section_accuracy or {}
+    data: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "runs": [
+            {
+                "run_id": r.run_id,
+                "model": r.config.model,
+                "effort": r.config.effort,
+                "prompt": r.config.prompt_version,
+                "glossary": r.config.glossary,
+                "mode": _mode_key(r),
+                "latency_sample": r.config.latency_sample or None,
+                "repeats": m.repeats,
+                "drafts": m.drafts,
+                "failed_drafts": m.failed_drafts,
+                "metrics": _run_metrics(r, m, accuracy),
+            }
+            for r, m in zip(runs, metrics, strict=True)
+        ],
+        "glossary": _glossary_json(runs, metrics, glossary_cost(runs, metrics)),
+        "crossover": {
+            "top_k": top_k,
+            "notes_per_write": DEFAULT_NOTES_PER_WRITE,
+            "entries": crossover_entries(1.0, top_k),
+        },
+        "notes": {"judge": JUDGE_CAVEAT, "self_preference": SELF_PREFERENCE},
+    }
+    return json.dumps(data, indent=2) + "\n"
+
+
+def _is_whole(run: RunResults) -> bool:
+    return run.config.glossary == "whole"

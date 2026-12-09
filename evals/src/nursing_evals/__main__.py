@@ -69,7 +69,7 @@ from nursing_evals.recordings import (
     RecordingProvider,
     writes_recordings,
 )
-from nursing_evals.report import render_report
+from nursing_evals.report import render_report, render_results_json
 from nursing_evals.results import (
     RESULTS_DIR,
     RunConfig,
@@ -167,6 +167,9 @@ def _parser() -> argparse.ArgumentParser:
     make = commands.add_parser("report", help="write the comparison report for saved runs")
     make.add_argument("results", nargs="+", type=Path)
     make.add_argument("--out", type=Path, required=True)
+    make.add_argument(
+        "--json", type=Path, help="also write the numbers as JSON, for the evals page"
+    )
     base = commands.add_parser(
         "baseline", help="build the gate's baseline from the recordings, at repeat 1"
     )
@@ -233,12 +236,17 @@ def _report(args: argparse.Namespace) -> int:
             continue
         if scored is not None:
             accuracy[run_.run_id] = scored.accuracy
-    text = render_report(
-        runs, [compute_metrics(run_, cases) for run_ in runs], section_accuracy=accuracy
-    )
+    metrics = [compute_metrics(run_, cases) for run_ in runs]
+    text = render_report(runs, metrics, section_accuracy=accuracy)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text, encoding="utf-8")
     print(f"wrote {args.out}")
+    if args.json is not None:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(
+            render_results_json(runs, metrics, section_accuracy=accuracy), encoding="utf-8"
+        )
+        print(f"wrote {args.json}")
     return 0
 
 
