@@ -14,14 +14,14 @@ from typing import Final
 
 from nursing_core.domain import DomainModel
 
-from nursing_evals.cases import GoldCase, LabelledPhrase, Section
+from nursing_evals.cases import GoldCase, LabelledPhrase, Section, labelled_phrases
 from nursing_evals.metrics import export_sections
 from nursing_evals.results import load_results
 from nursing_evals.sections.dataset import Prediction
 from nursing_evals.sections.metrics import Scores, scores
 
 EXPORT_SUFFIX: Final = ".sections.json"
-MISMATCH: Final = "the export doesn't match the gold cases; re-run the eval"
+MISMATCH: Final = "the run doesn't match the gold cases; re-run the eval on these cases"
 
 
 class ClaudeRun(DomainModel):
@@ -75,7 +75,7 @@ def read_run(
         if export.name.endswith(EXPORT_SUFFIX) and sibling.exists():
             results = sibling
         else:
-            return ClaudeRun(
+            export_only = ClaudeRun(
                 run_id=export.name.removesuffix(EXPORT_SUFFIX),
                 model="unknown",
                 phrases=read_export(export),
@@ -85,6 +85,8 @@ def read_run(
                 cost_usd=None,
                 median_latency_ms=None,
             )
+            _check_matches(labelled_phrases(cases), export_only)
+            return export_only
     try:
         run = load_results(results)
     except (OSError, ValueError) as error:
@@ -94,7 +96,7 @@ def read_run(
     drafting = [
         g.latency_ms for g in generations if not g.batch and g.provider == "anthropic"
     ]  # a batch answer's time is queue time
-    return ClaudeRun(
+    read = ClaudeRun(
         run_id=run.run_id,
         model=run.config.model,
         phrases=read_export(export) if export is not None else export_sections(run, cases),
@@ -104,6 +106,22 @@ def read_run(
         cost_usd=sum((g.cost_usd for g in generations), Decimal(0)) if generations else None,
         median_latency_ms=float(statistics.median(drafting)) if drafting else None,
     )
+    _check_matches(labelled_phrases(cases), read)
+    return read
+
+
+def _check_matches(gold: Sequence[LabelledPhrase], run: ClaudeRun) -> None:
+    """Refuse a run whose cases or phrases are not the gold's (an old run, or other cases)."""
+    gold_keys = {(p.case_id, p.quote) for p in gold}
+    gold_cases = {p.case_id for p in gold}
+    planned = gold_cases if run.planned_cases is None else run.planned_cases
+    keys = [(p.case_id, p.quote) for p in run.phrases]
+    if (
+        not planned <= gold_cases
+        or len(set(keys)) != len(keys)
+        or any(key not in gold_keys or key[0] not in planned for key in keys)
+    ):
+        raise ValueError(MISMATCH)
 
 
 def compare(
@@ -115,16 +133,11 @@ def compare(
     model that never trained on that phrase's case. The denominator for cost and time is every
     gold phrase of the planned cases, so a phrase no draft line quoted still counts.
     """
+    _check_matches(gold, run)
     gold_by_key = {(p.case_id, p.quote): p for p in gold}
     gold_cases = {p.case_id for p in gold}
     planned = gold_cases if run.planned_cases is None else run.planned_cases
     keys = [(p.case_id, p.quote) for p in run.phrases]
-    if (
-        not planned <= gold_cases
-        or len(set(keys)) != len(keys)
-        or any(key not in gold_by_key or key[0] not in planned for key in keys)
-    ):
-        raise ValueError(MISMATCH)
     predictions = {(p.case_id, p.quote): p for p in never_saw_the_case}
     if any(key not in predictions for key in gold_by_key):
         raise ValueError("the classifier has no prediction for some gold phrase")

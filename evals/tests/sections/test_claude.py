@@ -359,6 +359,26 @@ def test_export_with_an_unknown_phrase_is_refused(gold: list[LabelledPhrase]) ->
         compare(gold, run_of([], frozenset({"ZZ-99"})), never_saw(gold))
 
 
+def test_read_run_refuses_an_export_quoting_a_phrase_not_in_the_gold(
+    cases: list[GoldCase], tmp_path: Path
+) -> None:
+    export = tmp_path / "old.sections.json"
+    export.write_text(
+        json.dumps([{"case_id": "GC-01", "quote": "not in the gold", "section": "D"}]),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="doesn't match the gold cases"):
+        read_run(cases, export=export)
+
+
+def test_read_run_refuses_results_planning_a_case_the_gold_lacks(
+    cases: list[GoldCase], tmp_path: Path
+) -> None:
+    results = save_results(results_of([], ("GC-01", "ZZ-99")), tmp_path)
+    with pytest.raises(ValueError, match="doesn't match the gold cases"):
+        read_run(cases, results=results)
+
+
 def test_a_bad_results_file_is_refused_with_its_path(cases: list[GoldCase], tmp_path: Path) -> None:
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"run_id": "x", "surprise": 1}), encoding="utf-8")

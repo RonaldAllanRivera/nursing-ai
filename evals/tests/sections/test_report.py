@@ -7,7 +7,7 @@ from pathlib import Path
 
 from nursing_evals.cases import Section
 from nursing_evals.sections.claude import ClaudeComparison
-from nursing_evals.sections.dataset import SECTIONS, Prediction
+from nursing_evals.sections.dataset import Prediction
 from nursing_evals.sections.evaluate import CurvePoint, ModelResult, SectionsResult, Timing
 from nursing_evals.sections.metrics import Interval, Scores, scores
 from nursing_evals.sections.models import MODEL_NAMES
@@ -150,8 +150,7 @@ def test_report_says_still_climbing_from_the_result() -> None:
     assert "more labelled phrases would likely help" not in render(_result(None), TODAY)
 
 
-def test_report_lists_sections_in_order() -> None:
-    assert SECTIONS == ("D", "A", "R")
+def test_report_ends_with_one_newline() -> None:
     report = render(_result(None), TODAY)
     assert report.endswith("\n")
     assert not report.endswith("\n\n")

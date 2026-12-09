@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -53,7 +54,7 @@ def _saved_run(directory: Path) -> Path:
         focus=_line("f1", FdarSection.FOCUS, "Focus", None), data=[line], action=[], response=[]
     )
     generation = GenerationInfo(
-        provider="anthropic",  # pyright: ignore[reportArgumentType]
+        provider="anthropic",
         model="claude-opus-5-5",
         prompt_version="fdar-v1",
         input_tokens=10,
@@ -126,6 +127,23 @@ def test_cli_refuses_a_missing_file(
     assert captured.out == ""
     assert str(missing) in captured.err
     assert len(captured.err.strip().splitlines()) == 1
+
+
+def test_cli_refuses_an_export_that_does_not_match_the_gold_cases(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    export = tmp_path / "old.sections.json"
+    export.write_text(
+        json.dumps([{"case_id": "GC-01", "quote": "not in the gold", "section": "D"}]),
+        encoding="utf-8",
+    )
+    assert main(["--export", str(export)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    lines = captured.err.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("error:")
+    assert "doesn't match the gold cases" in lines[0]
 
 
 def test_cli_refuses_a_bad_results_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
