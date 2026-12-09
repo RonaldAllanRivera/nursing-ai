@@ -4,7 +4,7 @@ A number is read with its context: ".5" is 0.5, a number with thousands separato
 one number, numbers joined by "/" ("1/2", "90/60") are one group, a vulgar fraction ("½") is the
 group it stands for, and a whole number with a proper fraction ("1½", "1 1/2", "1 and ½",
 "1 & 1/2") is one mixed number. Whole digits after a letter and followed by letters that are not a
-unit ("D5LR", "q4h") belong to a word; "HR121bpm" and "BT37.9C" keep their numbers.
+unit ("D5LR", "D5W") belong to a word; "HR121bpm" and "BT37.9C" keep their numbers.
 The digit that ends a gas name written as one word (o2, co2, spo2, sao2, fio2, pao2, paco2,
 etco2, svo2, scvo2, po2, pco2, pvo2, petco2, in any case) belongs to the word: "SpO2 95%" has
 only the number 95, and "SpO2" is a word to find whole, like "D5W". The name must stand alone,
@@ -82,7 +82,7 @@ for hour: "2x/d", "2x/wk", "twice/wk", "once/day" and "once / d" are two a day, 
 week, one a day and one a day. Otherwise neither is a frequency ("15 mg per day", "15 mg/day" and
 "15 mg/d" are rates, read after the dose unit). "q" and a period, glued or apart as other words are
 ("q day", "qday", "q-day", "q week", "q night", "q shift"), is one per that period, but "qd" and
-"QD" stay the abbreviation, with its own meaning, and "q4h" is a word with a number. "x" and a count
+"QD" stay the abbreviation, with its own meaning. "x" and a count
 (digits), glued or apart as other words are, read like a count before "x": "x2 daily", "x 2 daily",
 "x-2 daily", "x2/day" and "x2 a day" are two a day, while "x2" alone ("ambulated x2"), "x2 tabs" or
 a duration ("x 3 days", "for 3 days") is no frequency. With no "once" or count before it, "a" or
@@ -98,8 +98,24 @@ before the scan" are none. That reading is a draft line's only: the note, read o
 time, is read without it, as a note line may stop before the "ago" that follows on the next one
 ("last dose 15 mg a day"), so a note's "15 mg a day" never stands for "daily", while a line's is
 checked as one. The abbreviations (OD, QD, BID, TID, QID, QOD, HS, PRN, STAT) each mean only their
-own spelling: "OD" is also the right eye, so it is never "daily". "once" alone is no frequency
+own spelling: "OD" is also the right eye, so it is never "daily". Each of them but STAT is also
+read with a full stop after each letter, the last one optional, in any case:
+"q.d.", "q.d", "b.i.d.", "t.i.d.", "q.i.d.", "q.o.d.", "o.d.", "h.s." and "p.r.n." mean "QD", "BID",
+"TID", "QID", "QOD", "OD", "HS" and "PRN". A dotted one that runs on into another letter
+("q.d.s.") or starts after another's full stop ("q.h.s.") is not read, and "q d" (a space or tab
+between) means "QD" unless a "/" or "-" follows it ("q d/c"). "once" alone is no frequency
 ("vomited once").
+An hours interval is a frequency too, read by meaning: "q", spaces or tabs, a whole number,
+spaces or tabs and "h", "hr", "hrs", "hour" or "hours" ("q6h", "Q6H", "q6hrs", "q 6 hrs", "q2
+hours"), or "every" or "each", then spaces, a line break or a hyphen, the number, optional spaces,
+a line break or a hyphen, and the same word ("every 6 hours", "each 6 hrs", "every 6h",
+"every-6-hours"), is once per that many hours. The hours are read by value ("q06h" is "q6h"), and
+"q1h" and "every 1 hour" mean what "every hour" and "hourly" mean. A range is one meaning of its
+own, equal only to the same range ("q4-6h", "q 4 - 6 hrs", "q4\u20136h" with an en dash, "every
+4-6 hours", "every 4 to 6 hours", where "to" may be set off by spaces, line breaks or hyphens),
+never "q4h" or "q6h". No interval equals a day, a week or an
+abbreviation: "q24h" is not "daily" and "q12h" is not "BID". "q4" alone, "for 4 hours" and "x2"
+are no frequency, and "6 hourly" is not read as an interval ("UO 30 hourly" is 30 mL each hour).
 """
 
 import re
@@ -146,6 +162,14 @@ _NUMBER_WORDS = frozenset(
     {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "half", "twice"}
 )
 _ABBREVIATIONS = ("od", "qd", "bid", "tid", "qid", "qod", "hs", "prn", "stat")
+# The abbreviations that are also written with a full stop after each letter ("b.i.d.", "q.d"),
+# the last full stop optional. "stat" is not one of them.
+_DOTTED = tuple(word for word in _ABBREVIATIONS if word != "stat")
+_DOTTED_ABBREVIATION = "|".join(r"\.".join(word) + r"\.?" for word in _DOTTED)
+# The words for an hour after a whole number: "h", "hr", "hrs", "hour", "hours".
+_HOUR_WORDS = r"(?:hours?|hrs?|h)"
+# A range of hours: "4-6" (a hyphen or an en dash, spaces around it allowed) or "4 to 6".
+_HOUR_RANGE = r"(?P<low>\d+)(?:[ \t]*[-\u2013][ \t]*|[\s\-]+to[\s\-]+)(?P<high>\d+)"
 _ADVERBS = {
     "daily": "day",
     "weekly": "week",
@@ -193,12 +217,22 @@ _FREQUENCY_PATTERNS = tuple(
     re.compile(_WHOLE_WORD.format(body), re.IGNORECASE)
     for body in (
         rf"(?P<abbreviation>{'|'.join(_ABBREVIATIONS)})",
+        # Not started after the full stop of another one ("q.h.s." is no "h.s."), and not run on
+        # into another letter ("q.d.s." is no "q.d").
+        rf"(?<![^\W_]\.)(?P<dotted>{_DOTTED_ABBREVIATION})(?!\.[^\W_])",
+        # "q" with one space or tab and "d" is "QD" written apart, unless "/" or "-" follows
+        # ("q d/c").
+        r"(?P<spaced>q[ \t]d)(?![/\-])",
         rf"(?P<adverb>{'|'.join(_ADVERBS)})",
         _EVERY,
         rf"once(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per')})|{_SLASHED})",
         # "q" and a period, glued or apart as other words are: "q day", "qday", "q-day". Not
         # "qd" or "q4h".
         rf"q(?:{_SEP})?(?P<period>{_PERIODS})",
+        # An hours interval: "q6h", "q 6 hrs", "q2 hours", "every 6 hours", "each 6h", and a
+        # range of hours ("q4-6h", "every 4 to 6 hours"). Once per that many hours.
+        rf"q[ \t]*(?:{_HOUR_RANGE}|(?P<hours>\d+))[ \t]*{_HOUR_WORDS}",
+        rf"(?:every|each){_SEP}(?:{_HOUR_RANGE}|(?P<hours>\d+))(?:{_SEP})?{_HOUR_WORDS}",
         # "x" and a number, then what may follow a count: "x2 daily", "x 2 a day", "x-2 daily",
         # "x2/day".
         rf"x(?:{_SEP})?(?P<count>\d+(?:\.\d+)?){_COUNTED_EACH}",
@@ -360,6 +394,7 @@ class WrittenFrequency:
     text: str
     span: Span
     meaning: FrequencyMeaning  # "daily" and "every day" mean the same; "BID" only itself
+    interval: bool = False  # an hours interval ("q6h", "every 6 hours"): its number is its own
 
 
 @dataclass(frozen=True, slots=True)
@@ -383,9 +418,10 @@ def numbers_in(text: str) -> list[tuple[str, Span]]:
 def words_with_numbers(text: str) -> list[tuple[str, Span]]:
     """Words that carry a number that isn't read as one, with their spans in `text`.
 
-    These are words with digits inside ("q4h", "D5W", "HR121bpmRR20"), the number words one to
-    ten, "half" and "twice". They can't be compared by value, only as whole words. Frequencies
-    are read by meaning instead (see `frequencies_in`).
+    These are words with digits inside ("D5W", "HR121bpmRR20", "q4h"), the number words one to
+    ten, "half" and "twice". They can't be compared by value, only as whole words. A word that
+    lies inside a frequency ("q4h", "q6hrs") is that frequency's, read by meaning instead (see
+    `frequencies_in`): the caller skips it.
     """
     in_words = _scan(text)[1]
     out: list[tuple[str, Span]] = []
@@ -406,7 +442,12 @@ def frequencies_in(text: str, *, after_a_unit: bool) -> list[WrittenFrequency]:
     line is; the note, read one note line at a time, is read without it.
     """
     readings = [
-        WrittenFrequency(match.group(), Span(start=match.start(), end=match.end()), _meaning(match))
+        WrittenFrequency(
+            match.group(),
+            Span(start=match.start(), end=match.end()),
+            _meaning(match),
+            interval=bool(match.groupdict().get("hours") or match.groupdict().get("low")),
+        )
         for pattern in _FREQUENCY_PATTERNS
         for match in pattern.finditer(text)
     ]
@@ -456,6 +497,15 @@ def _meaning(match: re.Match[str]) -> FrequencyMeaning:
     groups = match.groupdict()
     if groups.get("abbreviation"):
         return ("abbreviation", match["abbreviation"].casefold())
+    if groups.get("dotted"):
+        return ("abbreviation", match["dotted"].replace(".", "").casefold())
+    if groups.get("spaced"):
+        return ("abbreviation", "qd")
+    if groups.get("low"):
+        return (f"{int(match['low'])} to {int(match['high'])}", "hours")
+    if groups.get("hours"):
+        hours = int(match["hours"])
+        return (Decimal(1), "hour") if hours == 1 else (Decimal(hours), "hours")
     count = Decimal(1)
     if groups.get("times"):
         count = Decimal(2 if match["times"].casefold() == "twice" else 3)

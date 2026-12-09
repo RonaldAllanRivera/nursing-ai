@@ -554,12 +554,82 @@ def test_digits_inside_a_word_must_appear_whole_in_a_quote() -> None:
     line = _check("HR 121 bpm RR 20", "HR121bpmRR20.", ["HR 121 bpm RR 20"])
     assert [m.draft_text for m in line.number_mismatches] == ["HR121bpmRR20"]
     line = _check("q4h", "q4hr.", ["q4h"])
-    assert [m.draft_text for m in line.number_mismatches] == ["q4hr"]
+    assert line.status is LineStatus.SOURCE_FOUND
     for note, drafted in (
         ("paracetamol q4h PRN", "Paracetamol q4h PRN."),
         ("d5lr running", "D5LR running."),
     ):
         assert _check(note, drafted, [note]).status is LineStatus.SOURCE_FOUND, drafted
+
+
+def _status(note: str, text: str) -> LineStatus:
+    return _check(note, text, [note]).status
+
+
+def test_an_hours_interval_belongs_to_its_own_drug() -> None:
+    for note, writings in (
+        ("paracetamol 500 mg q6h, ibuprofen 400 mg q8h", ("q6h", "q8h")),
+        ("paracetamol 500 mg q 6 hrs, ibuprofen 400 mg q 8 hrs", ("q 6 hrs", "q 8 hrs")),
+        (
+            "paracetamol 500 mg every 6 hours, ibuprofen 400 mg every 8 hours",
+            ("every 6 hours", "every 8 hours"),
+        ),
+    ):
+        six, eight = writings
+        line = _check(note, f"Paracetamol 500 mg {eight}.", [note])
+        assert line.status is LineStatus.NUMBER_MISMATCH, note
+        assert [m.draft_text for m in line.number_mismatches] == [eight], note
+        assert _status(note, f"Paracetamol 500 mg {six}.") is LineStatus.SOURCE_FOUND, note
+        assert _status(note, f"Ibuprofen 400 mg {eight}.") is LineStatus.SOURCE_FOUND, note
+        assert _status(note, f"Ibuprofen 400 mg {six}.") is LineStatus.NUMBER_MISMATCH, note
+    for note, text in (
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg every 6 hours."),
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg q 6 hrs."),
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg q6hrs."),
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg Q6H."),
+        ("paracetamol 500 mg every 6 hours", "Paracetamol 500 mg q6h."),
+        ("turned q1h", "Turned hourly."),
+        ("turned every hour", "Turned q1h."),
+    ):
+        assert _status(note, text) is LineStatus.SOURCE_FOUND, (note, text)
+    for note, text in (
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg q4h."),
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg every 4 hours."),
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg daily."),
+        ("paracetamol 500 mg q6h", "Paracetamol 500 mg q4-6h."),
+        ("paracetamol 500 mg daily", "Paracetamol 500 mg q24h."),
+        ("MTX 15 mg weekly", "MTX 15 mg q6h."),
+    ):
+        assert _status(note, text) is LineStatus.NUMBER_MISMATCH, (note, text)
+    ranged = "paracetamol 500 mg q4-6h PRN, ibuprofen 400 mg q8h"
+    assert _status(ranged, "Paracetamol 500 mg q8h PRN.") is LineStatus.NUMBER_MISMATCH
+    assert _status(ranged, "Paracetamol 500 mg q4-6h PRN.") is LineStatus.SOURCE_FOUND
+    assert _status(ranged, "Paracetamol 500 mg every 4-6 hours PRN.") is LineStatus.SOURCE_FOUND
+
+
+def test_dotted_and_spaced_abbreviations_are_read() -> None:
+    for text in ("MTX 15 mg q.d.", "MTX 15 mg q d.", "MTX 15 mg t.i.d.", "MTX 15 mg b.i.d."):
+        assert _status("MTX 15 mg weekly", text) is LineStatus.NUMBER_MISMATCH, text
+    assert _status("metformin 500 mg b.i.d.", "Metformin 500 mg BID.") is LineStatus.SOURCE_FOUND
+    assert _status("metformin 500 mg BID", "Metformin 500 mg b.i.d.") is LineStatus.SOURCE_FOUND
+    mixed = "metformin 500 mg b.i.d., MTX 15 mg weekly"
+    assert _status(mixed, "MTX 15 mg BID.") is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_dotted_abbreviation_ends_its_own_clause_and_is_read_whole() -> None:
+    # The full stop of "q.d." ends its clause: it takes no dose from the next sentence.
+    for note, text in (
+        ("Folic acid q.d. MTX 15 mg weekly.", "MTX 15 mg QD."),
+        ("metformin 500 mg p.o. b.i.d. MTX 15 mg weekly.", "MTX 15 mg BID."),
+        # "q.d.s." (four times a day) is not "q.d"; "q.h.s." is not "h.s.".
+        ("paracetamol 1 g q.d.s.", "Paracetamol 1 g QD."),
+        ("zolpidem 5 mg q.h.s.", "Zolpidem 5 mg HS."),
+        # "q d" before "/" or "-" is no frequency.
+        ("MTX 15 mg q d/c", "MTX 15 mg QD."),
+    ):
+        assert _status(note, text) is LineStatus.NUMBER_MISMATCH, (note, text)
+    assert _status("MTX 15 mg weekly", "Hgb q d/c.") is LineStatus.SOURCE_FOUND
+    assert _status("zolpidem 5 mg qhs", "Zolpidem 5 mg q.h.s.") is LineStatus.SOURCE_FOUND
 
 
 def test_number_words_must_appear_whole_in_a_quote() -> None:
@@ -1478,9 +1548,9 @@ def test_a_time_after_a_number_needs_the_same_time_after_that_number_in_the_note
     line = _check("morphine 2mg IV", "Morphine 2 mg IV every 2 hours.", ["morphine 2mg IV"])
     assert line.status is LineStatus.NUMBER_MISMATCH
     [mismatch] = line.number_mismatches
-    assert mismatch.kind is MismatchKind.UNIT
-    assert (mismatch.draft_text, mismatch.draft_span) == ("2 hours", Span(start=23, end=30))
-    assert (mismatch.note_text, mismatch.note_span) == ("2mg", Span(start=9, end=12))
+    assert mismatch.kind is MismatchKind.VALUE
+    assert (mismatch.draft_text, mismatch.draft_span) == ("every 2 hours", Span(start=17, end=30))
+    assert (mismatch.note_text, mismatch.note_span) == (None, None)
     for note, text, on, named in [
         ("NPO x 8", "NPO for 8 hours.", "8 hours", "8"),
         ("BT 38, TSB done", "TSB for 38 minutes.", "38 minutes", "38"),

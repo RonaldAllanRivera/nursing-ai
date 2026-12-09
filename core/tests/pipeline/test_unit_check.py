@@ -790,9 +790,69 @@ def test_more_frequency_forms() -> None:
         assert _only_meaning(text) == meaning, text
     assert _only_meaning("every second day") == _only_meaning("every other day")
     assert _only_meaning("every second night") == _only_meaning("every other night")
-    for text in ("ambulated x2", "x2tabs", "x2 tabs", "q4h", "15 mg/d", "15 mg/day", "15 mg/wk"):
+    for text in ("ambulated x2", "x2tabs", "x2 tabs", "15 mg/d", "15 mg/day", "15 mg/wk"):
         assert frequencies_in(text, after_a_unit=True) == [], text
     assert _only_meaning("every morning") != _only_meaning("every day")
+
+
+def test_an_hours_interval_is_a_frequency() -> None:
+    every_4_hours = _only_meaning("q4h")
+    assert every_4_hours == (4, "hours")
+    for text in (
+        "Q4H",
+        "q4hr",
+        "q4hrs",
+        "q 4 h",
+        "q 4 hrs",
+        "q4 hours",
+        "every 4 hours",
+        "every 4 hrs",
+        "every 4h",
+        "each 4 hours",
+        "q04h",
+    ):
+        assert _only_meaning(text) == every_4_hours, text
+    assert _only_meaning("q6h") != every_4_hours
+    assert _only_meaning("q24h") != _only_meaning("daily")
+    assert _only_meaning("q12h") != _only_meaning("BID")
+    for text in ("q1h", "every 1 hour"):
+        assert _only_meaning(text) == _only_meaning("every hour") == _only_meaning("hourly")
+    ranged = _only_meaning("q4-6h")
+    for text in ("q 4-6 hrs", "q4\u20136h", "every 4-6 hours", "every 4 to 6 hours"):
+        assert _only_meaning(text) == ranged, text
+    assert ranged != every_4_hours
+    assert ranged != _only_meaning("q6h")
+    for text in ("q4", "for 4 hours", "D5W", "x2"):
+        assert frequencies_in(text, after_a_unit=True) == [], text
+
+
+def test_dotted_and_spaced_abbreviations_are_read() -> None:
+    for text, undotted in (
+        ("q.d.", "QD"),
+        ("q.d", "QD"),
+        ("Q.D.", "QD"),
+        ("q d", "QD"),
+        ("b.i.d.", "BID"),
+        ("b.i.d", "BID"),
+        ("t.i.d.", "TID"),
+        ("q.i.d.", "QID"),
+        ("q.o.d.", "QOD"),
+        ("o.d.", "OD"),
+        ("h.s.", "HS"),
+        ("p.r.n.", "PRN"),
+    ):
+        [found] = frequencies_in(text, after_a_unit=True)
+        assert found.meaning == _only_meaning(undotted), text
+        assert found.text == text, text
+
+
+def test_a_dotted_abbreviation_is_read_only_whole() -> None:
+    for text in ("q.d.s.", "q.h.s.", "q d/c", "q d-c"):
+        assert frequencies_in(text, after_a_unit=True) == [], text
+    assert [f.text for f in frequencies_in("MTX 15 mg q.d. then b.i.d.", after_a_unit=True)] == [
+        "q.d.",
+        "b.i.d.",
+    ]
 
 
 def test_a_day_before_breakfast_is_a_frequency() -> None:

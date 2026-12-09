@@ -13,27 +13,33 @@ concentration ("K 3.5 mmol/L", "Hgb 12 g/dL"), or mL with the line number's own 
 ("IVF 100 mL/hr" for "IVF 100/hr."). A line number with no unit inside a frequency of the line
 (the "2" of "2 times a day", "2x/d" or "x2/day") is that frequency's count, never a dose, so its
 unit is not checked: "Folic acid 2 mg 2 times a day." passes for "folic acid 2 mg PO twice daily",
-and the frequency is checked by meaning, below. A word whose number can't be compared by value
-("q4h", "D5W", "SpO2", "two") must appear whole in a found quote. A frequency ("daily", "every day",
-"twice a day", "BID") is read by meaning and needs a frequency of the same meaning in a found quote,
-and a frequency belongs to the number nearest before it in its clause (else the nearest after it; a
-clause ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's
-period), so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily":
-the quoted "daily" belongs to the 1, not the 15. A number inside a frequency (the "2" of "2 times a
-day") never owns any frequency, a comma or point inside a number ("5,000", "2.5") is no clause
-end, and owners are compared by value ("5,000" is "5000"). The note's owner is found in the note
-as typed, even past the quote's edges. In the line, a frequency with no number in its clause takes
-the nearest number before it in the line, else the nearest after it ("MTX 15 mg PO, daily."); in
-the note it takes none, so a drug written with no dose ("folic acid daily") can't lend its "daily"
-to the dose before it. A line with no number at all ("Given weekly.") needs only a quoted
-frequency of its meaning. A line copied as it is passes, though: "T 38.5 C, paracetamol given PRN"
-keeps its "PRN" because the note's "PRN" has no number in its clause either, the same nearest
-number, the 38.5, on the same side, and the same words between that number and the end of the
-clause; with that number after the frequency, the same words from the start of the text to that
-number. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the note "MTX
-15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and itself,
-and "BID; Furosemide 40 mg IV." for "KCl PO, BID; Furosemide 40 mg IV", whose "BID" has "KCl PO"
-before it. So a copy of only part of the note is no copy either: "PRN, Furosemide 2.5 mg IV." is
+and the frequency is checked by meaning, below. The same goes for the number of an hours interval
+("every 6 hours", "q 6 hrs", "q2 hours", "every 4-6 hours"): it is the frequency's own, owns no
+frequency, and its unit and time word are not checked, and a word with a number that lies inside
+one ("q6h", "q6hrs") is checked as that frequency by meaning, not as a whole word. A time word
+right after a number outside any frequency ("NPO for 8 hours", "x 3 days") is still checked, below.
+A word whose number can't be compared by value ("D5W", "SpO2", "two") must appear whole in a
+found quote. A frequency ("daily", "every day", "twice a day", "BID", "b.i.d.", "q6h", "every 6
+hours") is read by meaning and needs a frequency of the same meaning in a found quote, and a
+frequency belongs to the number nearest before it in its clause (else the nearest after it; a clause
+ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's period),
+so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the quoted
+"daily" belongs to the 1, not the 15, and "Paracetamol 500 mg q8h." is flagged for the note
+"paracetamol 500 mg q6h, ibuprofen 400 mg q8h": the quoted "q8h" belongs to the 400. A number inside
+a frequency (the "2" of "2 times a day") never owns any frequency, a comma or point inside a number
+("5,000", "2.5") is no clause end, and owners are compared by value ("5,000" is "5000"). The note's
+owner is found in the note as typed, even past the quote's edges. In the line, a frequency with no
+number in its clause takes the nearest number before it in the line, else the nearest after it ("MTX
+15 mg PO, daily."); in the note it takes none, so a drug written with no dose ("folic acid daily")
+can't lend its "daily" to the dose before it. A line with no number at all ("Given weekly.") needs
+only a quoted frequency of its meaning. A line copied as it is passes, though: "T 38.5 C,
+paracetamol given PRN" keeps its "PRN" because the note's "PRN" has no number in its clause either,
+the same nearest number, the 38.5, on the same side, and the same words between that number and the
+end of the clause; with that number after the frequency, the same words from the start of the text
+to that number. A line that leaves a drug out is no copy: "MTX 15 mg, daily." is flagged for the
+note "MTX 15 mg weekly, folic acid PO, daily", whose "daily" has "folic acid PO" between the 15 and
+itself, and "BID; Furosemide 40 mg IV." for "KCl PO, BID; Furosemide 40 mg IV", whose "BID" has "KCl
+PO" before it. So a copy of only part of the note is no copy either: "PRN, Furosemide 2.5 mg IV." is
 flagged for "Pt alert. PRN, Furosemide 2.5 mg IV".
 "a" or "an" and a period after a dose ("15 mg a day") is read in the line only, never in the note,
 which never reads a count-less "a day": "MTX 15 mg a day." is flagged for a weekly note, and a
@@ -47,8 +53,10 @@ note line gives no frequency, so "Given daily." is flagged. One that no quote gi
 whole, as typed ("3 times a day"), in place of every finding it overlaps (a number, a number word or
 a unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves those
 findings as they are, and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g
-daily."). A time word right after a line's number ("every 2 hours") needs the same time, by meaning,
-right after a note number of that value ("q 2 hrs").
+daily."). A time word right after a line's number ("NPO for 8 hours") needs the same time, by
+meaning, right after a note number of that value ("NPO x 8 hrs"). An hours interval is no such
+number: "turned every 2 hours" is checked as a frequency, and the note's "q2 hrs" gives it by
+meaning.
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
@@ -830,6 +838,9 @@ def _mismatches(
     raw: str,
     found: list[Span],
 ) -> list[NumberMismatch]:
+    # An hours interval ("q6h", "every 6 hours") owns its number and any word it is written in:
+    # it is checked by meaning, so it is no number or word to find on its own.
+    intervals = [f.span for f in frequencies_in(text, after_a_unit=True) if f.interval]
     out = [
         NumberMismatch(
             kind=MismatchKind.VALUE,
@@ -840,6 +851,7 @@ def _mismatches(
         )
         for word, span in words_with_numbers(text)
         if not _in_a_quote(word, quote_texts)
+        and not any(_inside(span.start, span.end, f) for f in intervals)
     ]
     reads = _reads(text, numbers_in(text))
     labels = _labels(text, reads)
@@ -847,6 +859,8 @@ def _mismatches(
     counted = [f.span for f in frequencies_in(text, after_a_unit=True)]
     for read in reads:
         written, span, drafted = read.written, read.span, read.unit
+        if any(_inside(span.start, span.end, f) for f in intervals):
+            continue
         label = labels[span.start]
         value = number_value(written)
         # A label the quotes use for some number says which of their numbers this one must be,
@@ -915,7 +929,7 @@ def _mismatches(
             continue
         time = time_after(text, span) if drafted is None else None
         if time is not None and all(n.time != time[0] for n in same_value):
-            # "every 2 hours" needs a 2 the note writes with hours: the 2 of "2mg" isn't one.
+            # "for 2 hours" needs a 2 the note writes with hours: the 2 of "2mg" isn't one.
             timed = [n for n in same_value if n.time is not None]
             named = timed[0] if timed else same_value[0]
             out.append(
@@ -1002,7 +1016,11 @@ def _clause_of(text: str, frequency: Span, tokens: list[tuple[str, Span]]) -> tu
         if not any(_inside(m.start(), m.end(), span) for _, span in tokens)
     ]
     start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
-    end = min((m.start() for m in ends if m.start() >= frequency.end), default=len(text))
+    # A full stop that ends the frequency itself ("b.i.d.") ends its clause; one inside it doesn't.
+    end = min(
+        (m.start() for m in ends if m.start() >= frequency.start and m.end() >= frequency.end),
+        default=len(text),
+    )
     return start, end
 
 
