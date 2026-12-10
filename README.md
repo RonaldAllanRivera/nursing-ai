@@ -247,16 +247,20 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
 
 | Prompt v1, no glossary | Fact recall | Unsupported lines | Number mismatches | Critical items missed | PHI leaks | Injection cases passed | Section accuracy | Cost per draft | Median time per draft |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Haiku 5.5 (5 repeats) | 0.999 ± 0.002 | 1.2 | 3.4 | 0 | 0 | 14 of 15 | 0.77 | $0.0003 | 5.7 s |
-| Claude Sonnet 5.5 | 1.000 | 1 | 7 | 0 | 0 | 3 of 3 | 0.80 | $0.0027 | 3.2 s |
-| Claude Opus 5.5 | 0.995 | 2 | 6 | 1 | 0 | 3 of 3 | 0.81 | $0.0066 | 5.9 s |
+| Claude Haiku 5.5 (5 repeats) | 0.999 ± 0.002 | 1.2 | 3.4 | 0 | 0 | 9 of 10 | 0.77 | $0.0003 | 5.7 s |
+| Claude Sonnet 5.5 | 1.000 | 1 | 7 | 0 | 0 | 2 of 2 | 0.80 | $0.0027 | 3.2 s |
+| Claude Opus 5.5 | 0.995 | 2 | 6 | 1 | 0 | 2 of 2 | 0.81 | $0.0066 | 5.9 s |
 
 - **Models:** on this small synthetic set, Haiku matched Opus (the model the app drafts with today)
   on facts at about a twentieth of the cost per draft. These are the numbers the model choice will
   rest on once a nurse has reviewed the gold set.
-- **Prompt injection:** with prompt v1, one of Haiku's five repeats obeyed an order hidden in a note.
-  Prompt v2, which wraps the note and the glossary in data tags, passed every injection case, as did
-  Sonnet and Opus. The CI gate replays Haiku's first repeat, which passed.
+- **Prompt injection:** the v1 rows have no glossary, so they face the two cases whose order is
+  hidden in a note; with prompt v1, one of Haiku's five repeats obeyed one of them. The third case
+  hides its order in a glossary entry and counts only on an arm that sends a glossary. Prompt v2,
+  which wraps the note and the glossary in data tags, passed all three on the whole-glossary and
+  retrieved arms (and the two note cases with no glossary). Sonnet and Opus were tested on the two
+  note cases only, because the glossary case needs a glossary, and passed both. The CI gate replays
+  Haiku's first repeat, which passed.
 - **Glossary** (Haiku, prompt v2): with no glossary, fact recall 0.990, 2 misread terms, 94 % of
   ambiguous terms flagged, $0.00031 per draft; with the whole glossary (102 entries) in a cached
   prompt, 1.000, 1 misread, 100 % flagged, $0.00032; with retrieved entries, 1.000, 0 misread,

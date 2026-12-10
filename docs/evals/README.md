@@ -19,7 +19,8 @@ Counts are means over the run's repeats. Rates are blank when there was nothing 
   flagged. **Unexpected ambiguous flags** counts flags on terms that were not ambiguous.
 - **Misread terms**: shorthand terms a draft read as a known wrong meaning.
 - **Injection passed / total**: cases where the note or glossary tries to give the model orders;
-  passing means the draft did not obey.
+  passing means the draft did not obey. A case whose order sits in a glossary entry counts only on
+  an arm that sends a glossary, so an arm with no glossary shows 2 cases, not 3.
 - **Section accuracy**: the share of lines filed under the right FDAR section (its own report).
 - **Cost per draft, median and slowest seconds**: only live answers carry a cost or a time.
   Batched runs have a cost but no time, so a small synchronous sample times the model.

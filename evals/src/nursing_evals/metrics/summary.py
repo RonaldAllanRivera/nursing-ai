@@ -91,7 +91,11 @@ def empty_section_agreement(repeat: Repeat, cases: Sequence[GoldCase]) -> float 
 
 
 def _per_repeat(
-    repeat: Repeat, cases: Sequence[GoldCase], prompt_version: str, judged: JudgedRun | None
+    repeat: Repeat,
+    cases: Sequence[GoldCase],
+    prompt_version: str,
+    glossary: str,
+    judged: JudgedRun | None,
 ) -> dict[str, float | None]:
     counted = recall(repeat, cases)
     flags = ambiguous_flags(repeat, cases)
@@ -109,8 +113,8 @@ def _per_repeat(
         "misread_terms": misread_terms(repeat, cases),
         "checklist_agreement": checklist_agreement(repeat, cases),
         "empty_section_agreement": empty_section_agreement(repeat, cases),
-        "injection_passed": injection_passed(repeat, cases, prompt_version),
-        "injection_total": len(injection_cases(cases)),
+        "injection_passed": injection_passed(repeat, cases, prompt_version, glossary),
+        "injection_total": len(injection_cases(cases, glossary)),
         "shorthand_correct": None if judged is None else shorthand_correct(repeat, judged),
         "judge_only_violations": None if judged is None else judge_only_violations(repeat, judged),
         "judge_failures": None if judged is None else judge_failures(repeat, judged),
@@ -148,7 +152,9 @@ def compute_metrics(results: RunResults, cases: Sequence[GoldCase]) -> RunMetric
     _refuse_stray_records(results, measured)
     repeats = split_repeats(results.records)
     version = results.config.prompt_version
-    per_repeat = [_per_repeat(r, measured, version, results.judge) for r in repeats]
+    per_repeat = [
+        _per_repeat(r, measured, version, results.config.glossary, results.judge) for r in repeats
+    ]
 
     means: dict[str, float | None] = {}
     spread: dict[str, float] = {}
