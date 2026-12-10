@@ -21,7 +21,7 @@ BASELINE_PATH: Final = Path(__file__).resolve().parents[2] / "baseline.json"
 # The prompt a gate arm replays in place of its own. Empty on main. The demo pull request changes
 # this one line to `{GATE_ARMS[0]: "fdar-v0-worse"}`: CI then replays the worse prompt's recordings
 # against the fdar-v1 baseline arm and fails on quality. That PR is closed unmerged.
-DEMO_PROMPTS: Final[Mapping[str, str]] = {}
+DEMO_PROMPTS: Final[Mapping[str, str]] = {GATE_ARMS[0]: "fdar-v0-worse"}
 
 
 class GateResult(DomainModel):
