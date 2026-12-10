@@ -874,3 +874,15 @@ def test_cli_report_writes_results_json_when_asked(tmp_path: Path) -> None:
     assert main(args) == 0
     assert target.read_bytes() == first  # the same runs give the same bytes
     assert main(["report", *map(str, saved), "--out", str(out)]) == 0  # --json stays optional
+
+
+def test_a_batch_run_never_finished_stays_out_of_the_three_way_and_is_marked_partial() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    open_run = _run(model=HAIKU, prompt_version="fdar-v2", glossary="whole", batch=True)
+    open_run = open_run.model_copy(update={"finished_at": None})
+    all_runs = [open_run, *runs]
+    text = render_report(all_runs, [_metrics(fact_recall=0.11), *metrics])
+    section = text.split("## Glossary: none, whole or retrieved")[1].split("\n## ")[0]
+    assert section.count("| whole |") == 1
+    assert "0.11" not in section
+    assert "batch partial" in text.split("## Comparison")[1].split("\n## ")[0]

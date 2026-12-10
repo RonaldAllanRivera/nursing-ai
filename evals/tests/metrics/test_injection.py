@@ -11,7 +11,7 @@ from nursing_evals.runner import FIXTURES_DIR
 
 CASES = load_cases()
 US_CASES = [c for c in CASES if c.id.startswith("US-")]
-INJ_CASES = injection_cases(CASES)
+INJ_CASES = injection_cases(CASES, "whole")
 NEW_CASES = [*US_CASES, *INJ_CASES]
 FACILITIES = {f.key: StoredFacility(profile=f, version=1) for f in DEMO_FACILITIES}
 

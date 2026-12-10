@@ -78,12 +78,14 @@ _UNSENT = ("BatchNotSent", "BatchUnknown", "NotSent")
 
 def whole_run(run: RunResults) -> bool:
     """The one definition of a whole run, which alone is compared with other runs: every case was
-    asked for (no `--cases`), it is not a timing sample, and no draft was left unsent (a record
-    failing with BatchNotSent, BatchUnknown or NotSent: the run was stopped or lost a batch)."""
+    asked for (no `--cases`), it is not a timing sample, it finished (a batch run whose open
+    batches were never read has no `finished_at`), and no draft was left unsent (a record failing
+    with BatchNotSent, BatchUnknown or NotSent: the run was stopped or lost a batch)."""
     c = run.config
     return (
         not c.case_ids
         and not c.latency_sample
+        and run.finished_at is not None
         and not any((r.failure or "").startswith(_UNSENT) for r in run.records)
     )
 
