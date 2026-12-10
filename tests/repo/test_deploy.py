@@ -193,7 +193,8 @@ def sandbox(tmp_path: Path) -> Path:
 
 def deploy_env(sandbox: Path) -> dict[str, str]:
     """The environment every run starts from. The tfvars file is one inside the sandbox, so the
-    owner's real infra/live/terraform.tfvars (git-ignored, made at G5) never changes a test."""
+    owner's real infra/live/terraform.tfvars (git-ignored, made on the first deploy) never changes
+    a test."""
     return {
         "PATH": str(sandbox / "bin"),
         "HOME": str(sandbox),

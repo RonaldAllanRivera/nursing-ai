@@ -503,7 +503,7 @@ def test_gate_fails_the_worse_prompt_recording() -> None:
 def test_a_demo_prompt_replays_its_own_recordings_and_fails_on_quality(
     tmp_path: Path, two_cases: list[GoldCase]
 ) -> None:
-    # P3-15's demo PR points the first gate arm at the worse prompt; fdar-v2 with no glossary
+    # The demo pull request points the first gate arm at the worse prompt; fdar-v2 with no glossary
     # stands in for it here, recorded by a model that drops every Data line.
     assert DEMO_PROMPTS == {}  # on main, every arm replays its own prompt
     baseline = _recorded_baseline(tmp_path, two_cases)

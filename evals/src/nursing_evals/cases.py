@@ -28,7 +28,7 @@ from nursing_core.domain.shifts import shift_containing
 from pydantic import Field, StringConstraints
 
 CASES_DIR: Final = Path(__file__).resolve().parents[2] / "cases"
-# EV2 writes each run's section labels here and the sections lane reads them.
+# Each run's section labels are written here, and the section-label experiment reads them.
 SECTIONS_EXPORT: Final = "evals/results/{run_id}.sections.json"
 
 Section = Literal["D", "A", "R"]

@@ -18,8 +18,8 @@ from nursing_evals.runner import run
 
 GATE_ARMS: Final = ("claude-haiku-5-5/fdar-v1/none", "claude-haiku-5-5/fdar-v2/whole")
 BASELINE_PATH: Final = Path(__file__).resolve().parents[2] / "baseline.json"
-# The prompt a gate arm replays in place of its own. Empty on main. P3-15's demo PR changes this
-# one line to `{GATE_ARMS[0]: "fdar-v0-worse"}`: CI then replays the worse prompt's recordings
+# The prompt a gate arm replays in place of its own. Empty on main. The demo pull request changes
+# this one line to `{GATE_ARMS[0]: "fdar-v0-worse"}`: CI then replays the worse prompt's recordings
 # against the fdar-v1 baseline arm and fails on quality. That PR is closed unmerged.
 DEMO_PROMPTS: Final[Mapping[str, str]] = {}
 

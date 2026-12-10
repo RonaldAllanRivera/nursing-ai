@@ -84,7 +84,7 @@ A live run always takes four steps:
 3. **Run.** It holds each chunk's worst case against the cap, sends it, and records what was
    billed in the app's usage table. When it ends it prints the drafts, failures, cost and judge
    lines, and the results file it saved.
-4. **Resume.** A batched run that stopped while a batch was still open (a closed chat, a lost
+4. **Resume.** A batched run that stopped while a batch was still open (a closed terminal, a lost
    network) is finished with `uv run python -m nursing_evals resume <run id>`, the results file's
    name without `.json`. It reads and records the open draft batches, then any judge batch the
    run already sent, and applies the stop rule below. Until then a judge batch that was sent but
@@ -106,7 +106,7 @@ run it again.
 
 **`--expected-output-tokens`.** The estimate needs an answer length. Until a live run has measured
 one, it uses the mean of the committed demo recordings (30 percent more on Haiku). After the first
-live run (L0), pass its measured mean answer length with `--expected-output-tokens N` so later
+live run, pass its measured mean answer length with `--expected-output-tokens N` so later
 estimates use it.
 
 **Recordings.** Only a full arm run writes recordings: a batch run, or a synchronous run with no

@@ -2,7 +2,7 @@
 
 `judge_request_params` is the exact body one draft sends and `judge_from_message` reads an answer,
 so a Message Batches run can send the same bytes and price each answer at the batch rate. The
-SDK's own retries are off. This lane's tests never reach the network.
+SDK's own retries are off. Its tests never reach the network.
 """
 
 from collections import Counter

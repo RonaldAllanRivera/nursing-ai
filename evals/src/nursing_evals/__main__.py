@@ -155,7 +155,9 @@ def _parser() -> argparse.ArgumentParser:
         help="the most the estimate may expect, as seen in a dry run; a live run needs it",
     )
     _glossary_options(cmd)
-    again = commands.add_parser("resume", help="finish a batched run that a chat left saved")
+    again = commands.add_parser(
+        "resume", help="finish a batched run that stopped and was left saved"
+    )
     again.add_argument("run_id")
     again.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     again.add_argument("--out", type=Path, default=RESULTS_DIR)
@@ -318,7 +320,7 @@ def _embedder(cache_dir: Path) -> EmbeddingProvider | None:
 async def _glossary_search(
     database_url: str, embedder: EmbeddingProvider
 ) -> AsyncGenerator[GlossaryRetriever]:
-    """The glossary lane's search over a migrated pgvector database, as the retrieval eval builds
+    """The glossary search over a migrated pgvector database, as the retrieval eval builds
     it: the packaged seed is imported first, so the glossary table holds exactly this checkout's
     seed. An error while it is built names its class only; the engine is disposed on the way out,
     also on an error."""

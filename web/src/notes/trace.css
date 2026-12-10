@@ -7,7 +7,7 @@
    - The page chrome (.top, .aid, the theme toggle, body, the :root tokens) is the app shell's.
      .top-inner became .note-head: the same grid without the toggle column, and no band of its own.
    - .layout became .trace-layout and lost its max-width and side padding: the shell's <main> has them.
-   - Left out for later tasks: glossary chips and ambiguous status (P3), the PIN field (P2).
+   - Left out for later tasks: the PIN field.
    - Added: .dar-empty ("Not written") and .line-text .num-bad on the draft's own number;
      .write-problem (why a change was refused, with its next step), .discard-row (a quiet
      "Discard draft" apart from the sign bar), and aria-disabled on .btn while a change saves.
