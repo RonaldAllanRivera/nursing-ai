@@ -175,6 +175,11 @@ def claude_scores(gold: Sequence[LabelledPhrase], run: ClaudeRun) -> Scores | No
     """Claude's scores on the phrases its drafts labelled: no classifier needed. None when
     nothing was labelled."""
     _check_matches(gold, run)
+    return _claude_scores(gold, run)
+
+
+def _claude_scores(gold: Sequence[LabelledPhrase], run: ClaudeRun) -> Scores | None:
+    """`claude_scores` for a run already checked against the gold."""
     if not run.phrases:
         return None
     gold_by_key = {(p.case_id, p.quote): p for p in gold}
@@ -218,7 +223,7 @@ def compare(
         results_read=run.results_read,
         gold_phrases=gold_phrases,
         labelled=len(run.phrases),
-        claude=claude_scores(gold, run),
+        claude=_claude_scores(gold, run),
         classifier=classifier,
         claude_cost_per_1000_usd=cost,
         claude_ms_per_1000=time_ms,

@@ -223,7 +223,7 @@ def _claude_cost(result: SectionsResult) -> str:
     if not priced:
         return ""
     cheapest, dearest = min(priced), max(priced)
-    if len(result.claude) == 1:
+    if len(priced) == 1:
         return f" (Claude's draft cost {_dollars(cheapest[0])} per 1,000 phrases)"
     low = f"{_dollars(cheapest[0])} ({cheapest[1]})"
     high = f"{_dollars(dearest[0])} ({dearest[1]})"

@@ -268,6 +268,14 @@ def test_report_gives_the_range_of_claudes_cost_over_several_runs() -> None:
     assert "(Claude's draft cost $12.07 per 1,000 phrases)" in single
 
 
+def test_report_gives_one_figure_not_a_range_when_only_one_of_several_runs_is_priced() -> None:
+    one_priced = _two_runs()
+    one_priced[1] = one_priced[1].model_copy(update={"claude_cost_per_1000_usd": None})
+    report = render(_result(one_priced), TODAY)
+    assert "(Claude's draft cost $0.10 per 1,000 phrases)" in report
+    assert " to $0.10" not in report
+
+
 def test_report_skips_the_cost_range_when_no_run_has_a_cost() -> None:
     unpriced = [c.model_copy(update={"claude_cost_per_1000_usd": None}) for c in _two_runs()]
     report = render(_result(unpriced), TODAY)

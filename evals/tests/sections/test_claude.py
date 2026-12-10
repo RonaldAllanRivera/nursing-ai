@@ -19,9 +19,10 @@ from nursing_core.domain.notes import (
     SourceQuote,
     Span,
 )
-from nursing_evals.cases import GoldCase, LabelledPhrase, Section, load_cases
+from nursing_evals.cases import GoldCase, LabelledPhrase, Section, labelled_phrases, load_cases
 from nursing_evals.metrics import export_sections, write_sections_export
 from nursing_evals.results import DraftRecord, RunConfig, RunResults, save_results
+from nursing_evals.sections import claude as claude_module
 from nursing_evals.sections.claude import ClaudeRun, compare, read_export, read_run
 from nursing_evals.sections.dataset import Prediction, load_phrases
 from nursing_evals.sections.metrics import scores
@@ -525,3 +526,17 @@ def test_a_mismatch_names_the_file_it_found_it_in(cases: list[GoldCase], tmp_pat
     with pytest.raises(ValueError, match="doesn't match the gold cases") as error:
         read_run(cases, results=results)
     assert str(error.value).startswith(str(results))
+
+
+def test_compare_checks_the_run_against_the_gold_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+    original = claude_module._check_matches  # pyright: ignore[reportPrivateUsage]
+
+    def counting(*args: object, **kwargs: object) -> None:
+        calls.append(1)
+        original(*args, **kwargs)  # pyright: ignore[reportArgumentType]
+
+    monkeypatch.setattr(claude_module, "_check_matches", counting)
+    gold = labelled_phrases(load_cases())
+    compare(gold, run_of([]), never_saw(gold))
+    assert len(calls) == 1
