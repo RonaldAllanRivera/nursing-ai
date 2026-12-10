@@ -3,7 +3,7 @@
 import json
 import os
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal, getcontext, setcontext
 from pathlib import Path
 from typing import Any, Literal
 
@@ -557,7 +557,7 @@ def _loaded(runs: list[RunResults], metrics: list[RunMetrics]) -> dict[str, Any]
 def test_results_json_has_the_shape_the_evals_page_reads() -> None:
     runs, metrics = _measured("0.000322", "0.000362")
     data = _loaded(runs, metrics)
-    assert list(data) == ["schema_version", "runs", "glossary", "crossover", "notes"]
+    assert list(data) == ["schema_version", "money", "runs", "glossary", "crossover", "notes"]
     assert data["schema_version"] == 1
     assert data["notes"] == {"judge": JUDGE_CAVEAT, "self_preference": SELF_PREFERENCE}
     assert data["crossover"] == {"top_k": 8, "notes_per_write": 20, "entries": 50}
@@ -572,6 +572,7 @@ def test_results_json_has_the_shape_the_evals_page_reads() -> None:
         "latency_sample",
         "repeats",
         "drafts",
+        "total_cost_usd",
         "failed_drafts",
         "metrics",
     ]
@@ -615,20 +616,66 @@ def test_results_json_gives_a_timing_sample_null_quality_numbers() -> None:
         "section_accuracy",
     ):
         assert sample[name] is None, name
-    assert sample["cost_per_draft_usd"] == "0.03"
+    assert sample["cost_per_draft_usd"] == "0.0300000000"
     assert (sample["latency_ms_median"], sample["latency_ms_max"]) == (21500.0, 48300.0)
 
 
-def test_results_json_writes_money_as_exact_decimal_strings() -> None:
+def test_results_json_writes_money_with_the_declared_ten_decimals() -> None:
     runs, metrics = _measured("0.000322", "0.000362")
     metrics[3] = metrics[3].model_copy(update={"cost_per_draft_usd": Decimal("3E-7")})
     data = _loaded(runs, metrics)
-    assert data["runs"][2]["metrics"]["cost_per_draft_usd"] == "0.000322"
-    assert data["runs"][3]["metrics"]["cost_per_draft_usd"] == "0.0000003"  # not "3E-7"
+    assert data["runs"][2]["metrics"]["cost_per_draft_usd"] == "0.0003220000"
+    assert data["runs"][3]["metrics"]["cost_per_draft_usd"] == "0.0000003000"  # not "3E-7"
     arms = {a["glossary"]: a for a in data["glossary"]["arms"]}
-    assert arms["whole"]["prompt_cost_per_draft_usd"] == "0.000037"
-    assert arms["whole"]["total_cost_per_draft_usd"] == "0.000322"
+    assert arms["whole"]["prompt_cost_per_draft_usd"] == "0.0000370000"
+    assert arms["whole"]["total_cost_per_draft_usd"] == "0.0003220000"
     assert isinstance(arms["retrieved"]["prompt_cost_per_draft_usd"], str)
+
+
+def test_results_json_declares_how_money_is_written() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    assert _loaded(runs, metrics)["money"] == {
+        "currency": "USD",
+        "average_quantum": "1E-10",
+        "rounding": "half-even",
+    }
+    assert _json(runs, metrics).startswith('{\n  "schema_version": 1,\n  "money": {')
+
+
+def test_an_average_with_a_repeating_tail_is_written_with_exactly_ten_decimals() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    third = Decimal(1) / Decimal(3)
+    metrics[0] = metrics[0].model_copy(update={"cost_per_draft_usd": third})
+    assert _loaded(runs, metrics)["runs"][0]["metrics"]["cost_per_draft_usd"] == "0.3333333333"
+    # Half-even: a tie rounds to the even last digit.
+    tie_down = metrics[1].model_copy(update={"cost_per_draft_usd": Decimal("0.00000000005")})
+    tie_up = metrics[2].model_copy(update={"cost_per_draft_usd": Decimal("0.00000000015")})
+    data = _loaded(runs, [metrics[0], tie_down, tie_up, *metrics[3:]])
+    assert data["runs"][1]["metrics"]["cost_per_draft_usd"] == "0.0000000000"
+    assert data["runs"][2]["metrics"]["cost_per_draft_usd"] == "0.0000000002"
+
+
+def test_a_run_publishes_its_exact_total_next_to_its_drafts() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    metrics[0] = metrics[0].model_copy(update={"total_cost_usd": Decimal("0.0720000001234")})
+    metrics[1] = metrics[1].model_copy(update={"total_cost_usd": Decimal("7E-7")})
+    first, second = _loaded(runs, metrics)["runs"][:2]
+    assert first["total_cost_usd"] == "0.0720000001234"
+    assert second["total_cost_usd"] == "0.0000007"  # exact, never in exponent form
+
+
+def test_the_global_decimal_context_does_not_change_the_bytes() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    runs[0] = _with_records(runs[0], _generation(1000), _generation(1001), _generation(1003))
+    metrics[0] = metrics[0].model_copy(update={"cost_per_draft_usd": Decimal(1) / Decimal(3)})
+    expected = _json(runs, metrics)
+    saved = getcontext().copy()
+    try:
+        getcontext().prec = 5
+        getcontext().rounding = ROUND_DOWN
+        assert _json(runs, metrics) == expected
+    finally:
+        setcontext(saved)
 
 
 def test_results_json_glossary_holds_the_arms_the_cached_size_and_the_verdict() -> None:

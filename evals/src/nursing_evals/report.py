@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from typing import Any, NamedTuple
 
 from nursing_core.providers.pricing import cost_usd
@@ -217,19 +217,21 @@ def prompt_cost_per_draft(run: RunResults) -> Decimal | None:
     """What the prompts of a run's drafted records cost on average: uncached, cache-write and
     cache-read tokens priced, the answer's output tokens not. Only Claude's drafts are priced: a
     fake or replayed draft has no price of its own. None when no such record was drafted."""
-    costs = [
-        cost_usd(
-            g.model,
-            g.input_tokens - g.cache_creation_tokens - g.cache_read_tokens,
-            0,
-            g.cache_creation_tokens,
-            g.cache_read_tokens,
-            batch=g.batch,
-        )
-        for r in run.records
-        if (g := r.generation) is not None and g.provider == "anthropic"
-    ]
-    return sum(costs, Decimal(0)) / len(costs) if costs else None
+    with localcontext() as context:  # the global context must not change a published number
+        context.prec = 50
+        costs = [
+            cost_usd(
+                g.model,
+                g.input_tokens - g.cache_creation_tokens - g.cache_read_tokens,
+                0,
+                g.cache_creation_tokens,
+                g.cache_read_tokens,
+                batch=g.batch,
+            )
+            for r in run.records
+            if (g := r.generation) is not None and g.provider == "anthropic"
+        ]
+        return sum(costs, Decimal(0)) / len(costs) if costs else None
 
 
 def cached_prompt_tokens(run: RunResults) -> int:
@@ -362,9 +364,29 @@ def render_report(
 SCHEMA_VERSION = 1
 
 
+# Every per-draft average is a repeating decimal, so it is written to a declared scale instead of
+# to whatever the thread's Decimal context happens to hold. A total is a sum of exact costs, so it
+# is written exactly.
+AVERAGE_QUANTUM = Decimal("1E-10")
+_MONEY: dict[str, str] = {
+    "currency": "USD",
+    "average_quantum": "1E-10",
+    "rounding": "half-even",
+}
+
+
 def _decimal_text(value: Decimal | None) -> str | None:
     """Money as an exact decimal string, never in exponent form."""
     return None if value is None else format(value, "f")
+
+
+def _average_text(value: Decimal | None) -> str | None:
+    """A per-draft average at the declared scale, whatever the global Decimal context."""
+    if value is None:
+        return None
+    with localcontext() as context:
+        context.prec = 50
+        return format(value.quantize(AVERAGE_QUANTUM, rounding=ROUND_HALF_EVEN), "f")
 
 
 def _mode_key(run: RunResults) -> str:
@@ -393,7 +415,7 @@ def _run_metrics(run: RunResults, m: RunMetrics, accuracy: Mapping[str, float]) 
         "shorthand_correct": m.shorthand_correct,
         "judge_only_violations": m.judge_only_violations,
         "judge_failures": m.judge_failures,
-        "cost_per_draft_usd": _decimal_text(m.cost_per_draft_usd),
+        "cost_per_draft_usd": _average_text(m.cost_per_draft_usd),
         "latency_ms_median": m.latency_ms_median,
         "latency_ms_max": m.latency_ms_max,
     }
@@ -413,8 +435,8 @@ def _glossary_json(
             "glossary": r.config.glossary,
             "model": r.config.model,
             "prompt": r.config.prompt_version,
-            "total_cost_per_draft_usd": _decimal_text(m.cost_per_draft_usd),
-            "prompt_cost_per_draft_usd": _decimal_text(prompt_cost_per_draft(r)),
+            "total_cost_per_draft_usd": _average_text(m.cost_per_draft_usd),
+            "prompt_cost_per_draft_usd": _average_text(prompt_cost_per_draft(r)),
             "cached_prompt_tokens": cached_prompt_tokens(r) if _is_whole(r) else None,
         }
         for r, m in pairs
@@ -437,6 +459,7 @@ def render_results_json(
     accuracy = section_accuracy or {}
     data: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
+        "money": _MONEY,
         "runs": [
             {
                 "run_id": r.run_id,
@@ -448,6 +471,7 @@ def render_results_json(
                 "latency_sample": r.config.latency_sample or None,
                 "repeats": m.repeats,
                 "drafts": m.drafts,
+                "total_cost_usd": _decimal_text(m.total_cost_usd),
                 "failed_drafts": m.failed_drafts,
                 "metrics": _run_metrics(r, m, accuracy),
             }

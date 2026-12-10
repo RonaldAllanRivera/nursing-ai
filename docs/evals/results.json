@@ -1,5 +1,10 @@
 {
   "schema_version": 1,
+  "money": {
+    "currency": "USD",
+    "average_quantum": "1E-10",
+    "rounding": "half-even"
+  },
   "runs": [
     {
       "run_id": "20261209T125316Z-anthropic-claude-haiku-5-5-fdar-v1-none",
@@ -11,6 +16,7 @@
       "latency_sample": null,
       "repeats": 5,
       "drafts": 315,
+      "total_cost_usd": "0.09710050",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 0.9989583333333334,
@@ -28,7 +34,7 @@
         "shorthand_correct": 0.92,
         "judge_only_violations": 3.0,
         "judge_failures": 0.0,
-        "cost_per_draft_usd": "0.0003082555555555555555555555556",
+        "cost_per_draft_usd": "0.0003082556",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -43,6 +49,7 @@
       "latency_sample": null,
       "repeats": 1,
       "drafts": 63,
+      "total_cost_usd": "0.167883",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 1.0,
@@ -60,7 +67,7 @@
         "shorthand_correct": 0.8833333333333333,
         "judge_only_violations": 3.0,
         "judge_failures": 0.0,
-        "cost_per_draft_usd": "0.002664809523809523809523809524",
+        "cost_per_draft_usd": "0.0026648095",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -75,6 +82,7 @@
       "latency_sample": null,
       "repeats": 1,
       "drafts": 63,
+      "total_cost_usd": "0.413266",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 0.9947916666666666,
@@ -92,7 +100,7 @@
         "shorthand_correct": 0.8804347826086957,
         "judge_only_violations": 2.0,
         "judge_failures": 0.0,
-        "cost_per_draft_usd": "0.006559777777777777777777777778",
+        "cost_per_draft_usd": "0.0065597778",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -107,6 +115,7 @@
       "latency_sample": 5,
       "repeats": 1,
       "drafts": 5,
+      "total_cost_usd": "0.094248",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": null,
@@ -124,7 +133,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.0188496",
+        "cost_per_draft_usd": "0.0188496000",
         "latency_ms_median": 5884.0,
         "latency_ms_max": 9930.0
       }
@@ -139,6 +148,7 @@
       "latency_sample": 5,
       "repeats": 1,
       "drafts": 5,
+      "total_cost_usd": "0.030394",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": null,
@@ -156,7 +166,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.0060788",
+        "cost_per_draft_usd": "0.0060788000",
         "latency_ms_median": 3235.0,
         "latency_ms_max": 3898.0
       }
@@ -171,6 +181,7 @@
       "latency_sample": 5,
       "repeats": 1,
       "drafts": 5,
+      "total_cost_usd": "0.0043077",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": null,
@@ -188,7 +199,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.00086154",
+        "cost_per_draft_usd": "0.0008615400",
         "latency_ms_median": 5700.0,
         "latency_ms_max": 10867.0
       }
@@ -203,6 +214,7 @@
       "latency_sample": null,
       "repeats": 1,
       "drafts": 63,
+      "total_cost_usd": "0.01972580",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 0.9895833333333334,
@@ -220,7 +232,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.0003131079365079365079365079365",
+        "cost_per_draft_usd": "0.0003131079",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -235,6 +247,7 @@
       "latency_sample": null,
       "repeats": 1,
       "drafts": 63,
+      "total_cost_usd": "0.0203004700",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 1.0,
@@ -252,7 +265,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.0003222296825396825396825396825",
+        "cost_per_draft_usd": "0.0003222297",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -267,6 +280,7 @@
       "latency_sample": null,
       "repeats": 1,
       "drafts": 63,
+      "total_cost_usd": "0.02279595",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 1.0,
@@ -284,7 +298,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.0003618404761904761904761904762",
+        "cost_per_draft_usd": "0.0003618405",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -299,6 +313,7 @@
       "latency_sample": 3,
       "repeats": 1,
       "drafts": 3,
+      "total_cost_usd": "0.002890695",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": null,
@@ -316,7 +331,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.000963565",
+        "cost_per_draft_usd": "0.0009635650",
         "latency_ms_median": 8141.0,
         "latency_ms_max": 10031.0
       }
@@ -331,6 +346,7 @@
       "latency_sample": null,
       "repeats": 1,
       "drafts": 63,
+      "total_cost_usd": "0.01794890",
       "failed_drafts": 0,
       "metrics": {
         "fact_recall": 1.0,
@@ -348,7 +364,7 @@
         "shorthand_correct": null,
         "judge_only_violations": null,
         "judge_failures": null,
-        "cost_per_draft_usd": "0.0002849031746031746031746031746",
+        "cost_per_draft_usd": "0.0002849032",
         "latency_ms_median": null,
         "latency_ms_max": null
       }
@@ -360,24 +376,24 @@
         "glossary": "none",
         "model": "claude-haiku-5-5",
         "prompt": "fdar-v2",
-        "total_cost_per_draft_usd": "0.0003131079365079365079365079365",
-        "prompt_cost_per_draft_usd": "0.00008122301587301587301587301587",
+        "total_cost_per_draft_usd": "0.0003131079",
+        "prompt_cost_per_draft_usd": "0.0000812230",
         "cached_prompt_tokens": null
       },
       {
         "glossary": "whole",
         "model": "claude-haiku-5-5",
         "prompt": "fdar-v2",
-        "total_cost_per_draft_usd": "0.0003222296825396825396825396825",
-        "prompt_cost_per_draft_usd": "0.00004722968253968253968253968254",
+        "total_cost_per_draft_usd": "0.0003222297",
+        "prompt_cost_per_draft_usd": "0.0000472297",
         "cached_prompt_tokens": 6491
       },
       {
         "glossary": "retrieved",
         "model": "claude-haiku-5-5",
         "prompt": "fdar-v2",
-        "total_cost_per_draft_usd": "0.0003618404761904761904761904762",
-        "prompt_cost_per_draft_usd": "0.00009481269841269841269841269841",
+        "total_cost_per_draft_usd": "0.0003618405",
+        "prompt_cost_per_draft_usd": "0.0000948127",
         "cached_prompt_tokens": null
       }
     ],
