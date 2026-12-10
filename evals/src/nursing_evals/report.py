@@ -215,7 +215,8 @@ def _judge(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list[st
 
 def prompt_cost_per_draft(run: RunResults) -> Decimal | None:
     """What the prompts of a run's drafted records cost on average: uncached, cache-write and
-    cache-read tokens priced, the answer's output tokens not. None when no record was drafted."""
+    cache-read tokens priced, the answer's output tokens not. Only Claude's drafts are priced: a
+    fake or replayed draft has no price of its own. None when no such record was drafted."""
     costs = [
         cost_usd(
             g.model,
@@ -226,7 +227,7 @@ def prompt_cost_per_draft(run: RunResults) -> Decimal | None:
             batch=g.batch,
         )
         for r in run.records
-        if (g := r.generation) is not None
+        if (g := r.generation) is not None and g.provider == "anthropic"
     ]
     return sum(costs, Decimal(0)) / len(costs) if costs else None
 

@@ -5,7 +5,7 @@ import os
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from nursing_core.domain.notes import (
@@ -21,7 +21,7 @@ from nursing_core.domain.notes import (
 )
 from nursing_evals.__main__ import main
 from nursing_evals.cases import labelled_phrases, load_cases
-from nursing_evals.metrics import RunMetrics
+from nursing_evals.metrics import RunMetrics, compute_metrics
 from nursing_evals.report import (
     EFFORT_NOTE,
     JUDGE_CAVEAT,
@@ -282,11 +282,17 @@ def test_the_crossover_says_what_the_formula_counts_and_why_a_measurement_can_di
 
 
 def _generation(
-    input_tokens: int, *, read: int = 0, created: int = 0, batch: bool = True
+    input_tokens: int,
+    *,
+    read: int = 0,
+    created: int = 0,
+    batch: bool = True,
+    provider: Literal["fake", "anthropic"] = "anthropic",
+    model: str = HAIKU,
 ) -> GenerationInfo:
     return GenerationInfo(
-        provider="anthropic",
-        model=HAIKU,
+        provider=provider,
+        model=model,
         prompt_version="fdar-v2",
         input_tokens=input_tokens,
         output_tokens=50,
@@ -370,6 +376,32 @@ def test_the_prompt_cost_uses_sync_prices_for_a_sync_record() -> None:
     run = _with_records(_run(model=HAIKU), _generation(1000, read=800, batch=False))
     assert prompt_cost_per_draft(run) == Decimal("0.000028")
     assert cached_prompt_tokens(run) == 800
+
+
+def _echo_arms() -> tuple[list[RunResults], list[RunMetrics]]:
+    """Two fake-provider arms of the three-way: their config names Haiku, their records say echo."""
+    runs = [
+        _with_records(
+            _run(model=HAIKU, prompt_version="fdar-v2", glossary=arm, provider="fake"),
+            _generation(1000, provider="fake", model="echo"),
+        )
+        for arm in ("whole", "retrieved")
+    ]
+    cases = load_cases()
+    return runs, [compute_metrics(run, cases) for run in runs]
+
+
+def test_a_fake_three_way_renders_without_a_measured_line() -> None:
+    runs, metrics = _echo_arms()
+    text = render_report(runs, metrics)
+    assert "## Glossary: none, whole or retrieved" in text
+    assert "Measured in these runs" not in text
+    assert "At this size" not in text
+
+
+def test_a_fake_three_way_has_no_glossary_cost_in_results_json() -> None:
+    runs, metrics = _echo_arms()
+    assert _loaded(runs, metrics)["glossary"] is None
 
 
 def test_report_refuses_runs_and_metrics_of_different_lengths() -> None:
