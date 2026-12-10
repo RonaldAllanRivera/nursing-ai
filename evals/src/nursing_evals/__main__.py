@@ -29,7 +29,7 @@ from nursing_core.glossary.local_embedder import local_embedder_if_present
 from nursing_core.glossary.retrieval import MIN_FUSED, HybridRetriever
 from nursing_core.glossary.seed import SEED_PATH, load_glossary
 from nursing_core.ports import EmbeddingProvider, GlossaryRetriever
-from nursing_core.providers.anthropic import AnthropicProvider
+from nursing_core.providers.anthropic import MAX_OUTPUT_TOKENS, AnthropicProvider
 from nursing_core.storage.glossary import PgGlossaryRepository, import_glossary
 from nursing_core.storage.usage import PgUsageRepository
 from pydantic import SecretStr
@@ -398,10 +398,17 @@ def _env_cap() -> Decimal | str:
 
 
 def _bad_amount(args: argparse.Namespace) -> str | None:
-    """`--approve-usd` and `--cap-left` must each be a finite amount, 0 or more."""
+    """`--approve-usd` and `--cap-left` must each be a finite amount, 0 or more, and an expected
+    answer length must be a real one: 0 or less would shrink the approval and the stop rule."""
     for flag, value in (("--approve-usd", args.approve_usd), ("--cap-left", args.cap_left)):
         if value is not None and (not value.is_finite() or value < 0):
             return f"{flag} must be a finite amount, 0 or more"
+    tokens = args.expected_output_tokens
+    if tokens is not None and not 1 <= tokens <= MAX_OUTPUT_TOKENS:
+        return (
+            f"error: --expected-output-tokens must be from 1 to {MAX_OUTPUT_TOKENS} "
+            "(the model's answer ceiling)"
+        )
     return None
 
 

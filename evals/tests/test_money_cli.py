@@ -600,6 +600,25 @@ def test_an_amount_must_be_finite_and_not_below_zero(
     assert services.client.created == []
 
 
+@pytest.mark.parametrize("amount", ["0", "-20000", "16001", "99999999"])
+def test_expected_output_tokens_must_be_at_least_1_and_within_the_models_ceiling(
+    amount: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _live_env(monkeypatch)
+    services = _Services(monkeypatch)
+    code = main(
+        _args(tmp_path, "--dry-run", "--cap-left", "5", f"--expected-output-tokens={amount}")
+    )
+    err = capsys.readouterr().err
+    assert code == 2
+    assert err.startswith("error: --expected-output-tokens must be")
+    assert err.count("\n") == 1
+    assert services.client.created == []
+
+
 # an error after money was spent ---------------------------------------------------------------
 
 
