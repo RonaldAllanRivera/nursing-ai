@@ -4,7 +4,7 @@ version = "0.4.0"
 description = "Evaluation harness for Nursing Documentation AI."
 requires-python = ">=3.13"
 dependencies = [
-    "anthropic>=2.8.0",
+    "anthropic>=2.17.0",
     "nursing-core[embeddings]",
     "scikit-learn>=1.9.1",
     "threadpoolctl>=3.8.0",
