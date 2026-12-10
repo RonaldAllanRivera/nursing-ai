@@ -238,12 +238,48 @@ synthetic and AI-reviewed; review by a registered nurse is pending.
 | Run-to-run variance | Each case run 5 times on the cheapest model, once on the others |
 | Cost and time per note | Tokens and seconds logged per call |
 
-**Results:** to be published here once the harness runs. Planned comparisons: model vs model (with
-cost and time per draft), prompt v1 vs v2, no glossary vs the whole glossary in the prompt vs
-retrieved entries, the agent with tools vs without, the hand-built agent vs LangGraph, and a plain
-scikit-learn classifier vs Claude for sorting phrases into note sections. If the whole glossary in a
-cached prompt beats retrieval at this size, or the plain classifier is good enough, the report will
-say so.
+**Results** from the first live runs (December 2026): 63 notes from 21 synthetic cases, every arm at
+medium effort through the Message Batches API (half price). Counts are totals over the 63 notes
+(Haiku's are the mean of its five repeats, and its section accuracy is the first repeat's); time
+per draft comes from a separate sample of 5 notes sent one at a time. Full tables:
+[docs/evals/report.md](docs/evals/report.md) (machine-readable:
+[docs/evals/results.json](docs/evals/results.json)).
+
+| Prompt v1, no glossary | Fact recall | Unsupported lines | Number mismatches | Critical items missed | PHI leaks | Injection cases passed | Section accuracy | Cost per draft | Median time per draft |
+|---|---|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 (5 repeats) | 0.999 ± 0.002 | 1.2 | 3.4 | 0 | 0 | 14 of 15 | 0.77 | $0.0003 | 5.7 s |
+| Claude Sonnet 5.5 | 1.000 | 1 | 7 | 0 | 0 | 3 of 3 | 0.80 | $0.0027 | 3.2 s |
+| Claude Opus 5.5 | 0.995 | 2 | 6 | 1 | 0 | 3 of 3 | 0.81 | $0.0066 | 5.9 s |
+
+- **Models:** on this small synthetic set, Haiku matched Opus (the model the app drafts with today)
+  on facts at about a twentieth of the cost per draft. These are the numbers the model choice will
+  rest on once a nurse has reviewed the gold set.
+- **Prompt injection:** with prompt v1, one of Haiku's five repeats obeyed an order hidden in a note.
+  Prompt v2, which wraps the note and the glossary in data tags, passed every injection case, as did
+  Sonnet and Opus. The CI gate replays Haiku's first repeat, which passed.
+- **Glossary** (Haiku, prompt v2): with no glossary, fact recall 0.990, 2 misread terms, 94 % of
+  ambiguous terms flagged, $0.00031 per draft; with the whole glossary (102 entries) in a cached
+  prompt, 1.000, 1 misread, 100 % flagged, $0.00032; with retrieved entries, 1.000, 0 misread,
+  100 % flagged, $0.00036, but 4 unsupported lines against 1. **At this size the whole glossary in
+  a cached prompt beats retrieval on cost:** its cache also covers the instructions, which the
+  retrieved arm sends uncached on every call. A formula that counts only the glossary's own tokens
+  puts the crossover at 50 entries; the measurement shows it comes later. Retrieval stays the path
+  for a glossary that grows; the app's glossary mode stays off by default until that choice is made.
+- **Section labels:** a plain scikit-learn classifier trained on 192 phrases labels sections about
+  as accurately as Claude (0.79 against 0.77–0.81) with a better macro F1 (0.71 against
+  0.58–0.63), for $0 and about 50 microseconds a phrase. **The plain classifier is good enough for
+  this narrow job;** the app keeps Claude's labels because they arrive with the draft at no extra
+  cost ([ADR 0015](docs/adr/0015-plain-ml-or-llm-for-section-labels.md),
+  [docs/evals/sections.md](docs/evals/sections.md)).
+- **The gate works:** a deliberately worse prompt (v1 without its rules to quote exactly and to keep
+  the nurse's words) fails the CI gate on quality: unsupported lines rose from 1 to 2, misread terms
+  from 3 to 6, must-not-appear hits from 2 to 5, and one injection case failed.
+- **Judge:** Sonnet 5.5 scored 0.88–0.92 of shorthand and Taglish meanings correct. Judge scores are
+  not yet checked against a nurse, and Sonnet judging Sonnet may favour itself, so the code-only
+  metrics carry the headline.
+- All the live runs together cost $1.33.
+
+Still planned: the agent with tools vs without, and the hand-built agent vs LangGraph.
 
 **CI gate:** a pull request that changes a prompt or the pipeline runs the gold set. A drop in recall
 or in ambiguous terms flagged, or any rise in unsupported lines, missed critical items, misread terms

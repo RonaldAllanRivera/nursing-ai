@@ -27,7 +27,13 @@ Action and weak at Response, which often reads like Data ("BP 150/90. no complai
 **The app keeps Claude's section labels.** They arrive with the draft in the one call that is
 already made, and Claude reads meaning across sentences, which is what separates a Response from
 a Data phrase. A second system for the same job would add a path to maintain with no measured
-gain yet.
+gain.
+
+**Measured (December 2026, the first live runs):** on the phrases each draft quoted, Claude labelled
+0.77 (Haiku 5.5), 0.80 (Sonnet 5.5) and 0.81 (Opus 5.5) correctly, with macro F1 0.58–0.63; the
+classifier, on the same phrases, 0.79 with macro F1 0.71. The plain classifier is as good at this
+narrow job, and better on the rare Response class, but the labels Claude writes cost nothing extra,
+so the gain would not pay for a second path. The decision stands.
 
 **The plain classifier stays an eval and a measured option.** It is retrained on every run from
 the gold cases (the page shows the microseconds it takes to label a phrase), nothing is saved to a
