@@ -947,6 +947,47 @@ async def test_a_judge_answer_for_a_changed_draft_keeps_its_cost(
 
 
 @pytest.mark.asyncio
+async def test_resume_with_cases_that_can_no_longer_be_judged_still_bills_the_answers(
+    judged_case: GoldCase, tmp_path: Path
+) -> None:
+    """The judge twin of the draft refusal: a gold case edited while a judge batch was out must
+    not drop the bill of the answers that came back."""
+    results = await _draft_results(judged_case, tmp_path)
+    ledger, repo = _money()
+    client = FakeBatchClient(_verdict, crash_on_status=True)
+    with pytest.raises(RuntimeError):
+        await judge_batch(
+            results,
+            [judged_case],
+            ledger=ledger,
+            client=client,
+            results_dir=tmp_path / "results",
+            sleep=_no_sleep,
+        )
+    client.crash_on_status = False
+    repo.recorded.clear()
+    done = await resume(
+        results.run_id,
+        ledger=ledger,
+        client=client,
+        results_dir=tmp_path / "results",
+        recordings_dir=tmp_path / "recordings",
+        cases=[],  # the case was deleted: nothing is judgeable now
+        sleep=_no_sleep,
+        clock=_clock,
+    )
+    assert len(repo.recorded) == 4  # every answer that came back is billed from the answer alone
+    assert repo.holds == {}
+    assert done.judge is not None
+    assert done.judge.verdicts == {}
+    assert sorted(done.judge.failures) == _judge_ids(judged_case)
+    for failure in done.judge.failures.values():
+        assert failure.reason.startswith("JudgeChanged: the case changed since the batch was sent")
+        assert failure.generation is not None
+        assert failure.generation.cost_usd == cost_usd(SONNET, 1000, 200, batch=True)
+
+
+@pytest.mark.asyncio
 async def test_judge_verdicts_keep_the_prompt_they_were_asked_with(
     judged_case: GoldCase, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

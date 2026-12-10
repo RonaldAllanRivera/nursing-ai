@@ -39,6 +39,7 @@ from nursing_core.providers.pricing import cost_usd
 from nursing_evals.cases import GoldCase
 from nursing_evals.judge.anthropic import (
     JUDGE_MODEL,
+    judge_bill,
     judge_from_message,
     judge_request_params,
 )
@@ -765,10 +766,12 @@ def _judged(
     verdicts: dict[str, JudgeResult] = {}
     failures: dict[str, JudgeFailure] = {}
     mine = set(chunk.custom_ids)
+    seen: set[str] = set()
     for case, slot, draft in judgeable(results, cases):
         cid = slot.custom_id
         if cid not in mine:
             continue
+        seen.add(cid)
         fingerprint = judge_fingerprint(case, slot.note_index, draft)
         answer = answers.get(cid)
         if fingerprint != chunk.request_sha256.get(cid):
@@ -789,6 +792,18 @@ def _judged(
                 failures[cid] = _failure(f"{type(err).__name__}: {err}", err)
             else:
                 verdicts[cid] = verdict.model_copy(update={"fingerprint": fingerprint})
+    # An answer whose draft can no longer be judged (its case was edited or deleted while the
+    # batch was out) is still billed, from the answer alone, and becomes a failure.
+    for cid in chunk.custom_ids:
+        if cid in seen:
+            continue
+        answer = answers.get(cid)
+        billed = None
+        if isinstance(answer, anthropic.types.Message):
+            billed = judge_bill(answer, model=model, effort=effort, batch=True)
+        failures[cid] = JudgeFailure(
+            reason="JudgeChanged: the case changed since the batch was sent", generation=billed
+        )
     return JudgedRun(
         model=model,
         effort=effort,

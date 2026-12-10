@@ -92,6 +92,17 @@ def _check_names_exactly(answer: JudgeAnswer, case: GoldCase, note_index: int) -
     return named == Counter(asked) and set(answer.violated_claims) <= set(case.judge_only)
 
 
+def judge_bill(
+    message: anthropic.types.Message, *, model: str, effort: str, batch: bool
+) -> GenerationInfo | None:
+    """What one judge answer cost, from the answer alone (no case needed), or None when the answer
+    cannot be read. For a resume whose case changed while the batch was out."""
+    read = read_message(message)
+    if read is None:
+        return None
+    return _generation(read, model=model, effort=effort, batch=batch, latency_ms=0)
+
+
 def judge_from_message(
     message: anthropic.types.Message,
     case: GoldCase,
