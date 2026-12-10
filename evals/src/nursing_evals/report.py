@@ -39,6 +39,7 @@ _COLUMNS = (
 JUDGE_CAVEAT = "Judge scores are not yet checked against a nurse."
 SELF_PREFERENCE = "Sonnet judging Sonnet may favour itself; code-only metrics carry the headline."
 EFFORT_NOTE = "Sonnet's default effort is high; every arm here runs at medium."
+SECTION_ACCURACY_NOTE = "Section accuracy is scored on repeat 1's labels."
 MIXED_EFFORT_NOTE = (
     "Sonnet's default effort is high; not every arm here runs at medium: see Effort."
 )
@@ -127,7 +128,15 @@ def _comparison(
         )
     medium = all(run.config.effort == "medium" for run in runs)
     note = EFFORT_NOTE if medium else MIXED_EFFORT_NOTE
-    return ["## Comparison", "", *_table(_COLUMNS, rows), "", note]
+    # The labels come from repeat 1, while the other numbers of a repeated run average its repeats.
+    repeat_one = any(
+        m.repeats > 1 and not run.config.latency_sample and run.run_id in accuracy
+        for run, m in zip(runs, metrics, strict=True)
+    )
+    lines = ["## Comparison", "", *_table(_COLUMNS, rows), ""]
+    if repeat_one:
+        lines += [SECTION_ACCURACY_NOTE, ""]
+    return [*lines, note]
 
 
 def _three_way(run: RunResults) -> bool:

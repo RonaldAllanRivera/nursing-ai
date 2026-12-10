@@ -123,6 +123,25 @@ def _render() -> str:
     return render_report(runs, metrics, section_accuracy={runs[0].run_id: 0.9})
 
 
+SECTION_NOTE = "Section accuracy is scored on repeat 1's labels."
+
+
+def test_a_repeated_full_run_with_a_section_accuracy_gets_the_repeat_one_note() -> None:
+    text = _render()  # the first run has five repeats and a Section accuracy
+    assert SECTION_NOTE in text
+    comparison = text[text.index("## Comparison") : text.index("## Glossary")]
+    assert comparison.index(SECTION_NOTE) > comparison.rindex("|")  # below the table
+
+
+def test_the_repeat_one_note_is_absent_without_a_repeated_run_with_an_accuracy() -> None:
+    runs, metrics = _fixture()
+    assert SECTION_NOTE not in render_report(runs, metrics)  # no run has a Section accuracy
+    once = {runs[1].run_id: 0.9}  # a single-repeat run's accuracy is its only repeat's
+    assert SECTION_NOTE not in render_report(runs, metrics, section_accuracy=once)
+    sample = {runs[4].run_id: 0.9}  # a timing sample's accuracy is never shown
+    assert SECTION_NOTE not in render_report(runs, metrics, section_accuracy=sample)
+
+
 def test_report_snapshot() -> None:
     text = _render()
     if os.environ.get("UPDATE_SNAPSHOT") == "1":  # a deliberate regeneration, never implicit
