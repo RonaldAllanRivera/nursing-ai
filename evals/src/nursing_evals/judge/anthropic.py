@@ -141,6 +141,9 @@ def judge_from_message(
 
 
 class AnthropicJudge:
+    """A synchronous live judge for tests only: it is not held against the spend cap, and no
+    command uses it. The CLI judges through a held batch."""
+
     def __init__(
         self,
         api_key: SecretStr,

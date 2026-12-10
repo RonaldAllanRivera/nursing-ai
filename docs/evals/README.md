@@ -25,7 +25,8 @@ Counts are means over the run's repeats. Rates are blank when there was nothing 
 - **Cost per draft, median and slowest seconds**: only live answers carry a cost or a time.
   Batched runs have a cost but no time, so a small synchronous sample times the model.
 
-The judge adds **shorthand correct**, **judge-only violations** and **judge failures**. The judge
+The judge adds **shorthand correct** (of the meanings the drafts stated: correct out of correct
+plus misread, so a term kept as written is not counted), **judge-only violations** and **judge failures**. The judge
 is a model, and **its scores are not yet checked against a nurse**: read them as a second
 opinion, never as the measure. It reads repeat 1 only, so on a repeated run these three are
 repeat 1's figures, with no spread, and judging costs the same however many repeats ran. The
@@ -38,11 +39,11 @@ with `judge-v1` is refused on replay under `judge-v2`, never judged silently.
 
 ```bash
 # fake: an echo model that quotes the note back; no network, no key
-uv run python -m nursing_evals run --provider fake
+uv run python -m nursing_evals run --provider fake --out evals/replays
 
 # replay: answer from recordings under evals/recordings/, and fail with
 # "needs a recorded run" when the prompt, model, effort or request has changed
-uv run python -m nursing_evals run --provider replay --model claude-haiku-5-5
+uv run python -m nursing_evals run --provider replay --model claude-haiku-5-5 --out evals/replays
 
 # the report over saved runs (--json also writes the numbers for a public page)
 uv run python -m nursing_evals report evals/results/*.json --out /tmp/report.md --json /tmp/results.json
@@ -86,8 +87,10 @@ A live run always takes four steps:
    lines, and the results file it saved.
 4. **Resume.** A batched run that stopped while a batch was still open (a closed terminal, a lost
    network) is finished with `uv run python -m nursing_evals resume <run id>`, the results file's
-   name without `.json`. It reads and records the open draft batches, then any judge batch the
-   run already sent, and applies the stop rule below. Until then a judge batch that was sent but
+   name without `.json`. Resume within a day: a batch's hold lasts 26 hours, and spend that lands
+   after it expires is not counted against the cap until the resume records it. It reads and
+   records the open draft batches, then any judge batch the run already sent, and applies the stop
+   rule below. Until then a judge batch that was sent but
    not read shows as "BatchPending: judge batch ... created, verdicts not read yet; resume to
    finish".
 
@@ -110,8 +113,9 @@ live run, pass its measured mean answer length with `--expected-output-tokens N`
 estimates use it.
 
 **Recordings.** Only a full arm run writes recordings: a batch run, or a synchronous run with no
-`--latency-sample` and no `--cases`. A timing sample or a run of chosen cases keeps its results
-file but writes no recordings, so it never overwrites a full arm's. A batch item that errored or
+`--latency-sample` and no `--cases`. A timing sample or a synchronous run of chosen cases keeps
+its results file but writes no recordings, so it never overwrites a full arm's; a batched run of
+chosen cases does write them. A batch item that errored or
 expired leaves no recording for its draft; re-run that case on its own with
 `--batch --cases <case id>` before you make a baseline.
 

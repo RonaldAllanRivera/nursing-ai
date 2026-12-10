@@ -92,6 +92,8 @@ claude-opus-5-5, run 20261209T130644Z-anthropic-claude-opus-5-5-fdar-v1-none: th
 
 The classifier row is scored on the phrases the first run labelled; a run that labelled other phrases is not compared on exactly the same ones.
 
+A phrase that several draft lines quote is labelled by the first of them in the order Focus, Data, Action, Response.
+
 Claude's cost and time are the whole draft's, not only the section labels'.
 
 ## When plain ML is the better choice

@@ -278,7 +278,8 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
 - **The gate works:** a deliberately worse prompt (v1 without its rules to quote exactly and to keep
   the nurse's words) fails the CI gate on quality: unsupported lines rose from 1 to 2, misread terms
   from 3 to 6, must-not-appear hits from 2 to 5, and one injection case failed.
-- **Judge:** Sonnet 5.5 scored 0.88–0.92 of shorthand and Taglish meanings correct. Judge scores are
+- **Judge:** Sonnet 5.5 scored 0.88–0.92 of the shorthand and Taglish meanings the drafts stated correct (a term kept
+  as written is not counted). Judge scores are
   not yet checked against a nurse, and Sonnet judging Sonnet may favour itself, so the code-only
   metrics carry the headline.
 - All the live runs together cost $1.33.

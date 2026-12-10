@@ -95,8 +95,10 @@ build step for nothing. Revisit it when the glossary approaches 10,000 rows.
 
 ## What the measurement shows
 
-On 498 queries (185 gold-note terms, 271 variants, 21 misspellings, 21 doubled letters), with the
-local model:
+As measured on 2026-11-27, on 498 queries (185 gold-note terms, 271 variants, 21 misspellings, 21
+doubled letters), with the local model. The current numbers are in `docs/evals/retrieval.md`,
+which was measured again later on 542 queries (225 gold terms, 275 variants) and gives gold-term
+trigram @5 0.31 and fused @5 0.96:
 
 | recall@5 | exact | trigram | vector | fused | reaches the prompt | prompt, vector leg off |
 |---|---|---|---|---|---|---|
@@ -114,9 +116,9 @@ measure the other legs, and the trigram row of the variant kind mostly reflects 
 floor. A gold term spelt wrongly counts only when the glossary lists the misspelling as a variant.
 A gold term is placed in the first sentence that holds it, or a form of every entry it expects
 ("30 gtts/min" holds gtts by its variant "gtts/min"). The real coverage loss is in how many listed
-terms the glossary holds a word for: 76 of the 90 distinct listed gold terms are queried (the
-rest, such as "POD2" and free Taglish phrases, hold no glossary word and are listed in the
-report). Only the misspelling and doubled-letter kinds show the legs differing. A gold term that
+terms the glossary holds a word for: on 2026-11-27, 76 of the 90 distinct listed gold terms were
+queried (retrieval.md now gives 85 of 107). The rest, such as "POD2" and free Taglish phrases,
+hold no glossary word and are listed in the report. Only the misspelling and doubled-letter kinds show the legs differing. A gold term that
 is a phrase ("NPO pa") expects every entry whose form it holds, and is found when any is; every
 expected entry is in the prompt for all of them.
 

@@ -37,9 +37,10 @@ class RecordingNotSaved(BilledError):
 
 
 def writes_recordings(config: RunConfig) -> bool:
-    """Only a full arm run writes recordings: a batch run, or a synchronous run of every case
-    that is not a timing sample. Any other run (a timing sample, a run of chosen cases) keeps its
-    records in its results file but never replaces the arm's recordings, which the gate replays."""
+    """A batch run writes recordings (a batched run of chosen cases too: that is how an errored
+    case is filled in), and so does a synchronous run of every case that is not a timing sample.
+    Any other run (a timing sample, a synchronous run of chosen cases) keeps its records in its
+    results file but never replaces the arm's recordings, which the gate replays."""
     return config.batch or (config.latency_sample == 0 and not config.case_ids)
 
 

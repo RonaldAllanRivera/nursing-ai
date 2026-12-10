@@ -177,6 +177,10 @@ def _against_claude(result: SectionsResult) -> str:
         )
     if any(not c.results_read for c in comparisons):
         notes.append("Coverage counted against every gold case (no results file).")
+    notes.append(
+        "A phrase that several draft lines quote is labelled by the first of them in the order "
+        "Focus, Data, Action, Response."
+    )
     notes.append("Claude's cost and time are the whole draft's, not only the section labels'.")
     return _table(header, rows) + "\n\n" + "\n\n".join(notes)
 

@@ -75,6 +75,8 @@ The last step added 0.01 macro F1, under the 0.02 we'd call still climbing; the 
 
 Accuracy and macro F1 are on the phrases Claude's drafts quoted. The other 10 phrases of the planned cases got no label from Claude. They are counted in coverage, never dropped.
 
+A phrase that several draft lines quote is labelled by the first of them in the order Focus, Data, Action, Response.
+
 Claude's cost and time are the whole draft's, not only the section labels'.
 
 ## When plain ML is the better choice

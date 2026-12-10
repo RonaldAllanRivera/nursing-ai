@@ -135,7 +135,7 @@ evals-live: ## Live eval run, costs money, needs AI_MODE=live (RUN=name EVAL="fl
 	$(RECORD_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --approve-usd $(call quote,$(APPROVE_USD)) --database-url $(call quote,$(LOCAL_DB_URL)) --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE))
 
 evals-resume: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
-evals-resume: ## Finish a saved batched run, may send its judge batch and cost money, needs AI_MODE=live (RUN_ID=id)
+evals-resume: ## Finish a saved batched run: it never sends a batch (a run whose drafts finish here gets no judge) and records the cost of batches already sent, needs AI_MODE=live (RUN_ID=id)
 	@test $(call quote,$(AI_MODE)) = live || { echo 'evals-resume: needs AI_MODE=live; nothing was run' >&2; exit 1; }
 	@test -n $(call quote,$(RUN_ID)) || { echo 'usage: make evals-resume RUN_ID=<id> [PORT_OFFSET=n]' >&2; exit 2; }
 	@$(RECORD_ENV) uv run python -m nursing_evals resume $(call quote,$(RUN_ID)) --database-url $(call quote,$(LOCAL_DB_URL)) --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE))

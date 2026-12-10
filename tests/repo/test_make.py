@@ -599,7 +599,10 @@ def test_help_lists_the_eval_targets_and_what_they_cost() -> None:
     assert "docs/evals/report.md" in rows["eval-report"]
     assert "costs money" in rows["evals-live"]
     assert "AI_MODE=live" in rows["evals-live"]
-    assert "judge batch" in rows["evals-resume"]
+    # It only reads and records batches already sent; it never sends one, and sends no judge.
+    assert "never sends a batch" in rows["evals-resume"]
+    assert "no judge" in rows["evals-resume"]
+    assert "may send" not in rows["evals-resume"]
     assert "make up" in rows["eval-retrieval"]
     assert "docs/evals/retrieval.md" in rows["eval-retrieval"]
 

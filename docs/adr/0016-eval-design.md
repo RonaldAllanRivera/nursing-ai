@@ -29,8 +29,9 @@ and re-measured when one changes. Three things pull against each other:
   larger model's numbers carry no spread.
 - **A $0 gate on recordings.** Every live answer of a full arm run (a batch run, or a synchronous
   run of every case with no timing sample) is saved as a recording together with the prompt's
-  hash, the model, the effort and the exact request; a timing sample or a run of chosen cases
-  writes none, so it never overwrites a full arm's. CI replays the recordings for two
+  hash, the model, the effort and the exact request; a timing sample or a synchronous run of
+  chosen cases writes none, so it never overwrites a full arm's (a batched run of chosen cases
+  does write them, which is how an errored case is filled in). CI replays the recordings for two
   arms through today's pipeline and compares the result with a committed baseline. A recording is
   trusted only while all four still match; otherwise the gate fails with "needs a recorded run".
   The gate fails closed: an empty baseline, an empty run, or a rate that can no longer be
@@ -42,6 +43,10 @@ and re-measured when one changes. Three things pull against each other:
   written; judge-v2 redacts the note and the draft lines with the same redaction the drafting
   path applies, so no name reaches the judge either. The published judge numbers stay as measured
   (judge-v1), and a judge-v1 results file is refused on replay under judge-v2.
+
+- **Two ledgers, one outer guard.** A local run holds and records in the local database's usage
+  table and a production run in its own; each holds its own cap, so the $5 is not enforced across
+  the two. The Anthropic Console's spend limit is the outer guard.
 
 ## Consequences
 
