@@ -227,7 +227,7 @@ synthetic and AI-reviewed; review by a registered nurse is pending.
 
 | Metric | How it is checked |
 |---|---|
-| Fact recall | Share of required facts present (code match + LLM judge; the judge is checked against a nurse's ratings once the nurse review is done) |
+| Fact recall | Share of required facts present (code only: the draft's source quotes must cover the gold quote; the LLM judge rates shorthand meanings and forbidden claims, and is checked against a nurse's ratings once the nurse review is done) |
 | Unsupported lines | Lines whose source quote is not in the input (code only) |
 | Number mismatches | Numbers in a line that don't appear in its source (code only) |
 | Critical items missed | Gold-set critical items missing from the output (code only) |
@@ -297,7 +297,7 @@ or PHI leaks, fails the build.
 |---|---|
 | API | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic, PostgreSQL 17 with pgvector and pg_trgm |
 | AI | Anthropic Claude (structured output), provider interface with fake and replay providers so tests and the demo cost $0 |
-| Retrieval (RAG) | Glossary lookup with hybrid search: exact and variant match, trigram similarity (pg_trgm) and vector similarity (pgvector), merged with reciprocal rank fusion; embedding model chosen by benchmark (local vs hosted) and recorded in an ADR |
+| Retrieval (RAG) | Glossary lookup with hybrid search: exact and variant match, trigram similarity (pg_trgm) and vector similarity (pgvector), merged with reciprocal rank fusion; embedding model chosen by benchmark (three local models measured; hosted APIs compared on paper) and recorded in an ADR |
 | Auth | Google OpenID Connect (Authorization Code + PKCE) through the API, server-side sessions, role-based access, idle lock + signing PIN (Argon2id) for shared PCs |
 | Web | React 19, TypeScript, Vite, TanStack Router + Query, React Hook Form + Zod, openapi-fetch (typed from the API's OpenAPI schema), Radix UI with shadcn-style components, Tailwind CSS v4, MSW for the mock API. Planned: PWA with offline drafts |
 | Agent tools | Model Context Protocol (MCP) server in Python |
