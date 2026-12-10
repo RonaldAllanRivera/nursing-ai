@@ -2,8 +2,13 @@
 # variable EVALS_LIVE_ENABLED is "true" and someone starts it by hand (workflow_dispatch).
 # Each run is a live, paid call: a person approves it in the `evals` environment (add a required
 # reviewer there; the API key is that environment's secret), and the amount comes from the
-# EVALS_APPROVE_USD variable. The CI database is fresh every run, so the monthly cap there bounds
-# one run only; the limit set in the Anthropic Console is the outer guard.
+# EVALS_APPROVE_USD variable. Each run's usage ledger starts empty (the CI database is fresh), so
+# the monthly cap here bounds one run only and never sees local spend; the limit set in the
+# Anthropic Console is the monthly guard. A step refuses a cap above 5 dollars.
+# A batch can take up to 24 hours, but a job is cut at 6, so the job times out at 330 minutes. After
+# a timeout the batch may still finish and bill: look at the Console's batches page, download the
+# artifact (results and recordings), put the results file in evals/results/ and run
+# `make evals-resume RUN_ID=<run id>` on the owner's PC, which records the cost in the local ledger.
 name: Evals (live)
 
 on:
@@ -17,12 +22,28 @@ jobs:
     if: vars.EVALS_LIVE_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: evals
+    timeout-minutes: 330
     # Never cancel a paid run that is under way.
     concurrency:
       group: evals-live
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The ledger starts empty on every run, so the Console limit is the real monthly guard: never
+      # let a run be given more than the whole month's 5 dollars.
+      - name: Refuse a monthly cap above 5
+        env:
+          CAP: ${{ vars.EVALS_MONTHLY_CAP_USD }}
+        run: |
+          python3 - <<'PY' || { echo "EVALS_MONTHLY_CAP_USD must be a number above 0 and at most 5" >&2; exit 1; }
+          import os, sys
+          from decimal import Decimal, InvalidOperation
+          try:
+              cap = Decimal(os.environ["CAP"])
+          except InvalidOperation:
+              sys.exit(1)
+          sys.exit(0 if cap.is_finite() and 0 < cap <= 5 else 1)
+          PY
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.13.7"
@@ -53,5 +74,6 @@ jobs:
           name: evals-live
           path: |
             ${{ runner.temp }}/results
+            ${{ runner.temp }}/recordings
             ${{ runner.temp }}/report.md
           if-no-files-found: ignore

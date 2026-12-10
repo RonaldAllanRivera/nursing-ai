@@ -1,8 +1,11 @@
 """The live eval workflow is built but off, and the API key reaches one step only."""
 
+import os
+import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,3 +96,55 @@ def test_its_header_says_it_is_off_and_what_bounds_a_run() -> None:
     assert "paid" in header
     assert "evals" in header
     assert "Console" in header
+
+
+def test_the_job_times_out_before_github_cuts_it_off_at_six_hours() -> None:
+    # A batch may take 24 hours, but a job is cut at 6: stop it ourselves, with the header saying
+    # what to do next, so the cut is never a surprise.
+    minutes = _job()["timeout-minutes"]
+    assert isinstance(minutes, int)
+    assert 0 < minutes < 360
+    header = PATH.read_text().split("name:")[0]
+    assert "timeout" in header.lower()
+    assert "evals-resume" in header
+
+
+def test_the_recordings_folder_joins_the_uploaded_artifact() -> None:
+    upload = next(s for s in _job()["steps"] if "upload-artifact" in s.get("uses", ""))
+    paths = [p.strip() for p in upload["with"]["path"].splitlines() if p.strip()]
+    assert "${{ runner.temp }}/results" in paths
+    assert "${{ runner.temp }}/recordings" in paths
+    live = _live_step()["run"]
+    assert '--recordings "$RUNNER_TEMP/recordings"' in live  # the folder the run writes to
+
+
+def _cap_step() -> dict[str, Any]:
+    return next(s for s in _job()["steps"] if s.get("name") == "Refuse a monthly cap above 5")
+
+
+def test_a_step_before_the_live_run_refuses_a_monthly_cap_above_5() -> None:
+    steps = _job()["steps"]
+    assert steps.index(_cap_step()) < steps.index(_live_step())
+    assert _cap_step()["env"] == {"CAP": "${{ vars.EVALS_MONTHLY_CAP_USD }}"}
+    assert "secrets." not in yaml.safe_dump(_cap_step())
+    assert "AI_MODE" not in _cap_step().get("env", {})
+
+
+ALLOWED = [("5", True), ("4.2", True), ("0.5", True)]
+REFUSED = [("5.01", False), ("6", False), ("100", False), ("", False), ("0", False), ("-1", False)]
+OTHER = [("abc", False), ("NaN", False), ("Infinity", False)]
+CAPS = [*ALLOWED, *REFUSED, *OTHER]
+
+
+@pytest.mark.parametrize(("cap", "allowed"), CAPS)
+def test_the_cap_step_lets_through_only_a_cap_of_5_or_less(cap: str, allowed: bool) -> None:
+    result = subprocess.run(  # noqa: S603
+        ["/bin/bash", "-c", _cap_step()["run"]],
+        env={"PATH": os.environ["PATH"], "CAP": cap},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) is allowed, result.stderr
+    if not allowed:
+        assert "EVALS_MONTHLY_CAP_USD" in result.stderr
