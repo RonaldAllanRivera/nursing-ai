@@ -247,23 +247,40 @@ def cached_prompt_tokens(run: RunResults) -> int:
 
 
 class GlossaryCost(NamedTuple):
-    """The measured cost of the whole and retrieved arms of the three-way, per draft."""
+    """The measured cost of the arms of the three-way, per draft, and the arms they come from."""
 
     whole_prompt: Decimal
     whole_total: Decimal
     retrieved_prompt: Decimal
     retrieved_total: Decimal
+    none_prompt: Decimal | None
     cached_prompt_tokens: int
     verdict: str
+    arms: tuple[tuple[RunResults, RunMetrics], ...]  # the none, whole and retrieved arms present
+
+
+def _arms(
+    runs: Sequence[RunResults], metrics: Sequence[RunMetrics]
+) -> dict[str, tuple[RunResults, RunMetrics]]:
+    """One run per arm of the three-way, in the order none, whole, retrieved. When several runs
+    fill an arm, the first in input order is the one used, by the verdict and the JSON alike."""
+    chosen: dict[str, tuple[RunResults, RunMetrics]] = {}
+    for run, m in zip(runs, metrics, strict=True):
+        if _three_way(run):
+            chosen.setdefault(run.config.glossary, (run, m))
+    return {arm: chosen[arm] for arm in _ARM_ORDER if arm in chosen}
+
+
+def _printed6(value: Decimal) -> Decimal:
+    """A cost at the six decimals the report prints it with."""
+    with localcontext() as context:
+        context.prec = 50
+        return value.quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
 
 
 def glossary_cost(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> GlossaryCost | None:
-    """None unless the three-way holds a whole and a retrieved arm with drafted records."""
-    arms = {
-        r.config.glossary: (r, m)
-        for r, m in zip(runs, metrics, strict=True)
-        if _three_way(r) and r.config.glossary != "none"
-    }
+    """None unless the three-way holds a whole and a retrieved arm priced from Claude's drafts."""
+    arms = _arms(runs, metrics)
     if "whole" not in arms or "retrieved" not in arms:
         return None
     (whole, whole_m), (retrieved, retrieved_m) = arms["whole"], arms["retrieved"]
@@ -278,24 +295,39 @@ def glossary_cost(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> 
         or retrieved_total is None
     ):
         return None
-    if whole_total < retrieved_total:
+    # The verdict compares what the line prints, so it never contradicts it.
+    printed_whole, printed_retrieved = _printed6(whole_total), _printed6(retrieved_total)
+    if printed_whole < printed_retrieved:
         verdict = "At this size the whole glossary was the cheaper way."
-    elif whole_total > retrieved_total:
+    elif printed_whole > printed_retrieved:
         verdict = "At this size retrieval was the cheaper way."
     else:
         verdict = "At this size the whole glossary and retrieval cost the same."
+    none_prompt = prompt_cost_per_draft(arms["none"][0]) if "none" in arms else None
     return GlossaryCost(
         whole_prompt,
         whole_total,
         retrieved_prompt,
         retrieved_total,
+        none_prompt,
         cached_prompt_tokens(whole),
         verdict,
+        tuple(arms.values()),
     )
 
 
 def _money6(value: Decimal) -> str:
-    return f"${value:.6f}"
+    return f"${_printed6(value):f}"
+
+
+def _uncached(cost: GlossaryCost) -> str:
+    """What ends the sentence on retrieval: the no-glossary arm's prompt cost, when it was run."""
+    if cost.none_prompt is None:
+        return "."
+    return (
+        f"; with no glossary the prompt cost {_money6(cost.none_prompt)}, "
+        "its instructions sent uncached."
+    )
 
 
 def _crossover(top_k: int, cost: GlossaryCost | None) -> list[str]:
@@ -318,7 +350,7 @@ def _crossover(top_k: int, cost: GlossaryCost | None) -> list[str]:
             "Measured in these runs, per draft: the whole glossary's prompt cost "
             f"{_money6(cost.whole_prompt)} and its total {_money6(cost.whole_total)}; retrieval's "
             f"prompt cost {_money6(cost.retrieved_prompt)} and its total "
-            f"{_money6(cost.retrieved_total)}. The whole arm's cached prompt held "
+            f"{_money6(cost.retrieved_total)}{_uncached(cost)} The whole arm's cached prompt held "
             f"{cost.cached_prompt_tokens:,} tokens. {cost.verdict}",
         ]
     return lines
@@ -421,15 +453,9 @@ def _run_metrics(run: RunResults, m: RunMetrics, accuracy: Mapping[str, float]) 
     }
 
 
-def _glossary_json(
-    runs: Sequence[RunResults], metrics: Sequence[RunMetrics], cost: GlossaryCost | None
-) -> dict[str, Any] | None:
+def _glossary_json(cost: GlossaryCost | None) -> dict[str, Any] | None:
     if cost is None:
         return None
-    pairs = sorted(
-        ((r, m) for r, m in zip(runs, metrics, strict=True) if _three_way(r)),
-        key=lambda p: _ARM_ORDER.index(p[0].config.glossary),
-    )
     arms = [
         {
             "glossary": r.config.glossary,
@@ -439,7 +465,7 @@ def _glossary_json(
             "prompt_cost_per_draft_usd": _average_text(prompt_cost_per_draft(r)),
             "cached_prompt_tokens": cached_prompt_tokens(r) if _is_whole(r) else None,
         }
-        for r, m in pairs
+        for r, m in cost.arms
     ]
     return {"arms": arms, "verdict": cost.verdict}
 
@@ -477,7 +503,7 @@ def render_results_json(
             }
             for r, m in zip(runs, metrics, strict=True)
         ],
-        "glossary": _glossary_json(runs, metrics, glossary_cost(runs, metrics)),
+        "glossary": _glossary_json(glossary_cost(runs, metrics)),
         "crossover": {
             "top_k": top_k,
             "notes_per_write": DEFAULT_NOTES_PER_WRITE,

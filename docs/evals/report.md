@@ -50,7 +50,7 @@ Counting only the glossary's own tokens, at Haiku's prices, with one cache write
 
 A measurement can differ: the whole glossary's cache breakpoint also covers the instructions before it, which the no-glossary and retrieved arms send uncached on every call.
 
-Measured in these runs, per draft: the whole glossary's prompt cost $0.000047 and its total $0.000322; retrieval's prompt cost $0.000095 and its total $0.000362. The whole arm's cached prompt held 6,491 tokens. At this size the whole glossary was the cheaper way.
+Measured in these runs, per draft: the whole glossary's prompt cost $0.000047 and its total $0.000322; retrieval's prompt cost $0.000095 and its total $0.000362; with no glossary the prompt cost $0.000081, its instructions sent uncached. The whole arm's cached prompt held 6,491 tokens. At this size the whole glossary was the cheaper way.
 
 ## Related reports
 

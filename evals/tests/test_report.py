@@ -372,6 +372,60 @@ def test_the_measured_line_is_absent_when_an_arm_is_missing(missing: str) -> Non
     assert "At this size" not in text
 
 
+def test_the_measured_line_names_the_no_glossary_prompt_cost_when_that_arm_is_present() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    runs[1] = _with_records(runs[1], _generation(1620))  # batch: 1,620 tokens at $0.05 per million
+    text = render_report(runs, metrics)
+    assert (
+        "retrieval's prompt cost $0.000075 and its total $0.000362; with no glossary the prompt "
+        "cost $0.000081, its instructions sent uncached. The whole arm's cached prompt held"
+    ) in " ".join(text.split())
+    glossary = _loaded(runs, metrics)["glossary"]
+    assert glossary["arms"][0]["prompt_cost_per_draft_usd"] == "0.0000810000"
+
+
+def test_the_measured_line_leaves_out_the_no_glossary_arm_when_it_is_absent() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    keep = [i for i, r in enumerate(runs) if r.config.glossary != "none"]
+    text = render_report([runs[i] for i in keep], [metrics[i] for i in keep])
+    assert "Measured in these runs" in text
+    assert "with no glossary the prompt cost" not in text
+
+
+def test_the_verdict_compares_the_totals_as_printed() -> None:
+    # They differ by less than half a millionth of a dollar, so they print the same.
+    runs, metrics = _measured("0.0003220001", "0.0003220004")
+    text = render_report(runs, metrics)
+    assert "its total $0.000322; retrieval's" in text
+    assert "At this size the whole glossary and retrieval cost the same." in text
+    assert "cheaper way" not in text
+
+
+def test_the_verdict_and_the_json_describe_the_first_run_of_each_arm() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    # A second full whole-glossary run, cheaper than the first: the first in input order is used.
+    runs.append(
+        _with_records(_run(**runs[2].config.model_dump(exclude={"provider"})), _generation(1))
+    )
+    metrics.append(metrics[2].model_copy(update={"cost_per_draft_usd": Decimal("0.000100")}))
+    text = render_report(runs, metrics)
+    assert "its total $0.000322" in text
+    assert "At this size the whole glossary was the cheaper way." in text
+    glossary = _loaded(runs, metrics)["glossary"]
+    assert [a["glossary"] for a in glossary["arms"]] == ["none", "whole", "retrieved"]
+    assert glossary["arms"][1]["total_cost_per_draft_usd"] == "0.0003220000"
+
+
+def test_results_json_glossary_is_null_exactly_when_the_measured_line_is_absent() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    for missing in ("none", "whole", "retrieved"):
+        keep = [i for i, r in enumerate(runs) if r.config.glossary != missing]
+        kept, kept_metrics = [runs[i] for i in keep], [metrics[i] for i in keep]
+        has_line = "Measured in these runs" in render_report(kept, kept_metrics)
+        assert (_loaded(kept, kept_metrics)["glossary"] is not None) is has_line, missing
+    assert _loaded(runs, metrics)["glossary"] is not None
+
+
 def test_the_prompt_cost_uses_sync_prices_for_a_sync_record() -> None:
     run = _with_records(_run(model=HAIKU), _generation(1000, read=800, batch=False))
     assert prompt_cost_per_draft(run) == Decimal("0.000028")
