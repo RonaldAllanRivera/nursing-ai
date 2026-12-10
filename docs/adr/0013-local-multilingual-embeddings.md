@@ -114,9 +114,9 @@ reaches 0.97, so no hosted trial is needed; MiniLM, at 0.68, would have triggere
   re-embedding every entry through the glossary import, which re-embeds whenever the model name
   changes.
 - A worker image built with the model is about 675 MB larger unpacked, and its first embedding
-  after a cold start waits about 3 seconds for the model. The API function shares the image but never loads the
-  model; the ops function loads it only to import the glossary (the demo seeding task), and only
-  when the model's file is in the image.
+  after a cold start waits about 3 seconds for the model. The API function shares the image but
+  never loads the model; the ops function loads it only to import the glossary (the demo seeding
+  task), and only when the model's file is in the image.
 - On these notes the exact leg alone finds every expected term, so fused recall is 1.00 on the
   note queries for every model. The vector leg's job is the tail: misspellings a trigram misses and
   variants the seed doesn't list yet. Vector-only matches reorder the list and are measured, but

@@ -7,7 +7,7 @@ recorded exactly as a synchronous one is. Results arrive in any order and are ma
 never by position.
 
 The results file is saved with each batch's id right after the batch is created, before anything
-polls, so a chat that dies loses nothing: `resume` finishes the chunks that are not yet recorded.
+polls, so a closed terminal loses nothing: `resume` finishes the chunks that are not yet recorded.
 A batch can take up to a day. This module's tests never reach the network or the Batches API.
 """
 
@@ -151,7 +151,7 @@ Answer = Callable[[str, dict[str, Any]], BatchAnswer]
 class FakeBatchClient:
     """Answers each request of a batch from `answer(custom_id, params)`, in reverse or shuffled
     order. `polls_before_ended` polls say "in progress" first; `omit` leaves answers out;
-    `crash_on_status` stands in for a chat that dies while polling."""
+    `crash_on_status` stands in for a closed terminal while polling."""
 
     def __init__(
         self,
@@ -189,7 +189,7 @@ class FakeBatchClient:
         if self.on_status is not None:
             self.on_status(batch_id)
         if self.crash_on_status:
-            raise RuntimeError("the chat died while polling")
+            raise RuntimeError("the terminal closed while polling")
         self._polls[batch_id] += 1
         return "in_progress" if self._polls[batch_id] <= self.polls_before_ended else "ended"
 

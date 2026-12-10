@@ -82,7 +82,7 @@ class BatchChunk(DomainModel):
     custom_ids: list[str]
     hold_id: UUID | None = None
     recorded: bool = False
-    # What each request held when it was sent (a hash per custom id), so a later chat can tell
+    # What each request held when it was sent (a hash per custom id), so a later run can tell
     # the batch still answers the request it would build now.
     request_sha256: dict[str, str] = Field(default_factory=dict[str, str])
     # What the chunk's calls were expected to cost (None when it was not priced: no ledger), so

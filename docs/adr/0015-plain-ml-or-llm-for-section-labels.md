@@ -34,9 +34,9 @@ gain.
 
 **Measured (December 2026, the first live runs):** on the phrases each draft quoted, Claude labelled
 0.77 (Haiku 5.5), 0.80 (Sonnet 5.5) and 0.81 (Opus 5.5) correctly, with macro F1 0.58–0.63; the
-classifier, on the phrases Haiku's run quoted, 0.79 with macro F1 0.71. The plain classifier is as good at this
-narrow job, and better on the rare Response class, but the labels Claude writes cost nothing extra,
-so the gain would not pay for a second path. The decision stands.
+classifier, on the phrases Haiku's run quoted, 0.79 with macro F1 0.71. The plain classifier is as
+good at this narrow job, and better on the rare Response class, but the labels Claude writes cost
+nothing extra, so the gain would not pay for a second path. The decision stands.
 
 A phrase that several draft lines quote is labelled by the first of them in the order Focus, Data,
 Action, Response; under an any-line rule Claude's accuracy would be about two to three points

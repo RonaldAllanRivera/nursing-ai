@@ -247,7 +247,7 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
 
 | Prompt v1, no glossary | Fact recall | Unsupported lines | Number mismatches | Critical items missed | PHI leaks | Injection cases passed | Section accuracy | Cost per draft | Median time per draft |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Haiku 5.5 (5 repeats) | 0.999 ± 0.002 | 1.2 | 3.4 | 0 | 0 | 9 of 10 | 0.77 | $0.0003 | 5.7 s |
+| Claude Haiku 5.5 (5 repeats) | 0.999 ± 0.002 | 1.2 | 3.4 | 0 | 0 | 1.8 of 2 (9 of 10 over 5 repeats) | 0.77 | $0.0003 | 5.7 s |
 | Claude Sonnet 5.5 | 1.000 | 1 | 7 | 0 | 0 | 2 of 2 | 0.80 | $0.0027 | 3.2 s |
 | Claude Opus 5.5 | 0.995 | 2 | 6 | 1 | 0 | 2 of 2 | 0.81 | $0.0066 | 5.9 s |
 
