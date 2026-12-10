@@ -77,7 +77,15 @@ def test_a_multi_token_form_does_not_jump_over_a_placeholder_or_comma() -> None:
     assert find_form("O2, sat", note_tokens("O2, sat"), "O2 sat") == []
 
 
-@pytest.mark.parametrize("text", ["Ms. Villareal awake", "Ms. [PATIENT_1] awake", "Ms Cruz here"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ms. [PATIENT_1] awake",
+        "Ms [PATIENT_1] awake",
+        "Ms. [NICKNAME_1] awake",
+        "Ms. [RELATIVE_2] here",
+    ],
+)
 def test_ms_written_as_a_title_is_not_ms(text: str) -> None:
     tokens = note_tokens(text)
     assert is_title(text, tokens[0])
@@ -111,6 +119,9 @@ def test_a_redacted_middle_initial_is_no_hit_and_the_vital_sign_still_is() -> No
         "Pain 8/10. Ms IVTT given",
         "Ms. Given IVTT at 0800",  # a capitalised common word after a full stop
         "Ms 2mg IVTT given",
+        "Ms. Villareal awake",  # a name is known only from the placeholder or the patient's names
+        "Ms. Received 2mg IV",
+        "Ms Inj 2mg IVTT",
     ],
 )
 def test_other_writings_are_ms(text: str) -> None:
@@ -120,8 +131,8 @@ def test_other_writings_are_ms(text: str) -> None:
     assert len(find_form(text, tokens, "MS")) == 1
 
 
-@pytest.mark.parametrize("text", ["Ms. Villareal awake", "Ms Ñora here", "Ms. [PATIENT_1] awake"])
-def test_a_name_with_a_small_letter_after_ms_is_a_title(text: str) -> None:
+@pytest.mark.parametrize("text", ["Ms. [PATIENT_1] awake", "Ms [PATIENT_1] here"])
+def test_a_name_placeholder_after_ms_is_a_title(text: str) -> None:
     assert is_title(text, note_tokens(text)[0])
 
 
@@ -201,15 +212,15 @@ def test_every_seed_form_is_found_in_itself() -> None:
             assert find_form(form, note_tokens(form), form), form
 
 
-def test_a_title_needs_a_capital_not_just_any_non_ascii_letter() -> None:
+def test_a_title_needs_a_name_placeholder_not_a_capital() -> None:
     assert not is_title("Ms. ñora", note_tokens("Ms. ñora")[0])
-    assert is_title("Ms. Ñora", note_tokens("Ms. Ñora")[0])
-    assert is_title("Ms.Cruz", note_tokens("Ms.Cruz")[0])
+    assert not is_title("Ms. Ñora", note_tokens("Ms. Ñora")[0])  # only a placeholder says so
+    assert is_title("Ms.[PATIENT_1]", note_tokens("Ms.[PATIENT_1]")[0])
 
 
-def test_a_glued_title_is_no_ms_typed_or_redacted() -> None:
-    for text in ("Ms.Cruz awake", "Ms.[PATIENT_1] awake"):
-        assert find_form(text, note_tokens(text), "MS") == [], text
+def test_a_glued_title_is_no_ms_redacted_and_a_glued_name_is_ms() -> None:
+    assert find_form("Ms.[PATIENT_1] awake", note_tokens("Ms.[PATIENT_1] awake"), "MS") == []
+    assert find_form("Ms.Cruz awake", note_tokens("Ms.Cruz awake"), "MS") == [(0, 2)]
 
 
 def _found(text: str, form: str) -> list[str]:

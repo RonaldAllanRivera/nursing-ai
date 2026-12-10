@@ -79,8 +79,10 @@ the 8-entry cap leaves no room for a trigram hit. The constant is `MIN_FUSED` in
 **The ward's locale.** An entry with no meaning for the facility's locale is dropped from every
 leg before any search: a US-only meaning is never found for a Philippine ward, and the reverse.
 
-**The title rule and the capitals rule.** "Ms" or "Ms." written with a capital M and followed by a
-capitalised word or a name placeholder is a title, not the abbreviation MS, and is not a hit. A
+**The title rule and the capitals rule.** "Ms" or "Ms." is a title, not the abbreviation MS, only
+when a name placeholder follows ("Ms. [PATIENT_1]"); on the typed note it is also a title before
+one of the patient's own names. Everything else is MS ("Ms. Received 2mg IV", "Ms Inj 2mg IVTT"),
+because reading a morphine order as a title is the one mistake the search must not make. A
 form written as a plain word ("pt", "pa") does not match the same letters written in capitals
 only ("PT" is physical therapy, "PA" is not Taglish "pa"); a glossary form in capitals matches any
 case, so the glossary lists capitals forms as variants where they mean the same thing.

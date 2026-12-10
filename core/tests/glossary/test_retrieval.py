@@ -224,7 +224,7 @@ async def test_a_title_is_not_an_exact_hit_for_ms(engine: AsyncEngine) -> None:
     def exact(found: list[GlossaryMatch]) -> set[str]:
         return {m.entry.id for m in found if "exact" in m.legs}
 
-    assert "G002" not in exact(await retrieve("Ms. Villareal awake", Locale.EN_PH))
+    assert "G002" in exact(await retrieve("Ms. Villareal awake", Locale.EN_PH))  # no placeholder
     assert "G002" not in exact(await retrieve("Ms. [PATIENT_1] awake", Locale.EN_PH))
     assert "G002" in exact(await retrieve("MS given IVTT", Locale.EN_PH))
     assert "G002" in exact(await retrieve("ms given", Locale.EN_PH))

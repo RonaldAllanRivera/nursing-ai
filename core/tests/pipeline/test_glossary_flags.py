@@ -78,7 +78,8 @@ def test_ms_flagged_in_both_locales() -> None:
 
 def test_a_title_before_a_name_is_not_ms() -> None:
     note = "Ms. Villareal awake, calm."  # gold case GC-01
-    line = _annotate(note, "Ms. Villareal awake")
+    quote = "Ms. Villareal awake"
+    line = annotate_glossary(_line(note, quote), note, SEED, Locale.EN_PH, names=["Villareal"])
     assert line.glossary_refs == []
     assert line.ambiguous_terms == []
 
@@ -90,6 +91,15 @@ def test_a_title_before_a_name_is_not_ms() -> None:
         "Pain 8/10. Ms IVTT given",
         "Ms. Given IVTT at 0800",
         "Ms 2mg IVTT given",
+        "Ms. Received 2mg IV",
+        "Ms. Was given IVTT",
+        "Ms. Not given",
+        "Ms. Prn given",
+        "Ms Inj 2mg IVTT",
+        "Ms. Due at 1400",
+        "Ms IVTT 2mg given",
+        "Ms. Given IVTT",
+        "endorsed to Ms. Reyes",  # not the patient or a relative: the safe direction is MS
     ],
 )
 def test_ms_before_an_all_capitals_word_or_a_sentence_word_is_still_ms(note: str) -> None:

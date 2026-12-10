@@ -49,40 +49,8 @@ _TITLE = re.compile(r"Ms\.?")
 _INITIAL = re.compile(r"[^\W\d_]\.")  # one letter and a full stop: "T."
 # Right after a token: the placeholder redaction puts for a person's name.
 _BEFORE_NAME = re.compile(r"\s*\[(?:PATIENT|NICKNAME|RELATIVE)_\d+\]")
-# After the title: a stop or space, then a placeholder or the first letter of a word.
-_AFTER_TITLE = re.compile(
-    rf"(?:\.\s*|\s+|(?<=\.)\s*)(?:{PLACEHOLDER.pattern}|(?P<word>[^\s.,;:()\[\]?!]+))"
-)
-# Capitalised words a nurse writes right after "Ms." at the start of a sentence (a phone keyboard
-# capitalises them): "Ms. Given IVTT" is morphine sulfate given, not a title before a name "Given".
-_SENTENCE_WORDS = frozenset(
-    [
-        "given",
-        "give",
-        "started",
-        "start",
-        "done",
-        "noted",
-        "note",
-        "administered",
-        "taken",
-        "take",
-        "changed",
-        "continued",
-        "repeated",
-        "stopped",
-        "held",
-        "hold",
-        "refused",
-        "tolerated",
-        "ordered",
-        "per",
-        "for",
-        "and",
-        "with",
-        "then",
-    ]
-)
+# After the title: a stop or space, then the placeholder redaction writes for a name.
+_AFTER_TITLE = re.compile(rf"(?:\.\s*|\s+|(?<=\.)\s*)(?:{PLACEHOLDER.pattern})")
 
 
 @dataclass(frozen=True)
@@ -104,22 +72,13 @@ def note_tokens(redacted_text: str) -> list[Token]:
 def is_title(text: str, token: Token) -> bool:
     """Is this token the title "Ms"/"Ms." rather than the abbreviation MS?
 
-    A title is followed by a redaction placeholder or by a name: a capitalised word that also has
-    a small letter ("Ms. Villareal", "Ms. Ñora", "Ms. [PATIENT_1]"). "MS", "ms", "Ms. given",
-    "Ms IVTT" (an all-capitals word) and "Ms. Given IVTT" (a capitalised common word that starts
-    a sentence) are not titles. A name that begins with a small letter ("Ms. dela Cruz") is known
-    only from the patient's own names, which the typed-note path checks.
+    A title only when the next token is a name placeholder ("Ms. [PATIENT_1]"), the form redaction
+    writes. Anything else is MS, however it is written: "Ms. Received 2mg", "Ms Inj 2mg IVTT",
+    "Ms. Villareal". Reading a morphine order as a title is the one mistake the search must not
+    make, so a name is known only from its placeholder here, and on the typed note from the
+    patient's own names (`glossary_flags._title_before_name`).
     """
-    if not _TITLE.fullmatch(token.text):
-        return False
-    after = _AFTER_TITLE.match(text, token.end)
-    if after is None:
-        return False
-    word = after.group("word")
-    if word is None:  # a name placeholder
-        return True
-    has_small = any(ch.islower() for ch in word)
-    return word[0].isupper() and has_small and word.casefold() not in _SENTENCE_WORDS
+    return bool(_TITLE.fullmatch(token.text)) and _AFTER_TITLE.match(text, token.end) is not None
 
 
 def is_initial(text: str, token: Token) -> bool:
