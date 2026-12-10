@@ -110,10 +110,10 @@ class PgGlossaryRepository:
 
     async def stored(self) -> dict[str, StoredEntry]:
         """Every stored entry by id, with the model that embedded it."""
+        # Every column but the 384-float vector, which only the database-side search uses.
+        columns = [c for c in tables.glossary_entry.c if c.name != "embedding"]
         async with self._engine.connect() as conn:
-            result = await conn.execute(
-                select(tables.glossary_entry).order_by(tables.glossary_entry.c.id)
-            )
+            result = await conn.execute(select(*columns).order_by(tables.glossary_entry.c.id))
             return {
                 row.id: StoredEntry(_entry_from_row(row), row.embedding_model) for row in result
             }

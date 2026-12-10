@@ -487,7 +487,9 @@ glossary_entry = Table(
     Column("example", Text, nullable=False),
     Column("note", Text, nullable=True),
     Column("entry_version", Integer, nullable=False),
-    # The term and variants, case-folded, for trigram similarity.
+    # The term and variants, case-folded, meant for trigram similarity. Written on every import
+    # but not read: the search compares each form from `variants` and `term` itself
+    # (`trigram_scores`), so this column and its GIN index are unused. No migration drops them.
     Column("search_text", Text, nullable=False),
     Column("embedding", Vector(EMBEDDING_DIM), nullable=False),
     Column("embedding_model", Text, nullable=False),

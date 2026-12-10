@@ -1,6 +1,7 @@
 """Importing the reviewed glossary: idempotent, and it re-embeds only what changed. The database
 is a real migrated Postgres; the embedder is the fake one, wrapped to count what it is asked."""
 
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,7 +20,7 @@ from nursing_core.storage.glossary import (
     import_glossary,
     passage_text,
 )
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 T0 = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
@@ -100,6 +101,28 @@ async def test_the_stored_entries_read_back_as_the_seed_entries(
     assert await repo.count() == len(seed)
     first = next(iter(seed.values()))
     assert back[first.id].meanings[0].regions == ("en-US",)
+
+
+@pytest.mark.asyncio
+async def test_reading_the_entries_for_a_search_reads_no_stored_vector(
+    engine: AsyncEngine,
+) -> None:
+    """A search never uses the 384-float embedding column, so reading entries must not select it."""
+    await import_glossary(SEED_PATH, CountingEmbedder(), PgGlossaryRepository(engine), T0)
+    statements: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        statements.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        entries = await PgGlossaryRepository(engine).entries()
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert len(entries) == seed_count()
+    selects = [s for s in statements if "FROM glossary_entry" in s]
+    assert selects, "the read ran no query on glossary_entry"
+    assert not any(re.search(r"glossary_entry\.embedding(?!_)", s) for s in selects)
 
 
 @pytest.mark.asyncio

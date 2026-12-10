@@ -315,6 +315,29 @@ async def test_a_timed_out_call_is_never_retried(stopped_waiting: Exception) -> 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "broke_after_sending",
+    [
+        httpx2.ReadError("cut off"),
+        httpx2.WriteError("cut off"),
+        httpx2.RemoteProtocolError("closed mid-answer"),
+        httpx2.NetworkError("reset"),
+        TimeoutError(),  # the deadline fired while the answer was being read
+    ],
+)
+async def test_only_a_failure_to_connect_is_retried(broke_after_sending: Exception) -> None:
+    # A request that may have reached the server (a body cut off while it was read) may have been
+    # billed: asking again could pay twice for a draft that was held and recorded once.
+    server = _Server(broke_after_sending, _message())
+    delays: list[float] = []
+    with pytest.raises(ProviderUnavailable) as raised:
+        await _provider(server, delays).draft_fdar(_request())
+    assert len(server.bodies) == 1
+    assert delays == []
+    assert KEY not in str(raised.value)
+
+
+@pytest.mark.asyncio
 async def test_connection_errors_exhaust_into_unavailable() -> None:
     server = _Server(httpx2.ConnectError("down"))
     with pytest.raises(ProviderUnavailable):

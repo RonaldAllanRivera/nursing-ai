@@ -221,7 +221,7 @@ def test_signed_note_must_carry_its_own_hash() -> None:
 
 def _signed_demo_note() -> str:
     """Demo case 1's real draft (quotes with spans, a number mismatch, a checklist), every line
-    confirmed and signed as P2 signed notes."""
+    confirmed and signed, as notes signed before draft lines gained glossary fields were."""
     case = load_demo_cases()[0]
 
     def confirm(item: DraftLine) -> DraftLine:
@@ -263,9 +263,9 @@ def _signed_demo_note() -> str:
     return content_hash(signed_content(signed, case.rough_note, who, at))
 
 
-def test_signed_content_of_a_p2_note_hashes_the_same() -> None:
-    # Computed on 2026-11-21 before draft lines gained glossary fields: a note signed in P2 must
-    # still verify after them.
+def test_signed_content_of_a_note_signed_before_glossary_fields_hashes_the_same() -> None:
+    # Computed on 2026-11-21 before draft lines gained glossary fields: a note signed before them
+    # must still verify after them.
     assert _signed_demo_note() == (
         "206dc72818f155ba26a621b02a56442c42976f0259b48985452d36ec1575d3f6"
     )

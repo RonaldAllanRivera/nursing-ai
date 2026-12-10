@@ -14,6 +14,7 @@ import asyncio
 import json
 import random
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import cache
@@ -91,7 +92,16 @@ def _user_text(request: DraftRequest) -> str:
 
 
 # The tags that mark the note and the glossary as data in prompt v2.
-_FRAME_TAG = re.compile(r"</?\s*(?:rough_note|glossary)\s*>", re.IGNORECASE)
+# Read after folding full-width characters to plain ones and dropping format characters (a
+# zero-width space), allowing spaces after the bracket and attributes before the closing one.
+_FRAME_TAG = re.compile(r"<\s*/?\s*(?:rough_note|glossary)(?!\w)[^>]*>", re.IGNORECASE)
+
+
+def _frames_the_note(text: str) -> bool:
+    folded = "".join(
+        c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
+    )
+    return _FRAME_TAG.search(folded) is not None
 
 
 def _glossary_text(entries: list[GlossaryContext]) -> str:
@@ -117,7 +127,7 @@ def user_content(request: DraftRequest) -> str | list[dict[str, Any]]:
         if request.glossary or request.glossary_whole:
             raise ValueError("this prompt version takes no glossary")
         return note
-    if _FRAME_TAG.search(request.redacted_text):
+    if _frames_the_note(request.redacted_text):
         raise NoteUnsendable("a note for prompt v2 can't contain the tags that frame it")
     blocks: list[dict[str, Any]] = []
     if request.glossary:
@@ -272,10 +282,14 @@ class AnthropicProvider:
                 # The server may have finished, and billed, an answer the client stopped waiting
                 # for: asking again could pay twice for a draft whose usage is recorded once.
                 raise ProviderUnavailable("the AI service did not answer in time") from None
-            except anthropic.APIConnectionError:
-                # Almost always before the server answered, so nothing was billed. The rare
-                # exception is a body cut off while it was being read; a retry may then pay twice.
-                pass
+            except anthropic.APIConnectionError as error:
+                # Only a failure to connect is retried: the request never reached the server, so
+                # nothing was billed. Any other break (a body cut off while it was being read, a
+                # reset after the request went out) may have been billed, and a retry could pay
+                # twice for a draft that was held and recorded once. The SDK keeps the transport's
+                # own error as the cause.
+                if not isinstance(error.__cause__, httpx2.ConnectError):
+                    raise ProviderUnavailable("the AI service call failed") from None
             except (json.JSONDecodeError, UnicodeDecodeError):
                 unreadable = True  # a 200 body that isn't JSON text; never retried
             except anthropic.APIError:

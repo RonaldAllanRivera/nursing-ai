@@ -40,6 +40,9 @@ Only ranks are used, so a hit count, a similarity and a distance need no common 
 text. A word with fewer than 4 letters or digits is never trigram-matched: "ivf" scores 0.667
 against "IVF #2", so a plain "IVF" would otherwise explain a bottle number the nurse did not write.
 Short abbreviations are matched exactly or not at all.
+The stored `search_text` column and its trigram index, from the first glossary migration, are
+written on every import but not used: the search compares each form itself. No migration drops
+them yet.
 
 **What reaches the prompt.** Every exact hit is returned, whatever the cap says, first. Then the
 best other entries with a trigram hit, by fused score, until the prompt-ready entries number
