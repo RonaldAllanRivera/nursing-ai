@@ -73,11 +73,33 @@ def _seconds(ms: float | None) -> str:
     return _DASH if ms is None else f"{ms / 1000:.1f}"
 
 
+_UNSENT = ("BatchNotSent", "BatchUnknown", "NotSent")
+
+
+def whole_run(run: RunResults) -> bool:
+    """The one definition of a whole run, which alone is compared with other runs: every case was
+    asked for (no `--cases`), it is not a timing sample, and no draft was left unsent (a record
+    failing with BatchNotSent, BatchUnknown or NotSent: the run was stopped or lost a batch)."""
+    c = run.config
+    return (
+        not c.case_ids
+        and not c.latency_sample
+        and not any((r.failure or "").startswith(_UNSENT) for r in run.records)
+    )
+
+
+def _partial(run: RunResults) -> bool:
+    """A run that is not whole and not a timing sample (which has its own mode)."""
+    return not run.config.latency_sample and not whole_run(run)
+
+
 def _mode(run: RunResults) -> str:
     config = run.config
     if config.batch:
-        return "batch"
-    return f"sync sample ({config.latency_sample})" if config.latency_sample else "sync"
+        mode = "batch"
+    else:
+        mode = f"sync sample ({config.latency_sample})" if config.latency_sample else "sync"
+    return f"{mode} partial" if _partial(run) else mode
 
 
 def _row(cells: Sequence[str]) -> str:
@@ -140,15 +162,10 @@ def _comparison(
 
 
 def _three_way(run: RunResults) -> bool:
-    """A whole arm of the three-way: not a timing sample, and not a run of a few cases (`--cases`)
-    that would sit beside the full run of the same arm."""
+    """A whole arm of the three-way: a whole run (`whole_run`), so a partial one never sits beside
+    the full run of the same arm."""
     c = run.config
-    return (
-        c.model == _THREE_WAY_MODEL
-        and c.prompt_version == _THREE_WAY_PROMPT
-        and not c.latency_sample
-        and not c.case_ids
-    )
+    return c.model == _THREE_WAY_MODEL and c.prompt_version == _THREE_WAY_PROMPT and whole_run(run)
 
 
 def _glossary(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list[str]:
@@ -503,6 +520,7 @@ def render_results_json(
                 "glossary": r.config.glossary,
                 "mode": _mode_key(r),
                 "latency_sample": r.config.latency_sample or None,
+                "partial": _partial(r),
                 "repeats": m.repeats,
                 "drafts": m.drafts,
                 "total_cost_usd": _decimal_text(m.total_cost_usd),

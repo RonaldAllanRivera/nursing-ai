@@ -263,6 +263,54 @@ def test_a_partial_run_stays_out_of_the_glossary_three_way() -> None:
     assert "0.11" not in section
 
 
+def _failed(failure: str) -> DraftRecord:
+    return DraftRecord(
+        case_id="GC-01",
+        note_index=0,
+        repeat=1,
+        failure=failure,
+        draft=None,
+        checklist=[],
+        generation=None,
+        request_hits=[],
+    )
+
+
+@pytest.mark.parametrize("failure", ["BatchNotSent", "BatchUnknown", "NotSent"])
+def test_a_stopped_run_stays_out_of_the_three_way_the_verdict_and_results_json(
+    failure: str,
+) -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    stopped = _run(model=HAIKU, prompt_version="fdar-v2", glossary="whole", batch=True)
+    stopped = stopped.model_copy(update={"records": [_failed(f"{failure}: stopped: cap")]})
+    # listed first, so the first-run-per-arm rule would have chosen it
+    all_runs = [stopped, *runs]
+    all_metrics = [_metrics(fact_recall=0.11), *metrics]
+    text = render_report(all_runs, all_metrics)
+    section = text.split("## Glossary: none, whole or retrieved")[1].split("\n## ")[0]
+    assert section.count("| whole |") == 1
+    assert "0.11" not in section
+    comparison = text.split("## Comparison")[1].split("\n## ")[0]
+    assert "batch partial" in comparison
+    data = json.loads(render_results_json(all_runs, all_metrics))
+    assert [r["partial"] for r in data["runs"]][:2] == [True, False]
+    chosen = [a["glossary"] for a in data["glossary"]["arms"]]
+    assert chosen == ["none", "whole", "retrieved"]
+    whole = next(a for a in data["glossary"]["arms"] if a["glossary"] == "whole")
+    assert whole["total_cost_per_draft_usd"] == "0.0003220000"
+    assert "At this size the whole glossary was the cheaper way." in text
+
+
+def test_a_run_of_chosen_cases_is_marked_partial_in_the_comparison_and_results_json() -> None:
+    runs, metrics = _fixture()
+    chosen = _run(model=HAIKU, prompt_version="fdar-v1", batch=True, case_ids=("GC-01",))
+    text = render_report([*runs, chosen], [*metrics, _metrics()])
+    rows = [ln for ln in text.splitlines() if "batch partial" in ln]
+    assert len(rows) == 1
+    data = json.loads(render_results_json([*runs, chosen], [*metrics, _metrics()]))
+    assert [r["partial"] for r in data["runs"]] == [False] * 5 + [True]
+
+
 def test_report_judge_section_carries_the_caveat_and_the_three_measures() -> None:
     text = _render()
     assert "Judge scores are not yet checked against a nurse" in text
@@ -643,6 +691,7 @@ def test_results_json_has_the_shape_the_evals_page_reads() -> None:
         "glossary",
         "mode",
         "latency_sample",
+        "partial",
         "repeats",
         "drafts",
         "total_cost_usd",
