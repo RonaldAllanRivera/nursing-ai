@@ -41,7 +41,7 @@ EMBEDDING_CACHE = $(or $(EMBEDDING_CACHE_DIR),$(HOME)/.cache/nursing-ai-models/i
 EVAL_DEFAULT = --model claude-haiku-5-5 --prompt fdar-v1 --glossary none
 
 .DEFAULT_GOAL := help
-.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed record-replays evals evals-gate evals-live evals-resume eval-sections eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
+.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed record-replays evals evals-gate evals-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
 
 help: ## List the targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk -F ':.*## ' '{printf "%-16s %s\n", $$1, $$2}'
@@ -142,6 +142,14 @@ evals-resume: ## Finish a saved batched run, may send its judge batch and cost m
 
 eval-sections: ## Score the section labels, $0 (RESULTS=live results file, WRITE=1 rewrites docs/evals/sections.md)
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals.sections $(if $(RESULTS),--results $(call quote,$(RESULTS))) $(if $(WRITE),--write docs/evals/sections.md)
+
+# The runs are the ones docs/evals/results.json lists, in its order: a test fails when the
+# committed report and results.json differ from what this makes.
+eval-report: ## Rebuild docs/evals/report.md and results.json from the runs results.json lists, $0
+	@ids=$$(grep -o '"run_id": "[^"]*"' docs/evals/results.json 2>/dev/null | cut -d'"' -f4); \
+	test -n "$$ids" || { echo 'eval-report: docs/evals/results.json lists no run' >&2; exit 1; }; \
+	files=; for id in $$ids; do files="$$files evals/results/$$id.json"; done; \
+	env -u ANTHROPIC_API_KEY uv run python -m nursing_evals report $$files --out docs/evals/report.md --json docs/evals/results.json
 
 eval-retrieval: ## Measure glossary retrieval; needs `make up` and the cached model; rewrites docs/evals/retrieval.md
 	@$(LOCAL_DB_ENV) uv run python -m nursing_core.glossary.evaluate --database-url $(call quote,$(LOCAL_DB_URL)) --cache-dir $(call quote,$(EMBEDDING_CACHE))

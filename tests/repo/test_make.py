@@ -496,6 +496,30 @@ def test_eval_sections_passes_results_and_write_only_when_given(fake_repo: Path)
     assert "--results 'evals/results/a b.json'" in dry.stdout
 
 
+def test_eval_report_reads_the_run_ids_from_results_json_in_its_order(fake_repo: Path) -> None:
+    pages = fake_repo / "docs" / "evals"
+    pages.mkdir(parents=True)
+    ids = ["20261209T1-b", "20261209T0-a", "20261209T2-c"]
+    runs = ",\n".join(f'    {{"run_id": "{i}", "metrics": {{}}}}' for i in ids)
+    (pages / "results.json").write_text(
+        f'{{\n  "schema_version": 1,\n  "runs": [\n{runs}\n  ]\n}}\n'
+    )
+    result = run_make("eval-report", cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": KEY})
+    assert result.returncode == 0, result.stderr
+    files = " ".join(f"evals/results/{i}.json" for i in ids)
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_evals report {files}"
+        " --out docs/evals/report.md --json docs/evals/results.json"
+    ]
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+
+
+def test_eval_report_refuses_when_results_json_lists_no_run(fake_repo: Path) -> None:
+    result = run_make("eval-report", cwd=fake_repo)  # there is no docs/evals/results.json
+    assert result.returncode != 0
+    assert uv_lines(result) == []
+
+
 def test_eval_retrieval_uses_the_local_database_and_the_default_cache(fake_repo: Path) -> None:
     result = run_make("eval-retrieval", "PORT_OFFSET=1", cwd=fake_repo)
     home = os.environ["HOME"]
@@ -538,10 +562,12 @@ def test_help_lists_the_eval_targets_and_what_they_cost() -> None:
         "evals-live",
         "evals-resume",
         "eval-sections",
+        "eval-report",
         "eval-retrieval",
         "glossary-import",
     ):
         assert target in rows, target
+    assert "docs/evals/report.md" in rows["eval-report"]
     assert "costs money" in rows["evals-live"]
     assert "AI_MODE=live" in rows["evals-live"]
     assert "judge batch" in rows["evals-resume"]

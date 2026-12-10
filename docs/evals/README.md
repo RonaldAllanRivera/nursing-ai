@@ -45,9 +45,16 @@ uv run python -m nursing_evals report evals/results/*.json --out /tmp/report.md 
 
 The published `docs/evals/report.md` and `docs/evals/results.json` are made from the live runs
 that results.json lists, not from every file in `evals/results/` (the first smoke test is left
-out). Give the command those runs, in that order, with `--out docs/evals/report.md --json
-docs/evals/results.json`; a test fails when the committed files differ from what it makes. Its
-Section accuracy column is each full run's own section labels scored against the gold phrases.
+out). `make eval-report` rebuilds both from those runs, in that order, for $0; a test fails when
+the committed files differ from what it makes. For a new set of runs, list them yourself:
+
+```bash
+uv run python -m nursing_evals report evals/results/<run>.json ... \
+  --out docs/evals/report.md --json docs/evals/results.json
+```
+
+The Section accuracy column is each full run's own section labels scored against the gold
+phrases; for a run with repeats it is repeat 1's labels.
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and
 recorded; it is the only mode that spends money.
