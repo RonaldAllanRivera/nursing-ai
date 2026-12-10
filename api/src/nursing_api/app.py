@@ -120,7 +120,7 @@ def create_app(
 
     app = FastAPI(
         title="Nursing Documentation AI API",
-        version="0.3.0",
+        version="0.4.0",
         lifespan=lifespan,
         separate_input_output_schemas=False,
     )

@@ -6,7 +6,7 @@
 The model writes, code checks, the nurse signs.**
 
 > **Status: in development (pre-release).** The architecture and roadmap below are the plan. Features
-> are checked off as they ship, and evaluation results will be published here when they exist.
+> are checked off as they ship; the first evaluation results are in the Evaluation section.
 > All patient data in this repository is synthetic.
 
 ![A nurse writes a rough note, the draft appears, a tap on a line shows its source words, the flagged lines are resolved, and the note is signed and locked](docs/media/ph-flow.gif)
@@ -122,11 +122,11 @@ Ticked features have shipped; the rest are planned.
 - [x] **Review and sign:** signed notes are immutable and hashed
 - [x] **Sign in with Google** (OpenID Connect, invite-only, no account passwords stored), with demo personas for visitors (tested against a stand-in for Google; the first real sign-in comes with the live demo)
 - [x] **Built for shared ward PCs:** idle lock, and a personal signing PIN for unlocking and for every signature, so the next nurse can't act as the last one
-- [ ] **Eval harness** with a synthetic gold set (AI-reviewed; nurse review pending) and a CI quality gate
-- [ ] **Model comparison:** the same gold set on several Claude models, with accuracy, cost per draft and time per draft side by side, so the model choice rests on numbers
-- [ ] **Prompt-injection cases:** notes and glossary entries that try to give the model orders, which the draft must ignore; every eval result names its prompt version and model
-- [ ] **A plain machine-learning baseline:** a small scikit-learn classifier that sorts each phrase of a note into its FDAR section, compared with the Claude draft on accuracy, cost and speed
-- [ ] **Glossary lookup for ward shorthand and Taglish:** retrieval-augmented generation (RAG) with hybrid search (exact, fuzzy and semantic) in PostgreSQL with pgvector; it explains words and never suggests care, and a term with more than one meaning is flagged, never guessed
+- [x] **Eval harness** with a synthetic gold set (AI-reviewed; nurse review pending) and a CI quality gate
+- [x] **Model comparison:** the same gold set on several Claude models, with accuracy, cost per draft and time per draft side by side, so the model choice rests on numbers
+- [x] **Prompt-injection cases:** notes and glossary entries that try to give the model orders, which the draft must ignore; every eval result names its prompt version and model
+- [x] **A plain machine-learning baseline:** a small scikit-learn classifier that sorts each phrase of a note into its FDAR section, compared with the Claude draft on accuracy, cost and speed
+- [x] **Glossary lookup for ward shorthand and Taglish:** retrieval-augmented generation (RAG) with hybrid search (exact, fuzzy and semantic) in PostgreSQL with pgvector; it explains words and never suggests care, and a term with more than one meaning is flagged, never guessed (built and measured; off in the app until the mode is chosen)
 - [ ] **Append-only, hash-chained audit log** of every view, edit, signature and agent tool call
 - [ ] **MCP server** with read-only patient and glossary tools, and an agent mode that chooses its own tools, built twice (by hand and with LangGraph) and compared on the same evals
 - [ ] **SBAR shift handoff** drafted from the nurse's notes for the shift and the patient's context, with the same checks, then signed by the outgoing nurse
@@ -369,7 +369,7 @@ Each release ships one complete feature through every layer, from the screen to 
 - [x] **v0.1** Foundation: monorepo, Docker Compose, CI
 - [x] **v0.2** First feature, end to end: rough note → checked FDAR draft with source highlights → edit → sign
 - [x] **v0.3** Google sign-in, a signing PIN and idle lock for shared ward PCs, drafts on a queue (SQS), and the AWS deployment ready to run: Terraform, a deploy script and continuous deployment (live demo: coming)
-- [ ] **v0.4** Eval harness with a CI gate and first published results: a model comparison (accuracy, cost and time per draft), prompt-injection cases, and a scikit-learn section classifier measured against Claude; plus glossary lookup for ward shorthand (hybrid search with pgvector)
+- [x] **v0.4** Eval harness with a CI gate and first published results: a model comparison (accuracy, cost and time per draft), prompt-injection cases, and a scikit-learn section classifier measured against Claude; plus glossary lookup for ward shorthand (hybrid search with pgvector)
 - [ ] **v0.5** MCP server and tool-using agent: read-only patient and glossary tools, every call in a hash-chained audit log, a draft SBAR handoff, and an eval comparison; the agent is built by hand and again with LangGraph, with a decision record on the trade-offs
 - [ ] **v0.6** Voice, photo and traced AI calls: Taglish dictation, vital signs read from a photo of a handwritten sheet, every AI call traced with a dashboard and an error alert, and a nightly pipeline that re-indexes the glossary and runs the free evals
 - [ ] **v0.7** Full ward: SOAPIE, amendments, SBAR handoff screen and signing, ward board, A4 print, offline drafts

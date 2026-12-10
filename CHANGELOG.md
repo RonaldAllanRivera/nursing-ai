@@ -8,6 +8,79 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Commit me
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+An eval harness with a free CI gate and the first published results, a glossary of ward shorthand
+and Taglish that drafts can look terms up in, and a plain scikit-learn classifier measured against
+Claude. Every number comes from synthetic, AI-reviewed cases; review by a registered nurse is
+still pending.
+
+### Added
+
+- An eval harness over a gold set of 21 synthetic cases (63 notes: Philippine and US wards, and
+  prompt-injection cases): fact recall, unsupported lines, number mismatches, missed critical items,
+  PHI leaks, injection, misread and ambiguous terms, cost and time per draft, measured by code, with
+  a Sonnet judge for shorthand and Taglish meanings that is marked as not yet checked by a nurse.
+- Live runs go through the Message Batches API at half price, in chunks that fit the monthly cap
+  left, each held against the cap before it is sent, resumable after a stop, and stopped when the
+  spend passes one and a half times its estimate. `make evals-live` shows the estimate and asks for
+  the run's name before anything is sent.
+- A free CI gate: every pull request replays the committed recordings of two arms and fails when
+  recall or flagged ambiguous terms drop, or unsupported lines, missed critical items, misread
+  terms, PHI leaks or injection failures rise. A deliberately worse prompt is committed and fails
+  it.
+- The first results ([docs/evals/report.md](docs/evals/report.md), and
+  [docs/evals/results.json](docs/evals/results.json) for a future public page): Haiku, Sonnet and
+  Opus 5.5 side by side on quality, cost and time per draft; prompt v1 against v2; and no glossary
+  against the whole glossary in a cached prompt against retrieved entries.
+- A reviewed glossary of ward shorthand and Taglish (102 entries), checked on load, with meanings
+  that follow the ward's locale, and hybrid search over it: exact and variant match, trigram
+  similarity (pg_trgm) and vector similarity (pgvector) with a local multilingual embedding model,
+  merged by reciprocal rank fusion. `make glossary-import` imports it idempotently, re-embedding
+  only what changed, and `make eval-retrieval` measures the search.
+- Drafts can read the glossary (`GLOSSARY_MODE=retrieved`; off by default, and the deployed image
+  does not carry the embedding model yet): a term with two meanings is flagged "Ambiguous term -
+  check", never guessed, and the trace view shows which entry explained a word.
+- Prompt v2 wraps the note and the glossary in data tags that can't be closed from inside, so an
+  order hidden in either is read as data. Released prompts are locked by hash.
+- A plain scikit-learn classifier that labels each phrase of a rough note Data, Action or Response,
+  retrained on every run and never saved to a file, compared with Claude's labels on accuracy, cost
+  and speed (ADR 0015).
+- A manual workflow for live evals in GitHub Actions, built and switched off.
+
+### Changed
+
+- Sonnet and Haiku are priced, and every draft records its effort and its prompt-cache use.
+- The deploy prints what the smoke check read (the database extensions and glossary rows), and
+  the image never bakes the embedding model.
+- A note that prompt v2 can't send fails its draft job as "note_unsendable": the screen says why
+  and offers no retry.
+
+### Fixed
+
+- The source check catches more ways a line can misstate a note: a frequency borrowed from another
+  drug, a count given as a dose, a lost "above" or "below", a gas name's digit read as a number,
+  and labels carried across "then", "now" and "later".
+- Opening a patient re-sends at most one stuck draft job per request, so a hanging queue can't hold
+  the page past its time limit.
+- A write the lock screen answered leaves the queue of pending writes, with the writes queued
+  behind it, and the lock screen stops waiting to give the cursor back once the nurse has gone to
+  another page.
+- "MS" before an all-capitals word ("Ms IVTT 2mg") or a word a phone capitalised ("Ms. Given") is
+  flagged as a term with two meanings, no longer read as the title Ms.
+- A term at the end of a line ("PR", "BT", "RR", "HR", "BS", "#") keeps its two-meanings flag when
+  the next line starts with a time; only a number on the same line settles it.
+- A draft call cut off after it was sent is no longer retried, so one hold on the monthly cap never
+  pays for two answers; only a failure to connect is retried.
+- The eval report counts the glossary injection case only on arms that send a glossary, keeps
+  stopped or chosen-case runs out of the comparison, and the judge reads the redacted note
+  (judge-v2).
+
+### Security
+
+- The guard that keeps a note from closing its own data tag also catches spaced, padded,
+  zero-width and full-width forms of the closing tag.
+
 ## [0.3.0] - 2026-11-21
 
 Google sign-in, a signing PIN for shared ward PCs, and drafts on a queue, with everything needed
