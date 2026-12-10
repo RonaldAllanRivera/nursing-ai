@@ -680,7 +680,7 @@ def test_results_json_has_the_shape_the_evals_page_reads() -> None:
     runs, metrics = _measured("0.000322", "0.000362")
     data = _loaded(runs, metrics)
     assert list(data) == ["schema_version", "money", "runs", "glossary", "crossover", "notes"]
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == 2
     assert data["notes"] == {"judge": JUDGE_CAVEAT, "self_preference": SELF_PREFERENCE}
     assert data["crossover"] == {"top_k": 8, "notes_per_write": 20, "entries": 50}
     first = data["runs"][0]
@@ -802,7 +802,7 @@ def test_results_json_declares_how_money_is_written() -> None:
         "average_quantum": "1E-10",
         "rounding": "half-even",
     }
-    assert _json(runs, metrics).startswith('{\n  "schema_version": 1,\n  "money": {')
+    assert _json(runs, metrics).startswith('{\n  "schema_version": 2,\n  "money": {')
 
 
 def test_an_average_with_a_repeating_tail_is_written_with_exactly_ten_decimals() -> None:
@@ -860,7 +860,7 @@ def test_results_json_is_deterministic_and_ends_with_one_newline() -> None:
     first = _json(runs, metrics)
     assert first == _json(runs, metrics)
     assert first.endswith("}\n")
-    assert first.startswith('{\n  "schema_version": 1,\n')
+    assert first.startswith('{\n  "schema_version": 2,\n')
 
 
 def test_cli_report_writes_results_json_when_asked(tmp_path: Path) -> None:

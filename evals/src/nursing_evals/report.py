@@ -420,7 +420,7 @@ def render_report(
 
 # results.json ------------------------------------------------------------------------------
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 # Every per-draft average is a repeating decimal, so it is written to a declared scale instead of
