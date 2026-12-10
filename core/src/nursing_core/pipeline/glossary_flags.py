@@ -15,6 +15,7 @@ from nursing_core.domain.notes import DraftLine
 from nursing_core.glossary.tokens import Token, find_form, note_tokens
 
 _NUMBER = re.compile(r"\d[\d.,/]*")
+_NOT_A_VALUE_GAP = re.compile(r"[^ \t:=]")
 _VALUE_PERCENT = re.compile(r"\d[\d.]*%")
 _INITIAL = re.compile(r"[^\W\d_]\.")  # one letter and a full stop: "T."
 
@@ -48,7 +49,13 @@ def _flagged(entry: GlossaryEntry, note: TypedNote, start: int, end: int) -> boo
             return False
         case "unless_number_follows":
             after = note.tokens[last + 1 : last + 2]
-            return not (after and _NUMBER.fullmatch(after[0].text))
+            if not after or not _NUMBER.fullmatch(after[0].text):
+                return True
+            # The number must be on the same line, with only spaces, tabs, ":" or "=" between: a
+            # line break, or a full stop that ends the term or follows it, ends the reading
+            # ("for BT" and "0600 consent signed" on the next line is not "BT 0600").
+            between = note.text[end : after[0].start]
+            return note.text[end - 1] == "." or _NOT_A_VALUE_GAP.search(between) is not None
         case "unless_after_spo2":
             before = first - 1
             if before >= 0 and note.tokens[before].text == "@":

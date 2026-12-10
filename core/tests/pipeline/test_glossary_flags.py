@@ -125,6 +125,37 @@ def test_pr_flagged_as_a_route_not_before_its_number() -> None:
 
 
 @pytest.mark.parametrize(
+    ("note", "term", "locale"),
+    [
+        ("0200 Paracetamol 650 mg PR\n0400 T 37.8", "PR", Locale.EN_PH),
+        ("Transferred to RR\n1400 VS taken", "RR", Locale.EN_PH),
+        ("Transferred to RR. 1400 VS taken", "RR", Locale.EN_PH),
+        ("for BT\n0600 consent signed", "BT", Locale.EN_PH),
+        ("for BT. 0600 consent signed", "BT", Locale.EN_PH),
+        ("noted HR\n0800 voided", "HR", Locale.EN_PH),
+        ("checked BS\n0800 voided", "BS", Locale.EN_PH),
+        ("Wt 176#\n0800 voided", "#", Locale.EN_US),
+        ("Wt 176# . 1400 voided", "#", Locale.EN_US),
+    ],
+)
+def test_a_number_on_the_next_line_or_after_a_stop_does_not_clear_the_flag(
+    note: str, term: str, locale: Locale
+) -> None:
+    line = _annotate(note, note, locale=locale)
+    assert term in line.ambiguous_terms
+
+
+@pytest.mark.parametrize(
+    ("note", "term"),
+    [("PR 88 noted", "PR"), ("RR: 20", "RR"), ("HR=72", "HR"), ("BS \t110", "BS")],
+)
+def test_a_number_on_the_same_line_after_spaces_a_colon_or_equals_clears_it(
+    note: str, term: str
+) -> None:
+    assert term not in _annotate(note, note).ambiguous_terms
+
+
+@pytest.mark.parametrize(
     "note",
     [
         "SpO2 95% RA",
