@@ -83,6 +83,19 @@ def test_a_title_before_a_name_is_not_ms() -> None:
     assert line.ambiguous_terms == []
 
 
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Ms IVTT 2mg given for pain",
+        "Pain 8/10. Ms IVTT given",
+        "Ms. Given IVTT at 0800",
+        "Ms 2mg IVTT given",
+    ],
+)
+def test_ms_before_an_all_capitals_word_or_a_sentence_word_is_still_ms(note: str) -> None:
+    assert _annotate(note, note).ambiguous_terms == ["MS"]
+
+
 def test_a_long_typed_name_before_the_term_keeps_the_spans_true() -> None:
     # The quote sits far into the typed note, after a name much longer than any placeholder.
     note = "Maria Clara Villareal-Santos y de la Cruz c/o pain 6/10. MS given IVTT as ordered."

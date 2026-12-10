@@ -100,11 +100,29 @@ def test_a_redacted_middle_initial_is_no_hit_and_the_vital_sign_still_is() -> No
     assert [redacted[a:b] for a, b in hits] == ["T", "T."]
 
 
-@pytest.mark.parametrize("text", ["MS given IVTT", "ms given", "Ms. given", "MS. Villareal"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "MS given IVTT",
+        "ms given",
+        "Ms. given",
+        "MS. Villareal",
+        "Ms IVTT 2mg given for pain",  # an all-capitals word is no name
+        "Pain 8/10. Ms IVTT given",
+        "Ms. Given IVTT at 0800",  # a capitalised common word after a full stop
+        "Ms 2mg IVTT given",
+    ],
+)
 def test_other_writings_are_ms(text: str) -> None:
     tokens = note_tokens(text)
-    assert not is_title(text, tokens[0])
+    first = next(t for t in tokens if t.text.rstrip(".").casefold() == "ms")
+    assert not is_title(text, first)
     assert len(find_form(text, tokens, "MS")) == 1
+
+
+@pytest.mark.parametrize("text", ["Ms. Villareal awake", "Ms Ñora here", "Ms. [PATIENT_1] awake"])
+def test_a_name_with_a_small_letter_after_ms_is_a_title(text: str) -> None:
+    assert is_title(text, note_tokens(text)[0])
 
 
 # Fragments quoted exactly from the gold cases: "level 600cc, infusing", "IVF PNSS 1L lvl 300cc",
