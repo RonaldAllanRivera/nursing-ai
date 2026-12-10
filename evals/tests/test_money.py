@@ -3,6 +3,7 @@ over an in-memory usage table. Nothing here reaches the network or a model."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import nursing_evals.money as money
@@ -25,6 +26,7 @@ from nursing_evals.money import (
     chunk_plan,
     estimate,
     guard_live,
+    sync_spend,
     text_tokens,
 )
 from nursing_evals.results import DraftSlot, RunConfig, RunResults
@@ -443,6 +445,35 @@ async def test_a_usage_table_that_fails_stops_the_run_and_keeps_the_answers_cost
     for record in done.records[1:]:
         assert (record.failure or "").startswith("NotSent: stopped:")
         assert record.generation is None
+
+
+@pytest.mark.asyncio
+async def test_a_bill_the_ledger_could_not_write_for_the_last_draft_is_a_stop(
+    gold: dict[str, GoldCase],
+) -> None:
+    """No draft follows the failed write, so nothing says "stopped"; the run must still not look
+    like a clean one, because a billed answer is missing from the usage table."""
+    ledger, repo = _ledger()
+    real = repo.record
+    calls = 0
+
+    async def fails_on_the_third(job_id: object, generation: Any, at: Any) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise RuntimeError("the database went away")
+        await real(job_id, generation, at)  # pyright: ignore[reportArgumentType]
+
+    repo.record = fails_on_the_third  # type: ignore[method-assign]
+    plan = _plan([["GC-02-n0-r1", "GC-02-n1-r1", "GC-02-n2-r1"]])
+    done = await _sync(gold, _Billing(), ledger, plan)
+    assert [r.failure is None for r in done.records] == [True, True, False]
+    assert (done.records[2].failure or "").startswith("LedgerWriteFailed")
+    check = sync_spend(done, plan.estimate)
+    assert check.needs_a_fresh_ok
+    assert check.stopped is not None
+    assert "usage" in check.stopped
+    assert "not recorded" in check.stopped
 
 
 @pytest.mark.asyncio

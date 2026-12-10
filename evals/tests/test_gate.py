@@ -287,6 +287,27 @@ def test_the_committed_baseline_loads() -> None:
     assert sorted(baseline.gate_arms) == sorted(GATE_ARMS)
 
 
+@pytest.mark.parametrize("key", GATE_ARMS)
+def test_the_committed_baseline_equals_a_replay_of_the_committed_recordings(key: str) -> None:
+    """A loosened baseline would let a regression through: its stored numbers must be exactly what
+    the recordings give today, so changing either one on its own fails here."""
+    arm = load_baseline(BASELINE_FILE).arms[key]
+    config = RunConfig.model_validate(
+        {
+            "provider": "replay",
+            "model": arm.model,
+            "effort": arm.effort,
+            "prompt_version": arm.prompt_version,
+            "glossary": key.rpartition("/")[2],
+            "repeats": 1,
+        }
+    )
+    cases = load_cases()
+    results = asyncio.run(run(config, cases, provider=EvalReplayProvider(RECORDINGS_DIR, config)))
+    assert compute_metrics(results, cases) == arm.metrics
+    assert arm.prompt_sha256 == prompt_sha256(arm.prompt_version)
+
+
 @pytest.mark.parametrize(
     ("version", "arm_change", "field"),
     [

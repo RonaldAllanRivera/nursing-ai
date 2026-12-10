@@ -403,6 +403,12 @@ def sync_spend(results: RunResults, plan: Estimate) -> SpendCheck:
     sent = {_slot_id(r) for r in results.records if not (r.failure or "").startswith("NotSent")}
     expected = sum((p.usd_expected for p in plan.items if p.custom_id in sent), Decimal(0))
     stopped = _first_stop(r.failure for r in results.records)
+    if stopped is None and any(
+        (r.failure or "").startswith("LedgerWriteFailed") for r in results.records
+    ):
+        # On the last draft no later one says "stopped", but a billed answer is missing from the
+        # usage table: the run is not a clean one.
+        stopped = "stopped: a billed draft was not recorded in the usage table"
     return SpendCheck("drafts", _billed(results.records), expected, stopped)
 
 

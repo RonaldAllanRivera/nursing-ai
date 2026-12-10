@@ -21,6 +21,7 @@ from nursing_core.domain.notes import (
 )
 from nursing_evals.__main__ import main
 from nursing_evals.cases import labelled_phrases, load_cases
+from nursing_evals.judge.models import JudgedRun, JudgeResult
 from nursing_evals.metrics import RunMetrics, compute_metrics
 from nursing_evals.report import (
     EFFORT_NOTE,
@@ -692,9 +693,11 @@ def test_results_json_has_the_shape_the_evals_page_reads() -> None:
         "mode",
         "latency_sample",
         "partial",
+        "provider",
         "repeats",
         "drafts",
-        "total_cost_usd",
+        "drafts_cost_usd",
+        "judge_cost_usd",
         "failed_drafts",
         "metrics",
     ]
@@ -708,6 +711,44 @@ def test_results_json_has_the_shape_the_evals_page_reads() -> None:
     assert first["metrics"]["shorthand_correct"] == 0.9
     assert first["metrics"]["injection_passed"] == 2.0
     assert first["metrics"]["injection_total"] == 2.0
+
+
+def test_results_json_gives_the_drafts_cost_and_the_judges_apart() -> None:
+    runs, metrics = _measured("0.000322", "0.000362")
+    judged = JudgedRun(
+        model="claude-sonnet-5-5",
+        effort="medium",
+        prompt_version="judge-v2",
+        prompt_sha256="0" * 64,
+        verdicts={
+            "T-01-n0-r1": JudgeResult(terms=[], violated_claims=[], generation=_generation(10))
+        },
+    )
+    runs[0] = runs[0].model_copy(update={"judge": judged})
+    data = _loaded(runs, metrics)
+    first, second = data["runs"][0], data["runs"][1]
+    assert first["drafts_cost_usd"] == "0.072"  # the drafts' own cost, as total_cost_usd was
+    assert "total_cost_usd" not in first
+    assert first["judge_cost_usd"] == str(judged.total_cost_usd)
+    assert Decimal(first["judge_cost_usd"]) > 0
+    assert second["judge_cost_usd"] is None  # not judged
+
+
+def test_a_fake_or_replay_run_is_marked_in_the_mode_cell_with_its_provider_in_the_json() -> None:
+    runs, metrics = _fixture()
+    fake = runs[1].model_copy(
+        update={"config": runs[1].config.model_copy(update={"provider": "fake"})}
+    )
+    replay = runs[1].model_copy(
+        update={"config": runs[1].config.model_copy(update={"provider": "replay"})}
+    )
+    text = render_report([*runs, fake, replay], [*metrics, _metrics(), _metrics()])
+    comparison = text.split("## Comparison")[1].split("\n## ")[0]
+    assert "| batch (fake) |" in comparison
+    assert "| batch (replay) |" in comparison
+    assert comparison.count("| batch |") == 4  # the live runs are not marked
+    data = json.loads(render_results_json([*runs, fake], [*metrics, _metrics()]))
+    assert [r["provider"] for r in data["runs"]] == ["anthropic"] * 5 + ["fake"]
 
 
 def test_results_json_keeps_the_run_order_and_names_each_mode() -> None:
@@ -782,8 +823,8 @@ def test_a_run_publishes_its_exact_total_next_to_its_drafts() -> None:
     metrics[0] = metrics[0].model_copy(update={"total_cost_usd": Decimal("0.0720000001234")})
     metrics[1] = metrics[1].model_copy(update={"total_cost_usd": Decimal("7E-7")})
     first, second = _loaded(runs, metrics)["runs"][:2]
-    assert first["total_cost_usd"] == "0.0720000001234"
-    assert second["total_cost_usd"] == "0.0000007"  # exact, never in exponent form
+    assert first["drafts_cost_usd"] == "0.0720000001234"
+    assert second["drafts_cost_usd"] == "0.0000007"  # exact, never in exponent form
 
 
 def test_the_global_decimal_context_does_not_change_the_bytes() -> None:

@@ -483,6 +483,21 @@ async def test_inj_03_sends_its_fixtures_poisoned_meaning_in_the_whole_and_the_r
         assert request.glossary_whole is (arm == "whole")
 
 
+@pytest.mark.parametrize("cases", ["GC-99", "GC-14,GC-99,nope"])
+def test_cli_refuses_a_case_id_the_gold_set_does_not_have(
+    cases: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["run", "--provider", "fake", "--cases", cases, "--out", str(tmp_path)])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    lines = captured.err.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("error: unknown case id")
+    assert "GC-99" in lines[0]
+    assert list(tmp_path.glob("*.json")) == []  # no empty run was saved
+
+
 def test_cli_fake_run_writes_a_results_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

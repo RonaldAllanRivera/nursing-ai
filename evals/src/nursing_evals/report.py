@@ -99,6 +99,8 @@ def _mode(run: RunResults) -> str:
         mode = "batch"
     else:
         mode = f"sync sample ({config.latency_sample})" if config.latency_sample else "sync"
+    if config.provider != "anthropic":  # a fake or replay run has real-looking numbers and no cost
+        mode = f"{mode} ({config.provider})"
     return f"{mode} partial" if _partial(run) else mode
 
 
@@ -521,9 +523,13 @@ def render_results_json(
                 "mode": _mode_key(r),
                 "latency_sample": r.config.latency_sample or None,
                 "partial": _partial(r),
+                "provider": r.config.provider,
                 "repeats": m.repeats,
                 "drafts": m.drafts,
-                "total_cost_usd": _decimal_text(m.total_cost_usd),
+                "drafts_cost_usd": _decimal_text(m.total_cost_usd),
+                "judge_cost_usd": None
+                if r.judge is None
+                else _decimal_text(r.judge.total_cost_usd),
                 "failed_drafts": m.failed_drafts,
                 "metrics": _run_metrics(r, m, accuracy),
             }

@@ -744,6 +744,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     except ValueError as err:
         return _fail(f"bad settings: {err}")
+    known = {c.id for c in load_cases()}
+    unknown = [c for c in config.case_ids if c not in known]
+    if unknown:
+        return _fail(f"error: unknown case id: {', '.join(unknown)} (see evals/cases)")
     if args.provider == "anthropic":
         return _live_run(args, config)
     if config.batch or config.latency_sample:
