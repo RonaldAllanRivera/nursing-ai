@@ -373,3 +373,16 @@ def test_a_middle_initial_is_not_temperature(note: str, names: list[str]) -> Non
 def test_temperature_stays_temperature_next_to_a_name(note: str) -> None:
     line = annotate_glossary(_line(note, note), note, SEED, Locale.EN_PH, names=["Juan", "Santos"])
     assert "G098" in _ids(line)
+
+
+@pytest.mark.parametrize(
+    "note",
+    ["BP 120/80, P.R. 88, R.R. 20", "B.S. 110 mg/dL", "H.R. 72 regular", "PR\xa088"],
+)
+def test_dotted_variants_and_a_no_break_space_before_a_number_are_not_flagged(note: str) -> None:
+    assert _annotate(note, note).ambiguous_terms == []
+
+
+@pytest.mark.parametrize("note", ["PR. 1400 VS taken", "for BT\n0600 consent signed"])
+def test_a_stop_after_the_term_or_a_line_break_still_ends_the_reading(note: str) -> None:
+    assert _annotate(note, note).ambiguous_terms != []
