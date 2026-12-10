@@ -219,6 +219,17 @@ def _baseline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _labelled_by_claude(run: RunResults) -> bool:
+    """Whether the run's section labels are Claude's to score: not a timing sample, whose quality
+    numbers are dashes, and drafted by the anthropic provider (a fake run's labels are not)."""
+    if run.config.latency_sample:
+        return False
+    return any(
+        r.repeat == 1 and r.generation is not None and r.generation.provider == "anthropic"
+        for r in run.records
+    )
+
+
 def _report(args: argparse.Namespace) -> int:
     try:
         runs = [load_results(path) for path in args.results]
@@ -228,12 +239,12 @@ def _report(args: argparse.Namespace) -> int:
     gold = labelled_phrases(cases)
     accuracy: dict[str, float] = {}
     for path, run_ in zip(args.results, runs, strict=True):
-        if run_.config.latency_sample:  # a timing sample's quality numbers are dashes
+        if not _labelled_by_claude(run_):
             continue
         try:
             scored = claude_scores(gold, read_run(cases, results=path))
-        except ValueError:  # a run that isn't Claude's (the fake provider) or isn't the gold's
-            continue
+        except ValueError as err:  # a run that no longer matches the gold: say so, name the file
+            return _fail(f"error: {err}" if str(path) in str(err) else f"error: {path}: {err}")
         if scored is not None:
             accuracy[run_.run_id] = scored.accuracy
     metrics = [compute_metrics(run_, cases) for run_ in runs]

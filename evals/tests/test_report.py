@@ -501,6 +501,47 @@ def test_cli_report_keeps_a_dash_for_a_timing_sample_and_for_a_run_without_label
     assert [row[14] for row in rows] == ["—", "—"]
 
 
+def test_cli_report_keeps_a_dash_for_a_run_the_fake_provider_drafted(tmp_path: Path) -> None:
+    run = _run_quoting_the_first_gold_phrase(True)
+    fake = _fake_drafted(run)
+    saved = save_results(fake, tmp_path / "in")
+    out = tmp_path / "report.md"
+    assert main(["report", str(saved), "--out", str(out)]) == 0
+    assert _rows(out.read_text(encoding="utf-8"), "Comparison")[0][14] == "—"
+
+
+def _fake_drafted(run: RunResults) -> RunResults:
+    """The run as the fake provider would have saved it."""
+    records = [
+        r.model_copy(
+            update={
+                "generation": r.generation.model_copy(update={"provider": "fake", "model": "echo"})
+            }
+        )
+        for r in run.records
+        if r.generation is not None
+    ]
+    config = run.config.model_copy(update={"provider": "fake"})
+    return run.model_copy(update={"config": config, "records": records})
+
+
+def test_cli_report_fails_on_a_claude_run_that_no_longer_matches_the_gold(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = _run_quoting_the_first_gold_phrase(True)
+    stray = run.records[0].model_copy(update={"note_index": 99})  # a record for no gold note
+    saved = save_results(run.model_copy(update={"records": [stray]}), tmp_path / "in")
+    out = tmp_path / "report.md"
+    assert main(["report", str(saved), "--out", str(out)]) == 2
+    captured = capsys.readouterr()
+    lines = captured.err.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("error:")
+    assert str(saved) in lines[0]
+    assert "Traceback" not in captured.err
+    assert not out.exists()
+
+
 # results.json ------------------------------------------------------------------------------
 
 
