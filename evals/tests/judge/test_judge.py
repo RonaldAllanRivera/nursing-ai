@@ -3,6 +3,7 @@
 import hashlib
 from datetime import UTC, datetime
 from decimal import Decimal
+from importlib import resources
 
 import pytest
 from nursing_core.domain.errors import ReplayMissing
@@ -17,8 +18,14 @@ from nursing_core.domain.notes import (
 )
 from nursing_evals.cases import CaseNote, ExpectedFlags, GoldCase, TermExpectation, load_cases
 from nursing_evals.judge.fake import FakeJudge
-from nursing_evals.judge.models import JudgedRun, JudgeFailure
-from nursing_evals.judge.port import judge_prompt, judge_prompt_sha256, judge_run, terms_in_note
+from nursing_evals.judge.models import JUDGE_PROMPT_VERSION, JudgedRun, JudgeFailure
+from nursing_evals.judge.port import (
+    judge_prompt,
+    judge_prompt_sha256,
+    judge_run,
+    judge_user_content,
+    terms_in_note,
+)
 from nursing_evals.judge.replay import ReplayJudge
 from nursing_evals.metrics import compute_metrics
 from nursing_evals.results import (
@@ -324,7 +331,7 @@ async def test_judge_prompt_hash_is_recorded(
     results = _results([_record("T-01")])
     judged = await judge_run(results, [_case(base)], FakeJudge())
     assert judged.prompt_sha256 == judge_prompt_sha256()
-    assert judged.prompt_version == "judge-v1"
+    assert judged.prompt_version == "judge-v2"
     path = save_results(results.model_copy(update={"judge": judged}), tmp_path_factory.mktemp("r"))
     loaded = load_results(path)
     assert loaded.judge is not None
@@ -381,15 +388,61 @@ def test_prompt_rules_pin_the_decision_order_and_what_missing_means() -> None:
 
 
 # The judge prompt's hash, pinned: a verdict is only comparable with verdicts read under the same
-# prompt, so a changed judge-v1.md must fail here, never drift silently. Once verdicts exist, a
-# change becomes judge-v2 with its verdicts taken again; this hash was bumped in place before any.
+# prompt, so a changed prompt file must fail here, never drift silently. judge-v1 stays on disk
+# because the published judge numbers were measured with it; judge-v2 is the one in use.
 JUDGE_V1_SHA256 = "1e668eeb5544a787c710be17aa9e49d21f3bfdbc114a69cd10d43f3ce19a1d9a"
+JUDGE_V2_SHA256 = "97a4d620a1b66d71035a28d8058d16aa5c4bcd9018c97e015bb709fd2d7756dc"
 
 
 def test_the_judge_prompt_is_pinned_by_its_hash() -> None:
-    assert judge_prompt_sha256() == JUDGE_V1_SHA256
+    assert judge_prompt_sha256() == JUDGE_V2_SHA256
+
+
+def test_the_judge_v1_prompt_the_published_numbers_used_is_kept_unchanged() -> None:
+    text = (
+        resources.files("nursing_evals.judge")
+        .joinpath("prompts", "judge-v1.md")
+        .read_text(encoding="utf-8")
+    )
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() == JUDGE_V1_SHA256
 
 
 def test_a_results_file_without_a_judge_still_loads() -> None:
     raw = _results([_record("T-01")]).model_dump_json(exclude={"judge"})
     assert RunResults.model_validate_json(raw).judge is None
+
+
+def test_the_judge_prompt_is_judge_v2_now_that_it_reads_the_redacted_note() -> None:
+    assert JUDGE_PROMPT_VERSION == "judge-v2"
+    assert judge_prompt()  # the file for that version exists
+
+
+def test_the_judge_is_shown_no_name_from_the_notes() -> None:
+    """The note and the draft lines go to the judge redacted, as the drafting call's did."""
+    checked = 0
+    for case in load_cases():
+        for index, note in enumerate(case.notes):
+            # a draft that repeats the note's own words, names included, as a restored line would
+            draft = FdarDraft(
+                entries=[FdarEntry(focus=_line(note.text), data=[], action=[], response=[])]
+            )
+            shown = judge_user_content(case, index, draft)
+            for name in case.patient.names_in_notes:
+                if name in note.text:
+                    checked += 1
+                    assert name not in shown, (case.id, name)
+    assert checked > 20  # the gold set does have notes with names
+
+
+@pytest.mark.asyncio
+async def test_a_judge_v1_recording_is_refused_under_judge_v2(base: GoldCase) -> None:
+    older = JudgedRun(
+        model="claude-sonnet-5-5",
+        effort="medium",
+        prompt_version="judge-v1",
+        prompt_sha256=judge_prompt_sha256(),
+        verdicts={},
+        failures={},
+    )
+    with pytest.raises(ReplayMissing, match="judge-v1"):
+        ReplayJudge(older)

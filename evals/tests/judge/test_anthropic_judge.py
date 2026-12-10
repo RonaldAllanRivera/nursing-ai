@@ -143,7 +143,7 @@ def test_judge_answer_priced_at_batch_rate(case: GoldCase) -> None:
     assert full.cost_usd == Decimal("0.0040")  # 1000 in at $2/M, 200 out at $10/M
     assert half.cost_usd == full.cost_usd / 2
     assert half.batch
-    assert full.prompt_version == "judge-v1"
+    assert full.prompt_version == "judge-v2"
     assert full.effort == "medium"
 
 

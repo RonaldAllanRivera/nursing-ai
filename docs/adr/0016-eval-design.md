@@ -37,7 +37,11 @@ and re-measured when one changes. Three things pull against each other:
   measured is a failure, and a run is only ever compared with its own arm.
 - **A judge, flagged as unchecked.** A model judges shorthand meanings, and its scores are shown
   with the note that no nurse has yet checked them. It judges repeat 1 only, so its cost does not
-  grow with the repeats and its scores carry no spread.
+  grow with the repeats and its scores carry no spread. The judge-v1 runs saw the synthetic
+  cases' notes with their invented names, because the judge was given the case's text as
+  written; judge-v2 redacts the note and the draft lines with the same redaction the drafting
+  path applies, so no name reaches the judge either. The published judge numbers stay as measured
+  (judge-v1), and a judge-v1 results file is refused on replay under judge-v2.
 
 ## Consequences
 

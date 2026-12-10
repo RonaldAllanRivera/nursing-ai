@@ -28,7 +28,11 @@ Counts are means over the run's repeats. Rates are blank when there was nothing 
 The judge adds **shorthand correct**, **judge-only violations** and **judge failures**. The judge
 is a model, and **its scores are not yet checked against a nurse**: read them as a second
 opinion, never as the measure. It reads repeat 1 only, so on a repeated run these three are
-repeat 1's figures, with no spread, and judging costs the same however many repeats ran.
+repeat 1's figures, with no spread, and judging costs the same however many repeats ran. The
+published judge numbers were measured with `judge-v1`, which was sent the synthetic cases' notes
+with their invented names (the PHI-leak count above covers the drafting call only). `judge-v2`
+redacts the note and the draft lines with the drafting path's own redaction; a results file judged
+with `judge-v1` is refused on replay under `judge-v2`, never judged silently.
 
 ## Running each mode at $0
 

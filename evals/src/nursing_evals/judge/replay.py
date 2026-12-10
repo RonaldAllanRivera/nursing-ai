@@ -18,6 +18,11 @@ class ReplayJudge:
         self.effort = judged.effort
         self.prompt_version = judged.prompt_version
         self.prompt_sha256 = judged.prompt_sha256
+        if judged.prompt_version != JUDGE_PROMPT_VERSION:
+            raise ReplayMissing(
+                f"needs a recorded run: it was judged with {judged.prompt_version}, "
+                f"and the judge is now {JUDGE_PROMPT_VERSION}"
+            )
         if judged.prompt_sha256 != judge_prompt_sha256():
             raise ReplayMissing("needs a recorded run: the judge prompt has changed")
 

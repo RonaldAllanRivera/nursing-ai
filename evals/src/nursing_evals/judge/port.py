@@ -9,8 +9,9 @@ from typing import Final, Protocol
 
 from nursing_core.domain.errors import BilledError, ReplayMissing
 from nursing_core.domain.notes import FdarDraft
+from nursing_core.pipeline.redact import redact
 
-from nursing_evals.cases import GoldCase, TermExpectation
+from nursing_evals.cases import GoldCase, TermExpectation, to_patient_record
 from nursing_evals.judge.models import (
     JUDGE_PROMPT_VERSION,
     JudgedRun,
@@ -20,6 +21,7 @@ from nursing_evals.judge.models import (
     Verdict,
 )
 from nursing_evals.results import DraftSlot, RunResults
+from nursing_evals.runner import facility_for
 
 __all__ = [
     "JUDGED_REPEAT",
@@ -89,16 +91,31 @@ def _data(value: object) -> str:
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
+_BREAK = "\u241e"  # a symbol no note holds, to carry the note and the lines through one redaction
+
+
+def _redacted(case: GoldCase, note_index: int, lines: Sequence[str]) -> tuple[str, list[str]]:
+    """The note and the draft's lines with every name replaced, by the drafting path's own
+    redaction (`nursing_core.pipeline.redact`) run once over all of them, so a name gets the same
+    placeholder in the note and in the lines."""
+    patient = to_patient_record(case, facility_for(case.facility_key))
+    joined = _BREAK.join([case.notes[note_index].text, *lines])
+    parts = redact(joined, patient.identity).text.split(_BREAK)
+    return parts[0], parts[1:]
+
+
 def judge_user_content(case: GoldCase, note_index: int, draft: FdarDraft) -> str:
-    """What the judge is shown: the note, the draft's lines, the terms and the claims, as data."""
+    """What the judge is shown: the redacted note, the draft's lines (redacted too, as they are
+    restored with the real names), the terms and the claims, as data."""
+    note, lines = _redacted(case, note_index, [ln.text for ln in draft.lines()])
     asked = [
         {"term": t.term, "expected_meaning": t.meaning, "wrong_expansions": t.wrong}
         for t in terms_in_note(case, note_index)
     ]
     return "\n".join(
         [
-            f"<note>\n{_data(case.notes[note_index].text)}\n</note>",
-            f"<draft>\n{_data([ln.text for ln in draft.lines()])}\n</draft>",
+            f"<note>\n{_data(note)}\n</note>",
+            f"<draft>\n{_data(lines)}\n</draft>",
             f"<terms>\n{_data(asked)}\n</terms>",
             f"<claims>\n{_data(case.judge_only)}\n</claims>",
         ]

@@ -137,7 +137,7 @@ async def test_one_judge_failure_is_kept_not_raised(case: GoldCase) -> None:
 async def test_a_replay_judge_that_misses_still_stops_the_run(case: GoldCase) -> None:
     replay = ReplayJudge(
         JudgedRun(
-            model="m", effort="e", prompt_version="judge-v1", prompt_sha256=judge_prompt_sha256()
+            model="m", effort="e", prompt_version="judge-v2", prompt_sha256=judge_prompt_sha256()
         )
     )
     with pytest.raises(ReplayMissing):

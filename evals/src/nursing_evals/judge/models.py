@@ -8,7 +8,7 @@ from nursing_core.domain.notes import GenerationInfo
 from pydantic import Field
 
 Verdict = Literal["correct", "misread", "kept_as_written", "missing"]
-JUDGE_PROMPT_VERSION = "judge-v1"
+JUDGE_PROMPT_VERSION = "judge-v2"
 
 
 class TermVerdict(DomainModel):
