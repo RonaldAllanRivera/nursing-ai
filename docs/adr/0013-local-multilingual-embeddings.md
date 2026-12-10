@@ -94,10 +94,11 @@ reaches 0.97, so no hosted trial is needed; MiniLM, at 0.68, would have triggere
 - **Library:** fastembed (ONNX Runtime, no PyTorch), installed through the optional extra
   `nursing-core[embeddings]`. The worker, the glossary import and the evals depend on it; the MCP
   server doesn't. It is imported on first use, so the API role never loads it.
-- **Shipping the model:** the deploy builds the image with the model's files at the pinned revision
-  inside it, and the app reads them with `HF_HUB_OFFLINE=1` from a read-only directory. Nothing is
-  downloaded at run time. Local builds, Compose and CI leave the model out; tests that need the real
-  model run only where it is already cached.
+- **Shipping the model:** the image can be built with the model's files at the pinned revision
+  inside it (`BAKE_EMBEDDING_MODEL=true`), and the app reads them with `HF_HUB_OFFLINE=1` from a
+  read-only directory. Nothing is downloaded at run time. Local builds, Compose and CI leave the
+  model out; tests that need the real model run only where it is already cached. As first decided
+  here, the deploy baked it in; see the update at the end: the deploy does not.
 - **No telemetry:** `ORT_DISABLE_TELEMETRY=1` is set in the image and by the embedder itself
   before fastembed (and so ONNX Runtime) is imported. A telemetry call from the worker would be an
   outside service nobody chose, reachable over the worker's IPv6 way out.
@@ -112,8 +113,8 @@ reaches 0.97, so no hosted trial is needed; MiniLM, at 0.68, would have triggere
 - The vector size is fixed at 384. A different model means a migration for the column and
   re-embedding every entry through the glossary import, which re-embeds whenever the model name
   changes.
-- The worker image is about 675 MB larger unpacked, and its first embedding after a cold start
-  waits about 3 seconds for the model. The API function shares the image but never loads the
+- A worker image built with the model is about 675 MB larger unpacked, and its first embedding
+  after a cold start waits about 3 seconds for the model. The API function shares the image but never loads the
   model; the ops function loads it only to import the glossary (the demo seeding task), and only
   when the model's file is in the image.
 - On these notes the exact leg alone finds every expected term, so fused recall is 1.00 on the
@@ -122,3 +123,13 @@ reaches 0.97, so no hosted trial is needed; MiniLM, at 0.68, would have triggere
   they never reach the model's prompt (the glossary search decision).
 - A hosted embedding API stays a paper option. Trying one would count as AI spend, with its own
   estimate and approval, and would need an IPv6 path from the worker.
+
+## Update, 2026-12-10
+
+ADR 0014 chose not to bake the model into the deployed image, and the deploy follows it: the
+Dockerfile builds the model only when `BAKE_EMBEDDING_MODEL=true`, no script passes that, and a
+test pins that the deploy never does. So "the deploy builds the image with the model" above, and
+the 675 MB image, describe an image that is not built today. The vector leg is still on in the
+code: the worker refuses to start in retrieved mode without the model file, so retrieved mode
+cannot start in the deployed image until the model ships with it. The decision to use a local model
+stands; shipping it is open, and ADR 0014 records why the app stays on `GLOSSARY_MODE=off`.
