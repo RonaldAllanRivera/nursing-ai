@@ -7,8 +7,9 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 from nursing_core.demo import load_demo_cases
+from nursing_core.domain.errors import NoteUnsendable
 from nursing_core.domain.patient import PatientIdentity, Relative
-from nursing_core.pipeline.redact import mentions_identity, redact, restore
+from nursing_core.pipeline.redact import RedactionSession, mentions_identity, redact, restore
 
 CASES = load_demo_cases()
 PERPETUA = CASES[0].patient
@@ -697,3 +698,54 @@ def test_more_date_ssn_and_landline_shapes_are_redacted(
 )
 def test_new_date_ssn_and_landline_shapes_leave_clinical_numbers_alone(note: str) -> None:
     assert redact(note, PERPETUA).text == note
+
+
+def test_one_name_keeps_one_token_across_a_run() -> None:
+    session = RedactionSession(TEODORA)
+    first = session.redact("anak na si Ramil at bedside")
+    second = session.redact("Ramil went home. Lola Dora asleep")
+    assert first == "anak na si [RELATIVE_1] at bedside"
+    assert second == "[RELATIVE_1] went home. [NICKNAME_1] asleep"
+    line = "[RELATIVE_1] stayed with [NICKNAME_1]"
+    assert session.restore(line) == "Ramil stayed with Lola Dora"
+
+
+def test_a_second_spelling_in_a_run_gets_its_own_token() -> None:
+    session = RedactionSession(TEODORA)
+    assert session.redact("Ramil here") == "[RELATIVE_1] here"
+    assert session.redact("RAMIL here") == "[RELATIVE_2] here"
+    assert session.restore("[RELATIVE_2], [RELATIVE_1]") == "RAMIL, Ramil"
+
+
+def test_a_typed_token_that_clashes_is_refused() -> None:
+    session = RedactionSession(TEODORA)
+    session.redact("anak na si Ramil at bedside")
+    with pytest.raises(NoteUnsendable) as refused:
+        session.redact("typed by hand: [RELATIVE_1]")
+    assert "RELATIVE" not in str(refused.value)
+    # The refused text leaves no trace: the next one is numbered as if it had never come.
+    assert session.redact("Teodora asleep") == "[PATIENT_1] asleep"
+
+
+def test_a_token_typed_in_an_earlier_text_is_never_handed_out() -> None:
+    session = RedactionSession(TEODORA)
+    assert session.redact("typed by hand: [RELATIVE_1]") == "typed by hand: [RELATIVE_1]"
+    assert session.redact("Ramil here") == "[RELATIVE_2] here"
+    assert session.restore("[RELATIVE_1] and [RELATIVE_2]") == "[RELATIVE_1] and Ramil"
+
+
+@given(
+    st.lists(
+        st.lists(
+            st.sampled_from(["Teodora", "Ramil", "Lola Dora", "SYN-PH-0007", "BP 90/60", "weak"]),
+            max_size=6,
+        ).map(" ".join),
+        max_size=5,
+    )
+)
+def test_a_run_leaks_no_name_and_restores_every_text(texts: list[str]) -> None:
+    session = RedactionSession(TEODORA)
+    sent = [session.redact(text) for text in texts]
+    assert not any(mentions_identity(text, TEODORA) for text in sent)
+    # After the whole run, so a token handed out later never changes an earlier text's names.
+    assert [session.restore(text) for text in sent] == texts

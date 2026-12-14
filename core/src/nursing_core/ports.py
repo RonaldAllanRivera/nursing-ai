@@ -4,11 +4,13 @@ The draft pipeline itself takes data and a provider, never a repository, so its 
 database.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from nursing_core.agent.tools import ToolSpec
+from nursing_core.domain.agent import ToolOutcome
 from nursing_core.domain.audit import AuditEvent, NewAuditEvent
 from nursing_core.domain.facility import FacilitySettings, Locale, StoredFacility
 from nursing_core.domain.glossary import GlossaryMatch
@@ -173,4 +175,31 @@ class GlossaryRetriever(Protocol):
     async def retrieve(self, redacted_text: str, locale: Locale) -> list[GlossaryMatch]:
         """The glossary entries that explain words in a redacted note, for the facility's locale:
         every exact or variant hit, then the rest by fused rank."""
+        ...
+
+
+class ChartReader(Protocol):
+    """What the chart tools read with. It has no method that writes, so no tool can."""
+
+    async def patient(self, encounter_id: UUID) -> PatientRecord:
+        """Raises NotFound."""
+        ...
+
+    async def shift_notes(
+        self, encounter_id: UUID, shift: ShiftRef, *, persona: bool
+    ) -> list[RoughNote]:
+        """The shift's rough notes of one side (a demo persona's, or invited people's), oldest
+        first."""
+        ...
+
+
+class Toolbox(Protocol):
+    """The chart tools one caller may use. `call` is the only way to run one."""
+
+    @property
+    def specs(self) -> tuple[ToolSpec, ...]: ...
+
+    async def call(self, name: str, arguments: Mapping[str, Any]) -> ToolOutcome:
+        """Runs one tool. An unknown name, wrong arguments or something the caller may not read
+        is an answer with an `error`, never an exception, so an agent's run goes on."""
         ...

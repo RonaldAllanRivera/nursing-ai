@@ -71,7 +71,119 @@
       "scale": "Morse",
       "score": 45,
       "high": true
-    }
+    },
+    "vitals_history": [
+      {
+        "taken_at": "2026-11-11T06:00:00+08:00",
+        "temperature": {
+          "value": "36.8",
+          "unit": "Cel"
+        },
+        "pulse": {
+          "value": "84",
+          "unit": "/min"
+        },
+        "resp_rate": null,
+        "bp_systolic": {
+          "value": "118",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "76",
+          "unit": "mm[Hg]"
+        },
+        "spo2": null,
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T10:00:00+08:00",
+        "temperature": {
+          "value": "36.9",
+          "unit": "Cel"
+        },
+        "pulse": {
+          "value": "82",
+          "unit": "/min"
+        },
+        "resp_rate": null,
+        "bp_systolic": {
+          "value": "116",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "74",
+          "unit": "mm[Hg]"
+        },
+        "spo2": null,
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T14:00:00+08:00",
+        "temperature": {
+          "value": "37.0",
+          "unit": "Cel"
+        },
+        "pulse": {
+          "value": "86",
+          "unit": "/min"
+        },
+        "resp_rate": null,
+        "bp_systolic": {
+          "value": "112",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "72",
+          "unit": "mm[Hg]"
+        },
+        "spo2": null,
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T18:00:00+08:00",
+        "temperature": {
+          "value": "37.2",
+          "unit": "Cel"
+        },
+        "pulse": {
+          "value": "92",
+          "unit": "/min"
+        },
+        "resp_rate": null,
+        "bp_systolic": {
+          "value": "106",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "68",
+          "unit": "mm[Hg]"
+        },
+        "spo2": null,
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T22:00:00+08:00",
+        "temperature": {
+          "value": "37.4",
+          "unit": "Cel"
+        },
+        "pulse": {
+          "value": "98",
+          "unit": "/min"
+        },
+        "resp_rate": null,
+        "bp_systolic": {
+          "value": "100",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "64",
+          "unit": "mm[Hg]"
+        },
+        "spo2": null,
+        "weight": null
+      }
+    ]
   },
   "rough_note": {
     "id": "00000000-0000-4000-8000-000000000013",

@@ -17,6 +17,7 @@ from nursing_core.domain.notes import Discard, Note, RoughNote
 from nursing_core.domain.patient import PatientRecord, PatientSummary
 from nursing_core.domain.shifts import ShiftRef
 from nursing_core.ports import (
+    ChartReader,
     Clock,
     DraftJobQueue,
     EmbeddingProvider,
@@ -190,3 +191,10 @@ def test_note_repository_port_matches_the_implementation() -> None:
         assert params == real_params, name
         port_hints = get_type_hints(getattr(NoteRepository, name))
         assert port_hints == get_type_hints(getattr(PgNoteRepository, name)), name
+
+
+def test_the_chart_reader_only_reads() -> None:
+    # Every tool gets its data from this port alone. A method added here is a thing a model can
+    # reach, so a new name is a decision: it must read, and never write.
+    methods = {name for name, _ in inspect.getmembers(ChartReader, inspect.isfunction)}
+    assert {name for name in methods if not name.startswith("_")} == {"patient", "shift_notes"}

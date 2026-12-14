@@ -14,6 +14,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date
 
+from nursing_core.domain.errors import NoteUnsendable
 from nursing_core.domain.patient import PatientIdentity
 
 _MONTHS = [
@@ -383,19 +384,27 @@ def _age_spans(text: str, taken: list[_Hit]) -> list[tuple[int, int]]:
 class _TokenBook:
     """Hands out one token per distinct spelling and remembers what each one replaced."""
 
-    def __init__(self, original: str) -> None:
-        self._original = original
+    def __init__(self) -> None:
         self.mapping: dict[str, str] = {}
+        self._typed: set[str] = set()
         self._by_spelling: dict[tuple[str, str], str] = {}
         self._counters: dict[str, int] = {}
+
+    def open(self, original: str) -> None:
+        """Notes the tokens a text already holds, typed by hand, before any is handed out for it.
+        Raises NoteUnsendable if one of them already stands for an identifier."""
+        typed = set(_ANY_TOKEN_SHAPE.findall(original))
+        if not typed.isdisjoint(self.mapping):
+            raise NoteUnsendable("a text can't contain a token that stands for an identifier")
+        self._typed |= typed
 
     def token(self, kind: str, spelling: str, taken_in: str) -> str:
         known = self._by_spelling.get((kind, spelling))
         if known is not None:
             return known
         n = self._counters.get(kind, 0) + 1
-        while f"[{kind}_{n}]" in taken_in or f"[{kind}_{n}]" in self._original:
-            # never reuse a token the nurse typed herself
+        while f"[{kind}_{n}]" in taken_in or f"[{kind}_{n}]" in self._typed:
+            # never reuse a token the nurse typed herself, in this text or an earlier one
             n += 1
         self._counters[kind] = n
         token = f"[{kind}_{n}]"
@@ -428,20 +437,49 @@ def _find_hits(text: str, identity: PatientIdentity, *, skip_tokens: bool) -> li
     return _merge(hits)
 
 
-def redact(text: str, identity: PatientIdentity) -> Redacted:
-    """Replace identifiers with `[KIND_n]` tokens; each distinct spelling gets its own token.
+class RedactionSession:
+    """One patient's identifiers out of, and back into, every text of one run.
 
-    The note is then searched again until nothing is found, because replacing one identifier can
-    leave another that was glued to it standing on its own. That always ends: a repeat pass only
-    replaces text outside every token with a token, and tokens can't overlap, so each pass leaves
-    less text outside a token than the one before.
+    The run's texts (several notes, the chart's answers) share one book of tokens, so a spelling
+    has the same token in all of them, and a line written from several restores the right names.
     """
-    book = _TokenBook(text)
-    hits = _find_hits(text, identity, skip_tokens=False)
-    current = _substitute(text, hits, _age_spans(text, hits), book)
-    while again := _find_hits(current, identity, skip_tokens=True):
-        current = _substitute(current, again, [], book)
-    return Redacted(current, book.mapping)
+
+    def __init__(self, identity: PatientIdentity) -> None:
+        self._identity = identity
+        self._book = _TokenBook()
+
+    @property
+    def mapping(self) -> dict[str, str]:
+        """Each token handed out so far and the exact original spelling it replaced."""
+        return dict(self._book.mapping)
+
+    def redact(self, text: str) -> str:
+        """Replace identifiers with `[KIND_n]` tokens; each distinct spelling gets its own token.
+
+        The text is then searched again until nothing is found, because replacing one identifier
+        can leave another that was glued to it standing on its own. That always ends: a repeat
+        pass only replaces text outside every token with a token, and tokens can't overlap, so
+        each pass leaves less text outside a token than the one before.
+
+        Raises NoteUnsendable for a text that already holds one of the run's tokens: typed by
+        hand, it would come back as somebody's name.
+        """
+        self._book.open(text)
+        hits = _find_hits(text, self._identity, skip_tokens=False)
+        current = _substitute(text, hits, _age_spans(text, hits), self._book)
+        while again := _find_hits(current, self._identity, skip_tokens=True):
+            current = _substitute(current, again, [], self._book)
+        return current
+
+    def restore(self, text: str) -> str:
+        """Put the original spelling back for every token of the run."""
+        return restore(text, self._book.mapping)
+
+
+def redact(text: str, identity: PatientIdentity) -> Redacted:
+    """One text on its own: a run of one (see `RedactionSession.redact`)."""
+    session = RedactionSession(identity)
+    return Redacted(session.redact(text), session.mapping)
 
 
 def restore(text: str, mapping: dict[str, str]) -> str:

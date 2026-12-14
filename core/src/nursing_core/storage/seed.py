@@ -189,6 +189,39 @@ def _vitals(profile: FacilityProfile, fake: Faker, *, deteriorating: bool) -> Vi
     )
 
 
+# The day before the sick patient's latest reading, every four hours: (hours before it, celsius,
+# pulse, breaths, systolic, diastolic, oxygen). Fixed numbers, because drawing them from Faker would
+# change every patient generated after this one.
+_GETTING_WORSE = [
+    (20, "37.0", 84, 18, 122, 76, 97),
+    (16, "37.4", 90, 19, 118, 74, 96),
+    (12, "37.9", 98, 20, 112, 70, 95),
+    (8, "38.3", 108, 22, 104, 64, 93),
+    (4, "38.7", 118, 25, 94, 58, 91),
+]
+
+
+def _getting_worse(profile: FacilityProfile, latest: Vitals) -> list[Vitals]:
+    """The readings that lead up to the sick patient's latest one, oldest first."""
+
+    def whole(value: int, unit: Ucum) -> Quantity:
+        return Quantity(value=Decimal(value), unit=unit)
+
+    return [
+        Vitals(
+            taken_at=latest.taken_at - timedelta(hours=hours),
+            temperature=_temperature(celsius, profile),
+            pulse=whole(pulse, Ucum.PER_MIN),
+            resp_rate=whole(breaths, Ucum.PER_MIN),
+            bp_systolic=whole(systolic, Ucum.MM_HG),
+            bp_diastolic=whole(diastolic, Ucum.MM_HG),
+            spo2=whole(oxygen, Ucum.PERCENT),
+            weight=None,
+        )
+        for hours, celsius, pulse, breaths, systolic, diastolic, oxygen in _GETTING_WORSE
+    ]
+
+
 def _context(profile: FacilityProfile, fake: Faker, edge: str | None) -> PatientContext:
     zone = ZoneInfo(profile.timezone)
     allergies: list[str] | None = _ALLERGIES[fake.random_int(0, len(_ALLERGIES) - 1)]
@@ -215,14 +248,17 @@ def _context(profile: FacilityProfile, fake: Faker, edge: str | None) -> Patient
     )
     high_fall_risk = edge == "high_fall_risk"
     score = fake.random_int(55, 70) if high_fall_risk else fake.random_int(10, 40)
+    deteriorating = edge == "deteriorating"
+    latest = _vitals(profile, fake, deteriorating=deteriorating)
     return PatientContext(
         allergies=allergies,
         code_status="DNR" if edge == "dnr" else "Full code",
         lines_tubes=lines,
         medicines_due=[due],
         pending_tests=[pending],
-        latest_vitals=_vitals(profile, fake, deteriorating=edge == "deteriorating"),
+        latest_vitals=latest,
         fall_risk=FallRisk(scale="Morse", score=score, high=score >= 45),
+        vitals_history=_getting_worse(profile, latest) if deteriorating else [],
     )
 
 
@@ -313,6 +349,28 @@ async def _add_parents(
         insert(table).values(rows).on_conflict_do_nothing().returning(table.c.id)
     )
     return set(created.scalars())
+
+
+async def _add_earlier_readings(conn: AsyncConnection, stays: list[Stay], now: datetime) -> None:
+    """Charts seeded before they could hold earlier readings gain them.
+
+    Only a chart that is still as it was seeded: it has no `vitals_history` at all (an import
+    writes one, even an empty one), and everything but its readings is the seed's own. One demo
+    patient's chart had no latest reading then either.
+    """
+    chart = tables.patient_context
+    for stay in stays:
+        if not stay.context.vitals_history:
+            continue
+        mine = chart.c.encounter_id == stay.encounter_id
+        stored: dict[str, Any] | None = await conn.scalar(select(chart.c.context).where(mine))
+        if stored is None or "vitals_history" in stored:
+            continue
+        seeded = stay.context.model_dump(mode="json")
+        readings = {key: seeded[key] for key in ("latest_vitals", "vitals_history")}
+        as_seeded = {**stored, **readings} == seeded
+        if as_seeded and stored.get("latest_vitals") in (None, seeded["latest_vitals"]):
+            await conn.execute(update(chart).where(mine).values(context=seeded, updated_at=now))
 
 
 async def seed(engine: AsyncEngine, clock: Clock) -> None:
@@ -475,6 +533,7 @@ async def seed(engine: AsyncEngine, clock: Clock) -> None:
                 if s.patient_id in new_patients
             ],
         )
+        await _add_earlier_readings(conn, [s for _, s in everyone], now)
 
 
 def main() -> None:

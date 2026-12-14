@@ -71,12 +71,181 @@
         ]
       }
     ],
-    "latest_vitals": null,
+    "latest_vitals": {
+      "taken_at": "2026-11-12T04:00:00-08:00",
+      "temperature": {
+        "value": "99.5",
+        "unit": "[degF]"
+      },
+      "pulse": {
+        "value": "90",
+        "unit": "/min"
+      },
+      "resp_rate": {
+        "value": "16",
+        "unit": "/min"
+      },
+      "bp_systolic": {
+        "value": "138",
+        "unit": "mm[Hg]"
+      },
+      "bp_diastolic": {
+        "value": "82",
+        "unit": "mm[Hg]"
+      },
+      "spo2": {
+        "value": "95",
+        "unit": "%"
+      },
+      "weight": null
+    },
     "fall_risk": {
       "scale": "Morse",
       "score": 55,
       "high": true
-    }
+    },
+    "vitals_history": [
+      {
+        "taken_at": "2026-11-11T08:00:00-08:00",
+        "temperature": {
+          "value": "98.4",
+          "unit": "[degF]"
+        },
+        "pulse": {
+          "value": "82",
+          "unit": "/min"
+        },
+        "resp_rate": {
+          "value": "16",
+          "unit": "/min"
+        },
+        "bp_systolic": {
+          "value": "128",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "76",
+          "unit": "mm[Hg]"
+        },
+        "spo2": {
+          "value": "97",
+          "unit": "%"
+        },
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T12:00:00-08:00",
+        "temperature": {
+          "value": "98.6",
+          "unit": "[degF]"
+        },
+        "pulse": {
+          "value": "84",
+          "unit": "/min"
+        },
+        "resp_rate": {
+          "value": "16",
+          "unit": "/min"
+        },
+        "bp_systolic": {
+          "value": "130",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "78",
+          "unit": "mm[Hg]"
+        },
+        "spo2": {
+          "value": "97",
+          "unit": "%"
+        },
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T16:00:00-08:00",
+        "temperature": {
+          "value": "98.8",
+          "unit": "[degF]"
+        },
+        "pulse": {
+          "value": "84",
+          "unit": "/min"
+        },
+        "resp_rate": {
+          "value": "18",
+          "unit": "/min"
+        },
+        "bp_systolic": {
+          "value": "132",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "78",
+          "unit": "mm[Hg]"
+        },
+        "spo2": {
+          "value": "96",
+          "unit": "%"
+        },
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-11T20:00:00-08:00",
+        "temperature": {
+          "value": "99.0",
+          "unit": "[degF]"
+        },
+        "pulse": {
+          "value": "86",
+          "unit": "/min"
+        },
+        "resp_rate": {
+          "value": "16",
+          "unit": "/min"
+        },
+        "bp_systolic": {
+          "value": "134",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "80",
+          "unit": "mm[Hg]"
+        },
+        "spo2": {
+          "value": "96",
+          "unit": "%"
+        },
+        "weight": null
+      },
+      {
+        "taken_at": "2026-11-12T00:00:00-08:00",
+        "temperature": {
+          "value": "99.1",
+          "unit": "[degF]"
+        },
+        "pulse": {
+          "value": "88",
+          "unit": "/min"
+        },
+        "resp_rate": {
+          "value": "16",
+          "unit": "/min"
+        },
+        "bp_systolic": {
+          "value": "136",
+          "unit": "mm[Hg]"
+        },
+        "bp_diastolic": {
+          "value": "80",
+          "unit": "mm[Hg]"
+        },
+        "spo2": {
+          "value": "96",
+          "unit": "%"
+        },
+        "weight": null
+      }
+    ]
   },
   "rough_note": {
     "id": "00000000-0000-4000-8000-000000000033",

@@ -124,18 +124,24 @@ def _shared_forms(entry: GlossaryEntry, owners: dict[str, str]) -> list[str]:
     return [f"{entry.id}: '{form}' is also {owners[form]}'s" for form in taken]
 
 
-def _content_problems(entry: GlossaryEntry) -> list[str]:
-    texts = [*entry.forms, *(m.text for m in entry.meanings), entry.example, entry.note or ""]
+def wording_problems(*texts: str) -> list[str]:
+    """What these texts say that an explanation never may: care to give, an order to a model, or
+    a demo patient. The chart tools' descriptions pass the same check."""
     found: list[str] = []
     if any(_DOSE.search(_NOT_A_DOSE.sub(" ", t)) for t in texts):
-        found.append(f"{entry.id}: a dose in the entry")
+        found.append("a dose in the entry")
     if any(_TARGET.search(t) for t in texts):
-        found.append(f"{entry.id}: a range or target in the entry")
+        found.append("a range or target in the entry")
     if any(_INSTRUCTION.search(t) for t in texts):
-        found.append(f"{entry.id}: text that reads like an instruction to a model")
+        found.append("text that reads like an instruction to a model")
     if any(_RECORD_NUMBER.search(t) or _demo_names().search(t) for t in texts):
-        found.append(f"{entry.id}: a demo patient's name or record number")
+        found.append("a demo patient's name or record number")
     return found
+
+
+def _content_problems(entry: GlossaryEntry) -> list[str]:
+    texts = [*entry.forms, *(m.text for m in entry.meanings), entry.example, entry.note or ""]
+    return [f"{entry.id}: {problem}" for problem in wording_problems(*texts)]
 
 
 @cache

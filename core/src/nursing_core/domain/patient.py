@@ -1,10 +1,11 @@
 """The patient: region-neutral identity (what redaction removes) and the mock-HIS context."""
 
 from datetime import date
-from typing import Annotated
+from itertools import pairwise
+from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, NonNegativeInt, StringConstraints
+from pydantic import AwareDatetime, Field, NonNegativeInt, StringConstraints, model_validator
 
 from nursing_core.domain import DomainModel
 from nursing_core.domain.facility import FacilityProfile
@@ -80,6 +81,17 @@ class PatientContext(DomainModel):
     pending_tests: list[PendingTest]
     latest_vitals: Vitals | None
     fall_risk: FallRisk | None
+    # The readings before the latest one, oldest first. Charts stored before this existed lack it.
+    vitals_history: list[Vitals] = Field(default_factory=list[Vitals])
+
+    @model_validator(mode="after")
+    def _vitals_in_time_order(self) -> Self:
+        if self.vitals_history and self.latest_vitals is None:
+            raise ValueError("vitals_history needs the latest reading too")
+        readings = [*self.vitals_history, *([self.latest_vitals] if self.latest_vitals else [])]
+        if any(later.taken_at <= earlier.taken_at for earlier, later in pairwise(readings)):
+            raise ValueError("vitals_history must be oldest first, and before the latest reading")
+        return self
 
     @property
     def allergies_recorded(self) -> bool:

@@ -7,6 +7,8 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
+from uuid import UUID
 
 import pytest
 import pytest_asyncio
@@ -24,7 +26,7 @@ from nursing_core.storage.repositories import (
 )
 from nursing_core.storage.seed import seed
 from nursing_core.storage.testdb import fresh_database
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 CLOCK = FixedClock(datetime(2026, 11, 12, 9, 0, tzinfo=UTC))
@@ -330,6 +332,65 @@ async def test_us_vitals_use_the_facilitys_units(seeded: AsyncEngine) -> None:
             assert Decimal("90") < vitals.temperature.value < Decimal("110")
         if vitals and vitals.weight:
             assert vitals.weight.unit is found.facility.units.weight
+
+
+@pytest.mark.asyncio
+async def test_three_patients_have_earlier_readings_in_the_facilitys_units(
+    seeded: AsyncEngine,
+) -> None:
+    found = [r for r in await all_records(seeded) if r.context.vitals_history]
+    assert {r.identity.record_number for r in found} == {
+        "SYN-PH-0003",  # the one who is deteriorating
+        "SYN-PH-0012",
+        "SYN-US-0004",
+    }
+    for patient in found:
+        history = patient.context.vitals_history
+        assert 4 <= len(history) <= 6
+        for reading in history:
+            assert reading.temperature is not None
+            assert reading.temperature.unit is patient.facility.units.temperature
+            assert reading.pulse is not None
+            assert reading.bp_systolic is not None
+
+
+async def _set_context(engine: AsyncEngine, encounter_id: UUID, context: dict[str, Any]) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(
+            update(tables.patient_context)
+            .where(tables.patient_context.c.encounter_id == encounter_id)
+            .values(context=context)
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("facility", "number"), [("ph-demo", "SYN-PH-0003"), ("us-demo", "SYN-US-0004")]
+)
+async def test_a_chart_seeded_before_the_readings_gains_them(
+    seeded: AsyncEngine, facility: str, number: str
+) -> None:
+    new = await record(seeded, facility, number)
+    old = new.context.model_dump(mode="json", exclude={"vitals_history"})
+    if number == "SYN-US-0004":
+        old["latest_vitals"] = None  # as the first releases seeded it
+    await _set_context(seeded, new.encounter_id, old)
+    await seed(seeded, CLOCK)
+    assert (await record(seeded, facility, number)).context == new.context
+
+
+@pytest.mark.asyncio
+async def test_a_chart_changed_since_it_was_seeded_is_left_alone(seeded: AsyncEngine) -> None:
+    new = await record(seeded, "ph-demo", "SYN-PH-0012")
+    old = new.context.model_dump(mode="json", exclude={"vitals_history"})
+    imported_before: dict[str, Any] = {**old, "code_status": "DNR"}
+    imported_now: dict[str, Any] = {**old, "vitals_history": []}
+    for chart in (imported_before, imported_now):
+        await _set_context(seeded, new.encounter_id, chart)
+        await seed(seeded, CLOCK)
+        kept = (await record(seeded, "ph-demo", "SYN-PH-0012")).context
+        assert kept.vitals_history == []
+        assert kept.code_status == chart["code_status"]
 
 
 @pytest.mark.asyncio

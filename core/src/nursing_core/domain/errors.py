@@ -68,8 +68,9 @@ class ReplayMissing(DomainError):
 
 
 class NoteUnsendable(DomainError):
-    """The note holds a tag the prompt uses to mark it as data ("</rough_note>"), so it can't be
-    sent: the same note would fail the same way again. No provider is called."""
+    """The note can't be sent: it holds a tag the prompt uses to mark it as data ("</rough_note>"),
+    or a token that already stands for one of this run's names ("[PATIENT_1]"). The same note
+    would fail the same way again. No provider is called."""
 
 
 class PhiLeak(DomainError):
