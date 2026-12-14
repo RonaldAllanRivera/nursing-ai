@@ -7,7 +7,7 @@ import { sessionKey, sessionQuery, type Session } from "../session/session";
 import { server } from "../test/setup";
 import { retryQuery } from "../api/retry";
 import { roughNoteSaveKey } from "../notes/roughNote";
-import { createQueryClient } from "./queryClient";
+import { testAppQueryClient } from "../test/queryClients";
 
 const problem = (status: number, code: Problem["code"]): Problem => ({
   status,
@@ -34,13 +34,13 @@ describe("retryQuery", () => {
   });
 
   it("is the app's default for queries", () => {
-    expect(createQueryClient().getDefaultOptions().queries?.retry).toBe(retryQuery);
+    expect(testAppQueryClient().getDefaultOptions().queries?.retry).toBe(retryQuery);
   });
 });
 
 describe("the server's answers move the app, not its data", () => {
   it("a 423 sets the cached session's gate and drops the patient data behind it", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, session);
     client.setQueryData(["patients"], [{ id: "p1" }]);
     await client
@@ -55,7 +55,7 @@ describe("the server's answers move the app, not its data", () => {
   });
 
   it("a 423 on a write sets the gate too, and never signs her out", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, session);
     await client
       .getMutationCache()
@@ -68,7 +68,7 @@ describe("the server's answers move the app, not its data", () => {
   });
 
   it("a 423 with no cached session does not invent one", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     await client
       .query({
         queryKey: ["x"],
@@ -87,7 +87,7 @@ describe("the server's answers move the app, not its data", () => {
         return HttpResponse.json(session);
       }),
     );
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     const observer = new QueryObserver(client, sessionQuery);
     const unsubscribe = observer.subscribe(() => undefined);
     await expect.poll(() => calls).toBe(1);
@@ -107,7 +107,7 @@ describe("behind a lock screen", () => {
   const held = ["held-note", "p1"];
 
   it("drops patient and note data and finished writes, and keeps what a lock screen needs", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, session);
     client.setQueryData(["patients"], [{ id: "p1" }]);
     client.setQueryData(["patient", "p1"], { name: "x" });
@@ -136,7 +136,7 @@ describe("behind a lock screen", () => {
   });
 
   it("drops the write the lock answered, and the writes queued behind it, once they settle", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, session);
     const writes = client.getMutationCache();
     const locked = () => Promise.reject(new ApiError(423, problem(423, "idle_locked")));
@@ -158,7 +158,7 @@ describe("behind a lock screen", () => {
   });
 
   it("keeps the rough note's save, which holds only the note the lock screen keeps", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, session);
     const writes = client.getMutationCache();
     await writes
@@ -178,7 +178,7 @@ describe("behind a lock screen", () => {
   });
 
   it("keeps a finished write while the gate is open", async () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, session);
     const writes = client.getMutationCache();
     await writes
@@ -190,7 +190,7 @@ describe("behind a lock screen", () => {
   });
 
   it("drops nothing when the gate opens again, or moves between locked gates", () => {
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     client.setQueryData(sessionKey, { ...session, gate: "idle_locked" });
     client.setQueryData(["patients"], [{ id: "p1" }]);
     patchGate(client, "enter_pin");
@@ -204,7 +204,7 @@ describe("waiting out a waking database", () => {
   const waking = new ApiError(503, problem(503, "database_waking"));
 
   it("queries wait 5 s for a waking answer and back off for anything else", () => {
-    const { retryDelay } = createQueryClient().getDefaultOptions().queries ?? {};
+    const { retryDelay } = testAppQueryClient().getDefaultOptions().queries ?? {};
     const wait = retryDelay as (n: number, e: Error) => number;
     expect(wait(0, waking)).toBe(5000);
     expect(wait(7, waking)).toBe(5000);
@@ -214,7 +214,7 @@ describe("waiting out a waking database", () => {
   });
 
   it("writes retry only a waking answer, and wait 5 s for it", () => {
-    const { retry, retryDelay } = createQueryClient().getDefaultOptions().mutations ?? {};
+    const { retry, retryDelay } = testAppQueryClient().getDefaultOptions().mutations ?? {};
     const again = retry as (n: number, e: Error) => boolean;
     const wait = retryDelay as (n: number, e: Error) => number;
     expect(again(0, waking)).toBe(true);
@@ -239,7 +239,7 @@ describe("a network that drops and comes back", () => {
         return HttpResponse.json(session);
       }),
     );
-    const client = createQueryClient();
+    const client = testAppQueryClient();
     // As the app's provider does: the client listens to the browser going offline and online.
     client.mount();
     // Stale at once, so only the reconnect rule decides whether it is asked again.

@@ -4,10 +4,10 @@ import { StrictMode } from "react";
 import { describe, expect, it } from "vitest";
 import { api } from "./api/client";
 import { App } from "./App";
-import { createQueryClient } from "./app/queryClient";
 import { createHandlers } from "./mocks/handlers";
 import { sessionKey } from "./session/session";
 import { server } from "./test/setup";
+import { testAppQueryClient } from "./test/queryClients";
 
 describe("App", () => {
   it("sends the cached session's CSRF token with a write, under StrictMode", async () => {
@@ -19,7 +19,7 @@ describe("App", () => {
         return HttpResponse.json({});
       }),
     );
-    const queryClient = createQueryClient();
+    const queryClient = testAppQueryClient();
     queryClient.setQueryData(sessionKey, {
       kind: "persona",
       gate: "open",

@@ -15,11 +15,9 @@ import {
   saveAFailedDraft,
   type Schemas,
 } from "./draftingKit";
+import { VISIBLE_ONLY } from "../test/status";
 
-// The visible "Drafting your note." line. The screen-reader status repeats its words two animation
-// frames later, so a query that also reads the status finds two once those frames have run.
 const DRAFTING_LINE = /Drafting your note\./;
-const VISIBLE_ONLY = { ignore: "script, style, .sr-only" };
 
 describe("Try drafting again, in the write form", () => {
   it("is the action next to a failure worth another try, with no change-the-text hint", async () => {

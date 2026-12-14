@@ -5,7 +5,6 @@ import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { api } from "../api/client";
-import { createQueryClient } from "../app/queryClient";
 import { demoApi } from "../mocks/demo-api";
 import { createHandlers } from "../mocks/handlers";
 import { MOCK_EMAILS } from "../mocks/staff";
@@ -15,6 +14,7 @@ import { server } from "../test/setup";
 import { DEMO_PIN, signInAsPersona, typePin } from "../test/signIn";
 import { renderApp } from "../test/render";
 import { sessionKey, sessionQuery, useSignIn, type Session } from "./session";
+import { testAppQueryClient } from "../test/queryClients";
 
 const SARAH = "Staff nurse · Sarah Navarro, RN";
 const PATIENT_A = "00000000-0000-4000-8000-000000000011";
@@ -118,7 +118,7 @@ describe("one person's data never meets another's, whichever answer brings the n
   });
 
   it("is not undone by a slower answer from before the new person signed in", async () => {
-    const queryClient = createQueryClient();
+    const queryClient = testAppQueryClient();
     queryClient.setDefaultOptions({
       queries: { ...queryClient.getDefaultOptions().queries, retry: false },
     });

@@ -1,10 +1,10 @@
-import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { clearPersonData, sessionKey, personasQuery, signInOptionsQuery } from "./session";
+import { testQueryClient } from "../test/queryClients";
 
 describe("clearPersonData", () => {
   it("drops the last person's queries and mutations, and keeps who is signed in and the sign-in list", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = testQueryClient();
     queryClient.setQueryData(sessionKey, { id: "s" });
     queryClient.setQueryData(personasQuery.queryKey, []);
     queryClient.setQueryData(signInOptionsQuery.queryKey, {

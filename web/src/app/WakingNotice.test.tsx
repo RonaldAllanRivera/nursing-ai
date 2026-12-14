@@ -7,14 +7,14 @@ import { api } from "../api/client";
 import { server } from "../test/setup";
 import { ApiError } from "../api/errors";
 import { WakingNotice } from "./WakingNotice";
-import { createQueryClient } from "./queryClient";
+import { testAppQueryClient } from "../test/queryClients";
 
 const waking = () =>
   new ApiError(503, { status: 503, code: "database_waking", title: "x", type: "about:blank" });
 
 /** The app's client with the 5 s waits shortened so a test can see the retries. */
 function quickClient() {
-  const client = createQueryClient();
+  const client = testAppQueryClient();
   client.setDefaultOptions({
     queries: { ...client.getDefaultOptions().queries, retryDelay: 20 },
     mutations: { ...client.getDefaultOptions().mutations, retryDelay: 20 },

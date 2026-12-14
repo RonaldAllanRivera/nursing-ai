@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
@@ -9,6 +9,7 @@ import { AmbiguousFlag, GlossaryChip, LineMeanings, MeaningButtons } from "./Glo
 import type { DraftLine } from "./trace";
 import { TraceCard } from "./TraceCard";
 import { useActOnLine } from "./writes";
+import { testQueryClient } from "../test/queryClients";
 
 const MS = {
   entry_id: "G001",
@@ -127,7 +128,7 @@ describe("LineMeanings", () => {
   function mount(extra?: ReactNode) {
     const announce = vi.fn();
     const onSettled = vi.fn();
-    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const client = testQueryClient({ defaultOptions: { mutations: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
         <LineMeanings line={line} noteId={NOTE} announce={announce} onSettled={onSettled} />
@@ -214,7 +215,7 @@ describe("LineMeanings", () => {
       }),
     );
     const seen: boolean[] = [];
-    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const client = testQueryClient({ defaultOptions: { mutations: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
         <LineMeanings
@@ -268,7 +269,7 @@ describe("TraceCard with a two-meaning term", () => {
   }
 
   it("asks which meaning she meant only where she can act on the line", () => {
-    const client = new QueryClient();
+    const client = testQueryClient();
     const { rerender } = render(card(flagged, false, client));
     // A signed or discarded note: the meanings, and no question with nothing to do.
     expect(screen.getByText(/has more than one meaning/)).toHaveTextContent(
@@ -287,7 +288,7 @@ describe("TraceCard with a two-meaning term", () => {
         HttpResponse.json({ code: "server_error" }, { status: 500 }),
       ),
     );
-    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const client = testQueryClient({ defaultOptions: { mutations: { retry: false } } });
     const { rerender } = render(card(flagged, true, client));
     await userEvent.click(screen.getByRole("button", { name: "Mental status" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That change was not saved");

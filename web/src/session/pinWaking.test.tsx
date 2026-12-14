@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { api } from "../api/client";
 import { SignInRefreshedError, unwrap } from "../api/errors";
-import { createQueryClient } from "../app/queryClient";
 import { demoApi } from "../mocks/demo-api";
 import { MOCK_EMAILS, MOCK_PIN } from "../mocks/staff";
 import { linesInOrder } from "../notes/trace";
@@ -16,6 +15,7 @@ import { server } from "../test/setup";
 import { PIN_NOT_CHECKED, PIN_WAKING } from "./pin";
 import { sessionKey } from "./session";
 import { usePinRequest } from "./usePinRequest";
+import { testAppQueryClient } from "../test/queryClients";
 
 const NOTE_1 = "00000000-0000-4000-8000-000000000015";
 const problemAnswer = (status: number, code: string) =>
@@ -29,7 +29,7 @@ afterEach(() => {
 
 /** The production client, with only the 5 s wait before a waking retry dropped. */
 function productionClient() {
-  const queryClient = createQueryClient();
+  const queryClient = testAppQueryClient();
   queryClient.setDefaultOptions({
     ...queryClient.getDefaultOptions(),
     mutations: { ...queryClient.getDefaultOptions().mutations, retryDelay: 0 },

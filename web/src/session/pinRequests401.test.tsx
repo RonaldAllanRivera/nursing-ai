@@ -4,7 +4,6 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 import { api } from "../api/client";
 import { SignInRefreshedError } from "../api/errors";
-import { createQueryClient } from "../app/queryClient";
 import { demoApi } from "../mocks/demo-api";
 import { MOCK_EMAILS, MOCK_PIN } from "../mocks/staff";
 import { holdNote, readHeldNote } from "../notes/heldNote";
@@ -15,6 +14,7 @@ import { signInAsPersona } from "../test/signIn";
 import { server } from "../test/setup";
 import { PIN_NOT_CHECKED } from "./pin";
 import { sessionKey, type Session } from "./session";
+import { testAppQueryClient } from "../test/queryClients";
 
 const SARAH = "Staff nurse · Sarah Navarro, RN";
 const PATIENT_A = "00000000-0000-4000-8000-000000000011";
@@ -75,7 +75,7 @@ describe("a 401 answered for a request sent as someone else", () => {
   const sessionOf = (user: string) => ({ user_id: user, csrf_token: "t", gate: "open" }) as never;
 
   it("retries nothing when the re-read names another person, and counts the request once", async () => {
-    const queryClient = createQueryClient();
+    const queryClient = testAppQueryClient();
     queryClient.setQueryData(sessionKey, sessionOf("sarah"));
     let reads = 0;
     server.use(
@@ -94,7 +94,7 @@ describe("a 401 answered for a request sent as someone else", () => {
   });
 
   it("does not retry a write as the new person who signed in while it waited", async () => {
-    const queryClient = createQueryClient();
+    const queryClient = testAppQueryClient();
     queryClient.setQueryData(sessionKey, sessionOf("sarah"));
     let reads = 0;
     let release = () => {};
@@ -130,7 +130,7 @@ describe("a request that carries a PIN is never sent twice", () => {
     ["a body with a PIN is sent once", { role: "head_nurse", pin: MOCK_PIN }, 1],
     ["a body with no PIN is asked again once", { role: "head_nurse" }, 2],
   ])("on a route no list names, %s", async (_name, body, sends) => {
-    const queryClient = createQueryClient();
+    const queryClient = testAppQueryClient();
     queryClient.setQueryData(sessionKey, sessionOf("sarah"));
     let seen = 0;
     server.use(

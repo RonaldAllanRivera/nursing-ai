@@ -7,7 +7,7 @@ import type { components } from "../api/schema";
 import { demoApi } from "../mocks/demo-api";
 import { renderApp } from "../test/render";
 import { server } from "../test/setup";
-import { pageStatus } from "../test/status";
+import { pageStatus, VISIBLE_ONLY } from "../test/status";
 import { chooseAndUnlock } from "../test/signIn";
 
 type Schemas = components["schemas"];
@@ -29,6 +29,10 @@ async function typeNote(text: string) {
   await userEvent.click(box);
   await userEvent.paste(text);
 }
+
+/** Waits for a visible line whose words the status region repeats. */
+const findLine = (text: string) => screen.findByText(text, VISIBLE_ONLY);
+const findDraftingLine = () => findLine("Drafting your note. This usually takes a few seconds.");
 
 const save = () => userEvent.click(screen.getByRole("button", { name: "Save note" }));
 
@@ -93,9 +97,7 @@ describe("patient page", () => {
     const { router } = await openPatientA();
     await typeNote("pt c/o hilo since 2am");
     await save();
-    expect(
-      await screen.findByText("Drafting your note. This usually takes a few seconds."),
-    ).toBeVisible();
+    expect(await findDraftingLine()).toBeVisible();
     await waitFor(
       () => {
         expect(router.state.location.pathname).toBe(
@@ -133,7 +135,7 @@ describe("patient page", () => {
     expect(keys).toHaveLength(3);
     expect(screen.getByLabelText("Your note")).toHaveValue("pt c/o hilo");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await screen.findByText("Drafting your note. This usually takes a few seconds.");
+    await findDraftingLine();
     expect(keys).toHaveLength(4);
     expect(new Set(keys).size).toBe(1);
   });
@@ -148,7 +150,7 @@ describe("patient page", () => {
     await screen.findByRole("button", { name: "Try again" });
     await typeNote("pt c/o hilo since 2am");
     await save();
-    await screen.findByText("Drafting your note. This usually takes a few seconds.");
+    await findDraftingLine();
     expect(keys).toHaveLength(4);
     expect(keys[3]).not.toBe(keys[0]);
     expect(new Set(keys.slice(0, 3)).size).toBe(1);
@@ -287,7 +289,7 @@ describe("patient page", () => {
     await openPatientA();
     await typeNote("pt c/o hilo");
     await save();
-    await screen.findByText("Drafting your note. This usually takes a few seconds.");
+    await findDraftingLine();
     const box = screen.getByLabelText("Your note");
     expect(box).toHaveAttribute("readonly");
     expect(box).toHaveAttribute("aria-readonly", "true");
@@ -306,7 +308,7 @@ describe("patient page", () => {
     await typeNote("pt c/o hilo");
     await save();
     expect(await screen.findByText("Saving your note…")).toBeVisible();
-    await screen.findByText("Drafting your note. This usually takes a few seconds.");
+    await findDraftingLine();
   });
 
   it("says each step in one status region that stays on the page", async () => {
@@ -340,15 +342,13 @@ describe("patient page", () => {
     });
     try {
       await save();
-      expect(
-        await screen.findByText("Waiting for the network. Your note is still here."),
-      ).toBeVisible();
+      expect(await findLine("Waiting for the network. Your note is still here.")).toBeVisible();
     } finally {
       act(() => {
         onlineManager.setOnline(true);
       });
     }
-    await screen.findByText("Drafting your note. This usually takes a few seconds.");
+    await findDraftingLine();
   });
 
   describe("the status region says what the visible line says", () => {
@@ -358,7 +358,7 @@ describe("patient page", () => {
       await openPatientA();
       await typeNote("pt c/o hilo");
       await save();
-      await screen.findByText("Drafting your note. This usually takes a few seconds.");
+      await findDraftingLine();
       await waitFor(() => {
         expect(
           inRegion().getByText("Drafting your note. This usually takes a few seconds."),
@@ -374,7 +374,7 @@ describe("patient page", () => {
       });
       try {
         await save();
-        await screen.findByText("Waiting for the network. Your note is still here.");
+        await findLine("Waiting for the network. Your note is still here.");
         await waitFor(() => {
           expect(
             inRegion().getByText("Waiting for the network. Your note is still here."),
@@ -385,7 +385,7 @@ describe("patient page", () => {
           onlineManager.setOnline(true);
         });
       }
-      await screen.findByText("Drafting your note. This usually takes a few seconds.");
+      await findDraftingLine();
     });
 
     it("says the whole couldn't-check line", async () => {
@@ -393,9 +393,7 @@ describe("patient page", () => {
       server.use(http.get("*/api/v1/draft-jobs/:id", () => HttpResponse.json({}, { status: 500 })));
       await typeNote("pt c/o hilo");
       await save();
-      await screen.findByText(
-        "Couldn't check on the draft just now. Your note is saved. Still trying.",
-      );
+      await findLine("Couldn't check on the draft just now. Your note is saved. Still trying.");
       await waitFor(() => {
         expect(
           inRegion().getByText(

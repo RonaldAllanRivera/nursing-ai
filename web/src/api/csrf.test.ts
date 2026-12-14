@@ -1,10 +1,11 @@
 import { http, HttpResponse } from "msw";
-import { QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sessionKey, type Session } from "../session/session";
 import { server } from "../test/setup";
 import { api, readSessionFrom } from "./client";
 import { csrfHeaders } from "./csrf";
+import { testQueryClient } from "../test/queryClients";
 
 const session = { csrf_token: "token-one" } as Session;
 
@@ -26,7 +27,7 @@ describe("csrfHeaders", () => {
 describe("the api client", () => {
   let queryClient: QueryClient;
   beforeEach(() => {
-    queryClient = new QueryClient();
+    queryClient = testQueryClient();
     readSessionFrom(() => queryClient.getQueryData<Session | null>(sessionKey));
   });
   afterEach(() => {
