@@ -134,8 +134,8 @@ def signed_content(
     )
 
 
-def canonical_json(model: BaseModel) -> bytes:
-    data = model.model_dump(mode="json")
+def canonical_json(model: BaseModel, *, exclude: set[str] | None = None) -> bytes:
+    data = model.model_dump(mode="json", exclude=exclude)
     return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 

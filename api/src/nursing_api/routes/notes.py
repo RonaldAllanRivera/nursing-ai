@@ -125,7 +125,9 @@ async def act_on_line(
     if draft == found.note.draft:  # nothing changed: no new version
         return answer(response, found, found.note)
     saved = await notes.save_draft(
-        found.note.model_copy(update={"draft": draft}), found.note.version
+        found.note.model_copy(update={"draft": draft}),
+        found.note.version,
+        edited_by=nurse.user.id,
     )
     return answer(response, found, saved)
 

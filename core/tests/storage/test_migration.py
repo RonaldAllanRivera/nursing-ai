@@ -10,7 +10,9 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from nursing_core.db import create_engine
+from nursing_core.domain.audit import AuditKind, AuditSource
 from nursing_core.domain.facility import FacilitySettings, Locale, NoteFormat, ShiftInk
+from nursing_core.domain.handoff import HandoffMode
 from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.notes import NoteStatus
 from nursing_core.domain.units import TEMPERATURE_UNITS, VOLUME_UNITS, WEIGHT_UNITS, Ucum
@@ -25,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 NOW = datetime(2026, 11, 15, 8, 0, tzinfo=UTC)
 HASH = "a" * 64
-LATEST = "0006"
+LATEST = "0007"
 
 
 def _id() -> uuid.UUID:
@@ -578,6 +580,11 @@ async def test_an_idempotency_key_is_scoped_to_its_author(engine: AsyncEngine) -
         ("draft_job", "status", JobStatus),
         ("draft_job", "failure", JobFailure),
         ("note", "status", NoteStatus),
+        ("audit_event", "kind", AuditKind),
+        ("audit_event", "source", AuditSource),
+        ("handoff", "mode", HandoffMode),
+        ("handoff", "status", JobStatus),
+        ("handoff", "failure", JobFailure),
     ],
 )
 async def test_enum_checks_list_exactly_the_enum_values(
@@ -680,6 +687,10 @@ async def test_the_secondary_indexes_exist(engine: AsyncEngine) -> None:
         "ix_session_user_id",
         "ix_ai_spend_hold_expires_at",
         "uq_draft_job_rough_note_id_unless_failed",
+        "ix_audit_event_actor_id_kind_subject_id_at",
+        "ix_mcp_grant_user_id",
+        "ix_handoff_encounter_id_created_at",
+        "ix_handoff_status",
     } <= found
 
 
@@ -1088,3 +1099,157 @@ async def test_0006_lets_a_job_fail_as_unsendable_and_keeps_every_job(postgres_u
     assert head[0] == LATEST
     assert [f for _, f in failures] == ["note_unsendable", "provider_error"]
     assert before["id"] in [i for i, _ in failures]
+
+
+def _shift() -> dict[str, Any]:
+    return {
+        "shift_code": "6-2",
+        "shift_label": "6-2",
+        "shift_starts_at": NOW - timedelta(hours=2),
+        "shift_ends_at": NOW + timedelta(hours=6),
+        "shift_date": date(2026, 11, 15),
+        "shift_timezone": "Asia/Manila",
+    }
+
+
+def _handoff(ids: dict[str, uuid.UUID], **extra: Any) -> dict[str, Any]:
+    return {
+        "id": _id(),
+        "encounter_id": ids["encounter"],
+        "requested_by": ids["nurse"],
+        "idempotency_key": str(_id()),
+        "mode": "packed",
+        "status": JobStatus.QUEUED,
+        "created_at": NOW,
+        "updated_at": NOW,
+        **_shift(),
+    } | extra
+
+
+def _grant(ids: dict[str, uuid.UUID], **extra: Any) -> dict[str, Any]:
+    return {
+        "id": _id(),
+        "token_hash": uuid.uuid4().hex * 2,
+        "user_id": ids["nurse"],
+        "encounter_id": ids["encounter"],
+        "created_at": NOW,
+        "expires_at": NOW + timedelta(hours=12),
+        **_shift(),
+    } | extra
+
+
+def test_0007_has_no_downgrade() -> None:
+    from importlib import import_module
+
+    migration = import_module(
+        "nursing_core.storage.migrations.versions.0007_audit_grants_and_handoffs"
+    )
+    with pytest.raises(NotImplementedError):
+        migration.downgrade()
+
+
+@pytest.mark.asyncio
+async def test_0007_adds_three_empty_tables_and_keeps_every_signed_note(postgres_url: str) -> None:
+    async with fresh_database(postgres_url, "template1") as url:
+        await upgrade(url, "0006")
+        engine = create_engine(url)
+        try:
+            note_id, version_id, ids = await _signed_note(engine)
+            async with engine.begin() as conn:
+                await conn.execute(
+                    insert(tables.draft_job).values(_job(ids, JobStatus.SUCCEEDED, note_id=note_id))
+                )
+                await conn.execute(insert(tables.glossary_entry).values(_glossary_row()))
+            before = await _everything(engine)
+            await upgrade(url)
+            after = await _everything(engine)
+            async with engine.connect() as conn:
+                head = (await conn.execute(text("SELECT version_num FROM alembic_version"))).one()
+        finally:
+            await engine.dispose()
+    assert head[0] == LATEST
+    assert str(version_id) in before["note_version"][0]
+    new = {"audit_event", "mcp_grant", "handoff"}
+    assert set(after) - set(before) == new
+    assert {name: rows for name, rows in after.items() if name not in new} == before
+    assert all(after[name] == [] for name in new)
+
+
+async def _everything(engine: AsyncEngine) -> dict[str, list[str]]:
+    """Every row of every table, as text."""
+    async with engine.connect() as conn:
+        names = (
+            await conn.scalars(
+                text(
+                    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+                    "AND tablename <> 'alembic_version' ORDER BY tablename"
+                )
+            )
+        ).all()
+        return {
+            name: [
+                str(row[0])
+                for row in await conn.execute(
+                    text(f'SELECT t::text FROM "{name}" t ORDER BY 1')  # noqa: S608
+                )
+            ]
+            for name in names
+        }
+
+
+@pytest.mark.asyncio
+async def test_a_handoff_has_a_draft_exactly_when_it_succeeded(engine: AsyncEngine) -> None:
+    ids = await _build_world(engine)
+    async with engine.begin() as conn:
+        for good in (
+            _handoff(ids),
+            _handoff(ids, status=JobStatus.SUCCEEDED, draft={}, generation={}),
+            _handoff(ids, status=JobStatus.FAILED, failure=JobFailure.PROVIDER_ERROR),
+        ):
+            await conn.execute(insert(tables.handoff).values(good))
+    for bad, constraint in (
+        (_handoff(ids, draft={}), "draft_only_when_succeeded"),
+        (_handoff(ids, status=JobStatus.SUCCEEDED), "draft_only_when_succeeded"),
+        (_handoff(ids, status=JobStatus.FAILED), "failure_only_when_failed"),
+        (_handoff(ids, failure=JobFailure.PROVIDER_ERROR), "failure_only_when_failed"),
+        (_handoff(ids, attempts=-1), "attempts_not_negative"),
+        (_handoff(ids, shift_ends_at=NOW - timedelta(days=1)), "shift_has_a_length"),
+    ):
+        with pytest.raises(IntegrityError, match=f"ck_handoff_{constraint}"):
+            async with engine.begin() as conn:
+                await conn.execute(insert(tables.handoff).values(bad))
+
+
+@pytest.mark.asyncio
+async def test_a_handoff_key_is_used_once_by_each_person(engine: AsyncEngine) -> None:
+    ids = await _build_world(engine)
+    async with engine.begin() as conn:
+        await conn.execute(insert(tables.handoff).values(_handoff(ids, idempotency_key="k")))
+    with pytest.raises(IntegrityError, match="uq_handoff_requested_by_idempotency_key"):
+        async with engine.begin() as conn:
+            await conn.execute(insert(tables.handoff).values(_handoff(ids, idempotency_key="k")))
+
+
+@pytest.mark.asyncio
+async def test_a_grant_lasts_at_most_12_hours(engine: AsyncEngine) -> None:
+    ids = await _build_world(engine)
+    async with engine.begin() as conn:
+        await conn.execute(insert(tables.mcp_grant).values(_grant(ids)))
+    for end in (NOW, NOW + timedelta(hours=12, seconds=1)):
+        with pytest.raises(IntegrityError, match="ck_mcp_grant_lasts_at_most_12_hours"):
+            async with engine.begin() as conn:
+                await conn.execute(insert(tables.mcp_grant).values(_grant(ids, expires_at=end)))
+
+
+@pytest.mark.asyncio
+async def test_a_grant_holds_a_unique_hash_never_a_token(engine: AsyncEngine) -> None:
+    ids = await _build_world(engine)
+    async with engine.begin() as conn:
+        await conn.execute(insert(tables.mcp_grant).values(_grant(ids, token_hash=HASH)))
+    with pytest.raises(IntegrityError, match="uq_mcp_grant_token_hash"):
+        async with engine.begin() as conn:
+            await conn.execute(insert(tables.mcp_grant).values(_grant(ids, token_hash=HASH)))
+    bad = _grant(ids, token_hash="plain")  # noqa: S106 - a made-up value the check refuses
+    with pytest.raises(IntegrityError, match="ck_mcp_grant_token_hash_is_hex"):
+        async with engine.begin() as conn:
+            await conn.execute(insert(tables.mcp_grant).values(bad))

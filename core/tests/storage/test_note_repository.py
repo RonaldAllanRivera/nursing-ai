@@ -288,7 +288,7 @@ async def test_save_draft_stores_and_bumps_the_version(engine: AsyncEngine) -> N
     note = await _drafted(repo, world)
     changed = note.model_copy(update={"draft": confirmed(note.draft)})
 
-    saved = await repo.save_draft(changed, 1)
+    saved = await repo.save_draft(changed, 1, edited_by=world.nurse_id)
 
     assert saved == changed.model_copy(update={"version": 2})
     assert await repo.get_note(note.id) == saved
@@ -300,10 +300,10 @@ async def test_save_draft_with_stale_version_raises(engine: AsyncEngine) -> None
     repo = PgNoteRepository(engine, CLOCK)
     note = await _drafted(repo, world)
     changed = note.model_copy(update={"draft": confirmed(note.draft)})
-    await repo.save_draft(changed, 1)
+    await repo.save_draft(changed, 1, edited_by=world.nurse_id)
 
     with pytest.raises(StaleVersion):
-        await repo.save_draft(note, 1)
+        await repo.save_draft(note, 1, edited_by=world.nurse_id)
 
     stored = await repo.get_note(note.id)
     assert stored.version == 2
@@ -315,7 +315,7 @@ async def test_save_draft_of_a_missing_note_is_not_found(engine: AsyncEngine) ->
     world = await build_world(engine)
     note = draft_note(rough_note(world), world)
     with pytest.raises(NotFound):
-        await PgNoteRepository(engine, CLOCK).save_draft(note, 1)
+        await PgNoteRepository(engine, CLOCK).save_draft(note, 1, edited_by=world.nurse_id)
 
 
 @pytest.mark.asyncio
@@ -326,7 +326,7 @@ async def test_only_sign_writes_a_record(engine: AsyncEngine) -> None:
     other = await _drafted(repo, world)
     changed = note.model_copy(update={"draft": confirmed(note.draft)})
 
-    saved = await repo.save_draft(changed, 1)
+    saved = await repo.save_draft(changed, 1, edited_by=world.nurse_id)
     await repo.discard(other.id, 1, Discard(discarded_by=world.nurse_id, discarded_at=NOW))
     assert await _count(engine, tables.note_version) == 0
 
@@ -357,7 +357,7 @@ async def test_signing_a_stale_version_writes_nothing(engine: AsyncEngine) -> No
     repo = PgNoteRepository(engine, CLOCK)
     note = await _drafted(repo, world)
     changed = note.model_copy(update={"draft": confirmed(note.draft)})
-    saved = await repo.save_draft(changed, 1)
+    saved = await repo.save_draft(changed, 1, edited_by=world.nurse_id)
     record = _signed(saved, await repo.get_rough_note(note.rough_note_id), world)
 
     with pytest.raises(StaleVersion):
@@ -374,13 +374,17 @@ async def test_a_locked_note_refuses_every_change_before_its_version_is_checked(
     world = await build_world(engine)
     repo = PgNoteRepository(engine, CLOCK)
     note = await _drafted(repo, world)
-    saved = await repo.save_draft(note.model_copy(update={"draft": confirmed(note.draft)}), 1)
+    saved = await repo.save_draft(
+        note.model_copy(update={"draft": confirmed(note.draft)}), 1, edited_by=world.nurse_id
+    )
     record = _signed(saved, await repo.get_rough_note(note.rough_note_id), world)
     signed = await repo.sign(note.id, 2, record)
     discard = Discard(discarded_by=world.nurse_id, discarded_at=NOW)
 
     with pytest.raises(NoteLocked):
-        await repo.save_draft(signed, 1)  # a stale version too: the lock is reported first
+        await repo.save_draft(
+            signed, 1, edited_by=world.nurse_id
+        )  # a stale version too: the lock is reported first
     with pytest.raises(NoteLocked):
         await repo.sign(note.id, 3, record)
     with pytest.raises(NoteLocked):
@@ -407,7 +411,7 @@ async def test_discard_bumps_the_version_and_locks_the_note(engine: AsyncEngine)
         discard,
     )
     with pytest.raises(NoteLocked):
-        await repo.save_draft(note, 2)
+        await repo.save_draft(note, 2, edited_by=world.nurse_id)
     with pytest.raises(NotFound):
         await repo.discard(uuid4(), 1, discard)
 
@@ -419,7 +423,7 @@ async def test_signing_with_another_notes_record_is_refused(engine: AsyncEngine)
     note = await _drafted(repo, world)
     other = await _drafted(repo, world)
     other_saved = await repo.save_draft(
-        other.model_copy(update={"draft": confirmed(other.draft)}), 1
+        other.model_copy(update={"draft": confirmed(other.draft)}), 1, edited_by=world.nurse_id
     )
     record = _signed(other_saved, await repo.get_rough_note(other.rough_note_id), world)
 

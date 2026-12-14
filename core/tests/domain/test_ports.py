@@ -104,7 +104,7 @@ class FakeNotes:
     async def get_note(self, note_id: UUID) -> Note:
         raise NotImplementedError
 
-    async def save_draft(self, note: Note, expected_version: int) -> Note:
+    async def save_draft(self, note: Note, expected_version: int, *, edited_by: UUID) -> Note:
         raise NotImplementedError
 
     async def sign(self, note_id: UUID, expected_version: int, record: SignedNote) -> Note:

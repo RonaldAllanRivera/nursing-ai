@@ -549,7 +549,7 @@ class PgNoteRepository:
             await _refuse_change(conn, note_id, expected_version)
         return row
 
-    async def save_draft(self, note: Note, expected_version: int) -> Note:
+    async def save_draft(self, note: Note, expected_version: int, *, edited_by: UUID) -> Note:
         async with self._engine.begin() as conn:
             row = await self._change_draft(
                 conn,

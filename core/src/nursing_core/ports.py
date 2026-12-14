@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
+from nursing_core.domain.audit import AuditEvent, NewAuditEvent
 from nursing_core.domain.facility import FacilitySettings, Locale, StoredFacility
 from nursing_core.domain.glossary import GlossaryMatch
 from nursing_core.domain.hashing import SignedNote
@@ -34,6 +35,17 @@ class LlmProvider(Protocol):
 
 class DraftJobQueue(Protocol):
     async def enqueue(self, job_id: UUID) -> None: ...
+
+
+class AuditLog(Protocol):
+    """The append-only log of who saw, changed or asked for what."""
+
+    async def record(self, event: NewAuditEvent) -> AuditEvent: ...
+
+    async def record_view(self, event: NewAuditEvent) -> AuditEvent | None:
+        """Records a view unless the same person saw the same thing in the last 15 minutes (then
+        None). Raises ValueError for an event that isn't a view."""
+        ...
 
 
 class FacilityRepository(Protocol):
@@ -103,8 +115,8 @@ class NoteRepository(Protocol):
 
     async def get_note(self, note_id: UUID) -> Note: ...
 
-    async def save_draft(self, note: Note, expected_version: int) -> Note:
-        """Raises StaleVersion or NoteLocked."""
+    async def save_draft(self, note: Note, expected_version: int, *, edited_by: UUID) -> Note:
+        """Saves a nurse's change to the draft. Raises StaleVersion or NoteLocked."""
         ...
 
     async def sign(self, note_id: UUID, expected_version: int, record: SignedNote) -> Note:

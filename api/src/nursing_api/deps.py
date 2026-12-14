@@ -18,7 +18,7 @@ from nursing_core.domain.users import (
     can_see_facility,
     can_write_notes,
 )
-from nursing_core.ports import Clock
+from nursing_core.ports import AuditLog, Clock
 from nursing_core.storage.repositories import (
     PgFacilityRepository,
     PgNoteRepository,
@@ -46,6 +46,11 @@ DRAFT_JOB_POLL = ("GET", "/api/v1/draft-jobs/{job_id}")
 def get_clock(request: Request) -> Clock:
     clock: Clock = request.app.state.clock
     return clock
+
+
+def get_audit(request: Request) -> AuditLog:
+    audit: AuditLog = request.app.state.audit
+    return audit
 
 
 def get_users(request: Request) -> PgUserRepository:
@@ -79,6 +84,7 @@ def get_queue(request: Request) -> ManagedQueue:
 
 
 ClockDep = Annotated[Clock, Depends(get_clock)]
+AuditDep = Annotated[AuditLog, Depends(get_audit)]
 UsersDep = Annotated[PgUserRepository, Depends(get_users)]
 SessionsDep = Annotated[PgSessionRepository, Depends(get_sessions)]
 FacilitiesDep = Annotated[PgFacilityRepository, Depends(get_facilities)]

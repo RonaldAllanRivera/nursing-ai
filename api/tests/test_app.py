@@ -4,19 +4,23 @@ import subprocess
 import sys
 import time
 from typing import Literal
+from uuid import uuid4
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from nursing_api.app import create_app
 from nursing_api.auth.oidc import GoogleIdentity, GoogleOidc
+from nursing_api.deps import AuditDep
 from nursing_api.queue import ManagedQueue
 from nursing_api.settings import Settings
 from nursing_api.worker import InProcessQueue
+from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import NullPool
 from types_boto3_ssm import SSMClient
 
+from .helpers import MutableClock, client_for
 from .test_aws_ssm import fake_aws, ssm_with
 
 __all__ = ["fake_aws"]  # the fixture, shared with test_aws_ssm
@@ -208,3 +212,22 @@ def test_roles_that_draft_still_refuse_live_mode_without_a_key(
     )
     with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
         create_app(settings)
+
+
+@pytest.mark.asyncio
+async def test_routes_get_one_audit_log_on_the_apps_clock(
+    app: FastAPI, clock: MutableClock
+) -> None:
+    event = NewAuditEvent(
+        kind=AuditKind.PATIENT_LIST_VIEWED, source=AuditSource.API, actor_id=uuid4()
+    )
+
+    @app.get("/audit-probe")
+    async def probe(audit: AuditDep) -> int:  # pyright: ignore[reportUnusedFunction]
+        added = await audit.record(event)
+        assert added.at == clock.now()
+        return added.seq
+
+    async with client_for(app) as http:
+        answers = [(await http.get("/audit-probe")).json() for _ in range(2)]
+    assert answers == [1, 2]

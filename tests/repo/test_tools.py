@@ -11,6 +11,7 @@ SAFETY_PATTERNS = (
     "*/nursing_core/domain/*",
     "*/nursing_core/pipeline/*",
     "*/nursing_core/storage/signing.py",
+    "*/nursing_core/storage/audit.py",
 )
 
 

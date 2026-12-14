@@ -13,6 +13,7 @@ from typing import cast as typing_cast
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -38,8 +39,10 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.types import UserDefinedType
 
+from nursing_core.domain.audit import AuditKind, AuditSource
 from nursing_core.domain.facility import FacilitySettings, Locale, NoteFormat, ShiftInk
 from nursing_core.domain.glossary import GlossaryType
+from nursing_core.domain.handoff import HandoffMode
 from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.notes import NoteStatus
 from nursing_core.domain.units import TEMPERATURE_UNITS, VOLUME_UNITS, WEIGHT_UNITS
@@ -430,6 +433,102 @@ ai_spend_hold = Table(
     _instant("expires_at"),
     CheckConstraint("amount_usd > 0", name="amount_positive"),
     Index("ix_ai_spend_hold_expires_at", "expires_at"),
+)
+
+
+def _worked_shift() -> list[Column[object]]:
+    """The shift a row belongs to, as it was when the row was made (a `ShiftRef`)."""
+    return [
+        Column("shift_code", Text, nullable=False),
+        Column("shift_label", Text, nullable=False),
+        _instant("shift_starts_at"),
+        _instant("shift_ends_at"),
+        Column("shift_date", Date, nullable=False),
+        Column("shift_timezone", Text, nullable=False),
+    ]
+
+
+# The append-only log of views, changes, PIN events and tool calls, each row linked to the one
+# before by its hash (`domain/audit.py`). `seq` is the append's own count, never a database
+# sequence, which would leave a gap after a rollback. The ids have no foreign keys: checking one
+# locks the row it names, and an append must never wait on a row while it holds the chain's lock.
+audit_event = Table(
+    "audit_event",
+    metadata,
+    Column("seq", BigInteger, primary_key=True, autoincrement=False),
+    _instant("at"),
+    Column("kind", Text, nullable=False),
+    Column("source", Text, nullable=False),
+    Column("actor_id", Uuid, nullable=True),
+    Column("encounter_id", Uuid, nullable=True),
+    Column("subject_id", Uuid, nullable=True),
+    Column("details", JSONB, nullable=False),
+    Column("prev_hash", Text, nullable=False),
+    Column("hash", Text, nullable=False),
+    _values("kind", AuditKind),
+    _values("source", AuditSource),
+    CheckConstraint("seq > 0", name="seq_positive"),
+    CheckConstraint(f"prev_hash ~ {_HEX64}", name="prev_hash_is_hex"),
+    CheckConstraint(f"hash ~ {_HEX64}", name="hash_is_hex"),
+    # "Has she seen this in the last 15 minutes?"
+    Index("ix_audit_event_actor_id_kind_subject_id_at", "actor_id", "kind", "subject_id", "at"),
+)
+
+# What an MCP client shows to read one patient's chart: one person, one encounter, one shift.
+# Only the token's hash is kept.
+mcp_grant = Table(
+    "mcp_grant",
+    metadata,
+    _pk(),
+    Column("token_hash", Text, nullable=False),
+    _fk("user_id", "app_user.id"),
+    _fk("encounter_id", "encounter.id"),
+    *_worked_shift(),
+    _instant("created_at"),
+    _instant("expires_at"),
+    _instant("revoked_at", nullable=True),
+    UniqueConstraint("token_hash"),
+    CheckConstraint(f"token_hash ~ {_HEX64}", name="token_hash_is_hex"),
+    CheckConstraint("shift_ends_at > shift_starts_at", name="shift_has_a_length"),
+    CheckConstraint(
+        "expires_at > created_at AND expires_at <= created_at + interval '12 hours'",
+        name="lasts_at_most_12_hours",
+    ),
+    Index("ix_mcp_grant_user_id", "user_id"),
+)
+
+# A handoff draft and the job that writes it, in one row (the same queue as `draft_job`).
+handoff = Table(
+    "handoff",
+    metadata,
+    _pk(),
+    _fk("encounter_id", "encounter.id"),
+    _fk("requested_by", "app_user.id"),
+    *_worked_shift(),
+    Column("idempotency_key", Text, nullable=False),
+    Column("mode", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("failure", Text, nullable=True),
+    # A claim is a lease, as for a draft job.
+    Column("attempts", Integer, nullable=False, server_default=text("0")),
+    _instant("claimed_at", nullable=True),
+    _instant("sent_at", nullable=True),
+    _instant("created_at"),
+    _instant("updated_at"),
+    Column("draft", JSONB, nullable=True),
+    Column("generation", JSONB, nullable=True),  # also set on a failed run that was billed
+    UniqueConstraint("requested_by", "idempotency_key"),
+    _values("mode", HandoffMode),
+    _values("status", JobStatus),
+    _values("failure", JobFailure),
+    CheckConstraint("(status = 'failed') = (failure IS NOT NULL)", name="failure_only_when_failed"),
+    CheckConstraint(
+        "(status = 'succeeded') = (draft IS NOT NULL)", name="draft_only_when_succeeded"
+    ),
+    CheckConstraint("attempts >= 0", name="attempts_not_negative"),
+    CheckConstraint("shift_ends_at > shift_starts_at", name="shift_has_a_length"),
+    Index("ix_handoff_encounter_id_created_at", "encounter_id", "created_at"),
+    Index("ix_handoff_status", "status"),
 )
 
 

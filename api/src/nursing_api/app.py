@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from nursing_core.clock import SystemClock
 from nursing_core.db import create_engine
 from nursing_core.ports import Clock
+from nursing_core.storage.audit import PgAuditLog
 from nursing_core.storage.repositories import (
     PgFacilityRepository,
     PgNoteRepository,
@@ -88,6 +89,7 @@ def create_app(
         app.state.settings = resolved
         app.state.clock = the_clock
         app.state.engine = engine
+        app.state.audit = PgAuditLog(engine, the_clock)
         app.state.users = PgUserRepository(engine)
         app.state.sessions = PgSessionRepository(engine)
         app.state.usage = PgUsageRepository(engine)
