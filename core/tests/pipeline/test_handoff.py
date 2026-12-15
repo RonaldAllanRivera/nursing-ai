@@ -1,0 +1,483 @@
+"""The handoff checks and the packed run, with the scripted model and the fake toolbox."""
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from nursing_core.agent.fakes import FakeToolbox, ScriptedAgentModel
+from nursing_core.agent.tools import AGENT_TOOLS, ToolName
+from nursing_core.domain.agent import (
+    AgentLimits,
+    AgentStop,
+    AgentTurn,
+    SourceDoc,
+    ToolCall,
+    ToolError,
+    ToolOutcome,
+)
+from nursing_core.domain.errors import InvalidModelOutput, NoteUnsendable
+from nursing_core.domain.facility import Locale
+from nursing_core.domain.glossary import GlossaryContext, GlossaryFile
+from nursing_core.domain.handoff import (
+    ModelHandoffDraft,
+    ModelHandoffLine,
+    ModelSourceQuote,
+    SbarSection,
+)
+from nursing_core.domain.notes import GenerationInfo, LineStatus
+from nursing_core.domain.patient import PatientIdentity, Relative
+from nursing_core.domain.units import Ucum, UnitDefaults
+from nursing_core.glossary.seed import load_glossary
+from nursing_core.pipeline.handoff import check_handoff, run_packed
+from nursing_core.pipeline.redact import RedactionSession
+from nursing_core.pipeline.sources import SourcePack
+from nursing_core.providers.anthropic import (
+    _glossary_text,  # pyright: ignore[reportPrivateUsage]
+)
+
+UNITS = UnitDefaults(temperature=Ucum.CEL, weight=Ucum.KG, volume=Ucum.ML)
+IDENTITY = PatientIdentity(
+    given_name="Perpetua",
+    middle_name=None,
+    family_name="Villareal",
+    suffix=None,
+    nicknames=[],
+    relatives=[Relative(name="Lourdes Villareal", relation="daughter")],
+    record_number="MRN-4411",
+    birth_date=datetime(1950, 3, 2).date(),
+    address=None,
+    postal_code=None,
+)
+GENERATION = GenerationInfo(
+    provider="fake",
+    model="fake-model",
+    prompt_version="handoff-v1",
+    input_tokens=10,
+    output_tokens=5,
+    cost_usd=Decimal("0.001"),
+    latency_ms=3,
+)
+START = datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+
+
+def _session() -> RedactionSession:
+    return RedactionSession(IDENTITY)
+
+
+def _note(doc_id: str, text: str) -> SourceDoc:
+    return SourceDoc(id=doc_id, kind="note", title=f"note {doc_id}", text=text)
+
+
+def _line(text: str, *quotes: tuple[str, str], own_wording: bool = False) -> ModelHandoffLine:
+    return ModelHandoffLine(
+        text=text,
+        sources=[ModelSourceQuote(source_id=i, quote=q) for i, q in quotes],
+        own_wording=own_wording,
+    )
+
+
+def _draft(
+    s: list[ModelHandoffLine] | None = None,
+    b: list[ModelHandoffLine] | None = None,
+    a: list[ModelHandoffLine] | None = None,
+    r: list[ModelHandoffLine] | None = None,
+) -> ModelHandoffDraft:
+    return ModelHandoffDraft(
+        situation=s or [], background=b or [], assessment=a or [], recommendation=r or []
+    )
+
+
+def _check(
+    output: ModelHandoffDraft,
+    docs: list[SourceDoc],
+    session: RedactionSession | None = None,
+    locale: Locale = Locale.EN_PH,
+):
+    return check_handoff(output, SourcePack(docs), session or _session(), UNITS, locale)
+
+
+def test_a_quote_points_to_the_note_it_was_cited_from() -> None:
+    docs = [_note("n1", "14:00 BP 90/60 seen."), _note("n2", "18:00 BP 90/60 again.")]
+    draft = _check(_draft(a=[_line("BP 90/60 again", ("n2", "BP 90/60"))]), docs)
+    n2 = draft.sources[1]
+    line = draft.lines[0]
+    span = line.source_quotes[0].span
+    assert span is not None
+    assert n2.start <= span.start
+    assert span.end <= n2.end
+    assert draft.source_text[span.start : span.end] == "BP 90/60"
+    assert line.status is LineStatus.SOURCE_FOUND
+
+
+def test_a_number_from_the_wrong_note_is_a_mismatch() -> None:
+    docs = [_note("n1", "14:00 BP 100/70 seen."), _note("n2", "18:00 BP 90/60 again.")]
+    draft = _check(_draft(a=[_line("BP 90/60 at 18:00", ("n1", "BP 100/70"))]), docs)
+    assert draft.lines[0].status is LineStatus.NUMBER_MISMATCH
+    assert draft.lines[0].number_mismatches
+
+
+def test_a_recommendation_in_the_models_own_words_has_no_source() -> None:
+    docs = [_note("n1", "BP 90/60 seen.")]
+    draft = _check(
+        _draft(
+            a=[_line("Pressure was low", ("n1", "BP 90/60"), own_wording=True)],
+            r=[_line("Watch the pressure", ("n1", "BP 90/60"), own_wording=True)],
+        ),
+        docs,
+    )
+    by_id = {line.id: line for line in draft.lines}
+    assert by_id["A1"].status is LineStatus.SUMMARY
+    assert by_id["R1"].status is LineStatus.NO_SOURCE
+    assert by_id["R1"].number_mismatches == []
+
+
+def test_a_recommendation_quoting_the_notes_keeps_its_status() -> None:
+    docs = [_note("n1", "Repeat BP in 1 hour.")]
+    draft = _check(_draft(r=[_line("Repeat BP in 1 hour", ("n1", "Repeat BP in 1 hour"))]), docs)
+    assert draft.lines[0].status is LineStatus.SOURCE_FOUND
+
+
+def test_an_empty_section_stays_empty() -> None:
+    docs = [_note("n1", "Awake and calm.")]
+    draft = _check(_draft(s=[_line("Awake", ("n1", "Awake and calm"))]), docs)
+    assert [line.id for line in draft.lines] == ["S1"]
+    assert draft.empty_sections == [
+        SbarSection.BACKGROUND,
+        SbarSection.ASSESSMENT,
+        SbarSection.RECOMMENDATION,
+    ]
+    assert draft.source_text == "Awake and calm."
+
+
+def test_lines_are_numbered_per_section_in_sbar_order() -> None:
+    docs = [_note("n1", "Awake and calm.")]
+    one = ("n1", "Awake")
+    draft = _check(
+        _draft(
+            s=[_line("a", one), _line("b", one)],
+            b=[_line("c", one)],
+            a=[_line("d", one)],
+            r=[_line("e", one), _line("f", one)],
+        ),
+        docs,
+    )
+    assert [line.id for line in draft.lines] == ["S1", "S2", "B1", "A1", "R1", "R2"]
+    assert draft.empty_sections == []
+
+
+def test_an_unknown_source_id_has_no_span_and_no_source() -> None:
+    docs = [_note("n1", "Awake and calm.")]
+    draft = _check(_draft(s=[_line("Awake", ("n9", "Awake"))]), docs)
+    line = draft.lines[0]
+    assert line.source_quotes[0].span is None
+    assert line.status is LineStatus.NO_SOURCE
+
+
+def test_a_quote_under_the_wrong_id_has_no_source() -> None:
+    docs = [_note("n1", "Awake and calm."), _note("n2", "Eating well.")]
+    draft = _check(_draft(s=[_line("Awake", ("n2", "Awake"))]), docs)
+    assert draft.lines[0].status is LineStatus.NO_SOURCE
+
+
+def test_an_ambiguous_term_in_a_quoted_note_is_listed() -> None:
+    docs = [_note("n1", "MS given IVTT as ordered.")]
+    draft = _check(_draft(a=[_line("MS given", ("n1", "MS given IVTT as ordered"))]), docs)
+    assert draft.lines[0].ambiguous_terms == ["MS"]
+
+
+def _token_for(session: RedactionSession, spelling: str) -> str:
+    return next(token for token, original in session.mapping.items() if original == spelling)
+
+
+def test_names_are_restored_in_lines_and_quotes() -> None:
+    session = _session()
+    text = "Daughter Lourdes Villareal at the bedside."
+    session.redact(text)
+    token = _token_for(session, "Lourdes Villareal")
+    draft = _check(
+        _draft(b=[_line(f"{token} is at the bedside", ("n1", f"Daughter {token} at the bedside"))]),
+        [_note("n1", text)],
+        session,
+    )
+    line = draft.lines[0]
+    assert line.text == "Lourdes Villareal is at the bedside"
+    assert line.source_quotes[0].text == "Daughter Lourdes Villareal at the bedside"
+    assert line.source_quotes[0].span is not None
+    assert line.status is LineStatus.SOURCE_FOUND
+
+
+def test_a_source_ending_in_a_number_before_a_unit_word_still_builds() -> None:
+    docs = [_note("n1", "Temp 37"), _note("n2", "mg given at noon")]
+    draft = _check(_draft(a=[_line("Temp 37", ("n1", "Temp 37"))]), docs)
+    assert draft.lines[0].number_mismatches == []
+    assert draft.source_text == "Temp 37\n\nmg given at noon"
+
+
+# ---- the packed run -------------------------------------------------------------------------
+
+
+class _StepClock:
+    """A clock that moves on by `step` seconds every time it is read."""
+
+    def __init__(self, step: float) -> None:
+        self._step = step
+        self._at = START
+
+    def now(self) -> datetime:
+        at = self._at
+        self._at += timedelta(seconds=self._step)
+        return at
+
+
+def _model_draft() -> ModelHandoffDraft:
+    return _draft(s=[_line("Awake", ("n1", "Awake"))])
+
+
+def _answer_turn(output: ModelHandoffDraft | None = None) -> AgentTurn:
+    return AgentTurn(
+        blocks=[{"type": "text", "text": "{}"}],
+        tool_calls=[],
+        output=output or _model_draft(),
+        generation=GENERATION,
+    )
+
+
+def _tool_turn() -> AgentTurn:
+    return AgentTurn(
+        blocks=[{"type": "tool_use", "id": "t1", "name": "shift_notes", "input": {}}],
+        tool_calls=[ToolCall(id="t1", name="shift_notes", arguments={})],
+        output=None,
+        generation=GENERATION,
+    )
+
+
+def _notes_outcome() -> ToolOutcome:
+    return ToolOutcome(
+        text='<source id="n1">Awake and calm.</source>', docs=(_note("n1", "Awake and calm."),)
+    )
+
+
+def _chart_outcome(name: str) -> ToolOutcome:
+    doc = SourceDoc(id=name, kind="chart", title=name, text=f"{name} text")
+    return ToolOutcome(text=f"<source id={name}>{name} text</source>", docs=(doc,))
+
+
+def _all_answers() -> dict[ToolName, ToolOutcome]:
+    answers = {name: _chart_outcome(name.value) for name in AGENT_TOOLS}
+    answers[ToolName.SHIFT_NOTES] = _notes_outcome()
+    return answers
+
+
+PACKED = tuple(name for name in AGENT_TOOLS if name is not ToolName.LOOKUP_TERM)
+
+
+async def _run(
+    model: ScriptedAgentModel,
+    toolbox: FakeToolbox,
+    tools: tuple[ToolName, ...] = PACKED,
+    *,
+    glossary: GlossaryFile | None = None,
+    locale: Locale | None = None,
+    limits: AgentLimits | None = None,
+    clock: _StepClock | None = None,
+):
+    return await run_packed(
+        model,
+        toolbox,
+        tools,
+        glossary=glossary,
+        locale=locale,
+        prompt_version="handoff-v1",
+        limits=limits or AgentLimits(),
+        clock=clock or _StepClock(0),
+    )
+
+
+@pytest.mark.asyncio
+async def test_notes_only_never_calls_a_chart_tool() -> None:
+    toolbox = FakeToolbox(_all_answers())
+    run = await _run(ScriptedAgentModel([_answer_turn()]), toolbox, (ToolName.SHIFT_NOTES,))
+    assert toolbox.calls == [("shift_notes", {})]
+    assert [d.id for d in run.docs] == ["n1"]
+
+
+@pytest.mark.asyncio
+async def test_a_packed_run_calls_each_tool_once_in_order_and_asks_the_model_once() -> None:
+    toolbox = FakeToolbox(_all_answers())
+    model = ScriptedAgentModel([_answer_turn()])
+    run = await _run(model, toolbox)
+    assert toolbox.calls == [(name.value, {}) for name in PACKED]
+    assert run.stop is AgentStop.DONE
+    assert run.output == _model_draft()
+    assert run.steps == 1
+    assert run.generation == GENERATION
+    assert [(c.id, c.name, c.arguments) for c in run.tool_calls] == [
+        (f"packed-{i}", name.value, {}) for i, name in enumerate(PACKED, 1)
+    ]
+    assert [d.id for d in run.docs] == [
+        "n1" if n is ToolName.SHIFT_NOTES else n.value for n in PACKED
+    ]
+    (request,) = model.requests
+    assert request.tools == ()
+    assert request.prompt_version == "handoff-v1"
+    (message,) = request.messages
+    assert message.role == "user"
+    (block,) = message.blocks
+    assert block["text"].endswith("\n\nWrite the handoff draft from these sources.")
+    assert '<source id="n1">Awake and calm.</source>\n\n' in block["text"]
+
+
+@pytest.mark.asyncio
+async def test_a_document_two_answers_share_is_kept_once_first_one_wins() -> None:
+    first = _note("n1", "first words")
+    second = _note("n1", "second words")
+    toolbox = FakeToolbox(
+        {
+            ToolName.SHIFT_NOTES: ToolOutcome("a", docs=(first,)),
+            ToolName.PATIENT_SUMMARY: ToolOutcome("b", docs=(second,)),
+        }
+    )
+    run = await _run(
+        ScriptedAgentModel([_answer_turn()]),
+        toolbox,
+        (ToolName.SHIFT_NOTES, ToolName.PATIENT_SUMMARY),
+    )
+    assert run.docs == [first]
+
+
+@pytest.mark.asyncio
+async def test_unsendable_notes_stop_the_run_before_the_model() -> None:
+    answers = _all_answers()
+    answers[ToolName.SHIFT_NOTES] = ToolOutcome("no", error=ToolError.UNSENDABLE)
+    model = ScriptedAgentModel([])
+    with pytest.raises(NoteUnsendable):
+        await _run(model, FakeToolbox(answers))
+    assert model.requests == []
+
+
+@pytest.mark.asyncio
+async def test_notes_that_could_not_be_read_stop_the_run() -> None:
+    answers = _all_answers()
+    answers[ToolName.SHIFT_NOTES] = ToolOutcome("no", error=ToolError.NOT_FOUND)
+    with pytest.raises(ValueError, match="notes could not be read"):
+        await _run(ScriptedAgentModel([]), FakeToolbox(answers))
+
+
+@pytest.mark.asyncio
+async def test_a_chart_tools_error_is_left_out_and_the_run_goes_on() -> None:
+    answers = _all_answers()
+    answers[ToolName.ALLERGIES] = ToolOutcome("allergies are broken", error=ToolError.NOT_FOUND)
+    model = ScriptedAgentModel([_answer_turn()])
+    run = await _run(model, FakeToolbox(answers))
+    text = model.requests[0].messages[0].blocks[0]["text"]
+    assert "allergies are broken" not in text
+    assert "allergies text" not in text
+    assert "allergies" not in [d.id for d in run.docs]
+    assert "meds_due" in [d.id for d in run.docs]
+    assert len(run.tool_calls) == len(PACKED)
+
+
+def _glossary() -> GlossaryFile:
+    return load_glossary()
+
+
+@pytest.mark.asyncio
+async def test_without_a_glossary_the_message_has_no_glossary_block() -> None:
+    model = ScriptedAgentModel([_answer_turn()])
+    await _run(model, FakeToolbox(_all_answers()), locale=Locale.EN_PH)
+    blocks = model.requests[0].messages[0].blocks
+    assert len(blocks) == 1
+    assert "cache_control" not in blocks[0]
+
+
+@pytest.mark.asyncio
+async def test_the_glossary_block_comes_first_with_a_cache_mark() -> None:
+    glossary = _glossary()
+    model = ScriptedAgentModel([_answer_turn()])
+    await _run(model, FakeToolbox(_all_answers()), glossary=glossary, locale=Locale.EN_PH)
+    first, second = model.requests[0].messages[0].blocks
+    contexts = [
+        GlossaryContext(
+            term=e.term,
+            meanings=tuple(m.text for m in e.meanings_for(Locale.EN_PH)),
+            ambiguous=e.is_ambiguous_for(Locale.EN_PH),
+        )
+        for e in glossary.terms
+        if e.meanings_for(Locale.EN_PH)
+    ]
+    assert first == {
+        "type": "text",
+        "text": _glossary_text(contexts),
+        "cache_control": {"type": "ephemeral"},
+    }
+    assert "cache_control" not in second
+
+
+@pytest.mark.asyncio
+async def test_a_glossary_without_a_locale_is_refused_before_any_tool_is_called() -> None:
+    toolbox = FakeToolbox(_all_answers())
+    with pytest.raises(ValueError, match="locale"):
+        await _run(ScriptedAgentModel([]), toolbox, glossary=_glossary())
+    assert toolbox.calls == []
+
+
+@pytest.mark.asyncio
+async def test_a_turn_that_calls_tools_instead_of_a_draft_is_invalid_output() -> None:
+    with pytest.raises(InvalidModelOutput) as caught:
+        await _run(ScriptedAgentModel([_tool_turn()]), FakeToolbox(_all_answers()))
+    assert caught.value.generation == GENERATION
+
+
+@pytest.mark.asyncio
+async def test_a_run_past_its_deadline_never_asks_the_model() -> None:
+    model = ScriptedAgentModel([])
+    with pytest.raises(InvalidModelOutput, match="time limit") as caught:
+        await _run(
+            model,
+            FakeToolbox(_all_answers()),
+            limits=AgentLimits(deadline_s=10),
+            clock=_StepClock(30),
+        )
+    assert caught.value.generation is None
+    assert model.requests == []
+
+
+@pytest.mark.asyncio
+async def test_one_name_keeps_one_token_across_a_run() -> None:
+    session = _session()
+    text1 = "08:00 Daughter Lourdes Villareal at the bedside."
+    text2 = "14:00 Lourdes Villareal asked about the plan."
+    red1, red2 = session.redact(text1), session.redact(text2)
+    token = _token_for(session, "Lourdes Villareal")
+    assert token in red1
+    assert token in red2
+    toolbox = FakeToolbox(
+        {
+            ToolName.SHIFT_NOTES: ToolOutcome(
+                text=f"{red1}\n\n{red2}", docs=(_note("n1", text1), _note("n2", text2))
+            )
+        }
+    )
+    output = _draft(
+        b=[
+            _line(
+                f"{token} came to the bedside",
+                ("n1", f"Daughter {token} at the bedside"),
+                ("n2", f"{token} asked about the plan"),
+            )
+        ]
+    )
+    run = await _run(ScriptedAgentModel([_answer_turn(output)]), toolbox, (ToolName.SHIFT_NOTES,))
+    assert run.output is not None
+    draft = check_handoff(run.output, SourcePack(run.docs), session, UNITS, Locale.EN_PH)
+    line = draft.lines[0]
+    assert line.text == "Lourdes Villareal came to the bedside"
+    assert line.status is LineStatus.SOURCE_FOUND
+    for quote, source in zip(line.source_quotes, draft.sources, strict=True):
+        assert quote.span is not None
+        assert source.start <= quote.span.start
+        assert quote.span.end <= source.end
+    assert [q.text for q in line.source_quotes] == [
+        "Daughter Lourdes Villareal at the bedside",
+        "Lourdes Villareal asked about the plan",
+    ]

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from nursing_core.domain.facility import Locale
 from nursing_core.domain.glossary import GlossaryEntry, GlossaryFile, GlossaryRef, normal_form
-from nursing_core.domain.notes import DraftLine
+from nursing_core.domain.notes import DraftLine, SourceQuote
 from nursing_core.glossary.tokens import Token, find_form, note_tokens
 
 _NUMBER = re.compile(r"\d[\d.,/]*")
@@ -95,28 +95,26 @@ def _middle_initial(note: TypedNote, start: int, end: int, names: Sequence[str])
     return any(normal_form(name.split()[0]) == word for name in names if name.split())
 
 
-def annotate_glossary(
-    line: DraftLine,
-    note_text: str,
+def scan_quotes(
+    quotes: Sequence[SourceQuote],
+    text: str,
     glossary: GlossaryFile,
     locale: Locale,
     *,
     names: Sequence[str] = (),
     typed: TypedNote | None = None,
-) -> DraftLine:
-    """The line with `glossary_refs` and `ambiguous_terms` filled from its found source quotes.
+) -> tuple[list[GlossaryRef], list[str]]:
+    """The glossary entries written inside the found quotes, and the terms among them that have
+    two meanings for the locale and read as flagged.
 
-    An entry counts when one of its forms is written inside a quote's span in `note_text`; a title
-    ("Ms. Villareal", or "Ms." before one of `names`, the patient's own) is not MS, a middle
-    initial ("Juan T. Santos": "T." before a word that begins one of `names`) is not T, and an
-    entry with no meaning for the locale is left out. `typed` is `typed_note(note_text)`, built
-    once per draft by the caller; without it the note is tokenized here.
+    `text` is what the quotes' spans index: a note, or a handoff's joined sources. `typed` is
+    `typed_note(text)`, built once by the caller; without it the text is tokenized here.
     """
-    note = typed if typed is not None else typed_note(note_text)
+    note = typed if typed is not None else typed_note(text)
     entries = [e for e in glossary.terms if e.meanings_for(locale)]
     refs: dict[str, GlossaryRef] = {}
     ambiguous: list[str] = []
-    for quote in line.source_quotes:
+    for quote in quotes:
         if quote.span is None:
             continue
         # A token ends inside the quote when its word does: a full stop or colon the quote stops
@@ -154,6 +152,27 @@ def annotate_glossary(
                 and _flagged(entry, note, start, end)
             ):
                 ambiguous.append(entry.term)
-    return line.model_copy(
-        update={"glossary_refs": list(refs.values()), "ambiguous_terms": ambiguous}
+    return list(refs.values()), ambiguous
+
+
+def annotate_glossary(
+    line: DraftLine,
+    note_text: str,
+    glossary: GlossaryFile,
+    locale: Locale,
+    *,
+    names: Sequence[str] = (),
+    typed: TypedNote | None = None,
+) -> DraftLine:
+    """The line with `glossary_refs` and `ambiguous_terms` filled from its found source quotes.
+
+    An entry counts when one of its forms is written inside a quote's span in `note_text`; a title
+    ("Ms. Villareal", or "Ms." before one of `names`, the patient's own) is not MS, a middle
+    initial ("Juan T. Santos": "T." before a word that begins one of `names`) is not T, and an
+    entry with no meaning for the locale is left out. `typed` is `typed_note(note_text)`, built
+    once per draft by the caller; without it the note is tokenized here.
+    """
+    refs, ambiguous = scan_quotes(
+        line.source_quotes, note_text, glossary, locale, names=names, typed=typed
     )
+    return line.model_copy(update={"glossary_refs": refs, "ambiguous_terms": ambiguous})
