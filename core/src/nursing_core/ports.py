@@ -10,14 +10,15 @@ from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from nursing_core.agent.tools import ToolSpec
-from nursing_core.domain.agent import ToolOutcome
+from nursing_core.domain.agent import AgentRequest, AgentTurn, ToolOutcome
 from nursing_core.domain.audit import AuditEvent, NewAuditEvent
 from nursing_core.domain.facility import FacilitySettings, Locale, StoredFacility
 from nursing_core.domain.glossary import GlossaryMatch
+from nursing_core.domain.handoff import Handoff, HandoffDraft
 from nursing_core.domain.hashing import SignedNote
-from nursing_core.domain.jobs import DraftJob, JobFailure, ShiftEntry
+from nursing_core.domain.jobs import DraftJob, JobFailure, JobKind, ShiftEntry
 from nursing_core.domain.model_output import DraftRequest, ProviderResult
-from nursing_core.domain.notes import Discard, Note, RoughNote
+from nursing_core.domain.notes import Discard, GenerationInfo, Note, RoughNote
 from nursing_core.domain.patient import PatientRecord, PatientSummary
 from nursing_core.domain.shifts import ShiftRef
 
@@ -35,8 +36,15 @@ class LlmProvider(Protocol):
         ...
 
 
+class AgentModel(Protocol):
+    async def turn(self, request: AgentRequest) -> AgentTurn:
+        """One call to the model: it asks for tools or writes the draft. Raises AiBudgetReached,
+        ModelRefused, InvalidModelOutput, ProviderUnavailable or ReplayMissing."""
+        ...
+
+
 class DraftJobQueue(Protocol):
-    async def enqueue(self, job_id: UUID) -> None: ...
+    async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None: ...
 
 
 class AuditLog(Protocol):
@@ -159,6 +167,60 @@ class NoteRepository(Protocol):
         ...
 
 
+class HandoffRepository(Protocol):
+    """Handoffs: each row is the job and, once it has succeeded, its draft."""
+
+    async def add(
+        self, handoff: Handoff, idempotency_key: str, daily_cap: int | None = None
+    ) -> Handoff:
+        """Saves a new request. The same person's same key returns the first one; that key used for
+        another patient raises IdempotencyConflict. With a `daily_cap`, a new request past the
+        person's cap for the day raises DailyCapReached (notes and handoffs count together)."""
+        ...
+
+    async def get(self, handoff_id: UUID) -> Handoff:
+        """Raises NotFound."""
+        ...
+
+    async def latest(self, encounter_id: UUID, *, persona: bool) -> Handoff | None:
+        """The newest one that side asked for (demo personas, or invited people), whatever its
+        status."""
+        ...
+
+    async def claim(self, handoff_id: UUID) -> Handoff | None:
+        """Moves a queued one to running and returns it; None if it was already claimed."""
+        ...
+
+    async def complete(
+        self, handoff_id: UUID, draft: HandoffDraft, generation: GenerationInfo
+    ) -> None:
+        """Raises NotFound when it is no longer open."""
+        ...
+
+    async def fail(
+        self, handoff_id: UUID, failure: JobFailure, generation: GenerationInfo | None = None
+    ) -> None:
+        """With a `generation` when the run was billed. Raises NotFound when it is no longer
+        open."""
+        ...
+
+    async def resend_due(self, handoff_ids: list[UUID], *, limit: int) -> list[UUID]:
+        """As for draft jobs: those whose message should be sent again, marked as sent now."""
+        ...
+
+    async def queued_ids(self) -> list[UUID]:
+        """Every queued one, oldest first: the in-process worker takes them up at startup."""
+        ...
+
+    async def fail_running(self, failure: JobFailure) -> int:
+        """Fails every running one (a crash left it) and returns how many there were."""
+        ...
+
+    async def count_since(self, requested_by: UUID, since: datetime) -> int:
+        """How many this person asked for at or after `since`."""
+        ...
+
+
 class EmbeddingProvider(Protocol):
     """Turns texts into vectors of `dimension` floats, normalised. "query" is a note's text,
     "passage" a glossary entry; a model may embed the two differently."""
@@ -190,6 +252,10 @@ class ChartReader(Protocol):
     ) -> list[RoughNote]:
         """The shift's rough notes of one side (a demo persona's, or invited people's), oldest
         first."""
+        ...
+
+    async def latest_handoff(self, encounter_id: UUID, *, persona: bool) -> Handoff | None:
+        """The newest handoff of one side that has a draft."""
         ...
 
 

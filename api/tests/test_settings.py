@@ -84,7 +84,12 @@ def test_ping_timeout_must_be_positive(clean_env: pytest.MonkeyPatch, timeout: s
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("AI_MODE", "sometimes"), ("APP_ENV", "staging"), ("GLOSSARY_MODE", "whole")],
+    [
+        ("AI_MODE", "sometimes"),
+        ("APP_ENV", "staging"),
+        ("GLOSSARY_MODE", "whole"),
+        ("HANDOFF_MODE", "both"),
+    ],
 )
 def test_unknown_mode_is_refused(clean_env: pytest.MonkeyPatch, name: str, value: str) -> None:
     clean_env.setenv(name, value)
@@ -279,6 +284,14 @@ def test_google_secret_never_in_repr(clean_env: pytest.MonkeyPatch) -> None:
 def test_bootstrap_admin_email_never_in_repr(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("BOOTSTRAP_ADMIN_EMAIL", "ward.admin@example.com")
     assert "ward.admin@example.com" not in repr(Settings())  # pyright: ignore[reportCallIssue]
+
+
+def test_a_handoff_is_drafted_from_the_whole_chart_unless_the_agent_is_asked_for(
+    clean_env: pytest.MonkeyPatch,
+) -> None:
+    assert Settings().handoff_mode == "packed"  # pyright: ignore[reportCallIssue]
+    clean_env.setenv("HANDOFF_MODE", "agent")
+    assert Settings().handoff_mode == "agent"  # pyright: ignore[reportCallIssue]
 
 
 def test_glossary_mode_defaults_to_off(clean_env: pytest.MonkeyPatch) -> None:

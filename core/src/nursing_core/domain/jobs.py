@@ -10,6 +10,13 @@ from nursing_core.domain import DomainModel
 from nursing_core.domain.notes import NoteStatus, RoughNote
 
 
+class JobKind(StrEnum):
+    """What a queued job writes. Its id is the draft job's, or the handoff's own."""
+
+    NOTE = "note"
+    HANDOFF = "handoff"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"

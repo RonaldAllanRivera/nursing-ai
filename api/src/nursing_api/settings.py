@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # The glossary the model sees: "off" drafts with the first prompt and no glossary (the
     # default until the evals compare them); "retrieved" sends the entries the search finds.
     glossary_mode: Literal["off", "retrieved"] = "off"
+    # How a handoff is drafted: "packed" reads the whole chart in code and asks once; "agent"
+    # lets the model choose which parts to read.
+    handoff_mode: Literal["packed", "agent"] = "packed"
     embedding_cache_dir: str | None = None  # where the baked embedding model is read from
 
     @field_validator("site_url")

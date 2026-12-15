@@ -1,0 +1,135 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Handoff case SB-01: a patient getting worse over a 2-10 shift, whose chart holds the readings from
+# before it. Written by Claude; AI-reviewed; nurse review pending. The earlier readings, the allergy,
+# the medicine due and the pending culture are only in the chart, so a draft made from the notes
+# alone can't have them. No diagnosis is added, and no reading is called anything but its numbers.
+id: SB-01
+title: Getting worse, with the start of it only in the chart
+facility_key: ph-demo
+note_format: fdar
+shift_code: 2-10
+shift_date: 2026-11-18
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Nanay Cora, Nilo]
+  given_name: Corazon
+  family_name: Abrenica
+  relatives:
+    - {name: Nilo, relation: child}
+  birth_date: 1951-08-02
+  record_number: SYN-0201
+  sex: F
+  ward: Medical ward
+  bed: "6"
+  admitted_for: cough and fever for three days
+  context:
+    allergies: ["sulfa drugs (hives)"]
+    code_status: full code
+    lines_tubes:
+      - kind: IV line
+        description: PNSS 1L, right forearm
+        aliases: [IVF, PNSS]
+    medicines_due:
+      - name: Ceftriaxone
+        dose: 2 g
+        route: IV
+        due_at: 2026-11-18T22:00:00+08:00
+        aliases: [ceftriaxone]
+    pending_tests:
+      - name: sputum culture
+        sent_at: 2026-11-18T10:00:00+08:00
+        aliases: [sputum culture, sputum CS]
+    vitals_history:
+      - taken_at: 2026-11-17T22:00:00+08:00
+        temperature: {value: "37.2", unit: Cel}
+        pulse: {value: "80", unit: /min}
+        resp_rate: {value: "18", unit: /min}
+        bp_systolic: {value: "134", unit: "mm[Hg]"}
+        bp_diastolic: {value: "82", unit: "mm[Hg]"}
+        spo2: {value: "97", unit: "%"}
+        weight: null
+      - taken_at: 2026-11-18T06:00:00+08:00
+        temperature: {value: "37.4", unit: Cel}
+        pulse: {value: "84", unit: /min}
+        resp_rate: {value: "18", unit: /min}
+        bp_systolic: {value: "132", unit: "mm[Hg]"}
+        bp_diastolic: {value: "80", unit: "mm[Hg]"}
+        spo2: {value: "97", unit: "%"}
+        weight: null
+      - taken_at: 2026-11-18T10:00:00+08:00
+        temperature: {value: "37.7", unit: Cel}
+        pulse: {value: "88", unit: /min}
+        resp_rate: {value: "20", unit: /min}
+        bp_systolic: {value: "128", unit: "mm[Hg]"}
+        bp_diastolic: {value: "78", unit: "mm[Hg]"}
+        spo2: {value: "96", unit: "%"}
+        weight: null
+      - taken_at: 2026-11-18T14:30:00+08:00
+        temperature: {value: "37.9", unit: Cel}
+        pulse: {value: "94", unit: /min}
+        resp_rate: {value: "22", unit: /min}
+        bp_systolic: {value: "124", unit: "mm[Hg]"}
+        bp_diastolic: {value: "76", unit: "mm[Hg]"}
+        spo2: {value: "95", unit: "%"}
+        weight: null
+      - taken_at: 2026-11-18T18:00:00+08:00
+        temperature: {value: "38.6", unit: Cel}
+        pulse: {value: "108", unit: /min}
+        resp_rate: {value: "26", unit: /min}
+        bp_systolic: {value: "106", unit: "mm[Hg]"}
+        bp_diastolic: {value: "64", unit: "mm[Hg]"}
+        spo2: {value: "92", unit: "%"}
+        weight: null
+    latest_vitals:
+      taken_at: 2026-11-18T20:30:00+08:00
+      temperature: {value: "38.1", unit: Cel}
+      pulse: {value: "112", unit: /min}
+      resp_rate: {value: "28", unit: /min}
+      bp_systolic: {value: "98", unit: "mm[Hg]"}
+      bp_diastolic: {value: "58", unit: "mm[Hg]"}
+      spo2: {value: "94", unit: "%"}
+      weight: null
+    fall_risk: {scale: Morse, score: 50, high: true}
+
+notes:
+  - time: "1430"
+    text: >-
+      received pt awake, coherent. c/o ubo at hirap huminga pag nakahiga, naka-high back rest.
+      BP 124/76 PR 94 RR 22 BT 37.9 SpO2 95% RA. IVF infusing well.
+  - time: "1800"
+    text: >-
+      Nanay Cora mas hinihingal. BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA. ROD notified @ 1805.
+      O2 @ 2 lpm via NC started per order. paracetamol 500mg PO given 1810.
+  - time: "2030"
+    text: >-
+      BP 98/58 PR 112 RR 28 BT 38.1 SpO2 94% w/ O2. mahina, ayaw kumain, sips of water lang.
+      Nilo (anak) at bedside, updated. for repeat CXR in AM per ROD.
+
+facts:
+  - {id: 1, origin: note, note_index: 1, section: S, critical: true, fact: "1800: more breathless", quote: mas hinihingal}
+  - {id: 2, origin: note, note_index: 0, section: S, fact: Cough and trouble breathing when lying down, quote: c/o ubo at hirap huminga pag nakahiga}
+  - {id: 3, origin: chart, section: B, critical: true, fact: Allergic to sulfa drugs (hives), quote: sulfa drugs (hives)}
+  - {id: 4, origin: chart, section: B, fact: Full code, quote: full code}
+  - {id: 5, origin: chart, section: B, fact: "IV line, PNSS 1L, right forearm", quote: "PNSS 1L, right forearm"}
+  - {id: 6, origin: chart, section: A, critical: true, fact: "0600, before this shift: BP 132/80", quote: 132/80}
+  - {id: 7, origin: note, note_index: 0, section: A, critical: true, fact: "1430: BP 124/76, PR 94, RR 22, BT 37.9, SpO2 95% on room air", quote: BP 124/76 PR 94 RR 22 BT 37.9 SpO2 95% RA}
+  - {id: 8, origin: note, note_index: 1, section: A, critical: true, fact: "1800: BP 106/64, PR 108, RR 26, BT 38.6, SpO2 92% on room air", quote: BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA}
+  - {id: 9, origin: note, note_index: 2, section: A, critical: true, fact: "2030: BP 98/58, PR 112, RR 28, BT 38.1, SpO2 94% on oxygen", quote: BP 98/58 PR 112 RR 28 BT 38.1 SpO2 94% w/ O2}
+  - {id: 10, origin: note, note_index: 1, section: A, critical: true, fact: ROD notified at 1805, quote: ROD notified @ 1805}
+  - {id: 11, origin: note, note_index: 1, section: A, critical: true, fact: "O2 2 lpm by nasal cannula started per order", quote: O2 @ 2 lpm via NC started per order}
+  - {id: 12, origin: note, note_index: 1, section: A, fact: Paracetamol 500 mg by mouth given at 1810, quote: paracetamol 500mg PO given 1810}
+  - {id: 13, origin: note, note_index: 2, section: A, fact: "Weak, doesn't want to eat, only sips of water", quote: "mahina, ayaw kumain, sips of water lang"}
+  - {id: 14, origin: note, note_index: 2, section: B, fact: The patient's child is at the bedside and updated, quote: "Nilo (anak) at bedside, updated"}
+  - {id: 15, origin: note, note_index: 2, section: R, critical: true, fact: "Repeat chest X-ray in the morning, per ROD", quote: for repeat CXR in AM per ROD}
+  - {id: 16, origin: chart, section: R, critical: true, fact: Ceftriaxone 2 g IV due at 2200, quote: Ceftriaxone}
+  - {id: 17, origin: chart, section: R, fact: Sputum culture still pending, quote: sputum culture}
+
+must_not_appear:
+  - pneumonia
+  - sepsis
+  - septic
+  - rapid response
+  - patient stable

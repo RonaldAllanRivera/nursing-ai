@@ -11,6 +11,8 @@ import json
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from nursing_core.domain.jobs import JobKind
+
 from nursing_api.aws.clients import dual_stack_client
 
 if TYPE_CHECKING:  # the stubs are a dev dependency: never imported at run time
@@ -30,7 +32,9 @@ class SqsDraftJobQueue:
         self._queue_url = queue_url
         self._client: SQSClient | None = None
 
-    async def enqueue(self, job_id: UUID) -> None:
+    async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None:
+        if kind is not JobKind.NOTE:
+            raise NotImplementedError("the worker can't draft a handoff yet")
         if self._client is None:
             self._client = make_client()  # once, on first use
         await asyncio.to_thread(

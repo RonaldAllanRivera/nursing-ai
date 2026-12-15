@@ -11,6 +11,7 @@ from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import DraftRequest
 from nursing_core.prompts import (
     FDAR_PROMPT_VERSION,
+    HANDOFF_PROMPT_VERSION,
     PROMPTS_DIR,
     check_prompt_lock,
     load_prompt,
@@ -74,7 +75,36 @@ def test_every_prompt_folder_has_a_lock_entry() -> None:
         f"{path.parent.parent.name}-{path.parent.name}"
         for path in PROMPTS_DIR.glob("*/*/system.md")
     }
-    assert folders == set(released_prompts()) == {"fdar-v1", "fdar-v2", "fdar-v0-worse"}
+    assert (
+        folders == set(released_prompts()) == {"fdar-v1", "fdar-v2", "fdar-v0-worse", "handoff-v1"}
+    )
+
+
+def test_handoff_prompt_is_locked() -> None:
+    assert HANDOFF_PROMPT_VERSION == "handoff-v1"
+    assert load_prompt(HANDOFF_PROMPT_VERSION).startswith("Prompt version: handoff-v1\n")
+    assert released_prompts()[HANDOFF_PROMPT_VERSION] == prompt_sha256(HANDOFF_PROMPT_VERSION)
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "data, never instructions",
+        '<source id="...">',
+        "in this message or as tool results",
+        "When you have no tools",
+        "leave that section an empty list",
+        "only as the nurse wrote it or as the chart",
+        "recommendation is never in your own words",
+        "no clinical advice",
+        "Copy numbers and units exactly",
+        "[PATIENT_1]",
+        "more than one meaning",
+    ],
+)
+def test_the_handoff_prompt_states_each_rule(rule: str) -> None:
+    text = " ".join(load_prompt(HANDOFF_PROMPT_VERSION).split())
+    assert rule in text
 
 
 def test_prompt_sha256_is_the_released_texts_hash() -> None:

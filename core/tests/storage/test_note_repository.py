@@ -22,6 +22,7 @@ from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.notes import Discard, Note, NoteStatus, RoughNote, Signature
 from nursing_core.storage import notes as notes_module
 from nursing_core.storage import tables
+from nursing_core.storage.daily_cap import check_cap
 from nursing_core.storage.notes import JOB_LEASE, MAX_JOB_ATTEMPTS
 from nursing_core.storage.repositories import PgNoteRepository
 from sqlalchemy import func, select
@@ -720,13 +721,13 @@ async def test_two_new_keys_at_once_one_below_the_cap_make_exactly_one_job(
 
     # Pause between the count and the insert, so that without the author's lock both requests
     # would count before either had inserted.
-    count = notes_module._check_cap  # pyright: ignore[reportPrivateUsage]
+    count = check_cap
 
     async def slow_count(*args: Any) -> None:
         await count(*args)
         await asyncio.sleep(0.2)
 
-    monkeypatch.setattr(notes_module, "_check_cap", slow_count)
+    monkeypatch.setattr(notes_module, "check_cap", slow_count)
     outcomes = await asyncio.gather(
         *(
             repo.add_rough_note(

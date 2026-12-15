@@ -11,13 +11,20 @@ from nursing_core.domain.notes import (
     LineReview,
     LineStatus,
     MismatchKind,
+    SourceQuote,
     Span,
 )
 from nursing_core.domain.units import Ucum, UnitDefaults
 from nursing_core.pipeline.redact import redact, restore
 from nursing_core.pipeline.text import prepare
 from nursing_core.pipeline.unit_check import written_unit
-from nursing_core.pipeline.verify import check_line, default_unit, recheck_line, restore_line
+from nursing_core.pipeline.verify import (
+    assess_text,
+    check_line,
+    default_unit,
+    recheck_line,
+    restore_line,
+)
 
 PH = UnitDefaults(temperature=Ucum.CEL, weight=None, volume=Ucum.ML)
 US = UnitDefaults(temperature=Ucum.DEG_F, weight=None, volume=Ucum.ML)
@@ -46,6 +53,26 @@ def test_quote_found_and_numbers_match_is_source_found() -> None:
     assert line.text == line.ai_text == "BP 90/60."
     assert line.source_quotes[0].text == "BP 90/60"
     assert line.source_quotes[0].span == Span(start=21, end=29)
+
+
+@pytest.mark.parametrize(
+    ("text", "own", "span", "status"),
+    [
+        ("BP 90/60.", False, Span(start=21, end=29), LineStatus.SOURCE_FOUND),
+        ("Low reading.", True, Span(start=21, end=29), LineStatus.SUMMARY),
+        ("BP 90/80.", False, Span(start=21, end=29), LineStatus.NUMBER_MISMATCH),
+        ("BP 90/60.", False, None, LineStatus.NO_SOURCE),
+    ],
+)
+def test_any_line_can_be_assessed_against_any_source_text(
+    text: str, own: bool, span: Span | None, status: LineStatus
+) -> None:
+    # What a handoff line uses: the same rules, with quotes whose spans the caller has found.
+    source = prepare("pt dizzy since 2 AM, BP 90/60")
+    quotes = [SourceQuote(text="BP 90/60", span=span)]
+    found, mismatches = assess_text(text, quotes, own, source, PH)
+    assert found is status
+    assert bool(mismatches) is (status is LineStatus.NUMBER_MISMATCH)
 
 
 def test_own_wording_with_found_quotes_is_summary() -> None:

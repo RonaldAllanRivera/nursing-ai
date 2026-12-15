@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
+from nursing_core.domain.jobs import JobKind
 from nursing_core.storage.repositories import PgNoteRepository
 
 from nursing_api.aws.sqs import SqsDraftJobQueue
@@ -15,7 +16,7 @@ from nursing_api.worker import InProcessQueue
 class ManagedQueue(Protocol):
     """A draft-job queue the app starts and stops: core's `DraftJobQueue` plus its lifecycle."""
 
-    async def enqueue(self, job_id: UUID) -> None: ...
+    async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None: ...
 
     async def start(self, wait_seconds: float) -> None:
         """Runs once at startup (the in-process queue recovers jobs a crash left behind)."""
@@ -28,7 +29,7 @@ class IdleQueue:
     """For the worker and ops roles when no queue URL is set: they run jobs, never enqueue them,
     and must not run the in-process recovery (it would fail jobs another worker is running)."""
 
-    async def enqueue(self, job_id: UUID) -> None:
+    async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None:
         raise RuntimeError("this role does not enqueue draft jobs")
 
     async def start(self, wait_seconds: float) -> None:

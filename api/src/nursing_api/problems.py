@@ -37,7 +37,7 @@ ProblemCode = Literal[
     "precondition_required",
     "idempotency_key_reused",
     "invalid_request",
-    "not_implemented",  # a route the P2 lanes haven't built yet
+    "not_implemented",  # a route that is declared but not built yet
     # 423: the session's gate, which names the screen the web app shows instead.
     "set_pin",
     "enter_pin",
@@ -50,6 +50,7 @@ ProblemCode = Literal[
     "already_drafted",
     "not_retryable",
     "daily_draft_limit",
+    "no_shift_notes",
     "database_waking",
 ]
 
@@ -160,6 +161,10 @@ class DailyDraftLimit(Exception):
     """The person's live drafts for the last 24 hours are used up (429)."""
 
 
+class NoShiftNotes(Exception):
+    """A handoff was asked for before the shift had a rough note to write it from (409)."""
+
+
 class HeaderRefused(Exception):
     """A header that breaks a rule (answered 422). `field` names it; the message is fixed."""
 
@@ -197,7 +202,7 @@ def problem_response(
 
 
 def not_built() -> JSONResponse:
-    """What a P2 route answers until its lane builds it. 501 is never declared in openapi.json,
+    """What a declared route answers until it is built. 501 is never declared in openapi.json,
     so replacing the stub doesn't change the frozen contract."""
     return problem_response(501, "not_implemented", "not built yet")
 
@@ -262,6 +267,7 @@ _SIMPLE: dict[type[Exception], tuple[int, ProblemCode]] = {
     AlreadyDrafted: (409, "already_drafted"),
     NotRetryable: (409, "not_retryable"),
     DailyDraftLimit: (429, "daily_draft_limit"),
+    NoShiftNotes: (409, "no_shift_notes"),
 }
 
 

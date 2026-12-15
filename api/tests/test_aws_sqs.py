@@ -14,7 +14,7 @@ from nursing_api.aws.sqs import SqsDraftJobQueue
 from nursing_api.queue import build_queue
 from nursing_api.settings import Settings
 from nursing_core.demo import load_demo_cases
-from nursing_core.domain.jobs import JobStatus
+from nursing_core.domain.jobs import JobKind, JobStatus
 from types_boto3_sqs import SQSClient
 
 from .helpers import PH_STAFF, MutableClock, running_app
@@ -59,6 +59,13 @@ async def test_enqueue_sends_one_message_with_the_job_id(stubbed: Stubber) -> No
 
     await SqsDraftJobQueue(QUEUE_URL).enqueue(job_id)
 
+    stubbed.assert_no_pending_responses()
+
+
+@pytest.mark.asyncio
+async def test_a_handoff_job_is_not_sent_until_the_worker_can_run_one(stubbed: Stubber) -> None:
+    with pytest.raises(NotImplementedError):
+        await SqsDraftJobQueue(QUEUE_URL).enqueue(uuid4(), JobKind.HANDOFF)
     stubbed.assert_no_pending_responses()
 
 

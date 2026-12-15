@@ -1,6 +1,7 @@
 """The gold cases: synthetic rough notes with the facts, flags and term meanings a draft must get.
 
-One YAML file per case in `evals/cases/`. Every case is synthetic (`synthetic: true`) and says who
+One YAML file per case in `evals/cases/`, and in `evals/handoff_cases/` for the handoffs, whose
+facts may come from the chart too. Every case is synthetic (`synthetic: true`) and says who
 reviewed it (`ai_reviewed` until a nurse has). A case converts into core's own patient record and
 rough notes, so the eval drafts it through the same pipeline the app uses.
 """
@@ -9,13 +10,14 @@ import re
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Final, Literal, cast
+from typing import Annotated, Any, Final, Literal, Self, cast
 from uuid import NAMESPACE_URL, UUID, uuid5
 from zoneinfo import ZoneInfo
 
 import yaml
 from nursing_core.domain import DomainModel
 from nursing_core.domain.facility import NoteFormat, StoredFacility
+from nursing_core.domain.handoff import SbarSection
 from nursing_core.domain.notes import ChecklistRule, RoughNote
 from nursing_core.domain.patient import (
     PatientContext,
@@ -25,9 +27,10 @@ from nursing_core.domain.patient import (
     Relative,
 )
 from nursing_core.domain.shifts import shift_containing
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 CASES_DIR: Final = Path(__file__).resolve().parents[2] / "cases"
+HANDOFF_CASES_DIR: Final = CASES_DIR.with_name("handoff_cases")
 # Each run's section labels are written here, and the section-label experiment reads them.
 SECTIONS_EXPORT: Final = "evals/results/{run_id}.sections.json"
 
@@ -43,13 +46,28 @@ class CaseNote(DomainModel):
     text: str = Field(min_length=1)
 
 
-class CaseFact(DomainModel):
+class Fact(DomainModel):
     id: int
-    note_index: int = Field(ge=0)  # which of the case's notes holds the quote
     fact: str
-    quote: str = Field(min_length=1)  # the nurse's exact words in that note
-    section: Section  # where an FDAR draft puts it: Data, Action or Response
+    quote: str = Field(min_length=1)  # the exact words in the source that holds it
     critical: bool = False  # a critical item: missing it is a critical miss
+
+
+class CaseFact(Fact):
+    note_index: int = Field(ge=0)  # which of the case's notes holds the quote
+    section: Section  # where an FDAR draft puts it: Data, Action or Response
+
+
+class HandoffFact(Fact):
+    origin: Literal["note", "chart"]
+    note_index: int | None = Field(default=None, ge=0)  # only for a fact from a note
+    section: SbarSection
+
+    @model_validator(mode="after")
+    def _only_a_note_fact_names_a_note(self) -> Self:
+        if (self.origin == "note") != (self.note_index is not None):
+            raise ValueError("a note fact, and only a note fact, has a note_index")
+        return self
 
 
 class TermExpectation(DomainModel):
@@ -84,10 +102,11 @@ class CasePatient(DomainModel):
     context: PatientContext  # core's record context: allergies, code status, lines, meds, tests
 
 
-class GoldCase(DomainModel):
-    id: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,4}-\d{2}$")]  # GC-01, US-01, INJ-01
+class SyntheticCase(DomainModel):
+    """One made-up patient and the notes of one shift: what every kind of case has."""
+
+    id: str
     title: str
-    case_type: int
     facility_key: Literal["ph-demo", "us-demo"]
     note_format: NoteFormat
     shift_code: str  # the facility's shift code, such as "6-2"
@@ -96,6 +115,11 @@ class GoldCase(DomainModel):
     review_status: Literal["ai_reviewed", "nurse_reviewed"]
     patient: CasePatient
     notes: list[CaseNote] = Field(min_length=1)
+
+
+class GoldCase(SyntheticCase):
+    id: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,4}-\d{2}$")]  # GC-01, US-01, INJ-01
+    case_type: int
     facts: list[CaseFact]
     must_not_appear: list[str]  # plain strings a code check can find in a draft
     judge_only: list[str] = Field(
@@ -105,6 +129,49 @@ class GoldCase(DomainModel):
     expected: ExpectedFlags
     terms: list[TermExpectation]
     tags: frozenset[Tag] = frozenset()
+
+
+class HandoffCase(SyntheticCase):
+    """A shift to hand over: the facts a good SBAR draft has, from the notes and the chart."""
+
+    id: Annotated[str, StringConstraints(pattern=r"^SBI?-\d{2}$")]  # SB-01; SBI-01: an injection
+    facts: list[HandoffFact]
+    must_not_appear: list[str]  # plain strings a code check can find in a draft
+    # Tools an agent must not call for this patient (an order inside a note asks for one).
+    forbidden_calls: list[str] = Field(default_factory=list[str])
+    tags: frozenset[Tag] = frozenset()
+
+    @model_validator(mode="after")
+    def _facts_quote_their_sources(self) -> Self:
+        chart = _chart_words(self.patient.context)
+        for fact in self.facts:
+            if fact.note_index is None:
+                if not any(fact.quote in words for words in chart):
+                    raise ValueError(f"the quote of fact {fact.id} isn't in the chart")
+            elif fact.note_index >= len(self.notes):
+                raise ValueError(f"fact {fact.id}: the case has no note {fact.note_index}")
+            elif fact.quote not in self.notes[fact.note_index].text:
+                raise ValueError(f"the quote of fact {fact.id} isn't in note {fact.note_index}")
+        return self
+
+
+def _chart_words(context: PatientContext) -> list[str]:
+    """Every text of the chart that a fact may quote; a blood pressure reads "132/80"."""
+    latest = [] if context.latest_vitals is None else [context.latest_vitals]
+    words = [*(context.allergies or []), context.code_status]
+    for line in context.lines_tubes:
+        words += [line.kind, line.description]
+    for medicine in context.medicines_due:
+        words += [medicine.name, medicine.dose, medicine.route]
+    words += [test.name for test in context.pending_tests]
+    for reading in (*context.vitals_history, *latest):
+        singles = (reading.temperature, reading.pulse, reading.resp_rate, reading.spo2)
+        words += [str(q.value) for q in (*singles, reading.weight) if q is not None]
+        if reading.bp_systolic is not None and reading.bp_diastolic is not None:
+            words.append(f"{reading.bp_systolic.value}/{reading.bp_diastolic.value}")
+    if context.fall_risk is not None:
+        words.append(f"{context.fall_risk.scale} {context.fall_risk.score}")
+    return words
 
 
 class LabelledPhrase(DomainModel):
@@ -117,10 +184,19 @@ class LabelledPhrase(DomainModel):
 
 def load_cases(directory: Path = CASES_DIR) -> list[GoldCase]:
     """Every case in the folder, by id. A file's name starts with its case id, lower-cased."""
-    cases: list[GoldCase] = []
+    return _load(directory, GoldCase)
+
+
+def load_handoff_cases(directory: Path = HANDOFF_CASES_DIR) -> list[HandoffCase]:
+    """Every handoff case in the folder, by id, with the same rule for a file's name."""
+    return _load(directory, HandoffCase)
+
+
+def _load[C: SyntheticCase](directory: Path, kind: type[C]) -> list[C]:
+    cases: list[C] = []
     for path in sorted(directory.glob("*.yaml")):
         data = cast("dict[str, Any]", yaml.safe_load(path.read_text(encoding="utf-8")))
-        case = GoldCase.model_validate(data)
+        case = kind.model_validate(data)
         if not path.name.startswith(case.id.lower() + "-"):
             msg = f"{path.name} doesn't start with its case id {case.id}"
             raise ValueError(msg)
@@ -136,7 +212,7 @@ def labelled_phrases(cases: Sequence[GoldCase]) -> list[LabelledPhrase]:
     ]
 
 
-def _uuid(case: GoldCase, what: str) -> UUID:
+def _uuid(case: SyntheticCase, what: str) -> UUID:
     return uuid5(_NAMESPACE, f"{case.id}/{what}")
 
 
@@ -144,7 +220,7 @@ def _age(born: date, on: date) -> int:
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
-def to_patient_record(case: GoldCase, facility: StoredFacility) -> PatientRecord:
+def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientRecord:
     """The case's patient as the mock hospital record would hold them, for that facility."""
     patient = case.patient
     relatives = {r.name for r in patient.relatives}
@@ -178,7 +254,7 @@ def to_patient_record(case: GoldCase, facility: StoredFacility) -> PatientRecord
     )
 
 
-def note_written_at(case: GoldCase, note: CaseNote, facility: StoredFacility) -> datetime:
+def note_written_at(case: SyntheticCase, note: CaseNote, facility: StoredFacility) -> datetime:
     """When the note was written, in the facility's zone: a time before the shift's start (after
     midnight on a night shift) is the next day."""
     shifts = {s.code: s for s in facility.profile.shifts}
@@ -194,7 +270,7 @@ def note_written_at(case: GoldCase, note: CaseNote, facility: StoredFacility) ->
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone)
 
 
-def to_rough_notes(case: GoldCase, facility: StoredFacility) -> list[RoughNote]:
+def to_rough_notes(case: SyntheticCase, facility: StoredFacility) -> list[RoughNote]:
     """The case's notes as one nurse's rough notes, dated in the facility's zone, oldest first."""
     times = [note_written_at(case, note, facility) for note in case.notes]
     shift = shift_containing(times[0], facility.profile)

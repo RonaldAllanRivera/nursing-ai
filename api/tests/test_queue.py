@@ -7,6 +7,7 @@ import pytest
 from nursing_api.queue import IdleQueue, build_queue
 from nursing_api.settings import Settings
 from nursing_api.worker import InProcessQueue
+from nursing_core.domain.jobs import JobKind
 
 DATABASE = "postgresql+asyncpg://u@localhost/u"
 
@@ -53,3 +54,13 @@ async def test_a_role_that_never_enqueues_gets_a_queue_that_refuses(role: str) -
 def test_the_api_without_a_queue_url_runs_jobs_in_process() -> None:
     queue = build_queue(Settings(database_url=DATABASE), _unused, None)  # type: ignore[arg-type]
     assert isinstance(queue, InProcessQueue)
+
+
+@pytest.mark.asyncio
+async def test_a_handoff_job_is_refused_until_the_worker_can_run_one() -> None:
+    # Run as a note job it would look up an id that isn't there and stop without an error, and
+    # the handoff would wait forever.
+    queue = InProcessQueue(_unused, None)  # type: ignore[arg-type]
+    with pytest.raises(NotImplementedError):
+        await queue.enqueue(uuid4(), JobKind.HANDOFF)
+    assert queue.pending == 0

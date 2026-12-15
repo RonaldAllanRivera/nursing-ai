@@ -364,7 +364,7 @@ def check_line(
     line_id: str, section: FdarSection, model_line: ModelLine, note: MatchText, units: UnitDefaults
 ) -> DraftLine:
     quotes = [SourceQuote(text=q, span=find_span(note, q)) for q in model_line.source_quotes]
-    status, mismatches = _assess(model_line.text, quotes, model_line.own_wording, note, units)
+    status, mismatches = assess_text(model_line.text, quotes, model_line.own_wording, note, units)
     return DraftLine(
         id=line_id,
         section=section,
@@ -379,7 +379,7 @@ def check_line(
 
 def recheck_line(line: DraftLine, new_text: str, note: MatchText, units: UnitDefaults) -> DraftLine:
     """The nurse's edit is her own words, so it is never "AI wording"."""
-    status, mismatches = _assess(new_text, line.source_quotes, False, note, units)
+    status, mismatches = assess_text(new_text, line.source_quotes, False, note, units)
     return line.model_copy(
         update={
             "text": new_text,
@@ -394,7 +394,7 @@ def restore_line(line: DraftLine, note: MatchText, units: UnitDefaults) -> Draft
     """Put the AI text back. Whether the model called it its own wording isn't kept, so take the
     more cautious of the two readings."""
     readings = [
-        _assess(line.ai_text, line.source_quotes, own_wording, note, units)
+        assess_text(line.ai_text, line.source_quotes, own_wording, note, units)
         for own_wording in (True, False)
     ]
     status, mismatches = min(readings, key=lambda reading: _PRECEDENCE.index(reading[0]))
@@ -408,20 +408,22 @@ def restore_line(line: DraftLine, note: MatchText, units: UnitDefaults) -> Draft
     )
 
 
-def _assess(
+def assess_text(
     text: str,
     quotes: list[SourceQuote],
     own_wording: bool,
-    note: MatchText,
+    source: MatchText,
     units: UnitDefaults,
 ) -> tuple[LineStatus, list[NumberMismatch]]:
+    """A line's status and the numbers that differ, from its quotes' spans in `source`: one
+    nurse's note, or every source of a handoff joined."""
     spans = [quote.span for quote in quotes]
     found = [span for span in spans if span is not None]
     if len(found) < len(spans) or (not own_wording and not quotes):
         return LineStatus.NO_SOURCE, []
-    note_numbers = _note_numbers(note.raw, found)
-    quote_texts = [note.raw[span.start : span.end] for span in found]
-    mismatches = _mismatches(text, note_numbers, quote_texts, units, note.raw, found)
+    note_numbers = _note_numbers(source.raw, found)
+    quote_texts = [source.raw[span.start : span.end] for span in found]
+    mismatches = _mismatches(text, note_numbers, quote_texts, units, source.raw, found)
     if mismatches:
         return LineStatus.NUMBER_MISMATCH, mismatches
     return (LineStatus.SUMMARY if own_wording else LineStatus.SOURCE_FOUND), []

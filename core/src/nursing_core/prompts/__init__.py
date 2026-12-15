@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Final
 
 FDAR_PROMPT_VERSION = "fdar-v1"
+HANDOFF_PROMPT_VERSION = "handoff-v1"
 PROMPTS_DIR: Final = Path(__file__).parent
 LOCK_FILE: Final = "prompts.lock.json"
 
@@ -19,8 +20,10 @@ _PROMPT_FILES = {
     "fdar-v2": ("fdar", "v2", "system.md"),
     # v1 without its quote-exactly and copy-numbers rules: only to prove the eval gate fails it.
     "fdar-v0-worse": ("fdar", "v0-worse", "system.md"),
+    # One text for a handoff written with tools and for one written without.
+    "handoff-v1": ("handoff", "v1", "system.md"),
 }
-# The versions whose user message can carry glossary entries.
+# The versions whose note drafts can carry glossary entries in the user message.
 GLOSSARY_PROMPTS: Final = frozenset({"fdar-v2"})
 
 

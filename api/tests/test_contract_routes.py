@@ -20,6 +20,7 @@ JOB = "00000000-0000-4000-8000-000000000014"
 NOTE = "00000000-0000-4000-8000-000000000015"
 ROUGH = "00000000-0000-4000-8000-000000000013"
 USER = "00000000-0000-4000-8000-000000000101"
+HANDOFF = "00000000-0000-4000-8000-000000000016"
 SETTINGS_BODY = preset("PH", "ph-demo", "SYNTHETIC").model_dump(mode="json", exclude={"key"})
 PIN = {"pin": DEMO_PIN}
 INVITE = {"email": "nurse.b@example.com", "role": "staff_nurse", "facility_key": "ph-demo"} | PIN
@@ -110,6 +111,23 @@ ROUTES: list[tuple[str, str, Any, dict[str, str], int, set[int]]] = [
         200,
         {401, 403, 404, 409, 412, 422, 423, 428},
     ),
+    (
+        "POST",
+        f"/api/v1/patients/{PATIENT}/handoffs",
+        None,
+        {"Idempotency-Key": "k-1"},
+        202,
+        {401, 403, 404, 409, 422, 423, 428, 429},
+    ),
+    (
+        "GET",
+        f"/api/v1/patients/{PATIENT}/handoffs/latest",
+        None,
+        {},
+        200,
+        {401, 403, 404, 422, 423},
+    ),
+    ("GET", f"/api/v1/handoffs/{HANDOFF}", None, {}, 200, {401, 403, 404, 422, 423}),
 ]
 # The routes the lanes build; until then each answers 501 (the stub isn't declared, so filling it
 # in never changes openapi.json).
@@ -125,6 +143,9 @@ NEW_ROUTES = {
     ("POST", f"/api/v1/users/{USER}/revoke"),
     ("POST", f"/api/v1/users/{USER}/pin-reset"),
     ("POST", f"/api/v1/rough-notes/{ROUGH}/draft-jobs"),
+    ("POST", f"/api/v1/patients/{PATIENT}/handoffs"),
+    ("GET", f"/api/v1/patients/{PATIENT}/handoffs/latest"),
+    ("GET", f"/api/v1/handoffs/{HANDOFF}"),
 }
 # Hidden from openapi.json: the e2e harness's sign-in and the SQS worker's and ops' events.
 HIDDEN: list[tuple[str, str, dict[str, Any]]] = [
@@ -138,6 +159,9 @@ TEMPLATES = {
     "/api/v1/facilities/ph-demo/reset": "/api/v1/facilities/{facility_key}/reset",
     f"/api/v1/patients/{PATIENT}": "/api/v1/patients/{patient_id}",
     f"/api/v1/patients/{PATIENT}/rough-notes": "/api/v1/patients/{patient_id}/rough-notes",
+    f"/api/v1/patients/{PATIENT}/handoffs": "/api/v1/patients/{patient_id}/handoffs",
+    f"/api/v1/patients/{PATIENT}/handoffs/latest": "/api/v1/patients/{patient_id}/handoffs/latest",
+    f"/api/v1/handoffs/{HANDOFF}": "/api/v1/handoffs/{handoff_id}",
     f"/api/v1/draft-jobs/{JOB}": "/api/v1/draft-jobs/{job_id}",
     f"/api/v1/notes/{NOTE}": "/api/v1/notes/{note_id}",
     f"/api/v1/notes/{NOTE}/lines/e1-D2": "/api/v1/notes/{note_id}/lines/{line_id}",
@@ -212,6 +236,8 @@ def test_success_headers_are_declared() -> None:
     assert "ETag" in note["headers"]
     posted = operation(spec, "POST", f"/api/v1/patients/{PATIENT}/rough-notes")["responses"]
     assert "Location" in posted["202"]["headers"]
+    asked = operation(spec, "POST", f"/api/v1/patients/{PATIENT}/handoffs")["responses"]
+    assert "Location" in asked["202"]["headers"]
     facility = operation(spec, "PUT", "/api/v1/facilities/ph-demo")["responses"]["200"]
     assert "ETag" in facility["headers"]
 
@@ -305,6 +331,12 @@ def test_hidden_routes_are_not_in_openapi() -> None:
     paths = app().openapi()["paths"]
     for _method, path, _body in HIDDEN:
         assert path not in paths
+
+
+def test_every_handoff_says_it_is_an_unsigned_draft() -> None:
+    schemas = app().openapi()["components"]["schemas"]
+    assert "kind" in schemas["HandoffOut"]["required"]
+    assert schemas["HandoffOut"]["properties"]["kind"]["const"] == "unsigned_draft"
 
 
 def test_contract_schemas_carry_the_p2_fields() -> None:

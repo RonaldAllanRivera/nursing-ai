@@ -20,7 +20,7 @@ from nursing_core.domain.errors import (
     NotFound,
     ReplayMissing,
 )
-from nursing_core.domain.jobs import JobFailure
+from nursing_core.domain.jobs import JobFailure, JobKind
 from nursing_core.domain.notes import Note, NoteStatus, RoughNote
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.glossary.local_embedder import local_embedder_if_present
@@ -239,7 +239,9 @@ class InProcessQueue:
         """How many jobs are still running or waiting."""
         return len(self._tasks)
 
-    async def enqueue(self, job_id: UUID) -> None:
+    async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None:
+        if kind is not JobKind.NOTE:
+            raise NotImplementedError("the worker can't draft a handoff yet")
         task = asyncio.create_task(self._guarded(job_id))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

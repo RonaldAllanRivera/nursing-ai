@@ -10,10 +10,11 @@ import pytest
 from nursing_core.clock import FixedClock, SystemClock
 from nursing_core.domain.facility import FacilitySettings, Locale, StoredFacility, preset
 from nursing_core.domain.glossary import GlossaryMatch
+from nursing_core.domain.handoff import Handoff, HandoffDraft
 from nursing_core.domain.hashing import SignedNote
-from nursing_core.domain.jobs import DraftJob, JobFailure, ShiftEntry
+from nursing_core.domain.jobs import DraftJob, JobFailure, JobKind, ShiftEntry
 from nursing_core.domain.model_output import DraftRequest, ProviderResult
-from nursing_core.domain.notes import Discard, Note, RoughNote
+from nursing_core.domain.notes import Discard, GenerationInfo, Note, RoughNote
 from nursing_core.domain.patient import PatientRecord, PatientSummary
 from nursing_core.domain.shifts import ShiftRef
 from nursing_core.ports import (
@@ -23,6 +24,7 @@ from nursing_core.ports import (
     EmbeddingProvider,
     FacilityRepository,
     GlossaryRetriever,
+    HandoffRepository,
     LlmProvider,
     NoteRepository,
     PatientRepository,
@@ -37,10 +39,10 @@ class FakeProvider:
 
 class FakeQueue:
     def __init__(self) -> None:
-        self.queued: list[UUID] = []
+        self.queued: list[tuple[UUID, JobKind]] = []
 
-    async def enqueue(self, job_id: UUID) -> None:
-        self.queued.append(job_id)
+    async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None:
+        self.queued.append((job_id, kind))
 
 
 class FakeFacilities:
@@ -135,6 +137,44 @@ class FakeNotes:
         return 0
 
 
+class FakeHandoffs:
+    async def add(
+        self, handoff: Handoff, idempotency_key: str, daily_cap: int | None = None
+    ) -> Handoff:
+        return handoff
+
+    async def get(self, handoff_id: UUID) -> Handoff:
+        raise NotImplementedError
+
+    async def latest(self, encounter_id: UUID, *, persona: bool) -> Handoff | None:
+        return None
+
+    async def claim(self, handoff_id: UUID) -> Handoff | None:
+        return None
+
+    async def complete(
+        self, handoff_id: UUID, draft: HandoffDraft, generation: GenerationInfo
+    ) -> None:
+        raise NotImplementedError
+
+    async def fail(
+        self, handoff_id: UUID, failure: JobFailure, generation: GenerationInfo | None = None
+    ) -> None:
+        raise NotImplementedError
+
+    async def resend_due(self, handoff_ids: list[UUID], *, limit: int) -> list[UUID]:
+        return []
+
+    async def queued_ids(self) -> list[UUID]:
+        return []
+
+    async def fail_running(self, failure: JobFailure) -> int:
+        return 0
+
+    async def count_since(self, requested_by: UUID, since: datetime) -> int:
+        return 0
+
+
 class FakeEmbeddings:
     model_name = "fake"
     dimension = 2
@@ -154,20 +194,24 @@ class FakeRetriever:
 async def test_in_test_fakes_satisfy_the_ports() -> None:
     clocks: list[Clock] = [SystemClock(), FixedClock(datetime(2026, 11, 12, tzinfo=UTC))]
     provider: LlmProvider = FakeProvider()
-    queue: DraftJobQueue = FakeQueue()
+    queue: DraftJobQueue = (sent := FakeQueue())
     facilities: FacilityRepository = FakeFacilities()
     patients: PatientRepository = FakePatients()
     notes: NoteRepository = FakeNotes()
+    handoffs: HandoffRepository = FakeHandoffs()
     embeddings: EmbeddingProvider = FakeEmbeddings()
     retriever: GlossaryRetriever = FakeRetriever()
 
     assert all(clock.now().tzinfo is UTC for clock in clocks)
     assert provider is not None
     job_id = UUID("00000000-0000-4000-8000-000000000001")
-    await queue.enqueue(job_id)
+    await queue.enqueue(job_id)  # a job is a note's unless it says otherwise
+    await queue.enqueue(job_id, JobKind.HANDOFF)
+    assert sent.queued == [(job_id, JobKind.NOTE), (job_id, JobKind.HANDOFF)]
     assert [stored.profile.key for stored in await facilities.list_facilities()] == ["ph-demo"]
     assert await patients.list_patients("ph-demo") == []
     assert await notes.claim_job(job_id) is None
+    assert await handoffs.latest(job_id, persona=True) is None
     assert await embeddings.embed(["hilo"], kind="query") == [[1.0, 0.0]]
     assert await retriever.retrieve("pt c/o hilo", Locale.EN_PH) == []
 
@@ -197,4 +241,8 @@ def test_the_chart_reader_only_reads() -> None:
     # Every tool gets its data from this port alone. A method added here is a thing a model can
     # reach, so a new name is a decision: it must read, and never write.
     methods = {name for name, _ in inspect.getmembers(ChartReader, inspect.isfunction)}
-    assert {name for name in methods if not name.startswith("_")} == {"patient", "shift_notes"}
+    assert {name for name in methods if not name.startswith("_")} == {
+        "patient",
+        "shift_notes",
+        "latest_handoff",
+    }

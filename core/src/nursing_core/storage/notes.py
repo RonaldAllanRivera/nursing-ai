@@ -8,13 +8,12 @@ from datetime import datetime, timedelta
 from typing import NoReturn
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, FromClause, and_, func, insert, or_, select, text, update
+from sqlalchemy import ColumnElement, FromClause, and_, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from nursing_core.domain.errors import (
     AlreadyDrafted,
-    DailyCapReached,
     Forbidden,
     IdempotencyConflict,
     NoteLocked,
@@ -36,6 +35,7 @@ from nursing_core.domain.notes import (
 from nursing_core.domain.shifts import ShiftRef
 from nursing_core.ports import Clock
 from nursing_core.storage import tables
+from nursing_core.storage.daily_cap import check_cap, lock_author
 from nursing_core.storage.rows import AnyRow, shift_columns, shift_from_row
 
 _ROUGH = tables.rough_note
@@ -48,32 +48,6 @@ JOB_LEASE = timedelta(seconds=150)
 MAX_JOB_ATTEMPTS = 3
 # A job's message is sent again at most this often (see `resend_due`).
 RESEND_AFTER = timedelta(seconds=60)
-
-# The daily draft cap counts the jobs created in this long.
-DAILY_WINDOW = timedelta(hours=24)
-
-
-async def _lock_author(conn: AsyncConnection, author_id: UUID) -> None:
-    """Serializes one author's draft requests until the transaction ends (always taken first)."""
-    await conn.execute(
-        text("SELECT pg_advisory_xact_lock(hashtext(:author))"), {"author": str(author_id)}
-    )
-
-
-async def _check_cap(
-    conn: AsyncConnection, author_id: UUID, daily_cap: int | None, now: datetime
-) -> None:
-    if daily_cap is None:
-        return
-    used = (
-        await conn.execute(
-            select(func.count())
-            .select_from(_JOB.join(_ROUGH, _JOB.c.rough_note_id == _ROUGH.c.id))
-            .where(_ROUGH.c.author_id == author_id, _JOB.c.created_at >= now - DAILY_WINDOW)
-        )
-    ).scalar_one()
-    if used >= daily_cap:
-        raise DailyCapReached("the daily draft cap is reached")
 
 
 async def _newest_job(conn: AsyncConnection, rough_note_id: UUID) -> AnyRow:
@@ -204,7 +178,7 @@ class PgNoteRepository:
         now = self._clock.now()
         async with self._engine.begin() as conn:
             if daily_cap is not None:
-                await _lock_author(conn, note.author_id)
+                await lock_author(conn, note.author_id)
             inserted = await conn.execute(
                 pg_insert(_ROUGH)
                 .values(
@@ -223,7 +197,7 @@ class PgNoteRepository:
             )
             stored = inserted.one_or_none()
             if stored is not None:
-                await _check_cap(conn, note.author_id, daily_cap, now)
+                await check_cap(conn, note.author_id, daily_cap, now)
                 return _rough_note(stored), await _new_job(conn, note.id, now)
             # The key was used before (maybe a moment ago, by a request still committing).
             existing = (
@@ -249,7 +223,7 @@ class PgNoteRepository:
         """
         async with self._engine.begin() as conn:
             if daily_cap is not None:
-                await _lock_author(conn, author_id)
+                await lock_author(conn, author_id)
             rough = (
                 await conn.execute(
                     select(_ROUGH).where(_ROUGH.c.id == rough_note_id).with_for_update()
@@ -266,7 +240,7 @@ class PgNoteRepository:
                 raise AlreadyDrafted("the rough note already has a draft")
             if not is_retryable(JobFailure(newest.failure)):
                 raise NotRetryable("drafting again would fail the same way")
-            await _check_cap(conn, author_id, daily_cap, now)
+            await check_cap(conn, author_id, daily_cap, now)
             return await _new_job(conn, rough_note_id, now), True
 
     async def get_rough_note(self, rough_note_id: UUID) -> RoughNote:

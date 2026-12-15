@@ -31,6 +31,7 @@ from nursing_api.routes import (
     auth,
     events,
     facility,
+    handoffs,
     jobs,
     notes,
     options,
@@ -128,7 +129,18 @@ def create_app(
     )
     app.state.google = google if google is not None else build_google(resolved)
     app.include_router(health_router)
-    for module in (options, auth, facility, session, users, patients, rough_notes, jobs, notes):
+    for module in (
+        options,
+        auth,
+        facility,
+        session,
+        users,
+        patients,
+        rough_notes,
+        jobs,
+        notes,
+        handoffs,
+    ):
         app.include_router(module.router)
     # The e2e harness's sign-in exists only in tests; elsewhere it is a 404.
     if resolved.app_env == "test":

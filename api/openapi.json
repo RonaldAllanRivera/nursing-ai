@@ -619,6 +619,186 @@
         "title": "GlossaryRef",
         "type": "object"
       },
+      "HandoffDraft": {
+        "additionalProperties": false,
+        "description": "The checked lines, and the sources they were checked against, in their original words.\nEvery span, of a quote or of a mismatch's number, points into `source_text`.",
+        "properties": {
+          "empty_sections": {
+            "items": {
+              "$ref": "#/components/schemas/SbarSection"
+            },
+            "title": "Empty Sections",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "source_text": {
+            "title": "Source Text",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceSpan"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "empty_sections",
+          "source_text",
+          "sources"
+        ],
+        "title": "HandoffDraft",
+        "type": "object"
+      },
+      "HandoffLine": {
+        "additionalProperties": false,
+        "properties": {
+          "ambiguous_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ambiguous Terms",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number_mismatches": {
+            "items": {
+              "$ref": "#/components/schemas/NumberMismatch"
+            },
+            "title": "Number Mismatches",
+            "type": "array"
+          },
+          "section": {
+            "$ref": "#/components/schemas/SbarSection"
+          },
+          "source_quotes": {
+            "items": {
+              "$ref": "#/components/schemas/SourceQuote"
+            },
+            "title": "Source Quotes",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LineStatus"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "text",
+          "status",
+          "source_quotes",
+          "number_mismatches",
+          "ambiguous_terms"
+        ],
+        "title": "HandoffLine",
+        "type": "object"
+      },
+      "HandoffMode": {
+        "enum": [
+          "packed",
+          "agent"
+        ],
+        "title": "HandoffMode",
+        "type": "string"
+      },
+      "HandoffOut": {
+        "description": "A handoff to the next shift, written by an AI for the nurse to check. It is never signed.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encounter_id": {
+            "format": "uuid",
+            "title": "Encounter Id",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "unsigned_draft",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/HandoffMode"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/PatientSummary"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/ShiftRef"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "encounter_id",
+          "shift",
+          "mode",
+          "status",
+          "failure",
+          "draft",
+          "generation",
+          "created_at",
+          "patient"
+        ],
+        "title": "HandoffOut",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "database": {
@@ -1058,6 +1238,7 @@
               "already_drafted",
               "not_retryable",
               "daily_draft_limit",
+              "no_shift_notes",
               "database_waking"
             ],
             "title": "Code",
@@ -1222,6 +1403,16 @@
         ],
         "title": "RoughNoteOut",
         "type": "object"
+      },
+      "SbarSection": {
+        "enum": [
+          "S",
+          "B",
+          "A",
+          "R"
+        ],
+        "title": "SbarSection",
+        "type": "string"
       },
       "SessionGate": {
         "description": "What a session may do now. The server decides it on every request: only `open` reaches\npatient data; the others name the screen the web app shows instead.",
@@ -1574,6 +1765,47 @@
           "span"
         ],
         "title": "SourceQuote",
+        "type": "object"
+      },
+      "SourceSpan": {
+        "additionalProperties": false,
+        "description": "Where one source sits in the draft's `source_text`: [start, end) in code points.",
+        "properties": {
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "chart"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "start",
+          "end"
+        ],
+        "title": "SourceSpan",
         "type": "object"
       },
       "Span": {
@@ -2307,6 +2539,95 @@
         "summary": "Reset Facility",
         "tags": [
           "facilities"
+        ]
+      }
+    },
+    "/api/v1/handoffs/{handoff_id}": {
+      "get": {
+        "description": "One handoff: poll it until its status is `succeeded` or `failed`.",
+        "operationId": "get_handoff_api_v1_handoffs__handoff_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handoff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Handoff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request isn't valid"
+          },
+          "423": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Locked: sign in or unlock first"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Get Handoff",
+        "tags": [
+          "handoffs"
         ]
       }
     },
@@ -3078,6 +3399,243 @@
         "summary": "Get Patient",
         "tags": [
           "patients"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/handoffs": {
+      "post": {
+        "description": "Starts a handoff draft from the shift's rough notes and the patient's chart. 409\n`no_shift_notes` when the shift has no note yet. It counts toward the daily draft cap.",
+        "operationId": "ask_for_handoff_api_v1_patients__patient_id__handoffs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Patient Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required: 428 without it. The same key returns the first handoff.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required: 428 without it. The same key returns the first handoff.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffOut"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Location": {
+                "description": "The handoff to poll",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request isn't valid"
+          },
+          "423": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Locked: sign in or unlock first"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A required header is missing"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "csrf": []
+          }
+        ],
+        "summary": "Ask For Handoff",
+        "tags": [
+          "handoffs"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/handoffs/latest": {
+      "get": {
+        "description": "The newest handoff of this patient, whatever its status; 404 when there is none.",
+        "operationId": "latest_handoff_api_v1_patients__patient_id__handoffs_latest_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request isn't valid"
+          },
+          "423": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Locked: sign in or unlock first"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Latest Handoff",
+        "tags": [
+          "handoffs"
         ]
       }
     },

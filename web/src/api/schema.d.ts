@@ -123,6 +123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/handoffs/{handoff_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Handoff
+         * @description One handoff: poll it until its status is `succeeded` or `failed`.
+         */
+        get: operations["get_handoff_api_v1_handoffs__handoff_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -254,6 +274,47 @@ export interface paths {
          * @description The patient and this shift's notes.
          */
         get: operations["get_patient_api_v1_patients__patient_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/handoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For Handoff
+         * @description Starts a handoff draft from the shift's rough notes and the patient's chart. 409
+         *     `no_shift_notes` when the shift has no note yet. It counts toward the daily draft cap.
+         */
+        post: operations["ask_for_handoff_api_v1_patients__patient_id__handoffs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/patients/{patient_id}/handoffs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Handoff
+         * @description The newest handoff of this patient, whatever its status; 404 when there is none.
+         */
+        get: operations["latest_handoff_api_v1_patients__patient_id__handoffs_latest_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -733,6 +794,74 @@ export interface components {
             /** Term */
             term: string;
         };
+        /**
+         * HandoffDraft
+         * @description The checked lines, and the sources they were checked against, in their original words.
+         *     Every span, of a quote or of a mismatch's number, points into `source_text`.
+         */
+        HandoffDraft: {
+            /** Empty Sections */
+            empty_sections: components["schemas"]["SbarSection"][];
+            /** Lines */
+            lines: components["schemas"]["HandoffLine"][];
+            /** Source Text */
+            source_text: string;
+            /** Sources */
+            sources: components["schemas"]["SourceSpan"][];
+        };
+        /** HandoffLine */
+        HandoffLine: {
+            /** Ambiguous Terms */
+            ambiguous_terms: string[];
+            /** Id */
+            id: string;
+            /** Number Mismatches */
+            number_mismatches: components["schemas"]["NumberMismatch"][];
+            section: components["schemas"]["SbarSection"];
+            /** Source Quotes */
+            source_quotes: components["schemas"]["SourceQuote"][];
+            status: components["schemas"]["LineStatus"];
+            /** Text */
+            text: string;
+        };
+        /**
+         * HandoffMode
+         * @enum {string}
+         */
+        HandoffMode: "packed" | "agent";
+        /**
+         * HandoffOut
+         * @description A handoff to the next shift, written by an AI for the nurse to check. It is never signed.
+         */
+        HandoffOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            draft: components["schemas"]["HandoffDraft"] | null;
+            /**
+             * Encounter Id
+             * Format: uuid
+             */
+            encounter_id: string;
+            failure: components["schemas"]["JobFailure"] | null;
+            generation: components["schemas"]["GenerationInfo"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "unsigned_draft";
+            mode: components["schemas"]["HandoffMode"];
+            patient: components["schemas"]["PatientSummary"];
+            shift: components["schemas"]["ShiftRef"];
+            status: components["schemas"]["JobStatus"];
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -893,7 +1022,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "forbidden" | "not_found" | "note_locked" | "review_incomplete" | "stale_version" | "precondition_required" | "idempotency_key_reused" | "invalid_request" | "not_implemented" | "set_pin" | "enter_pin" | "idle_locked" | "pin_locked" | "csrf_failed" | "pin_wrong" | "pin_already_set" | "email_taken" | "already_drafted" | "not_retryable" | "daily_draft_limit" | "database_waking";
+            code: "not_signed_in" | "forbidden" | "not_found" | "note_locked" | "review_incomplete" | "stale_version" | "precondition_required" | "idempotency_key_reused" | "invalid_request" | "not_implemented" | "set_pin" | "enter_pin" | "idle_locked" | "pin_locked" | "csrf_failed" | "pin_wrong" | "pin_already_set" | "email_taken" | "already_drafted" | "not_retryable" | "daily_draft_limit" | "no_shift_notes" | "database_waking";
             /** Detail */
             detail?: string | null;
             /** Errors */
@@ -955,6 +1084,11 @@ export interface components {
              */
             written_at: string;
         };
+        /**
+         * SbarSection
+         * @enum {string}
+         */
+        SbarSection: "S" | "B" | "A" | "R";
         /**
          * SessionGate
          * @description What a session may do now. The server decides it on every request: only `open` reaches
@@ -1118,6 +1252,25 @@ export interface components {
             span: components["schemas"]["Span"] | null;
             /** Text */
             text: string;
+        };
+        /**
+         * SourceSpan
+         * @description Where one source sits in the draft's `source_text`: [start, end) in code points.
+         */
+        SourceSpan: {
+            /** End */
+            end: number;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "note" | "chart";
+            /** Start */
+            start: number;
+            /** Title */
+            title: string;
         };
         /**
          * Span
@@ -1584,6 +1737,73 @@ export interface operations {
             };
             /** @description A required header is missing */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_handoff_api_v1_handoffs__handoff_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handoff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request isn't valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Locked: sign in or unlock first */
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2062,6 +2282,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatientDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request isn't valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Locked: sign in or unlock first */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ask_for_handoff_api_v1_patients__patient_id__handoffs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required: 428 without it. The same key returns the first handoff. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    /** @description The handoff to poll */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request isn't valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Locked: sign in or unlock first */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A required header is missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    latest_handoff_api_v1_patients__patient_id__handoffs_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffOut"];
                 };
             };
             /** @description Not signed in */

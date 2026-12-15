@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from nursing_core.domain.facility import FacilityProfile, FacilitySettings, NoteFormat
+from nursing_core.domain.handoff import HandoffDraft, HandoffMode
 from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.domain.notes import (
     MAX_NOTE_CHARS,
@@ -199,6 +200,22 @@ class NoteOut(BaseModel):
     signature: Signature | None
     discard: Discard | None
     rough_note: RoughNoteOut
+    patient: PatientSummary
+
+
+class HandoffOut(BaseModel):
+    """A handoff to the next shift, written by an AI for the nurse to check. It is never signed."""
+
+    id: UUID
+    kind: Literal["unsigned_draft"]  # every answer says what it is, also before it has a draft
+    encounter_id: UUID
+    shift: ShiftRef  # the shift whose notes it is written from
+    mode: HandoffMode
+    status: JobStatus
+    failure: JobFailure | None
+    draft: HandoffDraft | None  # None until the status is `succeeded`
+    generation: GenerationInfo | None
+    created_at: AwareDatetime
     patient: PatientSummary
 
 

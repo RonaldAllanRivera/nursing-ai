@@ -9,6 +9,7 @@ from nursing_api.app import create_app
 from nursing_api.problems import (
     CsrfFailed,
     DailyDraftLimit,
+    NoShiftNotes,
     NotSignedIn,
     PinAlreadySet,
     PinWrong,
@@ -50,6 +51,7 @@ CASES: list[tuple[Callable[[], Exception], int, str]] = [
     (lambda: AlreadyDrafted("zebracanary"), 409, "already_drafted"),
     (lambda: NotRetryable("zebracanary"), 409, "not_retryable"),
     (lambda: DailyDraftLimit(), 429, "daily_draft_limit"),
+    (lambda: NoShiftNotes(), 409, "no_shift_notes"),
     (lambda: DatabaseWaking("zebracanary"), 503, "database_waking"),
 ]
 
