@@ -158,6 +158,8 @@ It fails when:
 - the ambiguous-flag rate drops at all;
 - unexpected ambiguous flags, unsupported lines, critical misses, misread terms or
   must-not-appear hits rise at all;
+- number mismatches or missed numbers rise by more than twice their spread over the arm's own
+  five-repeat run (with no measured spread, at all);
 - a PHI leak appears or an injection case fails;
 - the run has no drafts, fewer drafts ran than in the baseline (a gold case was deleted), a rate
   that the baseline measured can no longer be measured, fewer injection cases ran, or fewer
@@ -181,24 +183,28 @@ prints a warning that the arm replays a demo prompt. That PR is closed, never me
 
 ## Making the baseline
 
-Make it from the committed recordings of both gate arms and the five-repeat Haiku `fdar-v1` run's
-results file:
+Make it from the committed recordings of both gate arms and one five-repeat run of each gate
+arm, `--spread-from` once for each results file:
 
 ```bash
-uv run python -m nursing_evals baseline --spread-from evals/results/<five-repeat run>.json
+uv run python -m nursing_evals baseline \
+  --spread-from evals/results/<five-repeat fdar-v1 none run>.json \
+  --spread-from evals/results/<five-repeat fdar-v2 whole run>.json
 ```
 
 It replays both arms at repeat 1 (the gate replays repeat 1 only, so a baseline never holds a mean
-of repeats), takes `recall_spread` from the results file's `spread` entry for `fact_recall`, and
-writes `evals/baseline.json` (`--out` to write elsewhere, `--recordings` to read another folder).
-The allowed recall drop is the larger of 0.02 and twice that spread.
+of repeats). From each arm's own run it takes `recall_spread` (the `spread` entry for
+`fact_recall`) and `number_spreads` (the entries for `number_mismatches` and `numbers_missed`),
+and it writes `evals/baseline.json` (`--out` to write elsewhere, `--recordings` to read another
+folder). The allowed recall drop is the larger of 0.02 and twice the recall spread; the allowed
+rise in each number count is twice its spread.
 
 It writes nothing and exits 2 when:
 
 - a draft of either arm has no recording: it lists each one with "re-run this case" (see
   Recordings above);
-- the results file is not a full run of `claude-haiku-5-5/fdar-v1/none`, holds fewer than 2
-  repeats, or measured no recall.
+- a gate arm has no repeated run, or two; a results file is a run of an arm the gate doesn't
+  check, a partial run, holds fewer than 2 repeats, or measured no recall or number counts.
 
 A draft that fails on replay, for example because a recording can't be read or today's checks
 reject the recorded answer, fails the gate unless the baseline arm already counted that failure.

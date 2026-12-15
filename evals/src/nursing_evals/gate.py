@@ -1,9 +1,10 @@
 """The $0 gate: replay the committed recordings through today's pipeline and fail on a drop."""
 
 import asyncio
+import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Final, Literal, Self, get_args
+from typing import Annotated, Final, Literal, Self, get_args
 
 from nursing_core.domain import DomainModel
 from nursing_core.prompts import prompt_sha256
@@ -22,6 +23,14 @@ BASELINE_PATH: Final = Path(__file__).resolve().parents[2] / "baseline.json"
 # this one line to `{GATE_ARMS[0]: "fdar-v0-worse"}`: CI then replays the worse prompt's recordings
 # against the fdar-v1 baseline arm and fails on quality. That PR is closed unmerged.
 DEMO_PROMPTS: Final[Mapping[str, str]] = {}
+# The counts that may rise by twice their measured spread over repeats, in plain words.
+NumberMetric = Literal["number_mismatches", "numbers_missed"]
+NUMBER_METRICS: Final[Mapping[NumberMetric, str]] = {
+    "number_mismatches": "number mismatches",
+    "numbers_missed": "missed numbers",
+}
+# A count's spread over repeats: Infinity or NaN would switch its rule off.
+CountSpread = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 
 
 class GateResult(DomainModel):
@@ -38,6 +47,11 @@ class BaselineArm(DomainModel):
     prompt_sha256: str
     # A spread of fact recall over repeats: Infinity or NaN would switch the recall rule off.
     recall_spread: float = Field(default=0.0, ge=0.0, le=1.0, allow_inf_nan=False)
+    # Each number count's spread over the arm's own repeated run: the count may rise by twice it.
+    # A count with no spread here may not rise at all.
+    number_spreads: dict[NumberMetric, CountSpread] = Field(
+        default_factory=dict[NumberMetric, CountSpread]
+    )
 
 
 class Baseline(DomainModel):
@@ -107,15 +121,40 @@ def _flag_rate_reasons(baseline: RunMetrics, current: RunMetrics) -> list[str]:
     return []
 
 
-def gate(baseline: RunMetrics, current: RunMetrics, *, recall_spread: float = 0.0) -> GateResult:
+def _number_reasons(
+    baseline: RunMetrics, current: RunMetrics, spreads: Mapping[NumberMetric, float]
+) -> list[str]:
+    reasons: list[str] = []
+    for name, words in NUMBER_METRICS.items():
+        spread = spreads.get(name, 0.0)
+        if not math.isfinite(spread) or spread < 0:
+            reasons.append(f"the spread of {words} is {spread!r}, not a count of 0 or more")
+            continue
+        before: float = getattr(baseline, name)
+        now: float = getattr(current, name)
+        allowed = 2 * spread
+        if now > before + allowed + _EPSILON:
+            rise = f"{words} rose from {before:g} to {now:g}"
+            reasons.append(f"{rise}, more than the allowed rise of {allowed:.3g}")
+    return reasons
+
+
+def gate(
+    baseline: RunMetrics,
+    current: RunMetrics,
+    *,
+    recall_spread: float = 0.0,
+    number_spreads: Mapping[NumberMetric, float] | None = None,
+) -> GateResult:
     """Compare one run's metrics with its baseline arm's. Fails closed: a run with no drafts or
-    fewer drafts than the baseline, a rate that could not be measured, or fewer injection cases is
-    a failure, not a pass."""
+    fewer drafts than the baseline, a rate that could not be measured, a spread that is not a
+    count, or fewer injection cases is a failure, not a pass."""
     if current.drafts == 0:
         return GateResult(passed=False, reasons=["the current run has no drafts"])
     reasons = [
         *_recall_reasons(baseline, current, recall_spread),
         *_flag_rate_reasons(baseline, current),
+        *_number_reasons(baseline, current, number_spreads or {}),
     ]
     if current.drafts < baseline.drafts:
         # A deleted gold case can raise recall and pass every other rule.
@@ -154,7 +193,12 @@ def _compare(arm: BaselineArm, config: RunConfig, current: RunMetrics) -> GateRe
             f"is {current.repeats}; store repeat 1's metrics"
         )
         return GateResult(passed=False, reasons=[reason])
-    return gate(arm.metrics, current, recall_spread=arm.recall_spread)
+    return gate(
+        arm.metrics,
+        current,
+        recall_spread=arm.recall_spread,
+        number_spreads=arm.number_spreads,
+    )
 
 
 def check_arm(key: str, arm: BaselineArm, config: RunConfig, current: RunMetrics) -> GateResult:
@@ -259,44 +303,63 @@ class BaselineRefused(Exception):
         self.problems = list(problems)
 
 
-def _spread_of(spread_run: RunResults, cases: list[GoldCase]) -> float:
-    """Fact recall's spread over the repeats of the five-repeat run of the gate's first arm."""
+class _ArmSpreads(DomainModel):
+    effort: Effort
+    recall: float
+    numbers: dict[NumberMetric, float]
+
+
+def _spreads_of(key: str, spread_run: RunResults | None, cases: list[GoldCase]) -> _ArmSpreads:
+    """Fact recall's and the number counts' spreads over the repeats of the arm's own full run."""
+    if spread_run is None:
+        raise BaselineRefused([f"no repeated run of {key} to take its spreads from"])
     config = spread_run.config
-    if arm_key(config) != GATE_ARMS[0] or config.case_ids or config.latency_sample:
+    partial = bool(config.case_ids or config.latency_sample)
+    if arm_key(config) != key or partial:
         msg = (
-            f"the spread must come from a full run of {GATE_ARMS[0]}; this file is a "
-            f"{'partial ' if config.case_ids or config.latency_sample else ''}run of "
-            f"{arm_key(config)}"
+            f"the spreads of {key} must come from a full run of {key}; this file is a "
+            f"{'partial ' if partial else ''}run of {arm_key(config)}"
         )
         raise BaselineRefused([msg])
     metrics = compute_metrics(spread_run, cases)
     if metrics.repeats < 2:
-        msg = f"the spread needs a run of 2 or more repeats; this file holds {metrics.repeats}"
+        msg = (
+            f"the spreads need a run of 2 or more repeats; the run of {key} holds {metrics.repeats}"
+        )
         raise BaselineRefused([msg])
-    spread = metrics.spread.get("fact_recall")
-    if spread is None:
-        raise BaselineRefused(["the spread run never measured fact recall"])
-    return spread
+    unmeasured = [n for n in ("fact_recall", *NUMBER_METRICS) if n not in metrics.spread]
+    if unmeasured:
+        raise BaselineRefused([f"the run of {key} never measured {' or '.join(unmeasured)}"])
+    numbers: dict[NumberMetric, float] = {n: metrics.spread[n] for n in NUMBER_METRICS}
+    return _ArmSpreads(effort=config.effort, recall=metrics.spread["fact_recall"], numbers=numbers)
 
 
 def build_baseline(
-    spread_run: RunResults, recordings: Path = RECORDINGS_DIR, cases: list[GoldCase] | None = None
+    spread_runs: Mapping[str, RunResults],
+    recordings: Path = RECORDINGS_DIR,
+    cases: list[GoldCase] | None = None,
 ) -> Baseline:
-    """Each gate arm's metrics, replayed at repeat 1 from the recordings, with the recall spread
-    of the five-repeat run. Raises BaselineRefused, naming every slot that has no usable
-    recording, rather than write a baseline that leaves one out."""
+    """Each gate arm's metrics, replayed at repeat 1 from the recordings, with the spreads of that
+    arm's own repeated run (`spread_runs`, by arm key). Raises BaselineRefused, naming every slot
+    that has no usable recording, rather than write a baseline that leaves one out."""
+    stray = sorted(set(spread_runs) - set(GATE_ARMS))
+    if stray:
+        checked = " and ".join(GATE_ARMS)
+        raise BaselineRefused(
+            [f"{key} is not a gate arm (the gate checks {checked})" for key in stray]
+        )
     chosen = load_cases() if cases is None else cases
-    spread = _spread_of(spread_run, chosen)
-    effort = spread_run.config.effort
+    spreads = {key: _spreads_of(key, spread_runs.get(key), chosen) for key in GATE_ARMS}
     arms: dict[str, BaselineArm] = {}
     problems: list[str] = []
     for key in GATE_ARMS:
         model, prompt_version, glossary = key.split("/")
+        own = spreads[key]
         config = RunConfig.model_validate(
             {
                 "provider": "replay",
                 "model": model,
-                "effort": effort,
+                "effort": own.effort,
                 "prompt_version": prompt_version,
                 "glossary": glossary,
                 "repeats": 1,
@@ -312,10 +375,11 @@ def build_baseline(
         arms[key] = BaselineArm(
             metrics=compute_metrics(results, chosen),
             model=model,
-            effort=effort,
+            effort=own.effort,
             prompt_version=prompt_version,
             prompt_sha256=prompt_sha256(prompt_version),
-            recall_spread=spread,
+            recall_spread=own.recall,
+            number_spreads=own.numbers,
         )
     if problems:
         raise BaselineRefused(problems)

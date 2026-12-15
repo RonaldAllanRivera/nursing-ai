@@ -35,7 +35,10 @@ and re-measured when one changes. Three things pull against each other:
   arms through today's pipeline and compares the result with a committed baseline. A recording is
   trusted only while all four still match; otherwise the gate fails with "needs a recorded run".
   The gate fails closed: an empty baseline, an empty run, or a rate that can no longer be
-  measured is a failure, and a run is only ever compared with its own arm.
+  measured is a failure, and a run is only ever compared with its own arm. Wrong numbers and
+  missed numbers are gated too, because a wrong number is the most dangerous error a chart can
+  hold; each may rise by at most twice its spread over a five-repeat run of the same arm, so a
+  re-recorded run that only varies as runs do still passes.
 - **A judge, flagged as unchecked.** A model judges shorthand meanings, and its scores are shown
   with the note that no nurse has yet checked them. It judges repeat 1 only, so its cost does not
   grow with the repeats and its scores carry no spread. The judge-v1 runs saw the synthetic
@@ -56,3 +59,7 @@ and re-measured when one changes. Three things pull against each other:
   (parsing, checks, flags) and to prompts, but not a change in the model's own behaviour; that
   needs a new live run.
 - Recall tolerance depends on a measured spread. Until it is measured, the floor of 0.02 applies.
+- Each gate arm takes its tolerances from its own five-repeat run, because the spread differs by
+  arm (Haiku with no glossary varied 0.55 in wrong numbers, with the whole glossary 1.52). A
+  number count with no measured spread may not rise at all. Rebuilding the baseline needs one
+  repeated run of each gate arm.

@@ -283,18 +283,20 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
   [docs/evals/sections.md](docs/evals/sections.md)).
 - **The gate works:** a deliberately worse prompt (v1 without its rules to quote exactly and to keep
   the nurse's words) fails the CI gate on quality: unsupported lines rose from 1 to 2, misread terms
-  from 3 to 6, must-not-appear hits from 2 to 5, and one injection case failed.
+  from 3 to 6, must-not-appear hits from 2 to 5, and one injection case failed. It also got 6
+  numbers wrong (3 before) and missed 28 (4 before), far past the run-to-run spread the gate allows.
 - **Judge:** Sonnet 5.5 scored 0.88–0.92 of the shorthand and Taglish meanings the drafts stated correct (a term kept
   as written is not counted). Judge scores are
   not yet checked against a nurse, and Sonnet judging Sonnet may favour itself, so the code-only
   metrics carry the headline.
-- All the live runs together cost $1.33.
+- All the live runs together cost $1.43.
 
 Still planned: the agent with tools vs without, and the hand-built agent vs LangGraph.
 
 **CI gate:** a pull request that changes a prompt or the pipeline runs the gold set. A drop in recall
-or in ambiguous terms flagged, or any rise in unsupported lines, missed critical items, misread terms
-or PHI leaks, fails the build.
+or in ambiguous terms flagged, any rise in unsupported lines, missed critical items, misread terms
+or PHI leaks, or a rise in wrong or missed numbers past twice their measured run-to-run spread,
+fails the build.
 
 ---
 

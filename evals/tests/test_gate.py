@@ -3,8 +3,10 @@
 import asyncio
 import json
 import math
+from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 
 import nursing_evals.gate as gate_module
 import pytest
@@ -20,6 +22,7 @@ from nursing_evals.gate import (
     Baseline,
     BaselineArm,
     BaselineRefused,
+    GateResult,
     build_baseline,
     check_arm,
     gate,
@@ -35,6 +38,7 @@ HAIKU = "claude-haiku-5-5"
 V1 = f"{HAIKU}/fdar-v1/none"
 V2 = f"{HAIKU}/fdar-v2/whole"
 BASELINE_FILE = Path(__file__).resolve().parents[1] / "baseline.json"
+Count = Literal["number_mismatches", "numbers_missed"]  # the number counts with a spread
 
 
 def _metrics(**changes: object) -> RunMetrics:
@@ -163,6 +167,62 @@ def test_recall_tolerance_is_two_cents_or_twice_the_spread() -> None:
     assert not gate(_metrics(), _metrics(fact_recall=0.755), recall_spread=0.02).passed
 
 
+def test_numbers_within_twice_the_spread_pass() -> None:
+    # fdar-v1's measured figures: 3 wrong numbers a run, with a spread of 0.55 over five repeats
+    spreads: dict[Count, float] = {"number_mismatches": 0.55}
+    baseline = _metrics(number_mismatches=3.0)
+    assert gate(baseline, _metrics(number_mismatches=4.0), number_spreads=spreads).passed
+    result = gate(baseline, _metrics(number_mismatches=5.0), number_spreads=spreads)
+    assert not result.passed
+    assert result.reasons == [
+        "number mismatches rose from 3 to 5, more than the allowed rise of 1.1"
+    ]
+
+
+def test_missed_numbers_past_the_tolerance_fail() -> None:
+    # fdar-v1's measured figures: 4 numbers missed a run, with a spread of 1.67
+    spreads: dict[Count, float] = {"numbers_missed": 1.67}
+    baseline = _metrics(numbers_missed=4.0)
+    assert gate(baseline, _metrics(numbers_missed=7.0), number_spreads=spreads).passed
+    result = gate(baseline, _metrics(numbers_missed=8.0), number_spreads=spreads)
+    assert not result.passed
+    assert result.reasons == ["missed numbers rose from 4 to 8, more than the allowed rise of 3.34"]
+
+
+@pytest.mark.parametrize(
+    ("name", "other", "words"),
+    [
+        ("number_mismatches", "numbers_missed", "number mismatches"),
+        ("numbers_missed", "number_mismatches", "missed numbers"),
+    ],
+)
+def test_no_spread_means_no_rise_at_all(name: Count, other: Count, words: str) -> None:
+    baseline = _metrics(**{name: 2.0})
+    assert gate(baseline, _metrics(**{name: 2.0})).passed
+    assert gate(baseline, _metrics(**{name: 1.0})).passed  # fewer is better
+    # the other count's spread never widens this one's
+    result = gate(baseline, _metrics(**{name: 2.2}), number_spreads={other: 5.0})
+    assert not result.passed
+    assert result.reasons == [f"{words} rose from 2 to 2.2, more than the allowed rise of 0"]
+
+
+@pytest.mark.parametrize("spread", [math.nan, math.inf, -0.5], ids=["NaN", "Infinity", "below 0"])
+def test_a_number_spread_that_is_not_a_finite_count_fails_closed(spread: float) -> None:
+    # 5 > 3 + 2 * NaN is False: a NaN would let every count through
+    result = gate(_metrics(), _metrics(), number_spreads={"numbers_missed": spread})
+    assert not result.passed
+    assert result.reasons == [
+        f"the spread of missed numbers is {spread!r}, not a count of 0 or more"
+    ]
+
+
+def test_check_arm_allows_the_arms_own_number_spread() -> None:
+    config = _config()
+    arm = _arm(config, _metrics(numbers_missed=4.0), number_spreads={"numbers_missed": 1.67})
+    assert check_arm(V1, arm, config, _metrics(numbers_missed=7.0)).passed
+    assert not check_arm(V1, arm, config, _metrics(numbers_missed=8.0)).passed
+
+
 def test_unmeasured_rate_passes_when_the_baseline_never_had_one() -> None:
     base = _metrics(fact_recall=None, ambiguous_flag_rate=None)
     assert gate(base, base).passed
@@ -288,6 +348,13 @@ def test_the_committed_baseline_loads() -> None:
 
 
 @pytest.mark.parametrize("key", GATE_ARMS)
+def test_the_committed_baseline_holds_both_number_spreads(key: str) -> None:
+    # Without them a re-recorded run could not rise by even one number (the rule's strictest form).
+    arm = load_baseline(BASELINE_FILE).arms[key]
+    assert set(arm.number_spreads) == {"number_mismatches", "numbers_missed"}
+
+
+@pytest.mark.parametrize("key", GATE_ARMS)
 def test_the_committed_baseline_equals_a_replay_of_the_committed_recordings(key: str) -> None:
     """A loosened baseline would let a regression through: its stored numbers must be exactly what
     the recordings give today, so changing either one on its own fails here."""
@@ -317,10 +384,25 @@ def test_the_committed_baseline_equals_a_replay_of_the_committed_recordings(key:
         (1, {"recall_spread": math.nan}, "recall_spread"),
         (1, {"recall_spread": -0.01}, "recall_spread"),
         (1, {"recall_spread": 1.5}, "recall_spread"),
+        (1, {"number_spreads": {"numbers_missed": math.inf}}, "number_spreads"),
+        (1, {"number_spreads": {"number_mismatches": math.nan}}, "number_spreads"),
+        (1, {"number_spreads": {"numbers_missed": -0.1}}, "number_spreads"),
+        (1, {"number_spreads": {"fact_recall": 0.1}}, "number_spreads"),
     ],
-    ids=["version 2", "an unknown effort", "Infinity", "NaN", "below 0", "above 1"],
+    ids=[
+        "version 2",
+        "an unknown effort",
+        "Infinity",
+        "NaN",
+        "below 0",
+        "above 1",
+        "a number spread of Infinity",
+        "a number spread of NaN",
+        "a number spread below 0",
+        "a spread of a count the rule doesn't know",
+    ],
 )
-def test_a_baseline_is_typed_and_its_recall_spread_is_a_finite_share(
+def test_a_baseline_is_typed_and_its_spreads_are_finite_and_not_negative(
     version: int, arm_change: dict[str, object], field: str
 ) -> None:
     arm = {**_arm(_config(), _metrics()).model_dump(mode="json"), **arm_change}
@@ -460,7 +542,7 @@ WORSE_DIR = RECORDINGS_DIR / HAIKU / "fdar-v0-worse" / "none"
 
 def _worse_replay_fails_the_gate(
     root: Path, baseline_arm: BaselineArm, worse_version: str, cases: list[GoldCase]
-) -> None:
+) -> GateResult:
     """Replay the worse prompt's recordings at the baseline arm's model and effort, and require
     that the replay really ran and that the gate fails on quality, not on a missing recording."""
     worse = RunConfig.model_validate(
@@ -475,9 +557,15 @@ def _worse_replay_fails_the_gate(
     current = compute_metrics(replayed, cases)
     assert current.failed_drafts == 0, [r.failure for r in replayed.records if r.failure][:1]
     assert current.drafts > 0
-    result = gate(baseline_arm.metrics, current, recall_spread=baseline_arm.recall_spread)
+    result = gate(
+        baseline_arm.metrics,
+        current,
+        recall_spread=baseline_arm.recall_spread,
+        number_spreads=baseline_arm.number_spreads,
+    )
     assert not result.passed
     assert not any("needs a recorded run" in r for r in result.reasons), result.reasons
+    return result
 
 
 class _DropsTheData:
@@ -521,6 +609,22 @@ def test_gate_fails_the_worse_prompt_recording() -> None:
     _worse_replay_fails_the_gate(RECORDINGS_DIR, baseline_arm, "fdar-v0-worse", load_cases())
 
 
+@pytest.mark.skipif(
+    not WORSE_DIR.is_dir(), reason="the fdar-v0-worse recordings are committed later"
+)
+def test_the_worse_prompt_also_fails_on_numbers() -> None:
+    # The worse prompt gets 6 numbers wrong and misses 28, far past fdar-v1's spread.
+    arm = load_baseline(BASELINE_FILE).arms[V1]
+    result = _worse_replay_fails_the_gate(RECORDINGS_DIR, arm, "fdar-v0-worse", load_cases())
+    before = arm.metrics
+    expected = (
+        f"number mismatches rose from {before.number_mismatches:g} to 6,",
+        f"missed numbers rose from {before.numbers_missed:g} to 28,",
+    )
+    for start in expected:
+        assert any(r.startswith(start) for r in result.reasons), result.reasons
+
+
 def test_a_demo_prompt_replays_its_own_recordings_and_fails_on_quality(
     tmp_path: Path, two_cases: list[GoldCase]
 ) -> None:
@@ -561,10 +665,31 @@ class _DropsDataInRepeat2:
         return await self._echo.draft(slot, request)
 
 
-def _spread_run(cases: list[GoldCase], **changes: object) -> RunResults:
-    """A two-repeat run of the first gate arm, as the five-repeat Haiku run would be."""
-    config = RunConfig.model_validate({"provider": "fake", "model": HAIKU, "repeats": 2, **changes})
-    return asyncio.run(run(config, cases, provider=_DropsDataInRepeat2()))
+def _spread_run(
+    cases: list[GoldCase],
+    key: str = V1,
+    provider: EvalProvider | None = None,
+    changes: Mapping[str, object] | None = None,
+) -> RunResults:
+    """A two-repeat run of one gate arm, as its five-repeat Haiku run would be. By default repeat 2
+    drops every Data line, so recall and the missed numbers vary."""
+    model, prompt_version, glossary = key.split("/")
+    config = RunConfig.model_validate(
+        {
+            "provider": "fake",
+            "model": model,
+            "prompt_version": prompt_version,
+            "glossary": glossary,
+            "repeats": 2,
+            **(changes or {}),
+        }
+    )
+    return asyncio.run(run(config, cases, provider=provider or _DropsDataInRepeat2()))
+
+
+def _spread_runs(cases: list[GoldCase]) -> dict[str, RunResults]:
+    """fdar-v1's run varies; fdar-v2's is the plain echo every time, so its spreads are 0."""
+    return {V1: _spread_run(cases, V1), V2: _spread_run(cases, V2, plain(EchoProvider()))}
 
 
 def _record_both_arms(root: Path, cases: list[GoldCase]) -> dict[str, RunMetrics]:
@@ -574,20 +699,28 @@ def _record_both_arms(root: Path, cases: list[GoldCase]) -> dict[str, RunMetrics
     }
 
 
-def test_build_baseline_replays_each_gate_arm_at_repeat_1_with_the_runs_spread(
+def test_build_baseline_replays_each_gate_arm_at_repeat_1_with_its_own_runs_spreads(
     tmp_path: Path, two_cases: list[GoldCase]
 ) -> None:
     recorded = _record_both_arms(tmp_path, two_cases)
-    spread_run = _spread_run(two_cases)
-    spread = compute_metrics(spread_run, two_cases).spread["fact_recall"]
-    assert spread > 0
-    baseline = build_baseline(spread_run, tmp_path, two_cases)
+    spread_runs = _spread_runs(two_cases)
+    baseline = build_baseline(spread_runs, tmp_path, two_cases)
     assert list(baseline.arms) == list(GATE_ARMS)
     for key, arm in baseline.arms.items():
+        measured = compute_metrics(spread_runs[key], two_cases).spread
         assert arm.metrics == recorded[key]  # repeat 1, replayed
         assert arm.metrics.repeats == 1
-        assert arm.recall_spread == spread
+        assert arm.recall_spread == measured["fact_recall"]
+        assert arm.number_spreads == {
+            "number_mismatches": measured["number_mismatches"],
+            "numbers_missed": measured["numbers_missed"],
+        }
         assert arm.prompt_sha256 == prompt_sha256(arm.prompt_version)
+    # each arm keeps its own: fdar-v1's run varied, fdar-v2's did not
+    assert baseline.arms[V1].recall_spread > 0
+    assert baseline.arms[V1].number_spreads["numbers_missed"] > 0
+    assert baseline.arms[V2].recall_spread == 0
+    assert baseline.arms[V2].number_spreads == {"number_mismatches": 0, "numbers_missed": 0}
     assert run_gate(baseline, tmp_path, two_cases).passed
 
 
@@ -599,7 +732,7 @@ def test_build_baseline_names_every_slot_without_a_recording_and_refuses(
     for path in removed:
         path.unlink()
     with pytest.raises(BaselineRefused) as refused:
-        build_baseline(_spread_run(two_cases), tmp_path, two_cases)
+        build_baseline(_spread_runs(two_cases), tmp_path, two_cases)
     problems = refused.value.problems
     assert len(problems) == 2
     for path, problem in zip(removed, problems, strict=True):
@@ -608,21 +741,49 @@ def test_build_baseline_names_every_slot_without_a_recording_and_refuses(
 
 
 @pytest.mark.parametrize(
-    ("changes", "words"),
+    ("key", "changes", "words"),
     [
-        ({"repeats": 1}, "2 or more repeats"),
-        ({"prompt_version": "fdar-v2", "glossary": "whole"}, f"a full run of {V1}"),
-        ({"case_ids": ("GC-01",)}, "partial run"),
-        ({"model": "claude-opus-5-5"}, f"a full run of {V1}"),
+        (V1, {"repeats": 1}, f"2 or more repeats; the run of {V1} holds 1"),
+        (V1, {"prompt_version": "fdar-v2", "glossary": "whole"}, f"a full run of {V1}"),
+        (V2, {"prompt_version": "fdar-v1", "glossary": "none"}, f"a full run of {V2}"),
+        (V2, {"case_ids": ("GC-01",)}, f"partial run of {V2}"),
+        (V1, {"model": "claude-opus-5-5"}, f"a full run of {V1}"),
     ],
-    ids=["one repeat", "another arm", "chosen cases", "another model"],
+    ids=["one repeat", "another arm's run", "the other way round", "chosen cases", "another model"],
 )
-def test_build_baseline_takes_its_spread_from_the_first_arms_repeated_full_run_only(
-    changes: dict[str, object], words: str, tmp_path: Path, two_cases: list[GoldCase]
+def test_build_baseline_takes_each_arms_spreads_from_its_own_repeated_full_run_only(
+    key: str, changes: dict[str, object], words: str, tmp_path: Path, two_cases: list[GoldCase]
 ) -> None:
     _record_both_arms(tmp_path, two_cases)
+    runs = {**_spread_runs(two_cases), key: _spread_run(two_cases, key, changes=changes)}
     with pytest.raises(BaselineRefused, match=words):
-        build_baseline(_spread_run(two_cases, **changes), tmp_path, two_cases)
+        build_baseline(runs, tmp_path, two_cases)
+
+
+def test_build_baseline_needs_a_repeated_run_of_every_gate_arm(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    _record_both_arms(tmp_path, two_cases)
+    runs = _spread_runs(two_cases)
+    del runs[V2]
+    with pytest.raises(BaselineRefused, match=f"no repeated run of {V2}"):
+        build_baseline(runs, tmp_path, two_cases)
+
+
+def test_build_baseline_refuses_a_run_of_an_arm_the_gate_does_not_check(
+    tmp_path: Path, two_cases: list[GoldCase]
+) -> None:
+    _record_both_arms(tmp_path, two_cases)
+    other = f"{HAIKU}/fdar-v2/none"
+    runs = {**_spread_runs(two_cases), other: _spread_run(two_cases, other)}
+    with pytest.raises(BaselineRefused, match=f"{other} is not a gate arm"):
+        build_baseline(runs, tmp_path, two_cases)
+
+
+def _spread_files(cases: list[GoldCase], folder: Path) -> list[str]:
+    """`--spread-from` once for each gate arm's saved run."""
+    files = [save_results(run, folder) for run in _spread_runs(cases).values()]
+    return [arg for path in files for arg in ("--spread-from", str(path))]
 
 
 def test_cli_baseline_writes_a_baseline_the_gate_then_passes(
@@ -636,15 +797,31 @@ def test_cli_baseline_writes_a_baseline_the_gate_then_passes(
     cases = two_cases
     recordings = tmp_path / "recordings"
     _record_both_arms(recordings, cases)
-    spread_file = save_results(_spread_run(cases), tmp_path / "results")
     out = tmp_path / "baseline.json"
-    args = ["--spread-from", str(spread_file), "--recordings", str(recordings), "--out", str(out)]
+    spread_args = _spread_files(cases, tmp_path / "results")
+    args = [*spread_args, "--recordings", str(recordings), "--out", str(out)]
     assert main(["baseline", *args]) == 0
-    assert f"wrote {out}" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert f"wrote {out}" in printed
+    assert "number_mismatches" in printed
+    assert "numbers_missed" in printed
     written = load_baseline(out)
     assert sorted(written.arms) == sorted(GATE_ARMS)
     assert main(["gate", "--baseline", str(out), "--recordings", str(recordings)]) == 0
     assert "gate passed" in capsys.readouterr().out
+
+
+def test_cli_baseline_refuses_two_runs_of_one_arm(
+    tmp_path: Path, two_cases: list[GoldCase], capsys: pytest.CaptureFixture[str]
+) -> None:
+    recordings = tmp_path / "recordings"
+    _record_both_arms(recordings, two_cases)
+    spread_args = _spread_files(two_cases, tmp_path / "results")
+    out = tmp_path / "baseline.json"
+    args = [*spread_args, *spread_args[:2], "--recordings", str(recordings), "--out", str(out)]
+    assert main(["baseline", *args]) == 2
+    assert f"two repeated runs of {V1}" in capsys.readouterr().err
+    assert not out.exists()
 
 
 def test_cli_baseline_lists_the_missing_slots_and_writes_nothing(
@@ -655,9 +832,9 @@ def test_cli_baseline_lists_the_missing_slots_and_writes_nothing(
     _record_both_arms(recordings, cases)
     removed = sorted((recordings / HAIKU / "fdar-v1" / "none").glob("*.json"))[0]
     removed.unlink()
-    spread_file = save_results(_spread_run(cases), tmp_path / "results")
     out = tmp_path / "baseline.json"
-    args = ["--spread-from", str(spread_file), "--recordings", str(recordings), "--out", str(out)]
+    spread_args = _spread_files(cases, tmp_path / "results")
+    args = [*spread_args, "--recordings", str(recordings), "--out", str(out)]
     assert main(["baseline", *args]) == 2
     err = capsys.readouterr().err
     assert "baseline refused" in err

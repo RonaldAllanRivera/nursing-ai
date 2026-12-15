@@ -54,7 +54,11 @@
       "effort": "medium",
       "prompt_version": "fdar-v1",
       "prompt_sha256": "151718847c1aa2bcfa9b2d5570393ea21ba313061c47e86e7ef9340632dc6ce9",
-      "recall_spread": 0.0023292374765622975
+      "recall_spread": 0.0023292374765622975,
+      "number_spreads": {
+        "number_mismatches": 0.5477225575051661,
+        "numbers_missed": 1.6733200530681511
+      }
     },
     "claude-haiku-5-5/fdar-v2/whole": {
       "metrics": {
@@ -105,7 +109,11 @@
       "effort": "medium",
       "prompt_version": "fdar-v2",
       "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
-      "recall_spread": 0.0023292374765622975
+      "recall_spread": 0.0,
+      "number_spreads": {
+        "number_mismatches": 1.51657508881031,
+        "numbers_missed": 0.7071067811865476
+      }
     }
   }
 }

@@ -74,6 +74,7 @@ from nursing_evals.results import (
     RESULTS_DIR,
     RunConfig,
     RunResults,
+    arm_key,
     load_results,
     make_run_id,
     save_results,
@@ -178,9 +179,11 @@ def _parser() -> argparse.ArgumentParser:
     base.add_argument(
         "--spread-from",
         type=Path,
+        action="append",
         required=True,
         metavar="RESULTS",
-        help="the five-repeat Haiku fdar-v1 run whose fact-recall spread sets the tolerance",
+        help="a repeated full run of one gate arm, once for each arm: its spreads set that arm's "
+        "tolerances",
     )
     base.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     base.add_argument("--out", type=Path, default=BASELINE_PATH)
@@ -202,12 +205,19 @@ def _gate(args: argparse.Namespace) -> int:
 
 
 def _baseline(args: argparse.Namespace) -> int:
+    paths: list[Path] = args.spread_from
+    spread_runs: dict[str, RunResults] = {}
+    for path in paths:
+        try:
+            spread_run = load_results(path)
+        except (OSError, ValueError) as err:
+            return _fail(f"the results file can't be read: {err}")
+        key = arm_key(spread_run.config)
+        if key in spread_runs:
+            return _fail(f"two repeated runs of {key}: give one for each gate arm")
+        spread_runs[key] = spread_run
     try:
-        spread_run = load_results(args.spread_from)
-    except (OSError, ValueError) as err:
-        return _fail(f"the results file can't be read: {err}")
-    try:
-        baseline = build_baseline(spread_run, args.recordings)
+        baseline = build_baseline(spread_runs, args.recordings)
     except BaselineRefused as err:
         print("baseline refused:", *err.problems, sep="\n  ", file=sys.stderr)
         return 2
@@ -216,7 +226,8 @@ def _baseline(args: argparse.Namespace) -> int:
     for key, arm in baseline.arms.items():
         recall = "—" if arm.metrics.fact_recall is None else f"{arm.metrics.fact_recall:.3f}"
         print(f"{key}: {arm.metrics.drafts} drafts, fact recall {recall}")
-        print(f"  recall spread {arm.recall_spread:.3f}")
+        numbers = ", ".join(f"{name} {value:.3f}" for name, value in arm.number_spreads.items())
+        print(f"  spreads: fact_recall {arm.recall_spread:.3f}, {numbers}")
     print(f"wrote {args.out}")
     return 0
 
