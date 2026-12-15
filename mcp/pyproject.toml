@@ -3,7 +3,7 @@ name = "nursing-mcp"
 version = "0.4.0"
 description = "MCP server for Nursing Documentation AI."
 requires-python = ">=3.13"
-dependencies = ["nursing-core"]
+dependencies = ["mcp==2.3.0", "nursing-core"]
 
 [tool.uv.sources]
 nursing-core = { workspace = true }

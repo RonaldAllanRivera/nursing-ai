@@ -307,7 +307,7 @@ def test_e2e_never_runs_the_media_script() -> None:
 def test_every_package_and_the_app_carry_one_version() -> None:
     versions = {
         name: re.search(r'^version = "([^"]+)"', (ROOT / name / "pyproject.toml").read_text(), re.M)
-        for name in ("core", "api", "mcp", "evals")
+        for name in ("core", "api", "mcp", "evals", "agent-lg")
     }
     found = {name: m.group(1) if m else None for name, m in versions.items()}
     app = re.search(r'version="([^"]+)"', (ROOT / "api/src/nursing_api/app.py").read_text())

@@ -9,4 +9,5 @@
 !api/src/
 !mcp/pyproject.toml
 !evals/pyproject.toml
+!agent-lg/pyproject.toml
 **/__pycache__

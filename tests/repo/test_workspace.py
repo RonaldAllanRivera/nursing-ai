@@ -1,4 +1,5 @@
 import importlib
+import re
 import shutil
 import subprocess
 import tomllib
@@ -8,7 +9,10 @@ from typing import Any
 import pytest
 
 
-@pytest.mark.parametrize("module", ["nursing_core", "nursing_api", "nursing_mcp", "nursing_evals"])
+@pytest.mark.parametrize(
+    "module",
+    ["nursing_core", "nursing_api", "nursing_mcp", "nursing_evals", "nursing_agent_lg"],
+)
 def test_package_imports(module: str) -> None:
     importlib.import_module(module)
 
@@ -81,3 +85,52 @@ def test_only_the_worker_import_and_evals_bring_the_embedder(repo_root: Path) ->
     assert "nursing-core" in deps("mcp")
     assert any(d.startswith("scikit-learn") for d in deps("evals"))
     assert not any(d.startswith("scikit-learn") for d in deps("api") + deps("mcp"))
+
+
+def _installed_with(repo_root: Path, package: str) -> set[str]:
+    """The names uv installs for one package, its own dependencies' dependencies included."""
+    command = [
+        "uv",
+        "export",
+        "--frozen",
+        "--no-dev",
+        "--no-hashes",
+        "--no-header",
+        "--no-annotate",
+    ]
+    done = subprocess.run(  # noqa: S603
+        [*command, "--package", package], cwd=repo_root, capture_output=True, text=True, check=True
+    )
+    return {re.split(r"[=\\[ ;]", line)[0] for line in done.stdout.splitlines() if line}
+
+
+def test_core_and_api_never_install_langgraph_or_mcp(repo_root: Path) -> None:
+    # The deployed image holds what nursing-api needs. An agent framework and a protocol server
+    # are for this computer and the evals, so neither may reach it, not even through core.
+    extra = {"langgraph", "langchain-core", "langsmith", "mcp"}
+    for package in ("nursing-core", "nursing-api"):
+        assert _installed_with(repo_root, package).isdisjoint(extra), package
+    # The same question answered the other way, so a change in uv's output can't hide a leak.
+    evals = _installed_with(repo_root, "nursing-evals")
+    assert {"langgraph", "langchain-core", "langsmith"} <= evals
+    assert "mcp" in _installed_with(repo_root, "nursing-mcp")
+
+
+def test_the_image_build_sees_every_package(repo_root: Path) -> None:
+    # `uv sync --locked` reads every member's pyproject.toml, so a new one breaks the image build
+    # until both files let it in.
+    root = tomllib.loads((repo_root / "pyproject.toml").read_text())
+    dockerfile = (repo_root / "api" / "Dockerfile").read_text()
+    allowed = (repo_root / ".dockerignore").read_text().splitlines()
+    for member in root["tool"]["uv"]["workspace"]["members"]:
+        assert f"COPY {member}/pyproject.toml {member}/pyproject.toml" in dockerfile, member
+        assert f"!{member}/pyproject.toml" in allowed, member
+
+
+def test_every_package_is_checked_tested_and_measured(repo_root: Path) -> None:
+    root = tomllib.loads((repo_root / "pyproject.toml").read_text())["tool"]
+    for member in root["uv"]["workspace"]["members"]:
+        assert member in root["pyright"]["include"], member
+        assert member in root["pytest"]["ini_options"]["testpaths"], member
+        module = _project(repo_root, member)["name"].replace("-", "_")
+        assert module in root["coverage"]["run"]["source_pkgs"], member

@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["core", "api", "mcp", "evals"]
+members = ["core", "api", "mcp", "evals", "agent-lg"]
 
 [dependency-groups]
 dev = [
@@ -33,11 +33,11 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "ASYNC", "PT"]
 [tool.pyright]
 typeCheckingMode = "strict"
 extraPaths = ["scripts"]
-include = ["core", "api", "mcp", "evals", "scripts", "tests", "conftest.py"]
+include = ["core", "api", "mcp", "evals", "agent-lg", "scripts", "tests", "conftest.py"]
 exclude = ["**/.claude", "**/node_modules", "web", ".tools", "**/.venv"]
 
 [tool.pytest.ini_options]
-testpaths = ["core", "api", "mcp", "evals", "tests"]
+testpaths = ["core", "api", "mcp", "evals", "agent-lg", "tests"]
 norecursedirs = [".claude", ".git", ".hypothesis", ".tools", "node_modules", "web"]
 pythonpath = ["scripts"]
 addopts = "--import-mode=importlib"
@@ -46,7 +46,7 @@ markers = ["local_model: runs the real embedding model; skipped unless it is cac
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["nursing_core", "nursing_api", "nursing_mcp", "nursing_evals"]
+source_pkgs = ["nursing_core", "nursing_api", "nursing_mcp", "nursing_evals", "nursing_agent_lg"]
 source = ["scripts"]
 
 [tool.coverage.report]

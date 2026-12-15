@@ -24,6 +24,7 @@ COPY api/pyproject.toml api/pyproject.toml
 COPY api/src api/src
 COPY mcp/pyproject.toml mcp/pyproject.toml
 COPY evals/pyproject.toml evals/pyproject.toml
+COPY agent-lg/pyproject.toml agent-lg/pyproject.toml
 RUN uv sync --locked --no-dev --package nursing-api
 
 FROM python:3.13-slim-bookworm
