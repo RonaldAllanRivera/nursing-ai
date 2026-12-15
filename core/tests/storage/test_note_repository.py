@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from nursing_core.clock import FixedClock
+from nursing_core.domain.audit import AuditEvent, AuditKind, AuditSource, first_break
 from nursing_core.domain.errors import (
     AlreadyDrafted,
     DailyCapReached,
@@ -19,11 +20,19 @@ from nursing_core.domain.errors import (
 )
 from nursing_core.domain.hashing import SignedNote, content_hash, signed_content
 from nursing_core.domain.jobs import JobFailure, JobStatus
-from nursing_core.domain.notes import Discard, Note, NoteStatus, RoughNote, Signature
+from nursing_core.domain.notes import (
+    Discard,
+    FdarDraft,
+    Note,
+    NoteStatus,
+    RoughNote,
+    Signature,
+)
 from nursing_core.storage import notes as notes_module
 from nursing_core.storage import tables
+from nursing_core.storage.audit import read_row
 from nursing_core.storage.daily_cap import check_cap
-from nursing_core.storage.notes import JOB_LEASE, MAX_JOB_ATTEMPTS
+from nursing_core.storage.notes import JOB_LEASE, MAX_JOB_ATTEMPTS, _lines_changed  # pyright: ignore[reportPrivateUsage]
 from nursing_core.storage.repositories import PgNoteRepository
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -876,3 +885,254 @@ async def test_shift_rough_notes_keep_to_one_side_when_asked(engine: AsyncEngine
     assert await repo.shift_rough_notes(world.encounter_id, shift, persona=True) == [by_persona]
     assert await repo.shift_rough_notes(world.encounter_id, shift, persona=False) == [by_invited]
     assert len(await repo.shift_rough_notes(world.encounter_id, shift)) == 2
+
+
+# --- the audit log: every note change adds one row, in the change's own transaction ---
+
+
+async def _audit_rows(engine: AsyncEngine) -> list[AuditEvent]:
+    async with engine.connect() as conn:
+        rows = await conn.execute(select(tables.audit_event).order_by(tables.audit_event.c.seq))
+        events = [read_row(row) for row in rows]
+    assert all(isinstance(event, AuditEvent) for event in events)
+    return [event for event in events if isinstance(event, AuditEvent)]
+
+
+async def _chain_is_whole(engine: AsyncEngine) -> bool:
+    return first_break(await _audit_rows(engine)) is None
+
+
+def _confirmed_note(rough: RoughNote, world: World) -> Note:
+    """A draft note that can be signed as it is."""
+    note = draft_note(rough, world)
+    return note.model_copy(update={"draft": confirmed(note.draft)})
+
+
+def _with_a_line_text(draft: FdarDraft, text: str) -> FdarDraft:
+    data = draft.model_dump()
+    data["entries"][0]["focus"]["text"] = text
+    return FdarDraft.model_validate(data)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", ["add", "complete", "save", "sign", "discard"])
+async def test_each_note_write_adds_one_row(engine: AsyncEngine, write: str) -> None:
+    world = await build_world(engine)
+    repo = PgNoteRepository(engine, CLOCK)
+    rough = rough_note(world)
+    _, job = await repo.add_rough_note(rough, "key-1", HASH_A)
+    await repo.claim_job(job.id)
+    note = _confirmed_note(rough, world)
+    if write == "add":
+        before: list[AuditEvent] = []
+    else:
+        before = await _audit_rows(engine)
+    if write == "complete":
+        await repo.complete_job(job.id, note)
+    elif write != "add":
+        await repo.complete_job(job.id, note)
+        before = await _audit_rows(engine)
+        changed = note.model_copy(update={"draft": _with_a_line_text(note.draft, "changed")})
+        if write == "save":
+            await repo.save_draft(changed, 1, edited_by=world.nurse_id)
+        elif write == "sign":
+            record = _signed(note, rough, world)
+            await repo.sign(note.id, 1, record)
+        else:
+            discard = Discard(discarded_by=world.nurse_id, discarded_at=NOW)
+            await repo.discard(note.id, 1, discard)
+
+    new = (await _audit_rows(engine))[len(before) :]
+    if write == "add":
+        new = new[:1]  # the rough note's own row, before the claim and the rest
+    assert len(new) == 1
+    row = new[0]
+    generation = note.generation
+    expected: dict[str, tuple[AuditKind, AuditSource, UUID | None, UUID, dict[str, Any]]] = {
+        "add": (
+            AuditKind.ROUGH_NOTE_ADDED,
+            AuditSource.API,
+            rough.author_id,
+            rough.id,
+            {"job_id": str(job.id)},
+        ),
+        "complete": (
+            AuditKind.NOTE_DRAFTED,
+            AuditSource.SYSTEM,
+            None,
+            note.id,
+            {
+                "job_id": str(job.id),
+                "version": 1,
+                "model": generation.model,
+                "prompt_version": generation.prompt_version,
+            },
+        ),
+        "save": (
+            AuditKind.NOTE_EDITED,
+            AuditSource.API,
+            world.nurse_id,
+            note.id,
+            {"version": 2, "lines_changed": 1},
+        ),
+        "sign": (
+            AuditKind.NOTE_SIGNED,
+            AuditSource.API,
+            world.nurse_id,
+            note.id,
+            {"version": 2, "content_hash": _signed(note, rough, world).signature.content_hash},
+        ),
+        "discard": (
+            AuditKind.NOTE_DISCARDED,
+            AuditSource.API,
+            world.nurse_id,
+            note.id,
+            {"version": 2},
+        ),
+    }
+    kind, source, actor, subject, details = expected[write]
+    assert (row.kind, row.source, row.actor_id) == (kind, source, actor)
+    assert (row.encounter_id, row.subject_id, row.details) == (rough.encounter_id, subject, details)
+    assert row.at == CLOCK.now()
+    assert await _chain_is_whole(engine)
+
+
+@pytest.mark.asyncio
+async def test_a_stale_save_adds_no_row(engine: AsyncEngine) -> None:
+    world = await build_world(engine)
+    repo = PgNoteRepository(engine, CLOCK)
+    note = await _drafted(repo, world)
+    changed = note.model_copy(update={"draft": confirmed(note.draft)})
+    await repo.save_draft(changed, 1, edited_by=world.nurse_id)
+    rows = len(await _audit_rows(engine))
+
+    with pytest.raises(StaleVersion):
+        await repo.save_draft(note, 1, edited_by=world.nurse_id)
+
+    assert len(await _audit_rows(engine)) == rows
+
+
+@pytest.mark.asyncio
+async def test_the_signed_row_carries_the_signature_hash(engine: AsyncEngine) -> None:
+    world = await build_world(engine)
+    repo = PgNoteRepository(engine, CLOCK)
+    note = await _drafted(repo, world)
+    saved = await repo.save_draft(
+        note.model_copy(update={"draft": confirmed(note.draft)}), 1, edited_by=world.nurse_id
+    )
+    record = _signed(saved, await repo.get_rough_note(note.rough_note_id), world)
+
+    await repo.sign(note.id, 2, record)
+
+    row = (await _audit_rows(engine))[-1]
+    assert row.kind is AuditKind.NOTE_SIGNED
+    assert row.actor_id == record.signature.signed_by
+    assert row.subject_id == note.id
+    assert row.details == {"version": 3, "content_hash": record.signature.content_hash}
+
+
+@pytest.mark.asyncio
+async def test_a_replayed_key_and_a_capped_note_add_no_row(engine: AsyncEngine) -> None:
+    world = await build_world(engine)
+    repo = PgNoteRepository(engine, CLOCK)
+    invited = await _invited_user(engine, world)
+    await repo.add_rough_note(rough_note(world, author_id=invited), "k1", HASH_A, daily_cap=1)
+    assert len(await _audit_rows(engine)) == 1
+
+    await repo.add_rough_note(rough_note(world, author_id=invited), "k1", HASH_A, daily_cap=1)
+    with pytest.raises(DailyCapReached):
+        await repo.add_rough_note(rough_note(world, author_id=invited), "k2", HASH_B, daily_cap=1)
+
+    assert len(await _audit_rows(engine)) == 1
+
+
+@pytest.mark.asyncio
+async def test_job_changes_other_than_a_new_note_add_no_row(engine: AsyncEngine) -> None:
+    world = await build_world(engine)
+    repo = PgNoteRepository(engine, CLOCK)
+    rough = rough_note(world)
+    _, job = await repo.add_rough_note(rough, "key-1", HASH_A)
+    assert len(await _audit_rows(engine)) == 1
+
+    await repo.claim_job(job.id)
+    await repo.fail_job(job.id, JobFailure.PROVIDER_ERROR)
+    await repo.redraft(rough.id, rough.author_id, NOW)
+    await repo.fail_running_jobs(JobFailure.PROVIDER_ERROR)
+
+    assert len(await _audit_rows(engine)) == 1
+
+
+@pytest.mark.asyncio
+async def test_lines_changed_counts_an_edited_an_added_and_a_removed_line(
+    engine: AsyncEngine,
+) -> None:
+    draft = (await build_world(engine)).case.expected_draft
+    assert _lines_changed(draft, draft) == 0
+
+    edited = _with_a_line_text(draft, "something else")
+    assert _lines_changed(draft, edited) == 1
+
+    data = draft.model_dump()
+    data["entries"][0]["action"].pop()
+    removed = FdarDraft.model_validate(data)
+    assert _lines_changed(draft, removed) == 1
+    assert _lines_changed(removed, draft) == 1  # present on one side only, either way
+
+    data = draft.model_dump()
+    data["entries"][0]["focus"]["text"] = "something else"
+    data["entries"][0]["action"].pop()
+    both = FdarDraft.model_validate(data)
+    assert _lines_changed(draft, both) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", ["add", "complete", "save", "sign", "discard"])
+async def test_a_change_whose_row_cannot_be_written_is_not_saved(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch, write: str
+) -> None:
+    world = await build_world(engine)
+    repo = PgNoteRepository(engine, CLOCK)
+    rough = rough_note(world)
+    _, job = await repo.add_rough_note(rough, "key-1", HASH_A)
+    assert await repo.claim_job(job.id) is not None
+    note = _confirmed_note(rough, world)
+    if write != "complete":
+        await repo.complete_job(job.id, note)
+    changed = note.model_copy(update={"draft": _with_a_line_text(note.draft, "changed")})
+    record = _signed(changed.model_copy(update={"version": 1}), rough, world)
+
+    async def refuse(*_: object, **__: object) -> AuditEvent:
+        raise RuntimeError("the log is down")
+
+    async def attempt() -> None:
+        if write == "add":
+            await repo.add_rough_note(rough_note(world), "key-2", HASH_B)
+        elif write == "complete":
+            await repo.complete_job(job.id, note)
+        elif write == "save":
+            await repo.save_draft(changed, 1, edited_by=world.nurse_id)
+        elif write == "sign":
+            await repo.sign(note.id, 1, record)
+        else:
+            await repo.discard(note.id, 1, Discard(discarded_by=world.nurse_id, discarded_at=NOW))
+
+    monkeypatch.setattr(notes_module, "append_event", refuse)
+    with pytest.raises(RuntimeError, match="log is down"):
+        await attempt()
+    monkeypatch.undo()
+
+    if write == "add":
+        assert await _count(engine, tables.rough_note) == 1
+        assert await _count(engine, tables.draft_job) == 1
+    elif write == "complete":
+        assert await _count(engine, tables.note) == 0
+        assert (await _job_row(engine, job.id))[0] == JobStatus.RUNNING.value
+    else:
+        stored = await repo.get_note(note.id)
+        assert (stored.status, stored.version, stored.draft) == (
+            NoteStatus.DRAFT,
+            1,
+            note.draft,
+        )
+        assert await _count(engine, tables.note_version) == 0
+    assert await _chain_is_whole(engine)

@@ -12,6 +12,7 @@ from sqlalchemy import ColumnElement, FromClause, and_, func, insert, or_, selec
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
 from nursing_core.domain.errors import (
     AlreadyDrafted,
     Forbidden,
@@ -35,6 +36,7 @@ from nursing_core.domain.notes import (
 from nursing_core.domain.shifts import ShiftRef
 from nursing_core.ports import Clock
 from nursing_core.storage import tables
+from nursing_core.storage.audit import append_event
 from nursing_core.storage.daily_cap import check_cap, lock_author
 from nursing_core.storage.rows import AnyRow, shift_columns, shift_from_row
 
@@ -146,6 +148,13 @@ def _note(row: AnyRow) -> Note:
     )
 
 
+def _lines_changed(before: FdarDraft, after: FdarDraft) -> int:
+    """How many line ids differ between two drafts; a line on one side only counts once."""
+    old = {line.id: line for line in before.lines()}
+    new = {line.id: line for line in after.lines()}
+    return sum(1 for id_ in old.keys() | new.keys() if old.get(id_) != new.get(id_))
+
+
 async def _refuse_change(conn: AsyncConnection, note_id: UUID, expected_version: int) -> NoReturn:
     """Explains why a conditional update touched no row: the lock is checked before the version."""
     row = (
@@ -198,7 +207,20 @@ class PgNoteRepository:
             stored = inserted.one_or_none()
             if stored is not None:
                 await check_cap(conn, note.author_id, daily_cap, now)
-                return _rough_note(stored), await _new_job(conn, note.id, now)
+                job = await _new_job(conn, note.id, now)
+                await append_event(
+                    conn,
+                    NewAuditEvent(
+                        kind=AuditKind.ROUGH_NOTE_ADDED,
+                        source=AuditSource.API,
+                        actor_id=note.author_id,
+                        encounter_id=note.encounter_id,
+                        subject_id=note.id,
+                        details={"job_id": str(job.id)},
+                    ),
+                    now,
+                )
+                return _rough_note(stored), job
             # The key was used before (maybe a moment ago, by a request still committing).
             existing = (
                 await conn.execute(
@@ -396,6 +418,23 @@ class PgNoteRepository:
                 .where(_JOB.c.id == job_id)
                 .values(status=JobStatus.SUCCEEDED.value, note_id=note.id, updated_at=now)
             )
+            await append_event(
+                conn,
+                NewAuditEvent(
+                    kind=AuditKind.NOTE_DRAFTED,
+                    source=AuditSource.SYSTEM,
+                    actor_id=None,
+                    encounter_id=note.encounter_id,
+                    subject_id=note.id,
+                    details={
+                        "job_id": str(job_id),
+                        "version": note.version,
+                        "model": note.generation.model,
+                        "prompt_version": note.generation.prompt_version,
+                    },
+                ),
+                now,
+            )
 
     async def fail_job(self, job_id: UUID, failure: JobFailure) -> None:
         """Marks a queued or running job failed. Raises NotFound if there is no such open job."""
@@ -504,7 +543,12 @@ class PgNoteRepository:
         return _note(row)
 
     async def _change_draft(
-        self, conn: AsyncConnection, note_id: UUID, expected_version: int, **values: object
+        self,
+        conn: AsyncConnection,
+        note_id: UUID,
+        expected_version: int,
+        now: datetime,
+        **values: object,
     ) -> AnyRow:
         """The one conditional update behind save, sign and discard: a draft at this version."""
         row = (
@@ -515,7 +559,7 @@ class PgNoteRepository:
                     _NOTE.c.version == expected_version,
                     _NOTE.c.status == NoteStatus.DRAFT.value,
                 )
-                .values(version=expected_version + 1, updated_at=self._clock.now(), **values)
+                .values(version=expected_version + 1, updated_at=now, **values)
                 .returning(*_NOTE.c)
             )
         ).one_or_none()
@@ -524,13 +568,39 @@ class PgNoteRepository:
         return row
 
     async def save_draft(self, note: Note, expected_version: int, *, edited_by: UUID) -> Note:
+        now = self._clock.now()
         async with self._engine.begin() as conn:
+            stored = (
+                await conn.execute(
+                    select(_NOTE.c.draft).where(_NOTE.c.id == note.id).with_for_update()
+                )
+            ).scalar_one_or_none()
+            if stored is None:
+                await _refuse_change(conn, note.id, expected_version)  # raises NotFound
             row = await self._change_draft(
                 conn,
                 note.id,
                 expected_version,
+                now,
                 draft=note.draft.model_dump(mode="json"),
                 checklist=[item.model_dump(mode="json") for item in note.checklist],
+            )
+            await append_event(
+                conn,
+                NewAuditEvent(
+                    kind=AuditKind.NOTE_EDITED,
+                    source=AuditSource.API,
+                    actor_id=edited_by,
+                    encounter_id=row.encounter_id,
+                    subject_id=note.id,
+                    details={
+                        "version": row.version,
+                        "lines_changed": _lines_changed(
+                            FdarDraft.model_validate(stored), note.draft
+                        ),
+                    },
+                ),
+                now,
             )
             return _note(row)
 
@@ -539,11 +609,13 @@ class PgNoteRepository:
         if record.note_id != note_id:
             raise ValueError("the record is for another note")
         signature = record.signature
+        now = self._clock.now()
         async with self._engine.begin() as conn:
             row = await self._change_draft(
                 conn,
                 note_id,
                 expected_version,
+                now,
                 status=NoteStatus.SIGNED.value,
                 signed_by=signature.signed_by,
                 signed_at=signature.signed_at,
@@ -560,16 +632,42 @@ class PgNoteRepository:
                     signed_at=signature.signed_at,
                 )
             )
+            await append_event(
+                conn,
+                NewAuditEvent(
+                    kind=AuditKind.NOTE_SIGNED,
+                    source=AuditSource.API,
+                    actor_id=signature.signed_by,
+                    encounter_id=row.encounter_id,
+                    subject_id=note_id,
+                    details={"version": row.version, "content_hash": signature.content_hash},
+                ),
+                now,
+            )
             return _note(row)
 
     async def discard(self, note_id: UUID, expected_version: int, discard: Discard) -> Note:
+        now = self._clock.now()
         async with self._engine.begin() as conn:
             row = await self._change_draft(
                 conn,
                 note_id,
                 expected_version,
+                now,
                 status=NoteStatus.DISCARDED.value,
                 discarded_by=discard.discarded_by,
                 discarded_at=discard.discarded_at,
+            )
+            await append_event(
+                conn,
+                NewAuditEvent(
+                    kind=AuditKind.NOTE_DISCARDED,
+                    source=AuditSource.API,
+                    actor_id=discard.discarded_by,
+                    encounter_id=row.encounter_id,
+                    subject_id=note_id,
+                    details={"version": row.version},
+                ),
+                now,
             )
             return _note(row)
