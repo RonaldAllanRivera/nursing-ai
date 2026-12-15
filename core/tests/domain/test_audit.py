@@ -14,6 +14,7 @@ from nursing_core.domain.audit import (
     AuditKind,
     AuditSource,
     NewAuditEvent,
+    UnreadableRow,
     event_hash,
     first_break,
     link,
@@ -117,6 +118,14 @@ def test_a_removed_or_swapped_row_is_a_break() -> None:
     assert first_break(events[1:]) == 2  # the first row is gone
     assert first_break([*events[:2], *events[3:]]) == 4
     assert first_break([events[0], events[2], events[1]]) == 3
+
+
+def test_a_row_that_is_no_longer_an_event_is_the_first_break() -> None:
+    # A row changed so it can't be read as an event (a detail no event may hold, a kind that
+    # doesn't exist) is the break the check must name, not a reason for it to fail.
+    chain = _chain(3)
+    assert first_break([chain[0], UnreadableRow(seq=2), chain[2]]) == 2
+    assert first_break([UnreadableRow(seq=3)], prev=chain[1]) == 3
 
 
 def test_a_check_can_go_on_from_the_batch_before() -> None:

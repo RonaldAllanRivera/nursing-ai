@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import Row
 
 from nursing_core.domain.facility import FacilitySettings, ShiftDefinition
+from nursing_core.domain.handoff import Handoff, HandoffDraft
+from nursing_core.domain.notes import GenerationInfo
 from nursing_core.domain.shifts import ShiftRef
 
 AnyRow = Row[*tuple[Any, ...]]
@@ -71,3 +73,22 @@ def shift_from_row(row: AnyRow) -> ShiftRef:
 def optional_shift_from_row(row: AnyRow) -> ShiftRef | None:
     """Like `shift_from_row`, but a row with no shift (the admin's session) gives None."""
     return shift_from_row(row) if row.shift_code is not None else None
+
+
+def handoff_from_row(row: AnyRow) -> Handoff:
+    """A `handoff` row as the job it holds and, once it has succeeded, its draft. Every reader of
+    the table uses this one mapping, so the job and the chart tools never read a row two ways."""
+    return Handoff(
+        id=row.id,
+        encounter_id=row.encounter_id,
+        requested_by=row.requested_by,
+        shift=shift_from_row(row),
+        mode=row.mode,
+        status=row.status,
+        failure=row.failure,
+        draft=None if row.draft is None else HandoffDraft.model_validate(row.draft),
+        generation=None
+        if row.generation is None
+        else GenerationInfo.model_validate(row.generation),
+        created_at=row.created_at,
+    )

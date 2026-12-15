@@ -42,8 +42,12 @@ or a line of a note written into it by mistake would stay there.
 - **The ids have no foreign keys.** Checking a foreign key locks the row it names. A transaction
   that holds a person's row and waits for the chain, next to one that holds the chain and waits for
   that person's row, would be a deadlock.
-- **The append reads only the last row's number and hash.** A row someone has tampered with may no
-  longer be a valid event, and that must not stop the log.
+- **The append reads only the last row's number, hash and time.** A row someone has tampered with
+  may no longer be a valid event, and that must not stop the log. A writer that read the clock before
+  another one but got the lock after it takes that row's time, so times never run backwards.
+- **A row that is no longer a valid event is a break, not an error.** A detail no event may hold, or
+  a kind that doesn't exist, can only be there because someone changed the row after it was written,
+  so the check names that row like any other change.
 
 ### What a row may say
 
@@ -67,5 +71,9 @@ or a line of a note written into it by mistake would stay there.
 - **A new kind of event, or a new detail, is a code change and a migration** (the kinds are also a
   check in the database). That is deliberate: it is the moment to ask whether the detail is safe to
   keep for good.
+- **A new field on the row is more than that.** The hash covers every field, so hashing a new one
+  would change the hash of every row already written, and the check would then fail at the first
+  row. A new field needs a new version of the chain, with the rows before it checked the old way.
+  A test fails as soon as a field is added, to force that decision.
 - Views inside the 15 minutes aren't counted, so the log says who looked and about when, not how
   many times.

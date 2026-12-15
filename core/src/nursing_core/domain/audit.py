@@ -12,6 +12,7 @@ short details from that kind's own list. Never note text, a name, a search term 
 import hashlib
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Final, Self
@@ -118,6 +119,15 @@ class AuditEvent(NewAuditEvent):
     hash: str
 
 
+@dataclass(frozen=True)
+class UnreadableRow:
+    """A stored row that is no longer a valid event: a detail no event may hold, a kind that
+    doesn't exist. Only a change after the row was written makes one, so the check reports it as
+    the break it is instead of failing on it."""
+
+    seq: int
+
+
 def event_hash(event: AuditEvent) -> str:
     """SHA-256 of every field but `hash` itself, with the time in UTC."""
     in_utc = event.model_copy(update={"at": event.at.astimezone(UTC)})
@@ -138,7 +148,9 @@ def link(
     return row.model_copy(update={"hash": event_hash(row)})
 
 
-def first_break(events: Iterable[AuditEvent], prev: AuditEvent | None = None) -> int | None:
+def first_break(
+    events: Iterable[AuditEvent | UnreadableRow], prev: AuditEvent | None = None
+) -> int | None:
     """The number of the first row that doesn't follow from the one before it, or None.
 
     `events` come in number order. `prev` is the last row already checked, so a long log can be
@@ -146,6 +158,8 @@ def first_break(events: Iterable[AuditEvent], prev: AuditEvent | None = None) ->
     """
     seq, last_hash = (0, GENESIS) if prev is None else (prev.seq, prev.hash)
     for event in events:
+        if isinstance(event, UnreadableRow):
+            return event.seq
         follows = event.seq == seq + 1 and event.prev_hash == last_hash
         if not follows or event_hash(event) != event.hash:
             return event.seq

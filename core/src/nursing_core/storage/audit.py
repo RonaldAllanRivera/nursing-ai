@@ -8,10 +8,17 @@ whole log and keeps it until that transaction ends, so nothing may wait on a row
 from datetime import datetime, timedelta
 from typing import Final
 
+from pydantic import ValidationError
 from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from nursing_core.domain.audit import VIEW_KINDS, AuditEvent, NewAuditEvent, link
+from nursing_core.domain.audit import (
+    VIEW_KINDS,
+    AuditEvent,
+    NewAuditEvent,
+    UnreadableRow,
+    link,
+)
 from nursing_core.ports import Clock
 from nursing_core.storage import tables
 from nursing_core.storage.rows import AnyRow
@@ -24,6 +31,14 @@ VIEW_WINDOW: Final = timedelta(minutes=15)
 # One advisory lock for the chain. Outside the 32-bit range that the authors' locks use
 # (`hashtext`), and not the spend holds' number.
 _CHAIN_LOCK = 7_305_119_001
+
+
+def read_row(row: AnyRow) -> AuditEvent | UnreadableRow:
+    """A stored row as an event or, when it is no longer a valid one, as the break it is."""
+    try:
+        return event_from_row(row)
+    except ValidationError:
+        return UnreadableRow(seq=row.seq)
 
 
 def event_from_row(row: AnyRow) -> AuditEvent:
@@ -50,12 +65,16 @@ async def append_event(conn: AsyncConnection, event: NewAuditEvent, at: datetime
     """Adds the event after the log's last row. Call it last in the transaction.
 
     The last row is read after the lock is held, in a statement of its own, so it is the newest
-    committed one (the engine's transactions are READ COMMITTED).
+    committed one (the engine's transactions are READ COMMITTED). A writer that read the clock
+    before another one but took the lock after it gets that row's time: times never run backwards.
     """
     await _lock_chain(conn)
-    newest = select(_EVENT.c.seq, _EVENT.c.hash).order_by(_EVENT.c.seq.desc()).limit(1)
-    last = (await conn.execute(newest)).one_or_none()
-    row = link(event, at) if last is None else link(event, at, last_seq=last[0], last_hash=last[1])
+    columns = (_EVENT.c.seq, _EVENT.c.hash, _EVENT.c.at)
+    last = (await conn.execute(select(*columns).order_by(_EVENT.c.seq.desc()).limit(1))).first()
+    if last is None:
+        row = link(event, at)
+    else:
+        row = link(event, max(at, last.at), last_seq=last.seq, last_hash=last.hash)
     await conn.execute(
         insert(_EVENT).values(
             seq=row.seq,
@@ -127,7 +146,10 @@ class MemoryAuditLog:
     async def record(self, event: NewAuditEvent) -> AuditEvent:
         now = self._clock.now()
         last = self.events[-1] if self.events else None
-        row = link(event, now, last_seq=last.seq, last_hash=last.hash) if last else link(event, now)
+        if last is None:
+            row = link(event, now)
+        else:
+            row = link(event, max(now, last.at), last_seq=last.seq, last_hash=last.hash)
         self.events.append(row)
         return row
 

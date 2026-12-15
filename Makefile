@@ -77,7 +77,7 @@ check-py: ## Python checks: ruff, pyright, pytest with coverage
 	uv run pyright
 	uv run pytest --cov --cov-report=term-missing
 	@echo "safety code coverage (at least 90%):"
-	uv run coverage report --include='*/nursing_core/domain/*,*/nursing_core/pipeline/*,*/nursing_core/storage/signing.py,*/nursing_core/storage/audit.py' --fail-under=90
+	uv run coverage report --include='*/nursing_core/domain/*,*/nursing_core/pipeline/*,*/nursing_core/storage/signing.py,*/nursing_core/storage/audit.py,*/nursing_core/agent/*,*/nursing_core/storage/grants.py' --fail-under=90
 
 check-web: ## Web checks: eslint, tsc, vitest, build, prettier
 	pnpm -C web lint

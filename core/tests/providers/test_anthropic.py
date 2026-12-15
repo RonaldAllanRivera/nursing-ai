@@ -28,6 +28,7 @@ from nursing_core.providers.anthropic import (
     read_message,
     request_params,
     result_from_message,
+    send_with_retries,
 )
 from nursing_core.providers.pricing import cost_usd
 from pydantic import SecretStr
@@ -115,6 +116,50 @@ def _provider(server: _Server, delays: list[float] | None = None) -> AnthropicPr
 
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(server))
     return AnthropicProvider(SecretStr(KEY), http_client=client, sleep=sleep)
+
+
+async def _send(server: _Server, delays: list[float]) -> anthropic.types.Message:
+    """One request through the shared loop, as the handoff agent's provider sends its turns."""
+
+    async def sleep(seconds: float) -> None:
+        delays.append(seconds)
+
+    client = anthropic.AsyncAnthropic(
+        api_key=KEY,
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(server)),
+    )
+    params = {"model": MODEL, "max_tokens": 16, "messages": [{"role": "user", "content": "hi"}]}
+    return await send_with_retries(
+        client, params, started=0.0, deadline_s=90, call_limit_s=60, clock=lambda: 0.0, sleep=sleep
+    )
+
+
+@pytest.mark.asyncio
+async def test_any_request_can_use_the_retry_loop_and_its_rules() -> None:
+    # A busy server is asked again; the answer comes back as the SDK's message.
+    server = _Server(_error(529, "overloaded_error", "Busy"), _message())
+    delays: list[float] = []
+    message = await _send(server, delays)
+    assert message.id == "msg_synthetic"
+    assert len(server.bodies) == 2
+    assert len(delays) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_shared_loop_never_asks_again_after_a_timeout() -> None:
+    # The answer may already be billed: the rule holds for every caller, not only the notes.
+    server = _Server(httpx2.ReadTimeout("slow"), _message())
+    with pytest.raises(ProviderUnavailable):
+        await _send(server, [])
+    assert len(server.bodies) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_shared_loop_turns_the_spend_limit_into_budget_reached() -> None:
+    limit = _error(400, "invalid_request_error", "You have reached your specified API usage limits")
+    with pytest.raises(AiBudgetReached):
+        await _send(_Server(limit), [])
 
 
 def _request(text: str = "[PATIENT_1] has pain 6/10") -> DraftRequest:

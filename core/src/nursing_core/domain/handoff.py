@@ -107,6 +107,22 @@ class HandoffDraft(DomainModel):
             raise ValueError("a span points outside the sources")
         return self
 
+    @model_validator(mode="after")
+    def _each_quote_lies_inside_one_source(self) -> Self:
+        cited = [
+            span
+            for line in self.lines
+            for span in (
+                *(quote.span for quote in line.source_quotes),
+                *(mismatch.note_span for mismatch in line.number_mismatches),
+            )
+            if span is not None
+        ]
+        for span in cited:
+            if not any(s.start <= span.start and span.end <= s.end for s in self.sources):
+                raise ValueError("a quote or a number must lie inside one source")
+        return self
+
 
 class Handoff(DomainModel):
     """One request for a handoff: the job and, once it has succeeded, its draft."""

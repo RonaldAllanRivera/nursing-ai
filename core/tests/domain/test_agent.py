@@ -4,7 +4,8 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from nursing_core.domain.agent import AgentLimits, AgentRequest, AgentRun, AgentTurn
+from nursing_core.domain.agent import AgentLimits, AgentRequest, AgentRun, AgentTurn, ToolError
+from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
 from pydantic import ValidationError
 
 GENERATION = {
@@ -23,6 +24,17 @@ EMPTY_DRAFT: dict[str, Any] = {
     "recommendation": [],
 }
 CALL: dict[str, Any] = {"id": "t1", "name": "allergies", "arguments": {}}
+
+
+def test_a_source_that_cant_be_sent_is_its_own_tool_error() -> None:
+    # A note that holds a frame tag or one of the run's tokens can't go to a model. Called "not
+    # allowed" or "not found", it would mislead the audit log and hide the gap from the run.
+    assert ToolError("unsendable") is ToolError.UNSENDABLE
+    for error in ToolError:  # each is logged as a tool call's outcome
+        details: dict[str, str | int | bool] = {"outcome": error.value}
+        NewAuditEvent(
+            kind=AuditKind.TOOL_CALLED, source=AuditSource.MCP, actor_id=None, details=details
+        )
 
 
 def test_a_turn_either_calls_tools_or_holds_the_draft() -> None:

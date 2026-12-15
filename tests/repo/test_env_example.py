@@ -32,10 +32,11 @@ def test_the_glossary_settings_are_listed_with_the_safe_defaults() -> None:
 
 def test_the_app_accepts_the_example_values(monkeypatch: pytest.MonkeyPatch) -> None:
     for key, value in _values().items():
-        if key in ("GLOSSARY_MODE", "EMBEDDING_CACHE_DIR"):
+        if key in ("GLOSSARY_MODE", "EMBEDDING_CACHE_DIR", "HANDOFF_MODE"):
             monkeypatch.setenv(key, value)
     settings = Settings(database_url="postgresql+asyncpg://u:p@127.0.0.1:5432/app")
     assert settings.glossary_mode == "whole"
+    assert settings.handoff_mode == "packed"
     assert settings.embedding_cache_dir is None  # empty means none
 
 
@@ -47,6 +48,14 @@ def test_the_comments_say_what_the_settings_do() -> None:
     assert "retrieved mode" in cache
     assert "glossary import" in cache
     assert "nothing is ever downloaded by the app" in cache
+
+
+def test_the_handoff_mode_is_listed_with_its_default() -> None:
+    assert _values()["HANDOFF_MODE"] == "packed"
+    mode = _comment_above("HANDOFF_MODE")
+    assert "packed | agent" in mode
+    assert "packed (the default)" in mode
+    assert "an unsigned draft" in mode
 
 
 def test_env_example_names_the_three_modes() -> None:

@@ -14,6 +14,7 @@ from nursing_core.storage.audit import (
     PgAuditLog,
     append_event,
     event_from_row,
+    read_row,
 )
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.exc import DBAPIError
@@ -155,6 +156,35 @@ async def test_a_tampered_last_row_does_not_stop_the_log(engine: AsyncEngine) ->
 
 
 @pytest.mark.asyncio
+async def test_a_row_changed_into_no_event_is_named_by_the_check(engine: AsyncEngine) -> None:
+    log = PgAuditLog(engine, MovableClock())
+    for version in (1, 2, 3):
+        await log.record(_edit(version))
+    event = tables.audit_event
+    async with engine.begin() as conn:
+        await conn.execute(text("ALTER TABLE audit_event DISABLE TRIGGER audit_event_append_only"))
+        await conn.execute(update(event).where(event.c.seq == 2).values(details={"note": "a b"}))
+        await conn.execute(text("ALTER TABLE audit_event ENABLE TRIGGER audit_event_append_only"))
+    async with engine.connect() as conn:
+        rows = (await conn.execute(select(event).order_by(event.c.seq))).all()
+    assert first_break(read_row(row) for row in rows) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_row_is_never_earlier_than_the_row_before_it(engine: AsyncEngine) -> None:
+    # Two writers read the clock, then take the chain's lock in turn: the one that read it later
+    # may append first. The second row then takes the first one's time, never an earlier one.
+    for log, clock in _both_logs(engine):
+        first = await log.record(_edit(1))
+        clock.forward(-timedelta(seconds=1))
+        assert (await log.record(_edit(2))).at == first.at
+        clock.forward(-timedelta(seconds=1))
+        seen = await log.record_view(_view())
+        assert seen is not None
+        assert seen.at == first.at
+
+
+@pytest.mark.asyncio
 async def test_second_view_inside_15_minutes_adds_nothing(engine: AsyncEngine) -> None:
     assert VIEW_WINDOW.total_seconds() == 15 * 60
     for log, clock in _both_logs(engine):
@@ -168,7 +198,7 @@ async def test_second_view_inside_15_minutes_adds_nothing(engine: AsyncEngine) -
         assert again.prev_hash == first.hash
 
 
-def _both_logs(engine: AsyncEngine) -> list[tuple[PgAuditLog | MemoryAuditLog, MovableClock]]:
+def _both_logs(engine: AsyncEngine) -> list[tuple[AuditLog, MovableClock]]:
     """The real log and the one tests and evals use: they must behave the same."""
     ours, theirs = MovableClock(), MovableClock()
     return [(PgAuditLog(engine, ours), ours), (MemoryAuditLog(theirs), theirs)]

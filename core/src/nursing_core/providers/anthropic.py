@@ -15,7 +15,7 @@ import json
 import random
 import re
 import unicodedata
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
 from time import perf_counter
@@ -256,64 +256,88 @@ class AnthropicProvider:
     async def draft_fdar(self, request: DraftRequest) -> ProviderResult:
         started = self._clock()
         params = request_params(request, model=self.model, effort=self._effort)
-        attempt = 0
-        while True:
-            wait: float | None = None
-            unreadable = False
-            left = self._deadline - (self._clock() - started)
-            try:
-                # The params are a plain dict (a batch sends the same one), so the SDK's
-                # overloads can't see that this is the non-streaming call.
-                # httpx's timeout is per phase (connect, write, read); this bounds the whole call.
-                async with asyncio.timeout(left):
-                    response = cast(
-                        "anthropic.types.Message",
-                        await self._client.with_options(
-                            timeout=min(self._call_limit, left)
-                        ).messages.create(**params),
-                    )
-            except anthropic.APIStatusError as error:
-                if _is_spend_limit(error):
-                    raise AiBudgetReached("the AI usage limit is reached") from None
-                if not _is_transient(error):
-                    raise ProviderUnavailable("the AI service rejected the request") from None
-                wait = _retry_after(error.response)
-            except (anthropic.APITimeoutError, TimeoutError):
-                # The server may have finished, and billed, an answer the client stopped waiting
-                # for: asking again could pay twice for a draft whose usage is recorded once.
-                raise ProviderUnavailable("the AI service did not answer in time") from None
-            except anthropic.APIConnectionError as error:
-                # Only a failure to connect is retried: the request never reached the server, so
-                # nothing was billed. Any other break (a body cut off while it was being read, a
-                # reset after the request went out) may have been billed, and a retry could pay
-                # twice for a draft that was held and recorded once. The SDK keeps the transport's
-                # own error as the cause.
-                if not isinstance(error.__cause__, httpx2.ConnectError):
-                    raise ProviderUnavailable("the AI service call failed") from None
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                unreadable = True  # a 200 body that isn't JSON text; never retried
-            except anthropic.APIError:
-                # Anything else from the SDK, such as an answer it couldn't read; never retried.
-                raise ProviderUnavailable("the AI service call failed") from None
-            else:
-                latency_ms = round((self._clock() - started) * 1000)
-                return result_from_message(
-                    request,
-                    response,
-                    model=self.model,
-                    effort=self._effort,
-                    latency_ms=latency_ms,
-                    batch=False,
+        response = await send_with_retries(
+            self._client,
+            params,
+            started=started,
+            deadline_s=self._deadline,
+            call_limit_s=self._call_limit,
+            clock=self._clock,
+            sleep=self._sleep,
+        )
+        latency_ms = round((self._clock() - started) * 1000)
+        return result_from_message(
+            request,
+            response,
+            model=self.model,
+            effort=self._effort,
+            latency_ms=latency_ms,
+            batch=False,
+        )
+
+
+async def send_with_retries(
+    client: anthropic.AsyncAnthropic,
+    params: Mapping[str, Any],
+    *,
+    started: float,
+    deadline_s: float,
+    call_limit_s: float,
+    clock: Callable[[], float],
+    sleep: Callable[[float], Awaitable[None]],
+) -> anthropic.types.Message:
+    """One Messages call, asked again only when nothing can have been billed: a 429 or 5xx, or a
+    failure to connect. Every call and wait ends by `started + deadline_s` (by `clock`), and one
+    call by `call_limit_s`. Raises AiBudgetReached at the account's spend limit and
+    ProviderUnavailable for anything else, never with the service's own words."""
+    attempt = 0
+    while True:
+        wait: float | None = None
+        unreadable = False
+        left = deadline_s - (clock() - started)
+        try:
+            # The params are a plain dict (a batch sends the same one), so the SDK's overloads
+            # can't see that this is the non-streaming call.
+            # httpx's timeout is per phase (connect, write, read); this bounds the whole call.
+            async with asyncio.timeout(left):
+                return cast(
+                    "anthropic.types.Message",
+                    await client.with_options(timeout=min(call_limit_s, left)).messages.create(
+                        **params
+                    ),
                 )
-            if unreadable:
+        except anthropic.APIStatusError as error:
+            if _is_spend_limit(error):
+                raise AiBudgetReached("the AI usage limit is reached") from None
+            if not _is_transient(error):
+                raise ProviderUnavailable("the AI service rejected the request") from None
+            wait = _retry_after(error.response)
+        except (anthropic.APITimeoutError, TimeoutError):
+            # The server may have finished, and billed, an answer the client stopped waiting
+            # for: asking again could pay twice for a draft whose usage is recorded once.
+            raise ProviderUnavailable("the AI service did not answer in time") from None
+        except anthropic.APIConnectionError as error:
+            # Only a failure to connect is retried: the request never reached the server, so
+            # nothing was billed. Any other break (a body cut off while it was being read, a
+            # reset after the request went out) may have been billed, and a retry could pay
+            # twice for a draft that was held and recorded once. The SDK keeps the transport's
+            # own error as the cause.
+            if not isinstance(error.__cause__, httpx2.ConnectError):
                 raise ProviderUnavailable("the AI service call failed") from None
-            if attempt >= _MAX_RETRIES:
-                raise ProviderUnavailable("the AI service is unavailable")
-            delay = _backoff(attempt) if wait is None else wait
-            if self._deadline - (self._clock() - started) - delay < MIN_CALL_S:
-                raise ProviderUnavailable("the AI service is unavailable")
-            await self._sleep(delay)
-            attempt += 1
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            unreadable = True  # a 200 body that isn't JSON text; never retried
+        except anthropic.APIError:
+            # Anything else from the SDK, such as an answer it couldn't read; never retried.
+            raise ProviderUnavailable("the AI service call failed") from None
+        if unreadable:
+            raise ProviderUnavailable("the AI service call failed") from None
+        if attempt >= _MAX_RETRIES:
+            raise ProviderUnavailable("the AI service is unavailable")
+        delay = _backoff(attempt) if wait is None else wait
+        if deadline_s - (clock() - started) - delay < MIN_CALL_S:
+            raise ProviderUnavailable("the AI service is unavailable")
+        await sleep(delay)
+        attempt += 1
 
 
 def result_from_message(

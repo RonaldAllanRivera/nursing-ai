@@ -63,3 +63,9 @@ and re-measured when one changes. Three things pull against each other:
   arm (Haiku with no glossary varied 0.55 in wrong numbers, with the whole glossary 1.52). A
   number count with no measured spread may not rise at all. Rebuilding the baseline needs one
   repeated run of each gate arm.
+- The tolerance is counted from repeat 1, the run the gate replays, not from the mean of the five.
+  The gate's daily work is replaying the same recordings after a code change, and there a looser
+  limit would let a change add wrong numbers unseen. The price: with the whole glossary, repeat 1
+  had no wrong numbers while one of the other four repeats had 4, past the allowed 3, so a fresh
+  recording of the same prompt can fail about one time in five. A new recording always comes with
+  a rebuilt baseline in the same change, which settles it without another paid run.

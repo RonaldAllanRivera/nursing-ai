@@ -29,6 +29,9 @@ class ToolError(StrEnum):
     BAD_ARGUMENTS = "bad_arguments"
     NOT_ALLOWED = "not_allowed"
     NOT_FOUND = "not_found"
+    # A source holds a tag that frames the data, or one of the run's tokens typed by hand, so it
+    # can't be sent. A run that gets this for the shift's notes ends as `note_unsendable`.
+    UNSENDABLE = "unsendable"
 
 
 @dataclass(frozen=True)

@@ -82,6 +82,16 @@ def test_a_draft_holds_its_lines_and_names_the_empty_sections() -> None:
             "outside the sources",
             id="empty source",
         ),
+        pytest.param(
+            {
+                "sources": [
+                    {"id": "n1", "kind": "note", "title": "1800", "start": 0, "end": 4},
+                    {"id": "n2", "kind": "note", "title": "1900", "start": 4, "end": len(NOTE)},
+                ]
+            },
+            "inside one source",
+            id="quote across two sources",
+        ),
     ],
 )
 def test_a_draft_that_contradicts_itself_is_refused(changes: dict[str, Any], message: str) -> None:
@@ -121,7 +131,9 @@ def test_handoff_output_schema_is_the_same_for_every_patient() -> None:
     assert schema == ModelHandoffDraft.model_json_schema()
 
 
-def test_a_draft_never_prints_the_original_words() -> None:
+def test_a_draft_never_prints_its_sources_text() -> None:
+    # The sources' words are the chart's. A line's text and its quotes are restored too and do
+    # print: only `source_text` is kept out of a log line.
     made = HandoffDraft.model_validate(draft())
     assert NOTE not in repr(made)
     assert NOTE not in repr(Handoff.model_validate(handoff(status="succeeded", draft=draft())))

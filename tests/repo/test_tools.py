@@ -12,6 +12,8 @@ SAFETY_PATTERNS = (
     "*/nursing_core/pipeline/*",
     "*/nursing_core/storage/signing.py",
     "*/nursing_core/storage/audit.py",
+    "*/nursing_core/agent/*",  # the tool door and the agent's loop
+    "*/nursing_core/storage/grants.py",  # who may read a chart through the tools
 )
 
 
