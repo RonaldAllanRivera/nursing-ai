@@ -763,48 +763,47 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000327005",
+      "cost_usd": "0.000249505",
       "effort": "medium",
       "input_tokens": 6557,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1165,
+      "output_tokens": 855,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [
+          "action": [],
+          "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "side rails up"
+                "BT 37.4 after TSB"
               ],
-              "text": "Side rails up."
-            }
-          ],
-          "data": [
+              "text": "BT 37.4 after TSB"
+            },
             {
               "own_wording": false,
               "source_quotes": [
                 "pt resting"
               ],
-              "text": "Patient is resting."
+              "text": "Patient resting"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "bantay sa tabi"
               ],
-              "text": "A watcher (bantay) is at the side."
+              "text": "Watcher (bantay) beside the patient"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 37.4 after TSB"
+                "side rails up"
               ],
-              "text": "BT 37.4 after TSB."
+              "text": "Side rails up"
             }
           ],
           "focus": {
@@ -813,7 +812,7 @@
               "pt resting",
               "bantay sa tabi"
             ],
-            "text": "Patient resting with a watcher at the bedside"
+            "text": "Patient resting with watcher at bedside"
           },
           "response": []
         }

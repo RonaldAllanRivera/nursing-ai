@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000269555",
+      "cost_usd": "0.000273305",
       "effort": "medium",
       "input_tokens": 6568,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 933,
+      "output_tokens": 948,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,14 +781,7 @@
               "source_quotes": [
                 "pinainom ng water 100cc"
               ],
-              "text": "Given water 100cc by mouth"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "CBC extracted, sent to lab"
-              ],
-              "text": "CBC extracted and sent to lab"
+              "text": "Given water 100cc to drink"
             }
           ],
           "data": [
@@ -797,15 +790,13 @@
               "source_quotes": [
                 "di na nagsuka since 0730"
               ],
-              "text": "Not vomiting since 0730"
+              "text": "Has not vomited since 0730"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "di na nagsuka"
-            ],
-            "text": "Vomiting, resolved"
+            "source_quotes": [],
+            "text": "Vomiting stopped; tolerating oral fluids"
           },
           "response": [
             {
@@ -813,9 +804,27 @@
               "source_quotes": [
                 "tolerated"
               ],
-              "text": "Water tolerated"
+              "text": "Tolerated"
             }
           ]
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBC extracted, sent to lab"
+              ],
+              "text": "CBC extracted and sent to lab"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Blood test (CBC) drawn and sent to lab"
+          },
+          "response": []
         }
       ]
     }

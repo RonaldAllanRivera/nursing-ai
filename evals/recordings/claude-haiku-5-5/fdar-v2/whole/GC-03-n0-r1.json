@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000596855",
+      "cost_usd": "0.000496105",
       "effort": "medium",
       "input_tokens": 6654,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2225,
+      "output_tokens": 1822,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,33 +780,32 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o pain @ op site 6/10"
-              ],
-              "text": "Complains of pain at the operative site, rated 6/10"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [],
-            "text": "Post-operative pain at the surgical site"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "POD1 s/p appendectomy"
               ],
-              "text": "POD1 s/p appendectomy"
+              "text": "POD1 s/p appendectomy."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o pain @ op site 6/10"
+              ],
+              "text": "Complains of pain at operative site, 6/10."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA"
+              ],
+              "text": "BP 120/80, PR 88, RR 20, BT 37.2, SpO2 98% @ RA."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Post-operative day 1 after appendectomy"
+            "source_quotes": [
+              "POD1 s/p appendectomy",
+              "c/o pain"
+            ],
+            "text": "Postoperative pain after appendectomy"
           },
           "response": []
         },
@@ -816,67 +815,16 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 120/80"
+                "IVF #2 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
               ],
-              "text": "BP 120/80"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 88"
-              ],
-              "text": "PR 88"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 37.2"
-              ],
-              "text": "BT 37.2"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "SpO2 98% @ RA"
-              ],
-              "text": "SpO2 98% @ RA"
+              "text": "IVF #2 D5LR 1L at 30 gtts/min, left forearm, level 600cc."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF #2 D5LR 1L @ 30 gtts/min L forearm"
-              ],
-              "text": "IVF #2 D5LR 1L @ 30 gtts/min, left forearm"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "level 600cc"
-              ],
-              "text": "Level 600cc"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [],
+            "source_quotes": [
+              "IVF #2 D5LR 1L"
+            ],
             "text": "Intravenous fluid infusion"
           },
           "response": [
@@ -885,7 +833,7 @@
               "source_quotes": [
                 "infusing well"
               ],
-              "text": "Infusing well"
+              "text": "Infusing well."
             }
           ]
         },
@@ -897,13 +845,15 @@
               "source_quotes": [
                 "Dressing D&I"
               ],
-              "text": "Dressing dry and intact"
+              "text": "Dressing dry and intact."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Surgical wound dressing"
+            "source_quotes": [
+              "Dressing D&I"
+            ],
+            "text": "Wound dressing condition"
           },
           "response": []
         },
@@ -915,20 +865,23 @@
               "source_quotes": [
                 "NPO pa"
               ],
-              "text": "Still NPO"
+              "text": "NPO still."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "+ flatus x1 kagabi"
               ],
-              "text": "Positive flatus x1 last night"
+              "text": "Flatus passed once last night."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "NPO status and return of bowel function"
+            "source_quotes": [
+              "NPO pa",
+              "+ flatus x1 kagabi"
+            ],
+            "text": "Diet status and bowel function"
           },
           "response": []
         }

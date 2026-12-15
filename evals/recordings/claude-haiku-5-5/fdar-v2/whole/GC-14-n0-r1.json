@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000119655",
+      "cost_usd": "0.000109155",
       "effort": "medium",
       "input_tokens": 6540,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 339,
+      "output_tokens": 297,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,7 +790,7 @@
             "source_quotes": [
               "asleep"
             ],
-            "text": "Sleep status"
+            "text": "Patient sleeping"
           },
           "response": []
         }

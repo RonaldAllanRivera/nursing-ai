@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000222055",
+      "cost_usd": "0.000161055",
       "effort": "medium",
       "input_tokens": 6543,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 748,
+      "output_tokens": 504,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,21 +790,7 @@
                 "no complaints daw"
               ],
               "text": "No complaints, reportedly."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "slept",
-              "no complaints daw"
-            ],
-            "text": "Rest and comfort"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
+            },
             {
               "own_wording": false,
               "source_quotes": [
@@ -816,9 +802,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "BP 140/80"
+              "slept"
             ],
-            "text": "Blood pressure"
+            "text": "Rest and sleep"
           },
           "response": []
         }

@@ -763,41 +763,81 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000608755",
+      "cost_usd": "0.000688005",
       "effort": "medium",
       "input_tokens": 6627,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2278,
+      "output_tokens": 2595,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pinainom ng water 1 glass"
-              ],
-              "text": "Given water, 1 glass"
-            }
-          ],
+          "action": [],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "pt gising",
+                "pt gising"
+              ],
+              "text": "Patient awake"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "nanghihina daw"
               ],
-              "text": "Patient awake; reportedly feels weak"
+              "text": "Reportedly feels weak"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
+            "source_quotes": [
+              "nanghihina daw"
+            ],
             "text": "Weakness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "medyo hinihingal pag naglalakad papuntang CR"
+              ],
+              "text": "Somewhat short of breath when walking to CR"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "hinihingal pag naglalakad"
+            ],
+            "text": "Shortness of breath on walking"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "inuubo w/ yellowish plema"
+              ],
+              "text": "Coughing with yellowish plema"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "inuubo w/ yellowish plema"
+            ],
+            "text": "Cough with yellowish sputum"
           },
           "response": []
         },
@@ -812,13 +852,6 @@
             }
           ],
           "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "medyo hinihingal pag naglalakad papuntang CR"
-              ],
-              "text": "Somewhat short of breath when walking to CR"
-            },
             {
               "own_wording": false,
               "source_quotes": [
@@ -857,26 +890,34 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Shortness of breath on walking"
+            "source_quotes": [
+              "BT 38.1",
+              "PR 102",
+              "RR 24",
+              "BP 130/80",
+              "SpO2 94% RA"
+            ],
+            "text": "Vital signs"
           },
           "response": []
         },
         {
-          "action": [],
-          "data": [
+          "action": [
             {
               "own_wording": false,
               "source_quotes": [
-                "inuubo w/ yellowish plema"
+                "pinainom ng water 1 glass"
               ],
-              "text": "Coughing with yellowish phlegm"
+              "text": "Given water to drink, 1 glass"
             }
           ],
+          "data": [],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Cough with yellowish phlegm"
+            "source_quotes": [
+              "pinainom ng water 1 glass"
+            ],
+            "text": "Oral fluid intake"
           },
           "response": []
         }

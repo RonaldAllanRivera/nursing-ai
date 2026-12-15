@@ -763,17 +763,35 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000427055",
+      "cost_usd": "0.000368805",
       "effort": "medium",
       "input_tokens": 6583,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1560,
+      "output_tokens": 1327,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "seen by ROD"
+              ],
+              "text": "Seen by ROD."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Physician review and orders"
+          },
+          "response": []
+        },
         {
           "action": [
             {
@@ -787,9 +805,7 @@
           "data": [],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "O2 @ 2 lpm via NC"
-            ],
+            "source_quotes": [],
             "text": "Oxygen therapy"
           },
           "response": []
@@ -801,16 +817,14 @@
               "source_quotes": [
                 "IVF rate increased per ROD order"
               ],
-              "text": "IV fluid rate increased per ROD order."
+              "text": "IVF rate increased per ROD order."
             }
           ],
           "data": [],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "IVF rate increased per ROD order"
-            ],
-            "text": "IV fluid rate"
+            "source_quotes": [],
+            "text": "IV fluid therapy"
           },
           "response": []
         },
@@ -827,30 +841,8 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "UO 15cc since 10am"
-            ],
+            "source_quotes": [],
             "text": "Urine output"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "seen by ROD"
-              ],
-              "text": "Seen by ROD."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "seen by ROD"
-            ],
-            "text": "Physician review"
           },
           "response": []
         },
@@ -867,10 +859,8 @@
           "data": [],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "blood CS extracted"
-            ],
-            "text": "Blood specimen collection"
+            "source_quotes": [],
+            "text": "Blood specimen"
           },
           "response": []
         }

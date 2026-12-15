@@ -61,12 +61,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 1833,
-      "cost_usd": "0.000314065",
+      "cost_usd": "0.000273065",
       "effort": "medium",
       "input_tokens": 1921,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1202,
+      "output_tokens": 1038,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -122,7 +122,7 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "hilo pag tumatayo"
+              "c/o hilo pag tumatayo"
             ],
             "text": "Dizziness when standing up"
           },

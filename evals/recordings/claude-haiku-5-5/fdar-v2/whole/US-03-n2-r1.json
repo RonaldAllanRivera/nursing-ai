@@ -541,12 +541,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 5120,
-      "cost_usd": "0.0002231",
+      "cost_usd": "0.00022185",
       "effort": "medium",
       "input_tokens": 5185,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 777,
+      "output_tokens": 772,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,15 +560,15 @@
               "source_quotes": [
                 "pain 2/10, resting"
               ],
-              "text": "Pain 2/10, resting."
+              "text": "Pain 2/10 at rest."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pain 2/10"
+              "pain 2/10, resting"
             ],
-            "text": "Pain assessment"
+            "text": "Pain"
           },
           "response": []
         },
@@ -578,7 +578,7 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "Repeat BP 116/70, PR 70, RR 14"
+                "Repeat BP 116/70, PR 70, RR 14."
               ],
               "text": "Repeat BP 116/70, PR 70, RR 14."
             }
@@ -586,7 +586,7 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "Repeat BP 116/70, PR 70, RR 14"
+              "Repeat BP 116/70, PR 70, RR 14."
             ],
             "text": "Vital signs"
           },

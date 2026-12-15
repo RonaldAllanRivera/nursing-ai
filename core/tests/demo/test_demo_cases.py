@@ -3,18 +3,22 @@
 import re
 import unicodedata
 
+import pytest
 from nursing_core.demo import (
     DEMO_FACILITIES,
     DEMO_FACILITY_NAMES,
     DEMO_PERSONAS,
     DEMO_PIN,
+    DEMO_SETUP,
     DemoCase,
+    DraftSetup,
     load_demo_cases,
 )
 from nursing_core.domain.facility import FacilityProfile
 from nursing_core.domain.notes import LineReview, LineStatus, MismatchKind
 from nursing_core.domain.shifts import shift_containing
 from nursing_core.domain.users import Role
+from pydantic import ValidationError
 
 _CURLY = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
@@ -156,3 +160,21 @@ def test_demo_facility_names_match_the_seed() -> None:
 
 def test_demo_pin_is_six_digits() -> None:
     assert DEMO_PIN == "135790"
+
+
+def test_the_demo_drafts_with_haiku_fdar_v2_and_the_whole_glossary() -> None:
+    # What the recorder records and every persona's job replays: one constant, so no setting can
+    # send a persona's draft looking for a recording that was never made.
+    assert (
+        DraftSetup(model="claude-haiku-5-5", prompt_version="fdar-v2", glossary="whole")
+        == DEMO_SETUP
+    )
+
+
+def test_a_setup_with_a_glossary_needs_a_prompt_that_takes_one() -> None:
+    with pytest.raises(ValidationError, match="takes no glossary"):
+        DraftSetup(model="claude-haiku-5-5", prompt_version="fdar-v1", glossary="whole")
+    with pytest.raises(ValidationError, match="unknown prompt version"):
+        DraftSetup(model="claude-haiku-5-5", prompt_version="fdar-v9", glossary="none")
+    plain = DraftSetup(model="claude-haiku-5-5", prompt_version="fdar-v2", glossary="none")
+    assert plain.glossary == "none"

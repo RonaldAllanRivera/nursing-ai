@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000273105",
+      "cost_usd": "0.000233105",
       "effort": "medium",
       "input_tokens": 6549,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 951,
+      "output_tokens": 791,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,7 +782,7 @@
               "source_quotes": [
                 "ok na daw"
               ],
-              "text": "Reportedly okay"
+              "text": "Reportedly okay now"
             },
             {
               "own_wording": false,
@@ -802,9 +802,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "nkatulog ulet"
+              "nkatulog ulet",
+              "02 sat 96%"
             ],
-            "text": "Sleepiness"
+            "text": "Patient fell asleep again; oxygen saturation recorded"
           },
           "response": []
         }

@@ -763,34 +763,34 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000251305",
+      "cost_usd": "0.000293305",
       "effort": "medium",
       "input_tokens": 6543,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 865,
+      "output_tokens": 1033,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
-          "data": [
+          "action": [
             {
               "own_wording": false,
               "source_quotes": [
                 "TSB done"
               ],
-              "text": "TSB done."
+              "text": "TSB done"
             }
           ],
+          "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "TSB done"
             ],
-            "text": "TSB procedure completed"
+            "text": "TSB test (as written)"
           },
           "response": []
         },
@@ -801,7 +801,7 @@
               "source_quotes": [
                 "pinainom ng water 200cc"
               ],
-              "text": "Given water to drink, 200cc."
+              "text": "Given water to drink, 200cc"
             }
           ],
           "data": [],

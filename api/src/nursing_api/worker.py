@@ -11,6 +11,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 import structlog
+from nursing_core.demo import DEMO_SETUP
 from nursing_core.domain.errors import (
     AiBudgetReached,
     DatabaseWaking,
@@ -74,10 +75,11 @@ class JobProviders(Protocol):
 
 @dataclass(frozen=True)
 class GlossarySetup:
-    """What drafting needs to show the model glossary entries: the search and the prompt that
-    takes them. Without one the worker drafts with the first prompt and no glossary."""
+    """What drafting needs to show the model glossary entries: the search (none means the whole
+    glossary) and the prompt that takes them. Without a setup the worker drafts with the first
+    prompt and no glossary."""
 
-    retriever: GlossaryRetriever
+    retriever: GlossaryRetriever | None
     prompt_version: str
 
     def __post_init__(self) -> None:
@@ -86,12 +88,14 @@ class GlossarySetup:
 
 
 def glossary_setup(settings: Settings, engine: AsyncEngine) -> GlossarySetup | None:
-    """The glossary for the drafts: none unless `GLOSSARY_MODE=retrieved`, which needs the
-    embedding model's file in the directory it is baked into. Without it the app refuses to start,
-    rather than failing every job. The embedder loads on its first use, so building this checks
-    the file and reads no model."""
+    """The glossary for the drafts: none when `GLOSSARY_MODE=off`, every entry when `whole`, and
+    the search's hits when `retrieved`, which needs the embedding model's file in the directory it
+    is baked into. Without it the app refuses to start, rather than failing every job. The
+    embedder loads on its first use, so building this checks the file and reads no model."""
     if settings.glossary_mode == "off":
         return None
+    if settings.glossary_mode == "whole":
+        return GlossarySetup(None, "fdar-v2")
     if settings.embedding_cache_dir is None:
         raise ValueError("GLOSSARY_MODE=retrieved needs EMBEDDING_CACHE_DIR")
     embedder = local_embedder_if_present(settings.embedding_cache_dir)
@@ -180,7 +184,16 @@ class DraftWorker:
         shift_notes = await self._notes.shift_rough_notes(
             rough.encounter_id, rough.shift, persona=persona
         )
-        if self._glossary is None:
+        if persona:  # always the setup the demo was recorded with, whatever the mode
+            result = await run_fdar_pipeline(
+                rough,
+                patient,
+                shift_notes,
+                provider,
+                DEMO_SETUP.prompt_version,
+                glossary_whole=DEMO_SETUP.whole_glossary,
+            )
+        elif self._glossary is None:
             result = await run_fdar_pipeline(rough, patient, shift_notes, provider)
         else:
             result = await run_fdar_pipeline(
@@ -190,6 +203,7 @@ class DraftWorker:
                 provider,
                 self._glossary.prompt_version,
                 retriever=self._glossary.retriever,
+                glossary_whole=self._glossary.retriever is None,
             )
         return Note(
             id=uuid4(),

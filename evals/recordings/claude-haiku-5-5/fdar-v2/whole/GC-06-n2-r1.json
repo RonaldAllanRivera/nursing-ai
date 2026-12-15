@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000640955",
+      "cost_usd": "0.000524455",
       "effort": "medium",
       "input_tokens": 6626,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2407,
+      "output_tokens": 1941,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,14 +782,14 @@
               "source_quotes": [
                 "nalilito na daw sabi ni [RELATIVE_1] (anak)"
               ],
-              "text": "Reportedly confused, per [RELATIVE_1] (anak)"
+              "text": "Confused, reportedly, according to [RELATIVE_1] (anak)."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "di alam kung nasaan siya"
               ],
-              "text": "Does not know where siya is"
+              "text": "Does not know where siya is."
             }
           ],
           "focus": {
@@ -797,7 +797,35 @@
             "source_quotes": [
               "nalilito na daw"
             ],
-            "text": "Confusion, reported by family"
+            "text": "Confusion"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinagpapawisan"
+              ],
+              "text": "Sweating (pinagpapawisan)."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "malamig ang kamay"
+              ],
+              "text": "Hands are cold (malamig ang kamay)."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinagpapawisan",
+              "malamig ang kamay"
+            ],
+            "text": "Sweating and cold hands"
           },
           "response": []
         },
@@ -808,59 +836,24 @@
               "source_quotes": [
                 "ROD notified @ 1135"
               ],
-              "text": "ROD notified @ 1135"
+              "text": "ROD notified @ 1135."
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "pinagpapawisan"
+                "BP 88/50 PR 122 RR 28 SpO2 92% RA"
               ],
-              "text": "Sweating"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "malamig ang kamay"
-              ],
-              "text": "Cold hands"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 88/50"
-              ],
-              "text": "BP 88/50"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 122"
-              ],
-              "text": "PR 122"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 28"
-              ],
-              "text": "RR 28"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "SpO2 92% RA"
-              ],
-              "text": "SpO2 92% RA"
+              "text": "BP 88/50, PR 122, RR 28, SpO2 92% RA."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "BP 88/50"
+              "BP 88/50 PR 122 RR 28 SpO2 92% RA"
             ],
-            "text": "Vital signs, oxygen saturation and skin findings"
+            "text": "Abnormal vital signs"
           },
           "response": []
         },
@@ -872,7 +865,7 @@
               "source_quotes": [
                 "CBG 210"
               ],
-              "text": "CBG 210"
+              "text": "CBG 210."
             }
           ],
           "focus": {
@@ -880,7 +873,7 @@
             "source_quotes": [
               "CBG 210"
             ],
-            "text": "Blood glucose"
+            "text": "Blood glucose check"
           },
           "response": []
         }

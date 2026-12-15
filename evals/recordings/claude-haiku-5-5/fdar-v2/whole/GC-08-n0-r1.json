@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000402005",
+      "cost_usd": "0.000388255",
       "effort": "medium",
       "input_tokens": 6607,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1455,
+      "output_tokens": 1400,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,7 +782,7 @@
               "source_quotes": [
                 "L leg swelling & redness, same as yesterday daw"
               ],
-              "text": "Left leg swelling and redness, same as yesterday (reported)"
+              "text": "Left leg swelling and redness, same as yesterday, reportedly"
             }
           ],
           "focus": {
@@ -802,14 +802,14 @@
               "source_quotes": [
                 "awake, afebrile"
               ],
-              "text": "[NICKNAME_1] awake, afebrile"
+              "text": "Awake, afebrile"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BT 38.3 PR 92 RR 20 BP 120/80"
               ],
-              "text": "BT 38.3, PR 92, RR 20, BP 120/80"
+              "text": "BT 38.3 PR 92 RR 20 BP 120/80"
             }
           ],
           "focus": {
@@ -817,7 +817,7 @@
             "source_quotes": [
               "awake, afebrile"
             ],
-            "text": "Vital signs and general condition"
+            "text": "Vital signs and general status"
           },
           "response": []
         },

@@ -138,21 +138,28 @@ def _glossary_block(params: dict[str, Any]) -> str | None:
     return None
 
 
+def _is_haiku(model: str) -> bool:
+    return model.startswith(HAIKU)  # a recording names the snapshot that answered
+
+
 @cache
-def demo_output_tokens() -> int:
-    """The mean answer length of the three committed demo recordings."""
-    counts = [
-        int(json.loads(path.read_text(encoding="utf-8"))["result"]["generation"]["output_tokens"])
-        for path in sorted(DEMO_RECORDINGS_DIR.glob("*.json"))
-    ]
+def demo_output_tokens() -> Decimal:
+    """The mean answer length of the committed demo recordings, in the tokens of a model other
+    than Haiku: each recording names the model that wrote it, and Haiku's count is 30 percent
+    more for the same answer."""
+    counts: list[Decimal] = []
+    for path in sorted(DEMO_RECORDINGS_DIR.glob("*.json")):
+        generation = json.loads(path.read_text(encoding="utf-8"))["result"]["generation"]
+        count = Decimal(int(generation["output_tokens"]))
+        counts.append(count / _HAIKU_FACTOR if _is_haiku(str(generation["model"])) else count)
     if not counts:
         raise ValueError("no demo recordings to take an expected answer length from")
-    return round(Decimal(sum(counts)) / len(counts))
+    return sum(counts, Decimal(0)) / len(counts)
 
 
 def default_output_tokens(model: str) -> int:
-    mean = Decimal(demo_output_tokens())
-    return round(mean * _HAIKU_FACTOR) if model == HAIKU else int(mean)
+    mean = demo_output_tokens()
+    return round(mean * _HAIKU_FACTOR if _is_haiku(model) else mean)
 
 
 def price_requests(

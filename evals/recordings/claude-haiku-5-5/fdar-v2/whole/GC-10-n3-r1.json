@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000213105",
+      "cost_usd": "0.000202855",
       "effort": "medium",
       "input_tokens": 6544,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 712,
+      "output_tokens": 671,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,43 +782,30 @@
               "source_quotes": [
                 "BP 150/90"
               ],
-              "text": "BP 150/90"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "BP 150/90"
-            ],
-            "text": "Blood pressure reading"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "asleep"
-              ],
-              "text": "Patient is asleep."
+              "text": "Blood pressure 150/90."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "no complaints daw"
               ],
-              "text": "Reportedly no complaints."
+              "text": "No complaints, reportedly."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "asleep"
+              ],
+              "text": "Patient is asleep."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "asleep",
-              "no complaints daw"
+              "BP 150/90",
+              "asleep"
             ],
-            "text": "Rest and reported comfort"
+            "text": "Blood pressure and sleep status"
           },
           "response": []
         }

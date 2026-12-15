@@ -539,14 +539,14 @@
   "result": {
     "generation": {
       "batch": true,
-      "cache_creation_tokens": 5120,
-      "cache_read_tokens": 0,
-      "cost_usd": "0.00054955",
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 5120,
+      "cost_usd": "0.00030465",
       "effort": "medium",
       "input_tokens": 5196,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 903,
+      "output_tokens": 1101,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,19 +560,21 @@
               "source_quotes": [
                 "c/o no stool x3 days"
               ],
-              "text": "[NICKNAME_1] complains of no stool x3 days."
+              "text": "Reports no stool x3 days"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "abdomen soft"
               ],
-              "text": "Abdomen soft."
+              "text": "Abdomen soft"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
+            "source_quotes": [
+              "c/o no stool x3 days"
+            ],
             "text": "Bowel elimination"
           },
           "response": []
@@ -585,13 +587,15 @@
               "source_quotes": [
                 "wt 176# on bed scale this AM"
               ],
-              "text": "Weight 176# on bed scale this AM."
+              "text": "Weight 176# on bed scale this AM"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Weight recorded"
+            "source_quotes": [
+              "wt 176# on bed scale this AM"
+            ],
+            "text": "Weight monitoring"
           },
           "response": []
         }

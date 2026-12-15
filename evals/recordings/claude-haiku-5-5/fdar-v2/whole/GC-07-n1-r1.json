@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000286055",
+      "cost_usd": "0.000311305",
       "effort": "medium",
       "input_tokens": 6563,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1000,
+      "output_tokens": 1101,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,9 +781,37 @@
               "source_quotes": [
                 "pinainom ng water 1 glass"
               ],
-              "text": "Given water by mouth, 1 glass."
+              "text": "Given water by mouth, 1 glass"
             }
           ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Oral fluid intake"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sabi ng nanay nya walang allergy sa food"
+              ],
+              "text": "Per the patient's mother, no food allergy"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [],
+            "text": "Food allergy history"
+          },
+          "response": []
+        },
+        {
+          "action": [],
           "data": [
             {
               "own_wording": false,
@@ -791,22 +819,12 @@
                 "TSB done"
               ],
               "text": "TSB done"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "sabi ng nanay nya walang allergy sa food"
-              ],
-              "text": "Per the mother, no food allergy."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "pinainom ng water 1 glass",
-              "walang allergy sa food"
-            ],
-            "text": "Oral fluid intake and food allergy status"
+            "source_quotes": [],
+            "text": "TSB test status (TSB as written; the note does not say which meaning)"
           },
           "response": []
         }

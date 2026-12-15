@@ -763,56 +763,55 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000251155",
+      "cost_usd": "0.000300155",
       "effort": "medium",
       "input_tokens": 6565,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 860,
+      "output_tokens": 1056,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 60cc"
+              ],
+              "text": "Water given to drink, 60cc."
+            }
+          ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
                 "UO 200cc since 0800"
               ],
-              "text": "Urine output 200cc since 0800"
+              "text": "Urine output 200cc since 0800."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "drain 20cc"
               ],
-              "text": "Drain 20cc"
+              "text": "Drain 20cc."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "IVF level 200cc"
               ],
-              "text": "IV fluid level 200cc"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pinainom ng water 60cc"
-              ],
-              "text": "Given water by mouth 60cc"
+              "text": "IVF level 200cc."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "UO 200cc since 0800",
-              "drain 20cc",
-              "IVF level 200cc",
-              "pinainom ng water 60cc"
+              "IVF level 200cc"
             ],
             "text": "Fluid intake and output"
           },

@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from nursing_core.demo import DEMO_SETUP
 from nursing_core.domain.errors import ReplayMissing
 from nursing_core.domain.facility import Locale, NoteFormat
 from nursing_core.domain.glossary import GlossaryContext
@@ -105,7 +106,7 @@ async def test_save_recording_writes_a_file_named_by_its_key(tmp_path: Path) -> 
 @pytest.mark.asyncio
 async def test_replay_returns_recording(tmp_path: Path) -> None:
     await _save(_request(), _Recorded(), tmp_path)
-    provider: LlmProvider = ReplayProvider(tmp_path)
+    provider: LlmProvider = ReplayProvider(tmp_path, "claude-opus-5-5")
     result = await provider.draft_fdar(_request())
     assert result.output == OUTPUT
     generation = result.generation
@@ -117,10 +118,19 @@ async def test_replay_returns_recording(tmp_path: Path) -> None:
     assert generation.latency_ms == 0
 
 
+def test_a_replay_is_told_which_models_recordings_to_read(tmp_path: Path) -> None:
+    # Recordings are keyed by the model asked: a default model would quietly look in the wrong
+    # place and turn every draft into `replay_missing`.
+    with pytest.raises(TypeError):
+        ReplayProvider(tmp_path)  # pyright: ignore[reportCallIssue]
+
+
 @pytest.mark.asyncio
 async def test_replay_missing_raises(tmp_path: Path) -> None:
     with pytest.raises(ReplayMissing) as caught:
-        await ReplayProvider(tmp_path).draft_fdar(_request("a note nobody recorded"))
+        await ReplayProvider(tmp_path, "claude-opus-5-5").draft_fdar(
+            _request("a note nobody recorded")
+        )
     assert "nobody recorded" not in str(caught.value)
 
 
@@ -131,7 +141,7 @@ async def test_replay_of_a_recording_for_another_request_raises(tmp_path: Path) 
     stored["request"]["redacted_text"] = "something else"
     path.write_text(json.dumps(stored), encoding="utf-8")
     with pytest.raises(ReplayMissing):
-        await ReplayProvider(tmp_path).draft_fdar(_request())
+        await ReplayProvider(tmp_path, "claude-opus-5-5").draft_fdar(_request())
 
 
 @pytest.mark.asyncio
@@ -151,22 +161,24 @@ async def test_a_recording_is_keyed_by_the_model_asked_not_the_one_that_answered
 
 # The three demo drafts the live demo replays: their file names are their requests' keys.
 COMMITTED_KEYS = {
-    "12e1372c87b8b67f030e2edd834253ac0e18a45a40fd9943b1de38705e07c724",
-    "6c86562aa790f6a0799e2dc265718adc99bcfc9c1a73d84b3be1415dadf72265",
-    "b91f4a8744757de544e83380bde73e094fa0f412eca733a18ce629db3db02d47",
+    "2947297f38e42cbc3a55ee6b88cbf5005208a53311ad76109e2fb0c1cba1859d",
+    "d5ad33b5d02e447b99dd2228d9282f1c747c91b88bf83f8992365b2106ad780c",
+    "f856d4c00b70e36b261fd4c4fba2840cd37dc7976c83b2503f0c09898b732a31",
 }
 
 
-def test_v1_requests_keep_their_replay_keys() -> None:
+def test_the_committed_recordings_are_of_the_demo_setup() -> None:
+    # Exactly what a persona's job asks for: its prompt, the whole glossary, keyed by its model.
     files = sorted(RECORDINGS_DIR.glob("*.json"))
     assert {f.stem for f in files} == COMMITTED_KEYS
     for path in files:
         stored = json.loads(path.read_text(encoding="utf-8"))
         request = DraftRequest.model_validate(stored["request"])
-        assert request.glossary == []
-        assert request.glossary_whole is False
+        assert request.prompt_version == DEMO_SETUP.prompt_version
+        assert request.glossary_whole is True
+        assert request.glossary != []
         assert request_payload(request) == stored["request"]
-        assert replay_key(request, "claude-opus-5-5") == path.stem
+        assert replay_key(request, DEMO_SETUP.model) == path.stem
 
 
 def test_a_request_with_glossary_context_has_its_own_key() -> None:

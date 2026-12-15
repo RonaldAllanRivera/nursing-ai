@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000432955",
+      "cost_usd": "0.000425455",
       "effort": "medium",
       "input_tokens": 6641,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1572,
+      "output_tokens": 1542,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -779,16 +779,23 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "assisted back to bed, side rails up"
+                "assisted back to bed"
               ],
-              "text": "Assisted back to bed; side rails up."
+              "text": "Patient assisted back to bed."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "ROD notified @ 0140"
               ],
-              "text": "Resident on duty notified at 0140."
+              "text": "Resident on duty (ROD) notified at 0140."
             }
           ],
           "data": [
@@ -799,35 +806,41 @@
                 "sabi ni [RELATIVE_1]",
                 "mga 0100"
               ],
-              "text": "Patient reportedly fell in CR, per [RELATIVE_1], around 0100."
+              "text": "Patient reportedly fell in the CR, according to [RELATIVE_1], at around 0100."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "pt seen sitting on floor of CR pagdating ko",
+                "pt seen sitting on floor of CR pagdating ko"
+              ],
+              "text": "On arrival, patient seen sitting on the floor of the CR."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "awake, no visible injury"
               ],
-              "text": "Found sitting on floor of CR on arrival; awake; no visible injury."
+              "text": "Awake, no visible injury."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "c/o masakit ang L hip"
               ],
-              "text": "Complains of painful left hip."
+              "text": "Complains of pain in the left hip."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BP 150/90 PR 96 RR 20"
               ],
-              "text": "BP 150/90, PR 96, RR 20."
+              "text": "Vital signs: BP 150/90, PR 96, RR 20."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "natumba daw",
+              "natumba daw si pt",
               "c/o masakit ang L hip"
             ],
             "text": "Fall with left hip pain"

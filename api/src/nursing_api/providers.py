@@ -4,7 +4,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from uuid import UUID
 
-from nursing_core.demo import load_demo_cases
+from nursing_core.demo import DEMO_SETUP, load_demo_cases
 from nursing_core.domain.errors import ReplayMissing
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.ports import Clock, LlmProvider
@@ -18,7 +18,7 @@ from nursing_api.settings import Settings
 
 ProviderFor = Callable[[PatientRecord], LlmProvider]
 
-LIVE_MODEL = "claude-opus-5-5"
+LIVE_MODEL = "claude-haiku-5-5"
 # One live call's limit: under the worker Lambda's 120 s, so a slow answer ends as a retryable
 # provider error (its spend hold keeps counting) instead of the Lambda dying mid-call.
 LIVE_TIMEOUT_SECONDS = 80
@@ -78,7 +78,7 @@ class DraftProviders:
 
     def for_job(self, patient: PatientRecord, *, job_id: UUID, persona: bool) -> LlmProvider:
         if self._live and persona:
-            return ReplayProvider(RECORDINGS_DIR)
+            return ReplayProvider(RECORDINGS_DIR, DEMO_SETUP.model)
         return self._guarded(patient, job_id)
 
     def _guarded(self, patient: PatientRecord, job_id: UUID | None) -> LlmProvider:
@@ -109,7 +109,7 @@ def provider_factory(
     elif settings.ai_mode == "mock":
         inner = _mock_provider_for()
     elif settings.ai_mode == "replay":
-        inner = _the_same(ReplayProvider(RECORDINGS_DIR))
+        inner = _the_same(ReplayProvider(RECORDINGS_DIR, DEMO_SETUP.model))
     else:
         key = settings.anthropic_api_key
         if key is None:

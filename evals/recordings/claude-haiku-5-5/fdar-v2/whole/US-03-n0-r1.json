@@ -541,12 +541,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 5120,
-      "cost_usd": "0.00031055",
+      "cost_usd": "0.0002928",
       "effort": "medium",
       "input_tokens": 5214,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1121,
+      "output_tokens": 1050,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -558,7 +558,7 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] asleep"
+                "asleep"
               ],
               "text": "[NICKNAME_1] asleep."
             },
@@ -574,44 +574,44 @@
               "source_quotes": [
                 "BP 118/72"
               ],
-              "text": "BP 118/72."
+              "text": "BP 118/72"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 74"
               ],
-              "text": "PR 74."
+              "text": "PR 74"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 16"
               ],
-              "text": "RR 16."
+              "text": "RR 16"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "T 98.4"
               ],
-              "text": "T 98.4."
+              "text": "T 98.4"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "O2 sat 97% RA"
               ],
-              "text": "O2 sat 97% RA."
+              "text": "O2 sat 97% RA"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "resp even and unlabored",
-              "VS:"
+              "asleep",
+              "resp even and unlabored"
             ],
-            "text": "Respiratory status and vital signs"
+            "text": "Sleep and breathing, with vital signs"
           },
           "response": []
         }

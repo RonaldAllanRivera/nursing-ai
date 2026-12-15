@@ -541,12 +541,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 5120,
-      "cost_usd": "0.00022545",
+      "cost_usd": "0.0002572",
       "effort": "medium",
       "input_tokens": 5192,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 785,
+      "output_tokens": 912,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,7 +560,7 @@
               "source_quotes": [
                 "Ambulated to bathroom w/o assist"
               ],
-              "text": "Ambulated to bathroom without assist"
+              "text": "Ambulated to bathroom without assistance"
             },
             {
               "own_wording": false,
@@ -568,7 +568,16 @@
                 "gait steady"
               ],
               "text": "Gait steady"
-            },
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "Ambulated to bathroom w/o assist"
+            ],
+            "text": "Mobility and ambulation"
+          },
+          "response": [
             {
               "own_wording": false,
               "source_quotes": [
@@ -576,13 +585,7 @@
               ],
               "text": "PR 88 after walking"
             }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [],
-            "text": "Mobility and gait after walking"
-          },
-          "response": []
+          ]
         },
         {
           "action": [],
@@ -597,7 +600,9 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
+            "source_quotes": [
+              "Denies chest pain"
+            ],
             "text": "Chest pain"
           },
           "response": []

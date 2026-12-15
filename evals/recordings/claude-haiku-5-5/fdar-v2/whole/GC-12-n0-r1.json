@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000346355",
+      "cost_usd": "0.000323105",
       "effort": "medium",
       "input_tokens": 6579,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1238,
+      "output_tokens": 1145,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -788,46 +788,24 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] c/o lagnat since madaling araw"
+                "c/o lagnat since madaling araw"
               ],
-              "text": "[NICKNAME_1] complains of fever since early morning"
+              "text": "[NICKNAME_1] complains of fever since early morning."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 38.4"
+                "BT 38.4 PR 100 RR 20 BP 130/80"
               ],
-              "text": "BT 38.4"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 100"
-              ],
-              "text": "PR 100"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 130/80"
-              ],
-              "text": "BP 130/80"
+              "text": "BT 38.4 PR 100 RR 20 BP 130/80"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "lagnat",
-              "madaling araw"
+              "c/o lagnat"
             ],
-            "text": "Fever since early morning"
+            "text": "Reported fever"
           },
           "response": []
         }

@@ -1,8 +1,11 @@
 """Money guards that need no database: the estimate, the chunk plan, the guard and the ledger,
 over an in-memory usage table. Nothing here reaches the network or a model."""
 
+import json
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -35,7 +38,10 @@ from nursing_evals.runner import EvalProvider, HoldNotReleased, run
 NOW = datetime(2026, 11, 24, 9, 0, tzinfo=UTC)
 OPUS = "claude-opus-5-5"
 HAIKU = "claude-haiku-5-5"
-DEMO_MEAN = 870  # the three committed demo recordings: 882, 907 and 820 output tokens
+# The three committed demo recordings, written by Haiku: 1825, 1352 and 2394 output tokens, a mean
+# of 1857, which is 1428 in the tokens of a model other than Haiku.
+DEMO_MEAN = 1428
+DEMO_MEAN_HAIKU = 1857
 
 
 @pytest.fixture(scope="module")
@@ -108,12 +114,41 @@ def test_haiku_estimate_counts_thirty_percent_more_tokens() -> None:
     assert text_tokens(text, "claude-sonnet-5-5") == 100
 
 
+@pytest.fixture
+def demo_recordings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Callable[..., None]]:
+    """Points the estimator at demo recordings written by `model`, with these answer lengths."""
+
+    def use(model: str, *output_tokens: int) -> None:
+        folder = tmp_path / model
+        folder.mkdir()
+        for i, count in enumerate(output_tokens):
+            generation = {"model": model, "output_tokens": count}
+            (folder / f"{i}.json").write_text(json.dumps({"result": {"generation": generation}}))
+        monkeypatch.setattr(money, "DEMO_RECORDINGS_DIR", folder)
+        money.demo_output_tokens.cache_clear()
+
+    yield use
+    money.demo_output_tokens.cache_clear()  # the next test reads the committed recordings again
+
+
+@pytest.mark.parametrize("writer", [HAIKU, f"{HAIKU}-20261101", OPUS])
+def test_the_default_answer_length_is_counted_in_the_asked_models_tokens(
+    demo_recordings: Callable[..., None], writer: str
+) -> None:
+    # Haiku's tokenizer counts 30 percent more for the same answer, whichever model wrote the demo.
+    demo_recordings(writer, *([1300, 1300] if writer.startswith(HAIKU) else [1000, 1000]))
+    assert money.default_output_tokens(HAIKU) == 1300
+    assert money.default_output_tokens(OPUS) == 1000
+
+
 @pytest.mark.asyncio
 async def test_haiku_default_output_is_thirty_percent_more_too(gold: dict[str, GoldCase]) -> None:
     opus = await estimate(_config(), [gold["GC-02"]])
     haiku = await estimate(_config(model=HAIKU), [gold["GC-02"]])
     assert opus.expected_output_tokens == DEMO_MEAN
-    assert haiku.expected_output_tokens == round(DEMO_MEAN * Decimal("1.3"))
+    assert haiku.expected_output_tokens == DEMO_MEAN_HAIKU
     # given by hand, the number is used as it is
     by_hand = await estimate(_config(model=HAIKU), [gold["GC-02"]], expected_output_tokens=500)
     assert by_hand.expected_output_tokens == 500

@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000192305",
+      "cost_usd": "0.000172055",
       "effort": "medium",
       "input_tokens": 6548,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 628,
+      "output_tokens": 547,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +781,7 @@
               "source_quotes": [
                 "for hip x-ray in AM per ROD"
               ],
-              "text": "Hip x-ray planned for AM per ROD"
+              "text": "Hip x-ray planned for AM, per ROD."
             }
           ],
           "data": [
@@ -790,15 +790,15 @@
               "source_quotes": [
                 "seen by ROD"
               ],
-              "text": "Seen by ROD"
+              "text": "Seen by ROD (resident on duty)."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "for hip x-ray"
+              "for hip x-ray in AM per ROD"
             ],
-            "text": "Pending hip x-ray"
+            "text": "Hip x-ray ordered by the resident on duty"
           },
           "response": []
         }

@@ -26,7 +26,7 @@ def _comment_above(key: str) -> str:
 
 def test_the_glossary_settings_are_listed_with_the_safe_defaults() -> None:
     values = _values()
-    assert values["GLOSSARY_MODE"] == "off"
+    assert values["GLOSSARY_MODE"] == "whole"
     assert values["EMBEDDING_CACHE_DIR"] == ""
 
 
@@ -35,19 +35,26 @@ def test_the_app_accepts_the_example_values(monkeypatch: pytest.MonkeyPatch) -> 
         if key in ("GLOSSARY_MODE", "EMBEDDING_CACHE_DIR"):
             monkeypatch.setenv(key, value)
     settings = Settings(database_url="postgresql+asyncpg://u:p@127.0.0.1:5432/app")
-    assert settings.glossary_mode == "off"
+    assert settings.glossary_mode == "whole"
     assert settings.embedding_cache_dir is None  # empty means none
 
 
 def test_the_comments_say_what_the_settings_do() -> None:
     mode = _comment_above("GLOSSARY_MODE")
-    assert "off | retrieved" in mode
     assert "ambiguous-term flag runs in every mode" in mode
-    assert "stays on off" in mode
+    assert "replays the recorded setup, whatever this says" in mode
     cache = _comment_above("EMBEDDING_CACHE_DIR")
     assert "retrieved mode" in cache
     assert "glossary import" in cache
     assert "nothing is ever downloaded by the app" in cache
+
+
+def test_env_example_names_the_three_modes() -> None:
+    mode = _comment_above("GLOSSARY_MODE")
+    assert "off | whole | retrieved" in mode
+    assert "whole (the default) sends every entry and needs no model file" in mode
+    assert "retrieved sends what the search finds and needs EMBEDDING_CACHE_DIR" in mode
+    assert "off drafts with the first prompt and no glossary" in mode
 
 
 def test_the_ai_mode_comment_names_every_command_that_uses_live() -> None:

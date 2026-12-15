@@ -36,9 +36,10 @@ class Settings(BaseSettings):
     bootstrap_admin_email: str | None = Field(default=None, repr=False)
     idle_lock_minutes: int = Field(default=5, ge=1, le=30)
     draft_queue_url: str | None = None
-    # The glossary the model sees: "off" drafts with the first prompt and no glossary (the
-    # default until the evals compare them); "retrieved" sends the entries the search finds.
-    glossary_mode: Literal["off", "retrieved"] = "off"
+    # The glossary the model sees: "whole" (the default, as the evals chose) sends every entry and
+    # needs no model file; "retrieved" sends the entries the search finds; "off" drafts with the
+    # first prompt and no glossary. A demo persona's draft ignores it (`DEMO_SETUP`).
+    glossary_mode: Literal["off", "whole", "retrieved"] = "whole"
     # How a handoff is drafted: "packed" reads the whole chart in code and asks once; "agent"
     # lets the model choose which parts to read.
     handoff_mode: Literal["packed", "agent"] = "packed"

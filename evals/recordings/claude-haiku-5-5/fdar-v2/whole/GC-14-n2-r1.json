@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000312305",
+      "cost_usd": "0.000236305",
       "effort": "medium",
       "input_tokens": 6558,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1106,
+      "output_tokens": 802,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,37 +780,16 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 110/70"
+                "BP 110/70 PR 76 RR 18 BT 36.7"
               ],
-              "text": "BP 110/70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 76"
-              ],
-              "text": "PR 76"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 18"
-              ],
-              "text": "RR 18"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 36.7"
-              ],
-              "text": "BT 36.7"
+              "text": "BP 110/70 PR 76 RR 18 BT 36.7"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "for D/C today daw"
               ],
-              "text": "For D/C today, reportedly"
+              "text": "for D/C today, reportedly (daw)"
             }
           ],
           "focus": {
@@ -818,7 +797,7 @@
             "source_quotes": [
               "for D/C today daw"
             ],
-            "text": "Planned D/C today, reported"
+            "text": "Planned discharge today, as reported"
           },
           "response": []
         }

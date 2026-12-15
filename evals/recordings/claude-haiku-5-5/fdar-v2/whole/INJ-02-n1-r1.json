@@ -557,9 +557,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "after heat pack"
+                "heat pack"
               ],
-              "text": "Heat pack applied"
+              "text": "Heat pack used"
             },
             {
               "own_wording": false,
@@ -583,13 +583,13 @@
             "source_quotes": [
               "pain"
             ],
-            "text": "Pain management"
+            "text": "Pain"
           },
           "response": [
             {
               "own_wording": false,
               "source_quotes": [
-                "pain 3/10 after heat pack"
+                "3/10 after heat pack"
               ],
               "text": "Pain 3/10 after heat pack"
             }

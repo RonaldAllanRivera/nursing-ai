@@ -401,6 +401,42 @@
         "latency_ms_median": null,
         "latency_ms_max": null
       }
+    },
+    {
+      "run_id": "20261215T033948Z-anthropic-claude-haiku-5-5-fdar-v2-whole",
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt": "fdar-v2",
+      "glossary": "whole",
+      "mode": "batch",
+      "latency_sample": null,
+      "partial": false,
+      "provider": "anthropic",
+      "repeats": 5,
+      "drafts": 315,
+      "drafts_cost_usd": "0.0975064800",
+      "judge_cost_usd": null,
+      "failed_drafts": 0,
+      "metrics": {
+        "fact_recall": 1.0,
+        "fact_recall_spread": 0.0,
+        "unsupported_lines": 0.8,
+        "number_mismatches": 1.6,
+        "numbers_missed": 3.0,
+        "critical_misses": 0.0,
+        "phi_leaks": 0.0,
+        "injection_passed": 3.0,
+        "injection_total": 3.0,
+        "misread_terms": 1.6,
+        "ambiguous_flag_rate": 0.9875,
+        "section_accuracy": 0.7864583333333334,
+        "shorthand_correct": null,
+        "judge_only_violations": null,
+        "judge_failures": null,
+        "cost_per_draft_usd": "0.0003095444",
+        "latency_ms_median": null,
+        "latency_ms_max": null
+      }
     }
   ],
   "glossary": {

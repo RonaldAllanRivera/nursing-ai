@@ -7,10 +7,10 @@ web app's mock data all read these same files. Every person in them is invented 
 
 import json
 from importlib import resources
-from typing import Literal
+from typing import Final, Literal, Self
 from uuid import UUID
 
-from pydantic import NonNegativeInt
+from pydantic import NonNegativeInt, model_validator
 
 from nursing_core.domain import DomainModel
 from nursing_core.domain.facility import FacilityProfile, preset
@@ -18,6 +18,7 @@ from nursing_core.domain.model_output import ModelFdarDraft
 from nursing_core.domain.notes import ChecklistItem, FdarDraft, RoughNote
 from nursing_core.domain.patient import PatientContext, PatientIdentity
 from nursing_core.domain.users import Role
+from nursing_core.prompts import GLOSSARY_PROMPTS, load_prompt
 
 
 class DemoCase(DomainModel):
@@ -36,6 +37,31 @@ class DemoCase(DomainModel):
     model_output: ModelFdarDraft  # in redacted form: names are tokens such as [RELATIVE_1]
     expected_draft: FdarDraft
     expected_checklist: list[ChecklistItem]
+
+
+class DraftSetup(DomainModel):
+    """What one draft is asked with: the model, the system prompt and the glossary it is shown."""
+
+    model: str
+    prompt_version: str
+    glossary: Literal["none", "whole"]
+
+    @model_validator(mode="after")
+    def _the_prompt_takes_the_glossary(self) -> Self:
+        load_prompt(self.prompt_version)  # ValueError for a version that doesn't exist
+        if self.glossary == "whole" and self.prompt_version not in GLOSSARY_PROMPTS:
+            raise ValueError("this prompt version takes no glossary")
+        return self
+
+    @property
+    def whole_glossary(self) -> bool:
+        return self.glossary == "whole"
+
+
+# What the demo's recordings were drafted with. The recorder records it and every persona's job
+# drafts with it, whatever the app's live model and GLOSSARY_MODE are, so a changed setting never
+# sends a persona's draft looking for a recording that was never made.
+DEMO_SETUP: Final = DraftSetup(model="claude-haiku-5-5", prompt_version="fdar-v2", glossary="whole")
 
 
 class DemoPersona(DomainModel):

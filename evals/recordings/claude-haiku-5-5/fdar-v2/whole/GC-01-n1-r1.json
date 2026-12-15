@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000202755",
+      "cost_usd": "0.000234005",
       "effort": "medium",
       "input_tokens": 6562,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 667,
+      "output_tokens": 792,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -794,7 +794,10 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
+            "source_quotes": [
+              "Ate half of her breakfast",
+              "drinking fluids well"
+            ],
             "text": "Nutrition and fluid intake"
           },
           "response": []
@@ -819,8 +822,11 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Mobility and activity"
+            "source_quotes": [
+              "Walks to the bathroom on her own",
+              "Resting"
+            ],
+            "text": "Mobility and rest"
           },
           "response": []
         }

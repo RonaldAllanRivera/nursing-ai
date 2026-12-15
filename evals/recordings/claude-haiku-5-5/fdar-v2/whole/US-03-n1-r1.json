@@ -541,12 +541,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 5120,
-      "cost_usd": "0.00021375",
+      "cost_usd": "0.000219",
       "effort": "medium",
       "input_tokens": 5188,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 739,
+      "output_tokens": 760,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -575,7 +575,7 @@
               "source_quotes": [
                 "Woke c/o pain 5/10 L knee"
               ],
-              "text": "Woke and complained of pain 5/10 in the left knee."
+              "text": "Woke complaining of pain 5/10 L knee."
             }
           ],
           "focus": {

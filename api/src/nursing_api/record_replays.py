@@ -22,7 +22,7 @@ from pathlib import Path
 
 from nursing_core.clock import SystemClock
 from nursing_core.db import create_engine
-from nursing_core.demo import load_demo_cases
+from nursing_core.demo import DEMO_SETUP, load_demo_cases
 from nursing_core.domain.errors import BilledError, NotFound, ReplayMissing
 from nursing_core.domain.model_output import DraftRequest, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
@@ -39,7 +39,7 @@ from nursing_core.storage.repositories import PgPatientRepository, PgUsageReposi
 from pydantic import ValidationError
 from sqlalchemy.exc import ProgrammingError
 
-from .providers import LIVE_MODEL, ProviderFor, provider_factory
+from .providers import ProviderFor, provider_factory
 from .settings import Settings
 from .usage import UsageRecorder
 
@@ -72,7 +72,7 @@ class _Step:
         self.request = request
         if not self._force:
             try:
-                replayed = await ReplayProvider(self._out_dir, LIVE_MODEL).draft_fdar(request)
+                replayed = await ReplayProvider(self._out_dir, DEMO_SETUP.model).draft_fdar(request)
             except ReplayMissing:
                 pass
             else:
@@ -139,7 +139,14 @@ async def _record(
                 billed = _Billed(make_provider(patient))
                 live = UsageRecorder(billed, usage, clock, None)
                 step = _Step(live, out_dir, force)
-                await run_fdar_pipeline(case.rough_note, patient, [], step)
+                await run_fdar_pipeline(
+                    case.rough_note,
+                    patient,
+                    [],
+                    step,
+                    DEMO_SETUP.prompt_version,
+                    glossary_whole=DEMO_SETUP.whole_glossary,
+                )
                 if step.skipped:
                     name = _name(step.request)
                     print(f"{case.key}: skipped (already recorded) {name} {_money(Decimal(0))}")
@@ -147,8 +154,8 @@ async def _record(
                 request, answer = step.request, step.answer
                 if request is None or answer is None:
                     raise RuntimeError  # the pipeline always asks once; never saved blind
-                save_recording(request, answer, out_dir, LIVE_MODEL)
-                await ReplayProvider(out_dir, LIVE_MODEL).draft_fdar(request)  # a miss raises
+                save_recording(request, answer, out_dir, DEMO_SETUP.model)
+                await ReplayProvider(out_dir, DEMO_SETUP.model).draft_fdar(request)  # a miss raises
             except Exception as error:
                 # A billed answer the pipeline then refused is still money spent, and so is one
                 # whose usage row couldn't be written.
@@ -176,7 +183,7 @@ async def _record(
 
 
 def _name(request: DraftRequest | None) -> str:
-    return "" if request is None else replay_key(request, LIVE_MODEL)[:12]
+    return "" if request is None else replay_key(request, DEMO_SETUP.model)[:12]
 
 
 def main(argv: Sequence[str] | None = None, *, provider_for: ProviderFor | None = None) -> int:

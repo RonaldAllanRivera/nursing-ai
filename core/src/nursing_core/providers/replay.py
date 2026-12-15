@@ -24,7 +24,7 @@ def replay_key(request: DraftRequest, model: str) -> str:
 
 
 class ReplayProvider:
-    def __init__(self, recordings: Path, model: str = "claude-opus-5-5") -> None:
+    def __init__(self, recordings: Path, model: str) -> None:
         self.recordings = recordings
         self.model = model
 

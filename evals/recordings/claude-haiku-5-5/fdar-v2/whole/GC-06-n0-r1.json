@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000355855",
+      "cost_usd": "0.000534355",
       "effort": "medium",
       "input_tokens": 6614,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1269,
+      "output_tokens": 1983,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,31 +780,17 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] gising, coherent"
-              ],
-              "text": "Patient is awake and coherent"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "c/o hilo pag tumatayo"
               ],
-              "text": "Complains of dizziness when standing (hilo pag tumatayo)"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA"
-              ],
-              "text": "Vital signs: BP 110/70, PR 98, RR 20, BT 37.8, SpO2 96% RA"
+              "text": "Complains of dizziness when standing up."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o hilo pag tumatayo"
+              "hilo pag tumatayo"
             ],
-            "text": "Dizziness when standing up"
+            "text": "Dizziness when standing"
           },
           "response": []
         },
@@ -814,23 +800,91 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "FBC draining"
+                "gising, coherent"
               ],
-              "text": "FBC draining"
+              "text": "Awake and coherent."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "gising, coherent"
+            ],
+            "text": "Level of consciousness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "BP 110/70."
             },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 98"
+              ],
+              "text": "PR 98."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.8"
+              ],
+              "text": "BT 37.8."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 96% RA"
+              ],
+              "text": "SpO2 96% RA."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 110/70"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
             {
               "own_wording": false,
               "source_quotes": [
                 "UO 60cc since 6am"
               ],
-              "text": "Urine output 60cc since 6am"
+              "text": "Urine output 60cc since 6am."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "dark yellow"
               ],
-              "text": "Urine is dark yellow"
+              "text": "Dark yellow urine."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "FBC draining"
+              ],
+              "text": "FBC draining."
             }
           ],
           "focus": {
@@ -838,7 +892,7 @@
             "source_quotes": [
               "UO 60cc since 6am"
             ],
-            "text": "Urine output and drainage"
+            "text": "Urine output and urinary drainage"
           },
           "response": []
         }

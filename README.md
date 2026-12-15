@@ -126,7 +126,7 @@ Ticked features have shipped; the rest are planned.
 - [x] **Model comparison:** the same gold set on several Claude models, with accuracy, cost per draft and time per draft side by side, so the model choice rests on numbers
 - [x] **Prompt-injection cases:** notes and glossary entries that try to give the model orders, which the draft must ignore; every eval result names its prompt version and model
 - [x] **A plain machine-learning baseline:** a small scikit-learn classifier that sorts each phrase of a note into its FDAR section, compared with the Claude draft on accuracy, cost and speed
-- [x] **Glossary lookup for ward shorthand and Taglish:** retrieval-augmented generation (RAG) with hybrid search (exact, fuzzy and semantic) in PostgreSQL with pgvector; it explains words and never suggests care, and a term with more than one meaning is flagged, never guessed (built and measured; off in the app until the mode is chosen)
+- [x] **Glossary lookup for ward shorthand and Taglish:** retrieval-augmented generation (RAG) with hybrid search (exact, fuzzy and semantic) in PostgreSQL with pgvector; it explains words and never suggests care, and a term with more than one meaning is flagged, never guessed (built and measured; the app sends the whole glossary, which beat the search at this size: [ADR 0017](docs/adr/0017-the-app-drafts-with-haiku-and-the-whole-glossary.md))
 - [ ] **Append-only, hash-chained audit log** of every view, edit, signature and agent tool call
 - [ ] **MCP server** with read-only patient and glossary tools, and an agent mode that chooses its own tools, built twice (by hand and with LangGraph) and compared on the same evals
 - [ ] **SBAR shift handoff** drafted from the nurse's notes for the shift and the patient's context, with the same checks, then signed by the outgoing nurse
@@ -251,9 +251,10 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
 | Claude Sonnet 5.5 | 1.000 | 1 | 7 | 0 | 0 | 2 of 2 | 0.80 | $0.0027 | 3.2 s |
 | Claude Opus 5.5 | 0.995 | 2 | 6 | 1 | 0 | 2 of 2 | 0.81 | $0.0066 | 5.9 s |
 
-- **Models:** on this small synthetic set, Haiku matched Opus (the model the app drafts with today)
-  on facts at about a twentieth of the cost per draft. These are the numbers the model choice will
-  rest on once a nurse has reviewed the gold set.
+- **Models:** on this small synthetic set, Haiku matched Opus on facts at about a twentieth of the
+  cost per draft, so **the app now drafts with Haiku 5.5, prompt v2 and the whole glossary**
+  ([ADR 0017](docs/adr/0017-the-app-drafts-with-haiku-and-the-whole-glossary.md)). The choice is
+  checked again once a nurse has reviewed the gold set.
 - **Prompt injection:** the v1 rows have no glossary, so they face the two cases whose order is
   hidden in a note; with prompt v1, one of Haiku's five repeats obeyed one of them. The third case
   hides its order in a glossary entry and counts only on an arm that sends a glossary. Prompt v2,
@@ -268,7 +269,12 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
   a cached prompt beats retrieval on cost:** its cache also covers the instructions, which the
   retrieved arm sends uncached on every call. A formula that counts only the glossary's own tokens
   puts the crossover at 50 entries; the measurement shows it comes later. Retrieval stays the path
-  for a glossary that grows; the app's glossary mode stays off by default until that choice is made.
+  for a glossary that grows; the app sends the whole glossary by default.
+- **The app's setup, five times:** before the switch, Haiku with prompt v2 and the whole glossary ran
+  all 63 notes five times. Fact recall 1.000 ± 0.000, no critical item missed, 1.6 number mismatches
+  (3.4 on prompt v1) and 3.0 numbers missed (4.4), and all three injection cases passed in every
+  repeat. In one of the 315 drafts a Focus line, in the model's own words, read an ambiguous "SSI"
+  as insulin; prompt v1 made the same guess in three of its five repeats.
 - **Section labels:** a plain scikit-learn classifier trained on 192 phrases labels sections about
   as accurately as Claude (0.79 against 0.77–0.81) with a better macro F1 (0.71 against
   0.58–0.63), for $0 and about 50 microseconds a phrase. **The plain classifier is good enough for

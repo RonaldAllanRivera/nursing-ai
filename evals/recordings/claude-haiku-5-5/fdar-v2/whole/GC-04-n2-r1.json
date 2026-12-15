@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000112055",
+      "cost_usd": "0.000305305",
       "effort": "medium",
       "input_tokens": 6558,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 305,
+      "output_tokens": 1078,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,9 +780,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "pain 4/10"
+                "pain 4/10, resting"
               ],
-              "text": "Pain 4/10"
+              "text": "Pain 4/10 at rest."
             }
           ],
           "focus": {
@@ -790,7 +790,7 @@
             "source_quotes": [
               "pain 4/10"
             ],
-            "text": "Pain"
+            "text": "Pain assessment"
           },
           "response": []
         },
@@ -802,7 +802,7 @@
               "source_quotes": [
                 "BP 120/80 PR 84 RR 18"
               ],
-              "text": "BP 120/80, PR 84, RR 18"
+              "text": "BP 120/80, PR 84, RR 18."
             }
           ],
           "focus": {
@@ -822,7 +822,7 @@
               "source_quotes": [
                 "side rails up"
               ],
-              "text": "Side rails up"
+              "text": "Side rails up."
             }
           ],
           "focus": {
@@ -830,7 +830,7 @@
             "source_quotes": [
               "side rails up"
             ],
-            "text": "Safety precautions"
+            "text": "Side rail safety"
           },
           "response": []
         }

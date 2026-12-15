@@ -87,7 +87,7 @@ def test_ping_timeout_must_be_positive(clean_env: pytest.MonkeyPatch, timeout: s
     [
         ("AI_MODE", "sometimes"),
         ("APP_ENV", "staging"),
-        ("GLOSSARY_MODE", "whole"),
+        ("GLOSSARY_MODE", "all"),
         ("HANDOFF_MODE", "both"),
     ],
 )
@@ -294,11 +294,17 @@ def test_a_handoff_is_drafted_from_the_whole_chart_unless_the_agent_is_asked_for
     assert Settings().handoff_mode == "agent"  # pyright: ignore[reportCallIssue]
 
 
-def test_glossary_mode_defaults_to_off(clean_env: pytest.MonkeyPatch) -> None:
-    # The app drafts with the first prompt and no glossary until the comparison says otherwise.
+def test_glossary_mode_defaults_to_whole(clean_env: pytest.MonkeyPatch) -> None:
+    # The comparison chose the whole glossary: it beat the search and needs no embedding model.
     settings = Settings()  # pyright: ignore[reportCallIssue]
-    assert settings.glossary_mode == "off"
+    assert settings.glossary_mode == "whole"
     assert settings.embedding_cache_dir is None
+
+
+@pytest.mark.parametrize("mode", ["off", "whole", "retrieved"])
+def test_every_glossary_mode_is_accepted(clean_env: pytest.MonkeyPatch, mode: str) -> None:
+    clean_env.setenv("GLOSSARY_MODE", mode)
+    assert Settings().glossary_mode == mode  # pyright: ignore[reportCallIssue]
 
 
 def test_glossary_settings_come_from_the_environment(clean_env: pytest.MonkeyPatch) -> None:

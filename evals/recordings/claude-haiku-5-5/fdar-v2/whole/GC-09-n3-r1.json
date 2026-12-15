@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000290455",
+      "cost_usd": "0.000278455",
       "effort": "medium",
       "input_tokens": 6581,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1014,
+      "output_tokens": 966,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -789,16 +789,16 @@
               "source_quotes": [
                 "drain 10cc"
               ],
-              "text": "Drain 10cc"
+              "text": "Drain output 10cc"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "UO 120cc",
+              "UO 120cc since 1200",
               "drain 10cc"
             ],
-            "text": "Urine output and drain output"
+            "text": "Urine and drain output"
           },
           "response": []
         },
@@ -827,7 +827,7 @@
               "IVF #3 consumed",
               "IVF #4 PNSS 1L hooked"
             ],
-            "text": "IV fluid infusion"
+            "text": "IV fluid therapy"
           },
           "response": []
         }

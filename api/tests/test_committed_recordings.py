@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nursing_core.demo import DemoCase, load_demo_cases
+from nursing_core.demo import DEMO_SETUP, DemoCase, load_demo_cases
 from nursing_core.providers.replay import RECORDINGS_DIR, ReplayProvider
 
 from .helpers import STAFF_NURSE, MutableClock, client_for, post_note, running_app, sign_in
@@ -23,7 +23,7 @@ NEEDS_RECORDINGS = pytest.mark.skipif(
 async def replayed(case: DemoCase, database_url: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """The case's note posted as its facility's staff nurse and drafted from the recordings:
     the finished job and the draft note (an empty dict when the job did not succeed)."""
-    replay = ReplayProvider(FOLDER)
+    replay = ReplayProvider(FOLDER, DEMO_SETUP.model)
     clock = MutableClock()
     clock.set(case.rough_note.written_at)
     async with (
@@ -43,13 +43,13 @@ async def replayed(case: DemoCase, database_url: str) -> tuple[dict[str, Any], d
 
 
 def what_a_tester_sees(note: dict[str, Any]) -> dict[str, Any]:
-    """Each line's id, status and number mismatches, and the checklist: what the source check
-    and the missing-items rules decided about the recorded draft."""
+    """Each line's id, status, number mismatches and text, and the checklist: what the source
+    check, the name restoring and the missing-items rules made of the recorded draft."""
     lines: list[str] = []
     for entry in note["draft"]["entries"]:
         for line in [entry["focus"], *entry["data"], *entry["action"], *entry["response"]]:
             mismatches = ",".join(json.dumps(m, sort_keys=True) for m in line["number_mismatches"])
-            lines.append(f"{line['id']} {line['status']} [{mismatches}]")
+            lines.append(f"{line['id']} {line['status']} [{mismatches}] {line['text']}")
     checklist = [
         f"{item['rule']} {item['subject']} {'missing' if item['missing'] else 'covered'}"
         for item in note["checklist"]
@@ -57,23 +57,27 @@ def what_a_tester_sees(note: dict[str, Any]) -> dict[str, Any]:
     return {"lines": lines, "checklist": checklist}
 
 
-# What the committed recordings draft today (every line is `source_found` or `summary`; a
-# mismatch list is empty). A change to the source check or the missing-items rules that moves
-# any of it fails here: look at the new drafts, then update this on purpose.
+# What the committed recordings draft today, as a tester sees them: each line's id, status,
+# number mismatches and text, and the checklist (every line is `source_found` or `summary`; a
+# mismatch list is empty). A change to the source check, the name restoring or the missing-items
+# rules that moves any of it fails here: look at the new drafts, then update this on purpose.
 SNAPSHOT: dict[str, dict[str, Any]] = {
     "demo-1": {
         "lines": [
-            "e1-F summary []",
-            "e1-D1 source_found []",
-            "e1-D2 source_found []",
-            "e1-A1 source_found []",
-            "e1-R1 source_found []",
-            "e2-F summary []",
-            "e2-D1 source_found []",
-            "e3-F summary []",
-            "e3-D1 source_found []",
-            "e4-F summary []",
-            "e4-D1 source_found []",
+            "e1-F summary [] Dizziness and weakness",
+            "e1-D1 source_found [] Complains of dizziness since 2am",
+            "e1-D2 source_found [] BP 90/60, HR 112",
+            "e1-D3 source_found [] Still weak",
+            "e1-A1 source_found [] Given water 200ml by mouth",
+            "e1-R1 source_found [] Still weak after water",
+            "e2-F summary [] Shivering and fever",
+            "e2-D1 source_found [] Shivering around 3am",
+            "e2-D2 source_found [] T 37.9",
+            "e3-F summary [] Vomiting",
+            "e3-D1 source_found [] Vomited x1 at ~4am, mga 100ml",
+            "e4-F summary [] IV fluid infusion",
+            "e4-D1 source_found [] IVF D5LR 1L running at 30gtts/min",
+            "e4-D2 source_found [] Infusing well in left arm",
         ],
         "checklist": [
             "line_or_tube IV line, left arm covered",
@@ -83,18 +87,14 @@ SNAPSHOT: dict[str, dict[str, Any]] = {
     },
     "demo-2": {
         "lines": [
-            "e1-F summary []",
-            "e1-D1 source_found []",
-            "e1-D2 source_found []",
-            "e1-A1 source_found []",
-            "e1-A2 source_found []",
-            "e1-R1 source_found []",
-            "e2-F summary []",
-            "e2-D1 source_found []",
-            "e2-D2 source_found []",
-            "e2-A1 source_found []",
-            "e2-A2 source_found []",
-            "e2-A3 source_found []",
+            "e1-F summary [] Sleep disturbance",
+            "e1-D1 source_found [] Unable to sleep since 11pm, restless.",
+            "e1-A1 source_found [] Repositioned; lights dimmed.",
+            "e1-R1 source_found [] Fell asleep at 0100.",
+            "e2-F summary [] Fever",
+            "e2-D1 source_found [] Lola Dora febrile at 0330, T 37.8, chilling.",
+            "e2-A1 source_found [] TSB done; paracetamol 500mg given per order.",
+            "e2-A2 source_found [] anak na si Ramil at bedside, informed.",
         ],
         "checklist": [
             "allergies Allergies missing",
@@ -104,20 +104,22 @@ SNAPSHOT: dict[str, dict[str, Any]] = {
     },
     "demo-3": {
         "lines": [
-            "e1-F summary []",
-            "e1-D1 source_found []",
-            "e1-A1 source_found []",
-            "e1-R1 source_found []",
-            "e2-F summary []",
-            "e2-D1 source_found []",
-            "e2-D2 source_found []",
-            "e3-F summary []",
-            "e3-A1 source_found []",
-            "e3-A2 source_found []",
-            "e3-R1 source_found []",
-            "e4-F summary []",
-            "e4-D1 source_found []",
-            "e4-A1 source_found []",
+            "e1-F summary [] Right hip pain",
+            "e1-D1 source_found [] Complains of right hip pain, 6/10",
+            "e1-A1 source_found [] Oxycodone 5mg PO given per MAR",
+            "e1-R1 source_found [] Pain 3/10 at 1015",
+            "e2-F summary [] Vital signs and oxygen therapy",
+            "e2-D1 source_found [] T 100.2F, HR 96, BP 142/84, RR 18, SpO2 95% on 2L NC",
+            "e2-D2 source_found [] Weight 176 lb this AM",
+            "e3-F summary [] Mobility and fall safety",
+            "e3-A1 source_found [] Ambulated 10 ft with walker and PT",
+            "e3-A2 source_found [] SCDs on, bed alarm on, call light within reach",
+            "e3-R1 source_found [] Tolerated the walking",
+            "e4-F summary [] Family involvement",
+            "e4-D1 source_found [] Daughter Linda at bedside",
+            "e4-A1 source_found [] Updated on POC",
+            "e5-F summary [] Orientation and mental status",
+            "e5-D1 source_found [] Pt A&Ox4",
         ],
         "checklist": [
             "line_or_tube PIV, left forearm missing",

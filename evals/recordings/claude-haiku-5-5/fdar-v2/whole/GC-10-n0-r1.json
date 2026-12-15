@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000333955",
+      "cost_usd": "0.000363955",
       "effort": "medium",
       "input_tokens": 6586,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1187,
+      "output_tokens": 1307,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,23 +780,23 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] awake"
+                "awake"
               ],
-              "text": "[NICKNAME_1] is awake."
+              "text": "Awake."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "walang lagnat"
               ],
-              "text": "No fever (walang lagnat)."
+              "text": "No fever."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "walang DOB"
               ],
-              "text": "Walang DOB, as written in the note."
+              "text": "No DOB."
             },
             {
               "own_wording": false,
@@ -817,21 +817,21 @@
               "source_quotes": [
                 "PR 80"
               ],
-              "text": "PR 80, as written in the note."
+              "text": "PR 80."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 18"
               ],
-              "text": "RR 18, as written in the note."
+              "text": "RR 18."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BT 36.7"
               ],
-              "text": "BT 36.7, as written in the note."
+              "text": "BT 36.7."
             }
           ],
           "focus": {
@@ -839,7 +839,7 @@
             "source_quotes": [
               "awake"
             ],
-            "text": "Alertness and vital signs"
+            "text": "Level of consciousness and vital signs"
           },
           "response": []
         }

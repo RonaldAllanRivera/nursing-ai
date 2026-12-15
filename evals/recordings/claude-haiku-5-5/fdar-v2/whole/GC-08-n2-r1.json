@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000343305",
+      "cost_usd": "0.000324055",
       "effort": "medium",
       "input_tokens": 6568,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1228,
+      "output_tokens": 1151,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,11 +780,19 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF D5LR @ L arm",
-                "level 500cc"
+                "IVF D5LR @ L arm, level 500cc"
               ],
-              "text": "IVF D5LR at left arm, level 500cc"
-            },
+              "text": "IVF D5LR at L arm, level 500cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR @ L arm"
+            ],
+            "text": "IV fluid infusion"
+          },
+          "response": [
             {
               "own_wording": false,
               "source_quotes": [
@@ -792,33 +800,25 @@
               ],
               "text": "Infusing well"
             }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IVF D5LR"
-            ],
-            "text": "IV fluid therapy"
-          },
-          "response": []
+          ]
         },
         {
-          "action": [],
-          "data": [
+          "action": [
             {
               "own_wording": false,
               "source_quotes": [
                 "R leg elevated on pillow"
               ],
-              "text": "Right leg elevated on pillow"
+              "text": "R leg elevated on pillow"
             }
           ],
+          "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "R leg elevated on pillow"
             ],
-            "text": "Right leg elevation"
+            "text": "Right leg positioning"
           },
           "response": []
         },
@@ -838,7 +838,7 @@
             "source_quotes": [
               "BT 37.6"
             ],
-            "text": "Vital sign reading"
+            "text": "Vital signs"
           },
           "response": []
         }

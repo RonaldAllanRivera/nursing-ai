@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000601955",
+      "cost_usd": "0.000406455",
       "effort": "medium",
       "input_tokens": 6636,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2249,
+      "output_tokens": 1467,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,48 +782,21 @@
               "source_quotes": [
                 "POD2"
               ],
-              "text": "POD2"
+              "text": "Post-operative day 2 (POD2)."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 140/90"
+                "BP 140/90 PR 90 RR 20 BT 37.4 SpO2 97% RA"
               ],
-              "text": "BP 140/90"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 90"
-              ],
-              "text": "PR 90"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 37.4"
-              ],
-              "text": "BT 37.4"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "SpO2 97% RA"
-              ],
-              "text": "SpO2 97% RA"
+              "text": "BP 140/90, PR 90, RR 20, BT 37.4, SpO2 97% RA."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "POD2"
+              "POD2",
+              "BP 140/90"
             ],
             "text": "Post-operative day 2 vital signs"
           },
@@ -837,51 +810,37 @@
               "source_quotes": [
                 "IVF #3 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
               ],
-              "text": "IVF #3 D5LR 1L running at @ 30 gtts/min, L forearm, level 600cc"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IVF #3",
-              "L forearm"
-            ],
-            "text": "IV fluid running and IV site"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
+              "text": "IVF #3 D5LR 1L at 30 gtts/min, left forearm, level 600cc."
+            },
             {
               "own_wording": false,
               "source_quotes": [
                 "UO 150cc since 6am"
               ],
-              "text": "UO 150cc since 6am"
+              "text": "UO 150cc since 6am."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "drain 40cc serosanguinous"
               ],
-              "text": "Drain 40cc, serosanguinous"
+              "text": "Drain 40cc serosanguinous."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "FBC:"
               ],
-              "text": "FBC (no result written in the note)"
+              "text": "FBC: written with no value."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "UO 150cc since 6am",
-              "drain 40cc serosanguinous"
+              "IVF #3",
+              "drain 40cc"
             ],
-            "text": "Urine output and drain output"
+            "text": "IV fluid running and fluid output"
           },
           "response": []
         }

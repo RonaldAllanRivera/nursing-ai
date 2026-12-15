@@ -8,6 +8,7 @@ from datetime import timedelta
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
@@ -40,6 +41,7 @@ from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline.fdar import run_fdar_pipeline
 from nursing_core.ports import LlmProvider
 from nursing_core.providers.fake import FakeProvider
+from nursing_core.providers.pricing import cost_usd
 from nursing_core.storage.repositories import PgNoteRepository, PgPatientRepository
 from pydantic import SecretStr
 from sqlalchemy import text
@@ -192,9 +194,11 @@ async def test_the_worker_passes_the_shifts_rough_notes_to_the_pipeline(
         patient: PatientRecord,
         earlier: list[RoughNote],
         provider: LlmProvider,
+        *args: Any,
+        **kwargs: Any,
     ) -> object:
         earlier_seen.append(list(earlier))
-        return await real(note, patient, earlier, provider)
+        return await real(note, patient, earlier, provider, *args, **kwargs)
 
     monkeypatch.setattr("nursing_api.worker.run_fdar_pipeline", spying_pipeline)
     async with (
@@ -382,7 +386,7 @@ async def test_cap_reached_fails_job_without_calling_provider(
     settings = live_settings(database_url)  # cap $1.00
     app = create_app(settings, clock=clock, provider_for=lambda _patient: spy)
     async with app.router.lifespan_context(app):
-        await record_spend(app, "0.90")  # the worst-case estimate of one call is more than 10c
+        await record_spend(app, "0.999")  # one call's worst case is more than a tenth of a cent
         async with client_for(app) as client:
             await sign_in(client, await add_invited_nurse(app, "ph-demo"))
             job = await post_and_finish(app, client)
@@ -629,12 +633,25 @@ async def test_claim_after_lease_retries_then_fails_on_the_fourth(
 
 
 @pytest.mark.asyncio
-async def test_persona_draft_uses_replay_even_in_live_mode(
-    database_url: str, clock: MutableClock
+@pytest.mark.parametrize("mode", ["off", "whole", "retrieved"])
+async def test_a_personas_job_replays_the_demo_setup_whatever_the_mode(
+    database_url: str,
+    clock: MutableClock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
 ) -> None:
+    """A persona's draft replays the recorded setup, so changing the app's glossary mode never
+    turns the public demo into `replay_missing`, and the live provider is never asked."""
+
+    def baked(_folder: str | Path | None) -> FakeEmbedder:  # retrieved mode starts only with one
+        return FakeEmbedder()
+
+    monkeypatch.setattr("nursing_api.worker.local_embedder_if_present", baked)
     spy = SpyProvider()
     clock.set(PH_CASE.rough_note.written_at)
-    app = create_app(live_settings(database_url), clock=clock, provider_for=lambda _p: spy)
+    settings = live_settings(database_url, glossary_mode=mode, embedding_cache_dir=str(tmp_path))
+    app = create_app(settings, clock=clock, provider_for=lambda _p: spy)
     async with app.router.lifespan_context(app), client_for(app) as client:
         await sign_in(client, PH_STAFF)  # a demo persona
         job = await post_and_finish(app, client)
@@ -646,6 +663,31 @@ async def test_persona_draft_uses_replay_even_in_live_mode(
     assert providers == ["replay"]
     assert holds == 0
     assert (await app.state.usage.month_total(clock.now()))[0] == Decimal(0)
+
+
+@pytest.mark.asyncio
+async def test_live_budget_is_priced_for_the_live_model(
+    database_url: str, clock: MutableClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hold against the cap is the worst case at the drafting model's prices: priced as a
+    dearer model it would refuse drafts the cap could pay for."""
+    priced: list[str] = []
+
+    def pricing(model: str, input_chars: int, output_tokens: int) -> Decimal:
+        priced.append(model)
+        return cost_usd(model, input_chars, output_tokens)
+
+    monkeypatch.setattr("nursing_api.budget.cost_usd", pricing)
+    app = create_app(
+        live_settings(database_url, ai_monthly_cap_usd="100.00"),
+        clock=clock,
+        provider_for=lambda _p: SpyProvider(),
+    )
+    async with app.router.lifespan_context(app), client_for(app) as client:
+        await sign_in(client, await add_invited_nurse(app, "ph-demo"))
+        job = await post_and_finish(app, client)
+    assert job["status"] == "succeeded", job
+    assert priced == ["claude-haiku-5-5"]
 
 
 @pytest.mark.asyncio
@@ -768,11 +810,12 @@ async def _direct_worker(
 
 
 async def _queued_note(app: FastAPI, text: str, key: str) -> UUID:
+    """A queued note by an invited nurse: a persona's job would ignore the glossary mode."""
     record = await app.state.patients.get_patient(PH_CASE.patient_id)
     rough = PH_CASE.rough_note.model_copy(
         update={
             "id": uuid4(),
-            "author_id": PH_STAFF,
+            "author_id": await add_invited_nurse(app, "ph-demo"),
             "encounter_id": record.encounter_id,
             "text": text,
         }
@@ -782,7 +825,7 @@ async def _queued_note(app: FastAPI, text: str, key: str) -> UUID:
 
 
 @pytest.mark.asyncio
-async def test_worker_uses_the_glossary_only_in_retrieved_mode(
+async def test_worker_uses_the_glossary_search_it_is_given(
     database_url: str, clock: MutableClock
 ) -> None:
     retriever = StubRetriever([_ms_match()])
@@ -795,6 +838,42 @@ async def test_worker_uses_the_glossary_only_in_retrieved_mode(
     assert retriever.asked == [on.requests[0].redacted_text]
     assert on.requests[0].prompt_version == "fdar-v2"
     assert [c.term for c in on.requests[0].glossary] == ["MS"]
+
+
+@pytest.mark.asyncio
+async def test_whole_mode_sends_every_entry_and_needs_no_model_file(
+    database_url: str, clock: MutableClock
+) -> None:
+    already = "fastembed" in sys.modules
+    engine = create_engine("postgresql+asyncpg://unused@localhost/unused")
+    try:
+        # No EMBEDDING_CACHE_DIR: the whole glossary comes from the package, nothing is searched.
+        setup = glossary_setup(_retrieval_settings(glossary_mode="whole"), engine)
+    finally:
+        await engine.dispose()
+    assert setup is not None
+    assert (setup.retriever, setup.prompt_version) == (None, "fdar-v2")
+    spy = SpyProvider()
+    async with running_app(database_url, clock) as app:
+        worker = await _direct_worker(app, spy, setup)
+        await worker.run(await _queued_note(app, "MS given", "whole"))
+    (request,) = spy.requests
+    assert (request.prompt_version, request.glossary_whole) == ("fdar-v2", True)
+    every = [e.term for e in load_glossary().terms if e.meanings_for(request.locale)]
+    assert [c.term for c in request.glossary] == every
+    assert len(every) > 50  # the whole seed, not a search's few hits
+    assert already or "fastembed" not in sys.modules
+
+
+@pytest.mark.asyncio
+async def test_the_app_drafts_with_the_whole_glossary_by_default(
+    database_url: str, clock: MutableClock
+) -> None:
+    spy = SpyProvider()
+    async with running_app(database_url, clock, provider_for=lambda _p: spy) as app:
+        await app.state.worker.run(await _queued_note(app, "MS given", "app-default"))
+    (request,) = spy.requests
+    assert (request.prompt_version, request.glossary_whole) == ("fdar-v2", True)
 
 
 @pytest.mark.asyncio
@@ -832,9 +911,11 @@ async def test_glossary_setup_refuses_a_folder_without_the_model(tmp_path: Path)
                 _retrieval_settings(glossary_mode="retrieved", embedding_cache_dir=str(tmp_path)),
                 engine,
             )
-        # Mode off reads no folder at all.
-        off = _retrieval_settings(embedding_cache_dir=str(tmp_path))
+        # Modes off and whole read no folder at all.
+        off = _retrieval_settings(glossary_mode="off", embedding_cache_dir=str(tmp_path))
         assert glossary_setup(off, engine) is None
+        whole = _retrieval_settings(embedding_cache_dir=str(tmp_path))
+        assert glossary_setup(whole, engine) == GlossarySetup(None, "fdar-v2")
     finally:
         await engine.dispose()
 
@@ -846,7 +927,8 @@ async def test_glossary_setup_follows_the_mode(tmp_path: Path) -> None:
     model.write_bytes(b"")  # a baked model, as far as the startup check reads
     engine = create_engine("postgresql+asyncpg://unused@localhost/unused")
     try:
-        assert glossary_setup(_retrieval_settings(), engine) is None
+        assert glossary_setup(_retrieval_settings(glossary_mode="off"), engine) is None
+        assert glossary_setup(_retrieval_settings(), engine) == GlossarySetup(None, "fdar-v2")
         with pytest.raises(ValueError, match="EMBEDDING_CACHE_DIR"):
             glossary_setup(_retrieval_settings(glossary_mode="retrieved"), engine)
         already = "fastembed" in sys.modules
@@ -889,7 +971,9 @@ async def test_the_apps_worker_drafts_with_the_glossary_prompt_in_retrieved_mode
 
     monkeypatch.setattr("nursing_api.worker.local_embedder_if_present", baked)
     off, on = SpyProvider(), SpyProvider()
-    async with running_app(database_url, clock, provider_for=lambda _p: off) as app:
+    async with running_app(
+        database_url, clock, provider_for=lambda _p: off, glossary_mode="off"
+    ) as app:
         await app.state.worker.run(await _queued_note(app, "MS given", "app-off"))
     async with running_app(
         database_url,

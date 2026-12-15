@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000417305",
+      "cost_usd": "0.000425055",
       "effort": "medium",
       "input_tokens": 6618,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1514,
+      "output_tokens": 1545,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -783,63 +783,15 @@
                 "nagsuka daw kaninang madaling araw x2",
                 "sabi ng bantay"
               ],
-              "text": "Vomited x2 earlier this early morning, reportedly according to the watcher."
+              "text": "Vomited x2 earlier this early morning, per the watcher."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "nagsuka daw"
+              "nagsuka"
             ],
-            "text": "Vomiting reported by watcher"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "[NICKNAME_1] awake"
-              ],
-              "text": "Patient is awake."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 37.9"
-              ],
-              "text": "BT 37.9"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 98"
-              ],
-              "text": "PR 98"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 100/70"
-              ],
-              "text": "BP 100/70"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "awake"
-            ],
-            "text": "Vital signs and level of consciousness"
+            "text": "Vomiting episodes"
           },
           "response": []
         },
@@ -853,15 +805,36 @@
                 "level 700cc",
                 "infusing well"
               ],
-              "text": "IVF PNSS 1L at L hand, level 700cc, infusing well."
+              "text": "IVF PNSS 1L running at L hand, level 700cc, infusing well."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "IVF"
+              "IVF PNSS 1L"
             ],
             "text": "IV fluid infusion"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake",
+                "BT 37.9 PR 98 RR 20 BP 100/70"
+              ],
+              "text": "[NICKNAME_1] awake. BT 37.9, PR 98, RR 20, BP 100/70."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake"
+            ],
+            "text": "Alertness and vital signs"
           },
           "response": []
         }

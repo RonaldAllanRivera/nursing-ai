@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000444655",
+      "cost_usd": "0.000569405",
       "effort": "medium",
       "input_tokens": 6595,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1628,
+      "output_tokens": 2127,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,16 +780,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o pain @ op site"
+                "[NICKNAME_1] c/o pain @ op site 8/10"
               ],
-              "text": "[NICKNAME_1] complains of pain at op site"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "8/10"
-              ],
-              "text": "Pain rated 8/10"
+              "text": "[NICKNAME_1] c/o pain @ op site 8/10"
             },
             {
               "own_wording": false,
@@ -802,9 +795,29 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o pain @ op site"
+              "c/o pain @ op site 8/10"
             ],
             "text": "Pain at operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR infusing well R forearm"
+              ],
+              "text": "IVF D5LR infusing well at R forearm"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR infusing well"
+            ],
+            "text": "IV fluid infusion"
           },
           "response": []
         },
@@ -846,26 +859,6 @@
               "BP 130/90 PR 96 RR 20 BT 37.0"
             ],
             "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF D5LR infusing well R forearm"
-              ],
-              "text": "IVF D5LR infusing well at R forearm"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IVF D5LR infusing well R forearm"
-            ],
-            "text": "IV fluid infusion"
           },
           "response": []
         }

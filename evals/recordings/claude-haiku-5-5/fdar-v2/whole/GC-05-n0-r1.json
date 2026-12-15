@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000328255",
+      "cost_usd": "0.000280755",
       "effort": "medium",
       "input_tokens": 6562,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1169,
+      "output_tokens": 979,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,37 +782,37 @@
               "source_quotes": [
                 "asleep"
               ],
-              "text": "[NICKNAME_1] is asleep."
+              "text": "Patient asleep"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "bantay @ bedside"
               ],
-              "text": "Bantay at bedside."
+              "text": "Bantay @ bedside"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "02 sat 95%RA"
               ],
-              "text": "02 sat 95%RA."
+              "text": "02 sat 95%RA"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 20"
               ],
-              "text": "RR 20."
+              "text": "RR 20"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "asleep",
-              "RR 20"
+              "bantay @ bedside"
             ],
-            "text": "Sleep and respiratory status"
+            "text": "Patient sleeping, watcher at bedside"
           },
           "response": []
         }

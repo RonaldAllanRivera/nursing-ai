@@ -763,19 +763,27 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000273355",
+      "cost_usd": "0.000254105",
       "effort": "medium",
       "input_tokens": 6549,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 952,
+      "output_tokens": 875,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "CBC extracted, sent to lab."
+              ],
+              "text": "CBC extracted, sent to lab."
+            }
+          ],
           "data": [
             {
               "own_wording": false,
@@ -787,37 +795,17 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "resting"
+                "resting."
               ],
-              "text": "Resting"
+              "text": "resting"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "BT 37.8"
+              "CBC extracted, sent to lab."
             ],
-            "text": "BT reading recorded"
-          },
-          "response": []
-        },
-        {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "CBC extracted, sent to lab"
-              ],
-              "text": "CBC extracted and sent to lab"
-            }
-          ],
-          "data": [],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "CBC extracted, sent to lab"
-            ],
-            "text": "CBC sent to laboratory"
+            "text": "Specimen sent to lab"
           },
           "response": []
         }

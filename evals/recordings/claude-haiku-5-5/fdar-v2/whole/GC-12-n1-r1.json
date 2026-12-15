@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000179505",
+      "cost_usd": "0.000241005",
       "effort": "medium",
       "input_tokens": 6557,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 575,
+      "output_tokens": 821,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +781,7 @@
               "source_quotes": [
                 "dressing changed per order"
               ],
-              "text": "Dressing changed per order"
+              "text": "Dressing changed per order."
             }
           ],
           "data": [
@@ -790,22 +790,23 @@
               "source_quotes": [
                 "R foot dressing soaked"
               ],
-              "text": "Right foot dressing soaked"
+              "text": "Right foot dressing soaked."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "may dugo & yellowish discharge"
               ],
-              "text": "Blood and yellowish discharge present"
+              "text": "Blood and yellowish discharge present."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "R foot dressing soaked"
+              "R foot dressing soaked",
+              "may dugo & yellowish discharge"
             ],
-            "text": "Right foot wound dressing with drainage"
+            "text": "Right foot wound drainage"
           },
           "response": []
         }

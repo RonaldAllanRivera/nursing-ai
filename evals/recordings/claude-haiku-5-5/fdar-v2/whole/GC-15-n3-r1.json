@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000235155",
+      "cost_usd": "0.000227405",
       "effort": "medium",
       "input_tokens": 6565,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 796,
+      "output_tokens": 765,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,14 +781,14 @@
               "source_quotes": [
                 "ROD informed @ 1350"
               ],
-              "text": "ROD informed at 1350"
+              "text": "ROD informed @ 1350."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "for repeat CBC tomorrow AM per ROD"
               ],
-              "text": "Repeat CBC planned for tomorrow AM per ROD"
+              "text": "For repeat CBC tomorrow AM per ROD."
             }
           ],
           "data": [
@@ -797,16 +797,15 @@
               "source_quotes": [
                 "platelet count 90,000"
               ],
-              "text": "Platelet count 90,000"
+              "text": "Platelet count 90,000."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "platelet count 90,000",
-              "for repeat CBC tomorrow AM"
+              "platelet count 90,000"
             ],
-            "text": "Platelet count result and repeat lab plan"
+            "text": "Platelet count and repeat lab test"
           },
           "response": []
         }

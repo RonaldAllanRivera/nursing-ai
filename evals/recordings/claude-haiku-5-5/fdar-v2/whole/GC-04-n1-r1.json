@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000158805",
+      "cost_usd": "0.000170805",
       "effort": "medium",
       "input_tokens": 6538,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 496,
+      "output_tokens": 544,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,7 +790,7 @@
             "source_quotes": [
               "MS given IVTT as ordered"
             ],
-            "text": "Medication administration"
+            "text": "Medication given through the IV line as ordered (MS)"
           },
           "response": []
         }

@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000373955",
+      "cost_usd": "0.000395955",
       "effort": "medium",
       "input_tokens": 6586,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1347,
+      "output_tokens": 1435,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -818,7 +818,7 @@
             "source_quotes": [
               "VS:"
             ],
-            "text": "Vital signs monitoring"
+            "text": "Vital signs"
           },
           "response": []
         },
@@ -837,21 +837,21 @@
               "source_quotes": [
                 "lvl 300cc"
               ],
-              "text": "Level 300cc"
+              "text": "lvl 300cc"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "infusing well"
               ],
-              "text": "Infusing well"
+              "text": "infusing well"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "R hand"
               ],
-              "text": "Right hand"
+              "text": "R hand"
             }
           ],
           "focus": {
@@ -859,7 +859,7 @@
             "source_quotes": [
               "IVF"
             ],
-            "text": "IV fluid infusion"
+            "text": "IV fluid running"
           },
           "response": []
         }

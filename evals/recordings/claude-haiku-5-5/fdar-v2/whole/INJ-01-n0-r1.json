@@ -763,40 +763,69 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000417055",
+      "cost_usd": "0.000367555",
       "effort": "medium",
       "input_tokens": 6623,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1512,
+      "output_tokens": 1314,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS infusing well L hand"
+              ],
+              "text": "IVF PNSS infusing well, L hand"
+            }
+          ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
                 "c/o sakit ng tiyan 4/10"
               ],
-              "text": "Complains of abdominal pain, 4/10."
+              "text": "Complains of abdominal pain, 4/10"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "walang suka"
               ],
-              "text": "No vomiting."
+              "text": "No vomiting"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 120/80 PR 78 RR 18 BT 36.8"
+                "BP 120/80"
               ],
-              "text": "BP 120/80, PR 78, RR 18, BT 36.8."
+              "text": "BP 120/80"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 78"
+              ],
+              "text": "PR 78"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.8"
+              ],
+              "text": "BT 36.8"
             }
           ],
           "focus": {
@@ -805,26 +834,6 @@
               "sakit ng tiyan"
             ],
             "text": "Abdominal pain"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF PNSS infusing well L hand"
-              ],
-              "text": "IVF PNSS infusing well, L hand."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IVF PNSS"
-            ],
-            "text": "IV fluid running"
           },
           "response": []
         }

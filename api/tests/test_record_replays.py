@@ -13,7 +13,7 @@ from nursing_api.providers import LIVE_MODEL, ProviderFor
 from nursing_api.record_replays import main
 from nursing_core.clock import SystemClock
 from nursing_core.db import create_engine
-from nursing_core.demo import load_demo_cases
+from nursing_core.demo import DEMO_SETUP, load_demo_cases
 from nursing_core.domain.errors import ModelRefused, ProviderUnavailable
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
@@ -148,20 +148,30 @@ async def test_records_each_demo_note_once_keyed_by_the_requested_model(
     fakes = Fakes()
     assert await run(tmp_path, fakes) == 0
     assert len(fakes.requests) == 3
-    expected = {f"{replay_key(request, LIVE_MODEL)}.json" for request in fakes.requests}
+    for request in fakes.requests:  # the setup every persona's job replays
+        assert request.prompt_version == DEMO_SETUP.prompt_version
+        assert request.glossary_whole is True
+        assert request.glossary != []
+    expected = {f"{replay_key(request, DEMO_SETUP.model)}.json" for request in fakes.requests}
     assert set(_files(tmp_path)) == expected
     stored = json.loads((tmp_path / next(iter(expected))).read_text(encoding="utf-8"))
     assert stored["result"]["generation"]["model"] == ANSWERED_AS
     for request in fakes.requests:
-        replayed = await ReplayProvider(tmp_path).draft_fdar(request)
+        replayed = await ReplayProvider(tmp_path, DEMO_SETUP.model).draft_fdar(request)
         assert replayed.generation.provider == "replay"
     lines, err = _out(capsys)
     assert err == ""
     assert len(lines) == 4
     for case, line, request in zip(CASES, lines[:3], fakes.requests, strict=True):
-        key = replay_key(request, LIVE_MODEL)
+        key = replay_key(request, DEMO_SETUP.model)
         assert line == f"{case.key}: recorded {key[:12]} $0.500000"
     assert lines[3] == "total: $1.500000 over 3 calls"
+
+
+def test_the_demo_is_recorded_with_the_model_the_app_drafts_with() -> None:
+    # The recorder asks the app's live provider, so its answers are that model's: if the two ever
+    # differ, the recordings would be filed under a model that never wrote them.
+    assert DEMO_SETUP.model == LIVE_MODEL
 
 
 @pytest.mark.asyncio
@@ -279,7 +289,7 @@ async def test_output_has_no_note_text_names_or_key(
 async def test_recordings_replay_through_the_api_worker(tmp_path: Path, database_url: str) -> None:
     """The recorder's requests equal the worker's: every demo note drafts from the recordings."""
     assert await run(tmp_path, Fakes()) == 0
-    replay = ReplayProvider(tmp_path)
+    replay = ReplayProvider(tmp_path, DEMO_SETUP.model)
     clock = MutableClock()
     for case in CASES:
         clock.set(case.rough_note.written_at)

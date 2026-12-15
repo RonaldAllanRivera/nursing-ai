@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000217405",
+      "cost_usd": "0.000187655",
       "effort": "medium",
       "input_tokens": 6545,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 729,
+      "output_tokens": 610,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,16 +782,16 @@
                 "Ketorolac 30mg IVTT given",
                 "for pain"
               ],
-              "text": "Ketorolac 30mg given IV through tubing for pain."
+              "text": "Ketorolac 30mg given intravenously through tubing (IVTT) for pain."
             }
           ],
           "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pain"
+              "for pain"
             ],
-            "text": "Pain"
+            "text": "Pain management"
           },
           "response": []
         }

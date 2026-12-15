@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000533355",
+      "cost_usd": "0.000522355",
       "effort": "medium",
       "input_tokens": 6629,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1976,
+      "output_tokens": 1932,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,37 +781,16 @@
               "source_quotes": [
                 "for CBC w/ platelet"
               ],
-              "text": "For CBC w/ platelet"
+              "text": "CBC with platelet ordered, not yet done"
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "received from ER per stretcher"
-              ],
-              "text": "Received from ER per stretcher"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "awake & coherent"
-              ],
-              "text": "Awake and coherent"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "c/o lagnat x3 days"
               ],
-              "text": "Complains of lagnat x3 days"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "masakit ang ulo"
-              ],
-              "text": "Complains of masakit ang ulo (headache)"
+              "text": "Complains of fever for 3 days"
             },
             {
               "own_wording": false,
@@ -819,36 +798,75 @@
                 "BT 38.6"
               ],
               "text": "BT 38.6"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 104"
-              ],
-              "text": "PR 104"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 110/70"
-              ],
-              "text": "BP 110/70"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "lagnat",
+              "lagnat x3 days"
+            ],
+            "text": "Fever for 3 days"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "masakit ang ulo"
+              ],
+              "text": "Complains of head pain"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
               "masakit ang ulo"
             ],
-            "text": "Fever and headache"
+            "text": "Headache"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER per stretcher",
+                "awake & coherent"
+              ],
+              "text": "Received from ER per stretcher; awake and coherent"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake & coherent"
+            ],
+            "text": "Level of consciousness on arrival"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.6 PR 104 RR 20 BP 110/70"
+              ],
+              "text": "BT 38.6, PR 104, RR 20, BP 110/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 38.6 PR 104 RR 20 BP 110/70"
+            ],
+            "text": "Vital signs"
           },
           "response": []
         },
@@ -860,16 +878,15 @@
               "source_quotes": [
                 "IVF PNSS 1L @ L hand"
               ],
-              "text": "IVF PNSS 1L @ L hand"
+              "text": "IVF PNSS 1L at left hand"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "IVF PNSS 1L @ L hand",
-              "infusing well"
+              "IVF PNSS 1L @ L hand infusing well"
             ],
-            "text": "IV fluid running"
+            "text": "IV fluid infusion"
           },
           "response": [
             {

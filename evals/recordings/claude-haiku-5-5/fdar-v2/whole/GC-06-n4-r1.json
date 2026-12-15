@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000269005",
+      "cost_usd": "0.000258005",
       "effort": "medium",
       "input_tokens": 6567,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 931,
+      "output_tokens": 887,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -785,13 +785,12 @@
                 "RR 24",
                 "SpO2 95% w/ O2"
               ],
-              "text": "Vital signs: BP 96/60, PR 110, RR 24, SpO2 95% with O2."
+              "text": "Vital signs: BP 96/60, PR 110, RR 24, SpO2 95% w/ O2."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "still drowsy",
-                "responds to name"
+                "still drowsy, responds to name"
               ],
               "text": "Still drowsy; responds to name."
             }
@@ -799,10 +798,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "still drowsy",
-              "responds to name"
+              "still drowsy"
             ],
-            "text": "Drowsiness and responsiveness"
+            "text": "Decreased alertness (drowsy)"
           },
           "response": []
         }

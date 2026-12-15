@@ -541,12 +541,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 5120,
-      "cost_usd": "0.0003534",
+      "cost_usd": "0.0003414",
       "effort": "medium",
       "input_tokens": 5256,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1284,
+      "output_tokens": 1236,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -559,22 +559,21 @@
               "source_quotes": [
                 "Heat pack to L flank."
               ],
-              "text": "Heat pack to left flank."
+              "text": "Heat pack to L flank."
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o L flank pain 6/10",
-                "w/ nausea"
+                "c/o L flank pain 6/10 w/ nausea"
               ],
               "text": "Complains of left flank pain, 6/10, with nausea."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "VS: BP 142/88, PR 84, RR 18, T 99.0, O2 sat 96% RA"
+                "BP 142/88, PR 84, RR 18, T 99.0, O2 sat 96% RA"
               ],
               "text": "Vital signs: BP 142/88, PR 84, RR 18, T 99.0, O2 sat 96% RA."
             }
@@ -582,9 +581,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o L flank pain"
+              "L flank pain"
             ],
-            "text": "Left flank pain with nausea"
+            "text": "Left flank pain"
           },
           "response": []
         }

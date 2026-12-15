@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000243655",
+      "cost_usd": "0.000274655",
       "effort": "medium",
       "input_tokens": 6560,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 831,
+      "output_tokens": 955,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -801,7 +801,7 @@
               "source_quotes": [
                 "ambulated around room w/ assist"
               ],
-              "text": "Ambulated around room with assistance"
+              "text": "Ambulated around room with assist"
             }
           ],
           "data": [],
@@ -810,7 +810,7 @@
             "source_quotes": [
               "ambulated around room w/ assist"
             ],
-            "text": "Mobility"
+            "text": "Mobility and walking"
           },
           "response": [
             {
@@ -818,7 +818,7 @@
               "source_quotes": [
                 "tolerated"
               ],
-              "text": "Tolerated it"
+              "text": "Tolerated"
             }
           ]
         }

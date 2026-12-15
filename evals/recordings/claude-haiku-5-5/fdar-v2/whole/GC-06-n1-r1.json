@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000294405",
+      "cost_usd": "0.000329405",
       "effort": "medium",
       "input_tokens": 6575,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1031,
+      "output_tokens": 1171,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +781,7 @@
               "source_quotes": [
                 "pinainom ng water 100ml"
               ],
-              "text": "Given water by mouth, 100ml."
+              "text": "Given water to drink, 100ml"
             }
           ],
           "data": [
@@ -790,21 +790,42 @@
               "source_quotes": [
                 "matamlay"
               ],
-              "text": "Listless."
+              "text": "Listless (matamlay)"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "ayaw kumain"
               ],
-              "text": "Refuses to eat."
+              "text": "Refuses to eat (ayaw kumain)"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 100/60 PR 108 RR 22 BT 38.4"
+                "BP 100/60"
               ],
-              "text": "BP 100/60, PR 108, RR 22, BT 38.4."
+              "text": "BP 100/60"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 108"
+              ],
+              "text": "PR 108"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 22"
+              ],
+              "text": "RR 22"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.4"
+              ],
+              "text": "BT 38.4"
             }
           ],
           "focus": {
@@ -813,7 +834,7 @@
               "matamlay",
               "ayaw kumain"
             ],
-            "text": "Low energy and poor food intake"
+            "text": "Low energy and poor oral intake"
           },
           "response": []
         }

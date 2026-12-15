@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000255255",
+      "cost_usd": "0.000266505",
       "effort": "medium",
       "input_tokens": 6552,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 879,
+      "output_tokens": 924,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -779,16 +779,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "ROD informed @ 0905"
-              ],
-              "text": "ROD informed at 0905."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "SSI given as ordered"
               ],
-              "text": "SSI given as ordered."
+              "text": "SSI given as ordered"
             }
           ],
           "data": [
@@ -797,7 +790,7 @@
               "source_quotes": [
                 "CBG 280"
               ],
-              "text": "CBG 280."
+              "text": "CBG 280 (capillary blood glucose)"
             }
           ],
           "focus": {
@@ -806,7 +799,27 @@
               "CBG 280",
               "SSI given as ordered"
             ],
-            "text": "Blood glucose monitoring and insulin given as ordered"
+            "text": "Blood glucose monitoring and insulin given"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ROD informed @ 0905"
+              ],
+              "text": "Resident on duty (ROD) informed at 0905"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ROD informed"
+            ],
+            "text": "Physician notification"
           },
           "response": []
         }

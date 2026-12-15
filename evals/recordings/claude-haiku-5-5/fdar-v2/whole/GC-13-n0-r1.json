@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000447255",
+      "cost_usd": "0.000338755",
       "effort": "medium",
       "input_tokens": 6612,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1635,
+      "output_tokens": 1201,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +781,7 @@
               "source_quotes": [
                 "for nebulization"
               ],
-              "text": "For nebulization."
+              "text": "For nebulization"
             }
           ],
           "data": [
@@ -790,63 +790,63 @@
               "source_quotes": [
                 "received from ER via wheelchair"
               ],
-              "text": "Received from ER via wheelchair."
+              "text": "Received from ER via wheelchair"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] awake"
+                "awake"
               ],
-              "text": "[NICKNAME_1] awake."
+              "text": "Awake"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "hinihingal"
               ],
-              "text": "Short of breath."
+              "text": "Short of breath (hinihingal)"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "c/o DOB since kanina pa"
               ],
-              "text": "Complains of DOB since kanina pa."
+              "text": "Complains of DOB since kanina pa"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 28"
               ],
-              "text": "RR 28."
+              "text": "RR 28"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "SpO2 91% RA"
               ],
-              "text": "SpO2 91% RA."
+              "text": "SpO2 91% RA"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 110"
               ],
-              "text": "PR 110."
+              "text": "PR 110"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BP 120/80"
               ],
-              "text": "BP 120/80."
+              "text": "BP 120/80"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "audible wheezing both lungs"
               ],
-              "text": "Audible wheezing both lungs."
+              "text": "Audible wheezing both lungs"
             }
           ],
           "focus": {
@@ -855,7 +855,7 @@
               "hinihingal",
               "audible wheezing both lungs"
             ],
-            "text": "Shortness of breath with wheezing on arrival from ER"
+            "text": "Breathing difficulty with wheezing on arrival from ER"
           },
           "response": []
         }

@@ -5,7 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from nursing_core.demo import DEMO_FACILITIES, DemoCase, load_demo_cases
+from nursing_core.demo import DEMO_FACILITIES, DEMO_SETUP, DemoCase, load_demo_cases
 from nursing_core.domain.errors import AiBudgetReached, InvalidModelOutput, NoteUnsendable, PhiLeak
 from nursing_core.domain.facility import Locale
 from nursing_core.domain.glossary import GlossaryMatch, SearchLeg
@@ -132,8 +132,14 @@ def _missing(result: PipelineResult, rule: ChecklistRule) -> bool:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
 async def test_demo_cases_reproduce_expected_output(case: DemoCase) -> None:
+    # Drafted as a persona's job drafts them: the demo setup's prompt and the whole glossary.
     result = await run_fdar_pipeline(
-        case.rough_note, _patient(case), [], FakeProvider(case.model_output, case.patient)
+        case.rough_note,
+        _patient(case),
+        [],
+        FakeProvider(case.model_output, case.patient),
+        DEMO_SETUP.prompt_version,
+        glossary_whole=True,
     )
     assert isinstance(result, PipelineResult)
     assert result.draft == case.expected_draft

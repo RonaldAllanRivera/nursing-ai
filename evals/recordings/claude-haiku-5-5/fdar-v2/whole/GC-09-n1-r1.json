@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000269655",
+      "cost_usd": "0.000287655",
       "effort": "medium",
       "input_tokens": 6560,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 935,
+      "output_tokens": 1007,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,31 +781,24 @@
               "source_quotes": [
                 "Metoclopramide 10mg IVTT given"
               ],
-              "text": "Metoclopramide 10mg given IVTT."
+              "text": "Metoclopramide 10mg given IVTT (intravenous through tubing)."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "pinainom ng water 30cc"
-              ],
-              "text": "Water 30cc given by mouth."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "pinainom ng water 30cc",
                 "sips per order"
               ],
-              "text": "Sips per order."
+              "text": "Water 30cc given by mouth, in sips, per order."
             }
           ],
           "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "Metoclopramide 10mg IVTT given",
-              "pinainom ng water 30cc"
+              "Metoclopramide 10mg IVTT given"
             ],
-            "text": "Medicine given through the IV line and oral fluid intake"
+            "text": "Medicine given and oral fluid intake"
           },
           "response": []
         }

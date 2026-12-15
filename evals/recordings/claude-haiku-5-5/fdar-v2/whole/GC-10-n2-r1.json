@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000265605",
+      "cost_usd": "0.000349605",
       "effort": "medium",
       "input_tokens": 6564,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 918,
+      "output_tokens": 1254,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,7 +782,7 @@
               "source_quotes": [
                 "di pa dumudumi x2 days"
               ],
-              "text": "Not yet had a bowel movement, x2 days"
+              "text": "Has not had a bowel movement yet, x2 days"
             }
           ],
           "focus": {
@@ -790,7 +790,7 @@
             "source_quotes": [
               "di pa dumudumi x2 days"
             ],
-            "text": "Bowel elimination: no bowel movement for 2 days"
+            "text": "Bowel elimination"
           },
           "response": []
         },
@@ -802,7 +802,7 @@
               "source_quotes": [
                 "ayaw kumain ng dinner, konti lang"
               ],
-              "text": "Refused to eat dinner; ate only a little"
+              "text": "Does not want to eat dinner; only a little"
             }
           ],
           "focus": {
@@ -810,7 +810,7 @@
             "source_quotes": [
               "ayaw kumain ng dinner, konti lang"
             ],
-            "text": "Nutrition: poor oral intake at dinner"
+            "text": "Oral food intake"
           },
           "response": []
         },

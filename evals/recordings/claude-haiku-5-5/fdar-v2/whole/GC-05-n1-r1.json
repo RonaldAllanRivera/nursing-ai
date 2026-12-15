@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000400155",
+      "cost_usd": "0.000338155",
       "effort": "medium",
       "input_tokens": 6585,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1452,
+      "output_tokens": 1204,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,14 +781,14 @@
               "source_quotes": [
                 "pinainum ng water 50cc"
               ],
-              "text": "Given water 50cc to drink"
+              "text": "Given water by mouth, 50cc."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "side rails up"
               ],
-              "text": "Side rails up"
+              "text": "Side rails up."
             }
           ],
           "data": [
@@ -797,44 +797,31 @@
               "source_quotes": [
                 "c/o hillo and nasusuka"
               ],
-              "text": "Complains of dizziness and nausea"
+              "text": "Complains of dizziness and nausea."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "di nagsuka"
               ],
-              "text": "Did not vomit"
+              "text": "Did not vomit."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 100/60"
+                "BP 100/60 PR 88 BT 36.9"
               ],
-              "text": "BP 100/60"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 88"
-              ],
-              "text": "PR 88"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 36.9"
-              ],
-              "text": "BT 36.9"
+              "text": "BP 100/60, PR 88, BT 36.9."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "hillo",
-              "nasusuka"
+              "nasusuka",
+              "di nagsuka"
             ],
-            "text": "Dizziness and nausea"
+            "text": "Dizziness and nausea without vomiting"
           },
           "response": []
         }

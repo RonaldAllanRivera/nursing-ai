@@ -763,12 +763,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 6491,
-      "cost_usd": "0.000235755",
+      "cost_usd": "0.000242755",
       "effort": "medium",
       "input_tokens": 6567,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 798,
+      "output_tokens": 826,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,22 +790,23 @@
               "source_quotes": [
                 "ayaw inumin ang 6pm meds"
               ],
-              "text": "Refuses to take the 6pm medications"
+              "text": "Refuses to take the 6pm meds"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "nahihilo daw pag umiinom"
               ],
-              "text": "Reportedly feels dizzy when taking medications"
+              "text": "Reportedly feels dizzy when taking them"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "ayaw inumin ang 6pm meds"
+              "ayaw inumin ang 6pm meds",
+              "nahihilo daw pag umiinom"
             ],
-            "text": "Patient declining evening medications"
+            "text": "Refusal of evening medications with reported dizziness"
           },
           "response": []
         }
