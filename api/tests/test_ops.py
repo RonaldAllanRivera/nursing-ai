@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 import structlog.testing
@@ -11,10 +12,12 @@ from nursing_api.aws.clients import dual_stack_client
 from nursing_api.ops import Ops
 from nursing_api.settings import Settings
 from nursing_core.clock import FixedClock
+from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
 from nursing_core.glossary import EMBEDDING_MODEL
 from nursing_core.glossary.fake_embedder import FakeEmbedder
 from nursing_core.glossary.local_embedder import LocalEmbedder
 from nursing_core.glossary.seed import load_glossary
+from nursing_core.storage.audit import PgAuditLog
 from nursing_core.storage.glossary import PgGlossaryRepository
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -328,5 +331,55 @@ async def test_smoke_fails_the_database_when_an_extension_is_missing(database_ur
         result = await ops.run("smoke")
         assert (result.ok, result.failed) == (False, ["database"])
         assert result.extensions == {"vector": result.extensions["vector"]}
+    finally:
+        await engine.dispose()
+
+
+def _audit_event(version: int) -> NewAuditEvent:
+    return NewAuditEvent(
+        kind=AuditKind.NOTE_EDITED,
+        source=AuditSource.API,
+        actor_id=uuid4(),
+        encounter_id=uuid4(),
+        subject_id=uuid4(),
+        details={"version": version, "lines_changed": 1},
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_ops_task_passes_a_clean_audit_chain(database_url: str) -> None:
+    ops, engine = real_database_ops(database_url)
+    try:
+        log = PgAuditLog(engine, FixedClock(NOW))
+        last = [await log.record(_audit_event(version)) for version in (1, 2, 3)][-1]
+        with structlog.testing.capture_logs() as logs:
+            result = await ops.run("verify-audit-chain")
+        assert (result.ok, result.failed, result.audit_rows) == (True, [], 3)
+        assert result.audit_last == f"3:{last.hash}"
+        assert result.audit_broken_at is None
+        assert any(entry["event"] == "audit chain ok" for entry in logs)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_ops_task_reports_the_first_broken_row(database_url: str) -> None:
+    ops, engine = real_database_ops(database_url)
+    try:
+        log = PgAuditLog(engine, FixedClock(NOW))
+        for version in (1, 2, 3):
+            await log.record(_audit_event(version))
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("ALTER TABLE audit_event DISABLE TRIGGER audit_event_append_only")
+            )
+            await conn.execute(text("UPDATE audit_event SET source = 'mcp' WHERE seq = 2"))
+            await conn.execute(
+                text("ALTER TABLE audit_event ENABLE TRIGGER audit_event_append_only")
+            )
+        with structlog.testing.capture_logs() as logs:
+            result = await ops.run("verify-audit-chain")
+        assert (result.ok, result.failed, result.audit_broken_at) == (False, ["audit_chain"], 2)
+        assert any(entry["event"] == "audit chain broken" and entry["seq"] == 2 for entry in logs)
     finally:
         await engine.dispose()
