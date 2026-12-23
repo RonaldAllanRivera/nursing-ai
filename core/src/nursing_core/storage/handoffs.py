@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, FromClause, and_, func, insert, or_, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
@@ -21,31 +21,18 @@ from nursing_core.ports import Clock
 from nursing_core.storage import tables
 from nursing_core.storage.audit import append_event
 from nursing_core.storage.daily_cap import check_cap, lock_author
-from nursing_core.storage.notes import JOB_LEASE, MAX_JOB_ATTEMPTS, RESEND_AFTER
+
+# The integrator will make these two public: they take any job table, so the handoffs share them.
+from nursing_core.storage.notes import (
+    JOB_LEASE,
+    MAX_JOB_ATTEMPTS,
+    _due,  # pyright: ignore[reportPrivateUsage]
+    _last_sent,  # pyright: ignore[reportPrivateUsage]
+)
 from nursing_core.storage.rows import handoff_from_row, shift_columns
 
 _HANDOFF = tables.handoff
 _USER = tables.app_user
-
-
-def _last_sent(table: FromClause) -> ColumnElement[datetime]:
-    """When a handoff's message last went out: its last re-send, else its creation."""
-    return func.coalesce(table.c.sent_at, table.c.created_at)
-
-
-def _due(table: FromClause, now: datetime) -> ColumnElement[bool]:
-    """A handoff whose message should go again: `queued`, or `running` with its lease over, and
-    last sent longer than `RESEND_AFTER` ago."""
-    return and_(
-        _last_sent(table) < now - RESEND_AFTER,
-        or_(
-            table.c.status == JobStatus.QUEUED.value,
-            and_(
-                table.c.status == JobStatus.RUNNING.value,
-                or_(table.c.claimed_at.is_(None), table.c.claimed_at < now - JOB_LEASE),
-            ),
-        ),
-    )
 
 
 class PgHandoffRepository:
