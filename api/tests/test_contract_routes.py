@@ -143,9 +143,6 @@ NEW_ROUTES = {
     ("POST", f"/api/v1/users/{USER}/revoke"),
     ("POST", f"/api/v1/users/{USER}/pin-reset"),
     ("POST", f"/api/v1/rough-notes/{ROUGH}/draft-jobs"),
-    ("POST", f"/api/v1/patients/{PATIENT}/handoffs"),
-    ("GET", f"/api/v1/patients/{PATIENT}/handoffs/latest"),
-    ("GET", f"/api/v1/handoffs/{HANDOFF}"),
 }
 # Hidden from openapi.json: the e2e harness's sign-in and the SQS worker's and ops' events.
 HIDDEN: list[tuple[str, str, dict[str, Any]]] = [
