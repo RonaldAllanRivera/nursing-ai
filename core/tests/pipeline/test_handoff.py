@@ -17,7 +17,7 @@ from nursing_core.domain.agent import (
 )
 from nursing_core.domain.errors import InvalidModelOutput, NoteUnsendable
 from nursing_core.domain.facility import Locale
-from nursing_core.domain.glossary import GlossaryContext, GlossaryFile
+from nursing_core.domain.glossary import GlossaryFile
 from nursing_core.domain.handoff import (
     ModelHandoffDraft,
     ModelHandoffLine,
@@ -28,6 +28,9 @@ from nursing_core.domain.notes import GenerationInfo, LineStatus
 from nursing_core.domain.patient import PatientIdentity, Relative
 from nursing_core.domain.units import Ucum, UnitDefaults
 from nursing_core.glossary.seed import load_glossary
+from nursing_core.pipeline.fdar import (
+    _glossary_for_request,  # pyright: ignore[reportPrivateUsage]
+)
 from nursing_core.pipeline.handoff import check_handoff, run_packed
 from nursing_core.pipeline.redact import RedactionSession
 from nursing_core.pipeline.sources import SourcePack
@@ -396,18 +399,13 @@ async def test_the_glossary_block_comes_first_with_a_cache_mark() -> None:
     model = ScriptedAgentModel([_answer_turn()])
     await _run(model, FakeToolbox(_all_answers()), glossary=glossary, locale=Locale.EN_PH)
     first, second = model.requests[0].messages[0].blocks
-    contexts = [
-        GlossaryContext(
-            term=e.term,
-            meanings=tuple(m.text for m in e.meanings_for(Locale.EN_PH)),
-            ambiguous=e.is_ambiguous_for(Locale.EN_PH),
-        )
-        for e in glossary.terms
-        if e.meanings_for(Locale.EN_PH)
-    ]
+    # fdar's own whole-glossary path, so a change there fails this test.
+    note_drafts = await _glossary_for_request(  # pyright: ignore[reportPrivateUsage]
+        "", Locale.EN_PH, None, True
+    )
     assert first == {
         "type": "text",
-        "text": _glossary_text(contexts),
+        "text": _glossary_text(note_drafts),
         "cache_control": {"type": "ephemeral"},
     }
     assert "cache_control" not in second

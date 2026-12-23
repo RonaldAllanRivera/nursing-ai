@@ -6,7 +6,6 @@ differ and the terms with two meanings. The model decides none of those.
 """
 
 from collections.abc import Sequence
-from functools import cache
 
 from nursing_core.agent.tools import ToolName
 from nursing_core.domain.agent import (
@@ -21,7 +20,7 @@ from nursing_core.domain.agent import (
 )
 from nursing_core.domain.errors import InvalidModelOutput, NoteUnsendable
 from nursing_core.domain.facility import Locale
-from nursing_core.domain.glossary import GlossaryContext, GlossaryFile
+from nursing_core.domain.glossary import GlossaryFile
 from nursing_core.domain.handoff import (
     HandoffDraft,
     HandoffLine,
@@ -31,7 +30,13 @@ from nursing_core.domain.handoff import (
 )
 from nursing_core.domain.notes import LineStatus, SourceQuote
 from nursing_core.domain.units import UnitDefaults
-from nursing_core.glossary.seed import load_glossary
+
+# The note drafts' own glossary builders: sharing them keeps the bytes (and the cache prefix) the
+# same. The integrator is asked to make these names public.
+from nursing_core.pipeline.fdar import (
+    _context,  # pyright: ignore[reportPrivateUsage]
+    _packaged_glossary,  # pyright: ignore[reportPrivateUsage]
+)
 from nursing_core.pipeline.glossary_flags import scan_quotes, typed_note
 from nursing_core.pipeline.redact import RedactionSession
 from nursing_core.pipeline.sources import SourcePack
@@ -47,12 +52,6 @@ from nursing_core.providers.anthropic import (
 
 _ASK = "\n\nWrite the handoff draft from these sources."
 _NAME_TOKENS = ("[PATIENT_", "[NICKNAME_", "[RELATIVE_")
-
-
-@cache
-def _packaged_glossary() -> GlossaryFile:
-    """The seed, read once per process."""
-    return load_glossary()
 
 
 def _names(session: RedactionSession) -> list[str]:
@@ -125,15 +124,7 @@ def check_handoff(
 
 def _glossary_block(glossary: GlossaryFile, locale: Locale) -> dict[str, object]:
     """The whole glossary for the locale, as the note drafts send it, marked to be cached."""
-    contexts = [
-        GlossaryContext(
-            term=entry.term,
-            meanings=tuple(m.text for m in entry.meanings_for(locale)),
-            ambiguous=entry.is_ambiguous_for(locale),
-        )
-        for entry in glossary.terms
-        if entry.meanings_for(locale)
-    ]
+    contexts = [_context(entry, locale) for entry in glossary.terms if entry.meanings_for(locale)]
     return {
         "type": "text",
         "text": _glossary_text(contexts),
