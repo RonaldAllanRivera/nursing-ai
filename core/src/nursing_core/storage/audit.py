@@ -5,6 +5,13 @@ A change and its event are saved together: the repository that makes the change 
 whole log and keeps it until that transaction ends, so nothing may wait on a row after it.
 """
 
+import argparse
+import asyncio
+import os
+import re
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
 
@@ -12,11 +19,14 @@ from pydantic import ValidationError
 from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from nursing_core.db import create_engine
 from nursing_core.domain.audit import (
+    GENESIS,
     VIEW_KINDS,
     AuditEvent,
     NewAuditEvent,
     UnreadableRow,
+    first_break,
     link,
 )
 from nursing_core.ports import Clock
@@ -164,3 +174,109 @@ class MemoryAuditLog:
             ):
                 return None
         return await self.record(event)
+
+
+@dataclass(frozen=True)
+class ChainReport:
+    rows: int  # rows read
+    last_seq: int  # the last row read; 0 for an empty log
+    last_hash: str  # the last row read's hash; GENESIS for an empty log
+    broken_at: int | None  # the first row that doesn't follow, or None
+
+
+async def check_chain(
+    engine: AsyncEngine, *, expect: tuple[int, str] | None = None, batch: int = 1000
+) -> ChainReport:
+    """Reads the whole log in number order and names the first row that doesn't follow.
+
+    Rows cut from the end leave no break, so `expect=(seq, hash)` is a row noted elsewhere: the log
+    must reach that row and its hash must match. A log that ends before it breaks at its first
+    missing row; a different hash breaks at that row. A real break earlier wins. `batch` is the
+    page size and must be at least 1; one connection serves every page.
+    """
+    if batch < 1:
+        raise ValueError("batch must be at least 1")
+    rows, last, broken_at = 0, None, None
+    expected_seen: str | None = None
+    async with engine.connect() as conn:
+        while broken_at is None:
+            after = 0 if last is None else last.seq
+            stored = (
+                await conn.execute(
+                    select(_EVENT).where(_EVENT.c.seq > after).order_by(_EVENT.c.seq).limit(batch)
+                )
+            ).all()
+            if not stored:
+                break
+            events = [read_row(row) for row in stored]
+            rows += len(events)
+            broken_at = first_break(events, last)
+            for event in events:
+                if isinstance(event, UnreadableRow) or (
+                    broken_at is not None and event.seq >= broken_at
+                ):
+                    break
+                last = event
+                if expect is not None and event.seq == expect[0]:
+                    expected_seen = event.hash
+    last_seq = 0 if last is None else last.seq
+    last_hash = GENESIS if last is None else last.hash
+    if expect is not None:
+        if broken_at is None and expect[0] == 0:
+            broken_at = None if expect[1] == GENESIS else 1
+        elif broken_at is None and last_seq < expect[0]:
+            broken_at = last_seq + 1
+        elif (
+            expect[0] > 0
+            and (broken_at is None or expect[0] < broken_at)
+            and expected_seen != expect[1]
+        ):
+            broken_at = expect[0]
+    return ChainReport(rows, last_seq, last_hash, broken_at)
+
+
+def parse_expect(value: str) -> tuple[int, str]:
+    """`SEQ:HASH`: a row number (0 only for the empty log) and the 64 lowercase hex of its hash."""
+    match = re.fullmatch(r"(\d+):([0-9a-f]{64})", value)
+    if match is None or (int(match[1]) == 0 and match[2] != GENESIS):
+        raise ValueError("expected SEQ:HASH, the row number and its 64-digit hash")
+    return int(match[1]), match[2]
+
+
+def _expect_argument(value: str) -> tuple[int, str]:
+    try:
+        return parse_expect(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """`python -m nursing_core.storage.audit verify [--expect SEQ:HASH]` on `DATABASE_URL`."""
+    parser = argparse.ArgumentParser(prog="nursing_core.storage.audit")
+    commands = parser.add_subparsers(dest="command", required=True)
+    verify = commands.add_parser("verify", help="find the first changed row in the audit log")
+    verify.add_argument(
+        "--expect", type=_expect_argument, metavar="SEQ:HASH", help="a row noted elsewhere"
+    )
+    args = parser.parse_args(argv)
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        sys.exit("DATABASE_URL is not set")
+
+    async def run() -> ChainReport:
+        engine = create_engine(url)
+        try:
+            return await check_chain(engine, expect=args.expect)
+        finally:
+            await engine.dispose()
+
+    report = asyncio.run(run())
+    if report.broken_at is not None:
+        print(f"broken at row {report.broken_at}")
+        return 1
+    print(f"ok: {report.rows} rows, last {report.last_seq}:{report.last_hash}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

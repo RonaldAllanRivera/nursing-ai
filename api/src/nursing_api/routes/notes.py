@@ -3,13 +3,16 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Response
+from nursing_core.domain.audit import AuditKind
 from nursing_core.domain.errors import NoteLocked, NotFound, StaleVersion
 from nursing_core.domain.notes import Discard, Note, NoteStatus, RoughNote
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.storage.signing import signed_record
 
+from nursing_api.audit import viewed
 from nursing_api.auth.pin_check import SessionEnded, prove_pin, session_ended_response
 from nursing_api.deps import (
+    AuditDep,
     ClockDep,
     NotesDep,
     NurseDep,
@@ -91,9 +94,21 @@ def check_current(note: Note, if_match: str) -> None:
     responses={200: {"headers": etag_header()}, **problems(401, 403, 404, 422, 423)},
 )
 async def get_note(
-    note_id: UUID, response: Response, nurse: NurseDep, notes: NotesDep, patients: PatientsDep
+    note_id: UUID,
+    response: Response,
+    nurse: NurseDep,
+    notes: NotesDep,
+    patients: PatientsDep,
+    audit: AuditDep,
 ) -> NoteOut:
     found = await find_note(note_id, nurse, notes, patients)
+    await viewed(
+        audit,
+        nurse,
+        AuditKind.NOTE_VIEWED,
+        encounter_id=found.note.encounter_id,
+        subject_id=note_id,
+    )
     return answer(response, found, found.note)
 
 

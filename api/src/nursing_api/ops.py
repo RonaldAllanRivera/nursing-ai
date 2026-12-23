@@ -24,6 +24,7 @@ import structlog
 from nursing_core.glossary.local_embedder import local_embedder_if_present
 from nursing_core.glossary.seed import SEED_PATH
 from nursing_core.ports import Clock, EmbeddingProvider
+from nursing_core.storage.audit import check_chain
 from nursing_core.storage.glossary import PgGlossaryRepository, import_glossary
 from nursing_core.storage.migrate import upgrade
 from nursing_core.storage.seed import seed
@@ -39,7 +40,7 @@ if TYPE_CHECKING:  # the stubs are a dev dependency: never imported at run time
 
 log = structlog.get_logger("nursing_api.ops")
 
-TASKS = ("migrate", "seed-demo", "smoke")
+TASKS = ("migrate", "seed-demo", "smoke", "verify-audit-chain")
 GOOGLE_HOST = "accounts.google.com"
 GOOGLE_DISCOVERY = f"https://{GOOGLE_HOST}/.well-known/openid-configuration"
 ANTHROPIC_HOST = "api.anthropic.com"
@@ -59,6 +60,12 @@ class OpsResult:
     # row count. Empty and None for the other tasks, and when the database check was replaced.
     extensions: dict[str, str] = field(default_factory=dict[str, str])
     glossary_rows: int | None = None
+    # What `verify-audit-chain` read: the rows checked, the last row read as "SEQ:HASH" (past
+    # `audit_broken_at` when only a known head didn't match) and the first row that doesn't
+    # follow. None for the other tasks.
+    audit_rows: int | None = None
+    audit_last: str | None = None
+    audit_broken_at: int | None = None
 
 
 class Network(Protocol):
@@ -152,8 +159,12 @@ class Ops:
         self._extensions: dict[str, str] = {}
         self._glossary_rows: int | None = None
 
-    async def run(self, task: str) -> OpsResult:
-        """Run `task` (one of TASKS) and say how it went."""
+    async def run(self, task: str, *, expect: tuple[int, str] | None = None) -> OpsResult:
+        """Run `task` (one of TASKS) and say how it went.
+
+        `expect` is `verify-audit-chain`'s row noted elsewhere, `(seq, hash)`; the other tasks
+        ignore it.
+        """
         if task == "smoke":
             return await self._smoke()
         if task == "seed-demo" and self._settings.app_env != "demo":
@@ -163,6 +174,8 @@ class Ops:
             return await self._guarded(task, self._upgrade(self._settings.database_url))
         if task == "seed-demo":
             return await self._guarded(task, self._seed_demo())
+        if task == "verify-audit-chain":
+            return await self._verify_audit_chain(expect)
         raise ValueError("unknown ops task")
 
     async def _seed_demo(self) -> None:
@@ -191,6 +204,27 @@ class Ops:
             return OpsResult(task, ok=False, failed=[task])
         log.info("ops task done", task=task)
         return OpsResult(task, ok=True)
+
+    async def _verify_audit_chain(self, expect: tuple[int, str] | None) -> OpsResult:
+        task = "verify-audit-chain"
+        try:
+            report = await check_chain(self._engine, expect=expect)
+        except Exception as error:  # answered as a failed task, class only logged
+            log.error("ops task failed", task=task, error_class=type(error).__name__)
+            return OpsResult(task, ok=False, failed=[task])
+        last = f"{report.last_seq}:{report.last_hash}"
+        if report.broken_at is None:
+            log.info("audit chain ok", task=task, rows=report.rows, last=last)
+        else:
+            log.error("audit chain broken", task=task, seq=report.broken_at)
+        return OpsResult(
+            task,
+            ok=report.broken_at is None,
+            failed=[] if report.broken_at is None else ["audit_chain"],
+            audit_rows=report.rows,
+            audit_last=last,
+            audit_broken_at=report.broken_at,
+        )
 
     async def _smoke(self) -> OpsResult:
         checks: list[tuple[str, Callable[[], Awaitable[None]]]] = [

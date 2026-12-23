@@ -112,7 +112,9 @@ async def invite(
         await prove_pin(signed_in, body.pin, users=users, sessions=sessions, clock=clock)
     except SessionEnded:
         return session_ended_response()
-    invited = await users.invite(body.email, body.role, body.facility_key, actor.id)
+    invited = await users.invite(
+        body.email, body.role, body.facility_key, actor.id, now=clock.now()
+    )
     return user_out(invited)
 
 
@@ -139,7 +141,7 @@ async def revoke(
         await prove_pin(signed_in, body.pin, users=users, sessions=sessions, clock=clock)
     except SessionEnded:
         return session_ended_response()
-    return user_out(await users.revoke(target.id, clock.now()))
+    return user_out(await users.revoke(target.id, clock.now(), by=actor.id))
 
 
 @router.post(
@@ -175,6 +177,6 @@ async def reset_pin(
         await prove_pin(signed_in, body.pin, users=users, sessions=sessions, clock=clock)
     except SessionEnded:
         return session_ended_response()
-    reset = await users.reset_pin(target.id)
+    reset = await users.reset_pin(target.id, by=actor.id, now=clock.now())
     log.warning("security.pin_reset", user_id=str(target.id), by_user_id=str(actor.id))
     return user_out(reset)

@@ -8,12 +8,14 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from nursing_core.demo import DEMO_PIN, DemoCase, load_demo_cases
+from nursing_core.domain.audit import AuditEvent, AuditKind, AuditSource
 from nursing_core.domain.facility import FacilitySettings
 from nursing_core.domain.hashing import SignedContent, content_hash, signed_content
 from nursing_core.domain.notes import NoteStatus, unresolved_line_ids
 from nursing_core.domain.units import Ucum
 from nursing_core.domain.users import Role
 from nursing_core.storage import tables
+from nursing_core.storage.audit import event_from_row
 from sqlalchemy import func, select
 
 from .fake_google import add_google_user
@@ -666,3 +668,72 @@ async def test_wrong_pins_on_unlock_and_on_sign_add_up_to_one_lock(
     assert (signs[2].status_code, signs[2].json()["code"]) == (423, "pin_locked")
     assert await pin_locked_at(app, user_id) is not None
     assert [e["user_id"] for e in locked_events(capfd.readouterr().out)] == [str(user_id)]
+
+
+async def pin_rows(app: FastAPI, user_id: UUID) -> list[AuditEvent]:
+    """The user's PIN rows in log order (the log also holds the note rows)."""
+    kinds = (AuditKind.PIN_FAILED.value, AuditKind.PIN_LOCKED.value)
+    async with app.state.engine.connect() as conn:
+        found = (
+            await conn.execute(
+                select(tables.audit_event)
+                .where(tables.audit_event.c.kind.in_(kinds))
+                .order_by(tables.audit_event.c.seq)
+            )
+        ).all()
+    events = [event_from_row(row) for row in found]
+    return [e for e in events if e.actor_id == user_id]
+
+
+@pytest.mark.asyncio
+async def test_the_fifth_wrong_pin_adds_a_failed_and_a_locked_row(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    user_id = await google_nurse(app, client)
+    note_id = await make_draft(app, client)
+    version = (await confirm_flagged(client, note_id)).json()["version"]
+
+    for _ in range(5):
+        await client.post(url(note_id, "/sign"), json=WRONG_PIN, headers=ifm(version))
+    right = await client.post(url(note_id, "/sign"), json={"pin": GOOGLE_PIN}, headers=ifm(version))
+    assert right.status_code == 423  # locked: the sixth try adds no row
+
+    rows = await pin_rows(app, user_id)
+    assert [(r.kind, r.details) for r in rows] == [
+        *[(AuditKind.PIN_FAILED, {"tries_left": n}) for n in (4, 3, 2, 1, 0)],
+        (AuditKind.PIN_LOCKED, {}),
+    ]
+    assert all((r.source, r.subject_id) == (AuditSource.API, user_id) for r in rows)
+
+
+@pytest.mark.asyncio
+async def test_a_right_pin_adds_no_pin_row(app: FastAPI, client: httpx.AsyncClient) -> None:
+    user_id = await google_nurse(app, client)
+    note_id = await make_draft(app, client)
+    version = (await confirm_flagged(client, note_id)).json()["version"]
+
+    signed = await client.post(
+        url(note_id, "/sign"), json={"pin": GOOGLE_PIN}, headers=ifm(version)
+    )
+
+    assert signed.status_code == 200, signed.text
+    assert await pin_rows(app, user_id) == []
+
+
+@pytest.mark.asyncio
+async def test_a_personas_wrong_pin_is_logged_too(app: FastAPI, client: httpx.AsyncClient) -> None:
+    await sign_in(client, PH_STAFF)
+    note_id = await make_draft(app, client)
+    version = (await confirm_flagged(client, note_id)).json()["version"]
+
+    answers = [
+        await client.post(url(note_id, "/sign"), json=WRONG_PIN, headers=ifm(version))
+        for _ in range(5)
+    ]
+    assert answers[-1].status_code == 401  # her fifth ends her session
+
+    rows = await pin_rows(app, PH_STAFF)
+    assert [(r.kind, r.details) for r in rows] == [
+        (AuditKind.PIN_FAILED, {"tries_left": n}) for n in (4, 3, 2, 1, 0)
+    ]  # her account never locks, so no pin_locked row
+    assert {(r.source, r.subject_id) for r in rows} == {(AuditSource.API, PH_STAFF)}

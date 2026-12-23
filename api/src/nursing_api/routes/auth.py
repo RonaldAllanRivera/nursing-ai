@@ -210,7 +210,7 @@ async def _sign_in(
     """The verified person against the invite list: a session for her, or a reason."""
     email = identity.email.strip().lower()
     if email == settings.bootstrap_admin_email:
-        await users.ensure_bootstrap_admin(email)
+        await users.ensure_bootstrap_admin(email, now)
     user = await users.get_user_by_email(email)
     if user is None:
         return _refuse(settings, "no_access", "no_access")

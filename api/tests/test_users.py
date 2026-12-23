@@ -11,8 +11,10 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from nursing_core.demo import DEMO_PERSONAS, DEMO_PIN
+from nursing_core.domain.audit import AuditEvent, AuditKind
 from nursing_core.domain.users import Role
 from nursing_core.storage import tables
+from nursing_core.storage.audit import event_from_row
 from sqlalchemy import select, update
 
 from .fake_google import add_google_user
@@ -375,3 +377,53 @@ async def test_inviting_to_an_unknown_facility_is_a_field_error(admin: httpx.Asy
     # uncounted; a wrong PIN with a real facility is still refused.
     wrong = await admin.post(USERS, json=body | {"facility_key": "ph-demo", "pin": WRONG})
     assert wrong.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_an_invite_row_has_no_email(app: FastAPI, admin: httpx.AsyncClient) -> None:
+    body = {"email": NEW, "role": "staff_nurse", "facility_key": "ph-demo", "pin": PIN}
+    invited = await admin.post(USERS, json=body)
+    assert invited.status_code == 201
+    assert (await admin.post(USERS, json=body)).status_code == 409  # refused: no second row
+
+    async with app.state.engine.connect() as conn:
+        found = (
+            await conn.execute(
+                select(tables.audit_event).where(
+                    tables.audit_event.c.kind == AuditKind.STAFF_INVITED.value
+                )
+            )
+        ).all()
+    assert len(found) == 1
+    event = event_from_row(found[0])
+    assert isinstance(event, AuditEvent)
+    assert event.details == {"role": "staff_nurse"}
+    assert str(event.subject_id) == invited.json()["id"]
+    assert NEW not in " ".join(str(value) for value in found[0])
+
+
+@pytest.mark.asyncio
+async def test_revoking_and_resetting_name_the_admin(
+    app: FastAPI, admin: httpx.AsyncClient
+) -> None:
+    body = {"email": NEW, "role": "staff_nurse", "facility_key": "ph-demo", "pin": PIN}
+    target = (await admin.post(USERS, json=body)).json()["id"]
+
+    assert (await admin.post(f"{USERS}/{target}/pin-reset", json={"pin": PIN})).status_code == 200
+    assert (await admin.post(f"{USERS}/{target}/revoke", json={"pin": PIN})).status_code == 200
+
+    async with app.state.engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                select(tables.audit_event.c.kind, tables.audit_event.c.actor_id)
+                .where(tables.audit_event.c.subject_id == UUID(target))
+                .order_by(tables.audit_event.c.seq)
+            )
+        ).all()
+    actors = {actor for _, actor in rows}
+    assert [kind for kind, _ in rows] == ["staff_invited", "pin_reset", "staff_revoked"]
+    async with app.state.engine.connect() as conn:
+        admin_id = await conn.scalar(
+            select(tables.app_user.c.id).where(tables.app_user.c.email == "real.admin@example.com")
+        )
+    assert actors == {admin_id}
