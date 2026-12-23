@@ -1,4 +1,4 @@
-"""The draft queue on SQS: one message per job, carrying only the job's id.
+"""The draft queue on SQS: one message per job, carrying only its id and kind (note or handoff).
 
 boto3 is synchronous, so each call runs in a thread. The worker Lambda reads the messages
 (POST /events); nothing here receives or deletes them.
@@ -33,14 +33,12 @@ class SqsDraftJobQueue:
         self._client: SQSClient | None = None
 
     async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None:
-        if kind is not JobKind.NOTE:
-            raise NotImplementedError("the worker can't draft a handoff yet")
         if self._client is None:
             self._client = make_client()  # once, on first use
         await asyncio.to_thread(
             self._client.send_message,
             QueueUrl=self._queue_url,
-            MessageBody=json.dumps({"job_id": str(job_id)}),
+            MessageBody=json.dumps({"job_id": str(job_id), "kind": kind.value}),
         )
 
     async def start(self, wait_seconds: float) -> None:

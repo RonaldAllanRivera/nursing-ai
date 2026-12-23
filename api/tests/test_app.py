@@ -16,6 +16,7 @@ from nursing_api.queue import ManagedQueue
 from nursing_api.settings import Settings
 from nursing_api.worker import InProcessQueue
 from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
+from nursing_core.storage.handoffs import PgHandoffRepository
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import NullPool
 from types_boto3_ssm import SSMClient
@@ -108,6 +109,17 @@ async def test_without_a_queue_url_drafts_run_in_process(database_url: str) -> N
     async with app.router.lifespan_context(app):
         queue: ManagedQueue = app.state.queue
         assert isinstance(queue, InProcessQueue)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("role", "drafts"), [("api", True), ("worker", True), ("ops", False)])
+async def test_only_a_role_that_drafts_has_a_handoff_worker(
+    database_url: str, role: Literal["api", "worker", "ops"], drafts: bool
+) -> None:
+    app = create_app(Settings(database_url=database_url, app_role=role))
+    async with app.router.lifespan_context(app):
+        assert isinstance(app.state.handoffs, PgHandoffRepository)  # every role has the repository
+        assert hasattr(app.state, "handoff_worker") is drafts
 
 
 @pytest.mark.asyncio

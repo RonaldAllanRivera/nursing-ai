@@ -49,12 +49,15 @@ def stubbed(monkeypatch: pytest.MonkeyPatch) -> Iterator[Stubber]:
 
 
 @pytest.mark.asyncio
-async def test_enqueue_sends_one_message_with_the_job_id(stubbed: Stubber) -> None:
+async def test_enqueue_sends_one_message_with_the_job_id_and_kind(stubbed: Stubber) -> None:
     job_id = uuid4()
     stubbed.add_response(
         "send_message",
         {"MessageId": "m-1", "MD5OfMessageBody": "0" * 32},
-        {"QueueUrl": QUEUE_URL, "MessageBody": json.dumps({"job_id": str(job_id)})},
+        {
+            "QueueUrl": QUEUE_URL,
+            "MessageBody": json.dumps({"job_id": str(job_id), "kind": "note"}),
+        },
     )
 
     await SqsDraftJobQueue(QUEUE_URL).enqueue(job_id)
@@ -63,9 +66,19 @@ async def test_enqueue_sends_one_message_with_the_job_id(stubbed: Stubber) -> No
 
 
 @pytest.mark.asyncio
-async def test_a_handoff_job_is_not_sent_until_the_worker_can_run_one(stubbed: Stubber) -> None:
-    with pytest.raises(NotImplementedError):
-        await SqsDraftJobQueue(QUEUE_URL).enqueue(uuid4(), JobKind.HANDOFF)
+async def test_a_handoff_job_is_sent_with_its_kind(stubbed: Stubber) -> None:
+    handoff_id = uuid4()
+    stubbed.add_response(
+        "send_message",
+        {"MessageId": "m-2", "MD5OfMessageBody": "0" * 32},
+        {
+            "QueueUrl": QUEUE_URL,
+            "MessageBody": json.dumps({"job_id": str(handoff_id), "kind": "handoff"}),
+        },
+    )
+
+    await SqsDraftJobQueue(QUEUE_URL).enqueue(handoff_id, JobKind.HANDOFF)
+
     stubbed.assert_no_pending_responses()
 
 
@@ -87,7 +100,8 @@ async def test_a_queue_url_builds_the_sqs_queue(stubbed: Stubber) -> None:
     settings = Settings(
         database_url="postgresql+asyncpg://u@localhost/u", draft_queue_url=QUEUE_URL
     )
-    assert isinstance(build_queue(settings, never_run, None), SqsDraftJobQueue)  # type: ignore[arg-type]
+    queue = build_queue(settings, {JobKind.NOTE: never_run}, None, None)  # type: ignore[arg-type]
+    assert isinstance(queue, SqsDraftJobQueue)
 
 
 @pytest.mark.asyncio
