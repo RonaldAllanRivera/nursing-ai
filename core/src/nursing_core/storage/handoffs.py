@@ -99,6 +99,20 @@ class PgHandoffRepository:
             raise NotFound("no such handoff")
         return handoff_from_row(row)
 
+    async def requested_by_persona(self, handoff_id: UUID) -> bool:
+        """Whether a demo persona asked for the handoff. Raises NotFound without the handoff."""
+        async with self._engine.begin() as conn:
+            persona = (
+                await conn.execute(
+                    select(_USER.c.persona)
+                    .join(_HANDOFF, _HANDOFF.c.requested_by == _USER.c.id)
+                    .where(_HANDOFF.c.id == handoff_id)
+                )
+            ).scalar_one_or_none()
+        if persona is None:
+            raise NotFound("no such handoff")
+        return persona
+
     async def latest(self, encounter_id: UUID, *, persona: bool) -> Handoff | None:
         """The newest handoff, whatever its status, that a demo persona (or an invited person)
         asked for."""

@@ -215,6 +215,18 @@ async def test_latest_keeps_personas_and_invited_people_apart(engine: AsyncEngin
 
 
 @pytest.mark.asyncio
+async def test_requested_by_persona_tells_the_two_sides_apart(engine: AsyncEngine) -> None:
+    world, repo, _ = await _setup(engine)
+    invited = await _invited_person(engine, world)
+    theirs = await repo.add(_handoff(world), "p1")
+    mine = await repo.add(_handoff(world, requested_by=invited), "i1")
+    assert await repo.requested_by_persona(theirs.id) is True
+    assert await repo.requested_by_persona(mine.id) is False
+    with pytest.raises(NotFound):
+        await repo.requested_by_persona(uuid4())
+
+
+@pytest.mark.asyncio
 async def test_latest_breaks_a_tie_on_the_newer_id(engine: AsyncEngine) -> None:
     world, repo, _ = await _setup(engine)
     low = await repo.add(_handoff(world, id=UUID(int=1)), "a")

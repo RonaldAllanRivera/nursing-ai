@@ -206,4 +206,9 @@ async def get_handoff(
     handoff = await handoffs.get(handoff_id)
     patient = await patients.get_patient_by_encounter(handoff.encounter_id)
     ensure_own_facility(nurse, patient)
+    # As a note (`find_note`): the other side's handoff (a demo persona against an invited person,
+    # whose handoffs share the demo facilities) looks like no handoff at all, and is never sent
+    # again or recorded as viewed from here.
+    if await handoffs.requested_by_persona(handoff.id) is not nurse.user.persona:
+        raise NotFound("no such handoff")
     return await read_handoff(handoff, patient, nurse, handoffs, queue, audit)

@@ -334,3 +334,37 @@ async def test_viewing_and_drafting_a_handoff_are_logged(
         assert second.json()["id"] == asked["id"]
         assert await audit_rows(app, "handoff_drafted", handoff_id) == 1
         assert await audit_rows(app, "handoff_viewed", handoff_id) == 1  # once per 15 minutes
+
+
+@pytest.mark.asyncio
+async def test_the_other_sides_handoff_is_404(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, clock: MutableClock
+) -> None:
+    sent: list[UUID] = []
+
+    async def enqueue(job_id: UUID, kind: object = None) -> None:
+        del kind
+        sent.append(job_id)
+
+    monkeypatch.setattr(app.state.queue, "enqueue", enqueue)
+    invited = await add_invited_nurse(app, "ph-demo")
+    async with client_for(app) as persona, client_for(app) as other:
+        await sign_in(persona, PH_STAFF)
+        await sign_in(other, invited)
+        await seed_note(persona)
+        await seed_note(other, "note-2")
+        theirs = (await persona.post(ASK, headers=KEY)).json()["id"]
+        mine = (await other.post(ASK, headers=KEY)).json()["id"]
+        sent.clear()
+        clock.advance(timedelta(minutes=5))  # both are due to be sent again, if a poll may
+        async with app.state.engine.begin() as conn:
+            await conn.execute(tables.session.update().values(last_active_at=clock.now()))
+        seen_by_invited = await other.get(f"/api/v1/handoffs/{theirs}")
+        seen_by_persona = await persona.get(f"/api/v1/handoffs/{mine}")
+        missing = await other.get(f"/api/v1/handoffs/{uuid4()}")
+    for refused in (seen_by_invited, seen_by_persona):
+        assert (refused.status_code, refused.json()["code"]) == (404, "not_found")
+        assert refused.json() == missing.json()  # no different from a handoff that isn't there
+    assert sent == []
+    assert await audit_rows(app, "handoff_viewed", UUID(theirs)) == 0
+    assert await audit_rows(app, "handoff_viewed", UUID(mine)) == 0
