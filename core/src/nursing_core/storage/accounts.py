@@ -19,10 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from nursing_core.auth.pins import MAX_PIN_TRIES
 from nursing_core.domain import DomainModel
+from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
 from nursing_core.domain.errors import EmailTaken, IdentityMismatch, NotFound
 from nursing_core.domain.shifts import ShiftRef
 from nursing_core.domain.users import Role, UserStatus
 from nursing_core.storage import tables
+from nursing_core.storage.audit import append_event
 from nursing_core.storage.rows import optional_shift_from_row, shift_columns
 
 SESSION_LIFETIME = timedelta(hours=12)  # the admin's session; a facility's own length is its own
@@ -117,6 +119,22 @@ async def _load_user(conn: AsyncConnection, user_id: UUID) -> StoredUser:
     return _user_from_row(row)
 
 
+def _person_event(
+    kind: AuditKind,
+    actor_id: UUID | None,
+    subject_id: UUID,
+    details: dict[str, str | int | bool] | None = None,
+) -> NewAuditEvent:
+    """An account event: `SYSTEM` when no person did it, `API` otherwise."""
+    return NewAuditEvent(
+        kind=kind,
+        source=AuditSource.SYSTEM if actor_id is None else AuditSource.API,
+        actor_id=actor_id,
+        subject_id=subject_id,
+        details=details or {},
+    )
+
+
 class PgUserRepository:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -145,11 +163,18 @@ class PgUserRepository:
             return [_user_from_row(row) for row in (await conn.execute(query)).all()]
 
     async def invite(
-        self, email: str, role: Role, facility_key: str | None, invited_by: UUID | None
+        self,
+        email: str,
+        role: Role,
+        facility_key: str | None,
+        invited_by: UUID | None,
+        *,
+        now: datetime,
     ) -> StoredUser:
         """Adds an invite. Its name and initials are placeholders until the first Google sign-in.
 
-        Raises `EmailTaken` when the email belongs to anyone, revoked or not.
+        Raises `EmailTaken` when the email belongs to anyone, revoked or not. The audit row holds
+        the role, never the address.
         """
         address = _normal(email)
         async with self._engine.begin() as conn:
@@ -178,7 +203,12 @@ class PgUserRepository:
                     )
             except IntegrityError as error:
                 raise EmailTaken("that email is already on the list") from error
-            return await _load_user(conn, user_id)
+            invited = await _load_user(conn, user_id)
+            event = _person_event(
+                AuditKind.STAFF_INVITED, invited_by, user_id, {"role": role.value}
+            )
+            await append_event(conn, event, now)
+            return invited
 
     async def bind_google(
         self, user_id: UUID, sub: str, display_name: str, initials: str
@@ -211,19 +241,24 @@ class PgUserRepository:
                 raise IdentityMismatch("that Google account belongs to another user") from error
             return await _load_user(conn, user_id)
 
-    async def revoke(self, user_id: UUID, now: datetime) -> StoredUser:
-        """Ends the user's access and sessions; the row stays. Revoking twice changes nothing."""
+    async def revoke(self, user_id: UUID, now: datetime, *, by: UUID | None = None) -> StoredUser:
+        """Ends the user's access and sessions; the row stays. Revoking twice changes nothing
+        (and logs once)."""
         async with self._engine.begin() as conn:
             await _load_user(conn, user_id)
-            await conn.execute(
+            revoked = await conn.scalar(
                 update(_USER)
                 .where(_USER.c.id == user_id, _USER.c.revoked_at.is_(None))
                 .values(revoked_at=now)
+                .returning(_USER.c.id)
             )
             await conn.execute(delete(_SESSION).where(_SESSION.c.user_id == user_id))
-            return await _load_user(conn, user_id)
+            user = await _load_user(conn, user_id)
+            if revoked is not None:
+                await append_event(conn, _person_event(AuditKind.STAFF_REVOKED, by, user_id), now)
+            return user
 
-    async def ensure_bootstrap_admin(self, email: str) -> StoredUser | None:
+    async def ensure_bootstrap_admin(self, email: str, now: datetime) -> StoredUser | None:
         """Makes the configured email an admin, only while no active Google admin exists.
 
         Returns that admin's row, or None when an active Google admin exists, or when the email
@@ -249,7 +284,7 @@ class PgUserRepository:
                 is_admin = found.role is Role.ADMIN and found.status is not UserStatus.REVOKED
                 return found if is_admin else None
         try:
-            return await self.invite(address, Role.ADMIN, None, None)
+            return await self.invite(address, Role.ADMIN, None, None, now=now)
         except EmailTaken:  # another sign-in made it first
             return None
 
@@ -294,6 +329,12 @@ class PgUserRepository:
             )
         return None if failures is None else _tries_left(failures)
 
+    async def record_pin_failure(self, user_id: UUID, tries_left: int, now: datetime) -> None:
+        """Logs one wrong PIN (a Google user's or a persona's) in a transaction of its own."""
+        event = _person_event(AuditKind.PIN_FAILED, user_id, user_id, {"tries_left": tries_left})
+        async with self._engine.begin() as conn:
+            await append_event(conn, event, now)
+
     async def lock_pin(self, user_id: UUID, now: datetime) -> bool:
         """Locks the PIN at `now` once its five tries are used up; says whether it locked.
 
@@ -312,6 +353,8 @@ class PgUserRepository:
                 .values(pin_locked_at=now)
                 .returning(_USER.c.id)
             )
+            if locked is not None:
+                await append_event(conn, _person_event(AuditKind.PIN_LOCKED, user_id, user_id), now)
         return locked is not None
 
     async def clear_pin_failures(self, user_id: UUID) -> bool:
@@ -330,7 +373,7 @@ class PgUserRepository:
             )
         return cleared is not None
 
-    async def reset_pin(self, user_id: UUID) -> StoredUser:
+    async def reset_pin(self, user_id: UUID, *, by: UUID, now: datetime) -> StoredUser:
         """Clears the PIN and its lock, and ends the user's sessions.
 
         The new PIN is chosen after a fresh Google sign-in, so a session left open on a ward
@@ -344,7 +387,9 @@ class PgUserRepository:
                 .values(pin_hash=None, pin_failures=0, pin_locked_at=None)
             )
             await conn.execute(delete(_SESSION).where(_SESSION.c.user_id == user_id))
-            return await _load_user(conn, user_id)
+            user = await _load_user(conn, user_id)
+            await append_event(conn, _person_event(AuditKind.PIN_RESET, by, user_id), now)
+            return user
 
 
 class PgSessionRepository:

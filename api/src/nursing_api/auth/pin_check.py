@@ -80,6 +80,7 @@ async def prove_pin(
             raise SessionGated(SessionGate.PIN_LOCKED)
         return
 
+    await users.record_pin_failure(user.id, left, clock.now())
     if left == 0:
         if user.persona:
             await sessions.delete(signed_in.token)  # her row never changes: this session ends

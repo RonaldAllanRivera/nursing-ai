@@ -8,10 +8,12 @@ import pytest
 from nursing_core.auth.pins import MAX_PIN_TRIES, hash_pin, verify_pin
 from nursing_core.clock import FixedClock
 from nursing_core.demo import DEMO_PERSONAS, DEMO_PIN
+from nursing_core.domain.audit import AuditEvent, AuditKind, AuditSource, first_break
 from nursing_core.domain.errors import EmailTaken, IdentityMismatch, NotFound
 from nursing_core.domain.users import Role, UserStatus
 from nursing_core.ports import FacilityRepository, NoteRepository, PatientRepository
 from nursing_core.storage import tables
+from nursing_core.storage.audit import read_row
 from nursing_core.storage.repositories import (
     SESSION_LIFETIME,
     PgFacilityRepository,
@@ -155,9 +157,11 @@ NURSE_EMAIL = "nina@example.com"
 async def test_invite_reads_invited_and_bind_google_makes_it_active(engine: AsyncEngine) -> None:
     world = await build_world(engine)
     users = PgUserRepository(engine)
-    admin = await users.invite(ADMIN_EMAIL, Role.ADMIN, None, None)
+    admin = await users.invite(ADMIN_EMAIL, Role.ADMIN, None, None, now=NOW)
 
-    invited = await users.invite(NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, admin.id)
+    invited = await users.invite(
+        NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, admin.id, now=NOW
+    )
 
     assert (invited.status, invited.has_pin, invited.pin_locked, invited.persona) == (
         UserStatus.INVITED,
@@ -184,7 +188,7 @@ async def test_invite_reads_invited_and_bind_google_makes_it_active(engine: Asyn
 @pytest.mark.asyncio
 async def test_email_lookup_is_case_insensitive(engine: AsyncEngine) -> None:
     users = PgUserRepository(engine)
-    invited = await users.invite("Mixed.Case@Example.com", Role.ADMIN, None, None)
+    invited = await users.invite("Mixed.Case@Example.com", Role.ADMIN, None, None, now=NOW)
 
     found = await users.get_user_by_email("  MIXED.case@example.COM")
 
@@ -197,8 +201,8 @@ async def test_email_lookup_is_case_insensitive(engine: AsyncEngine) -> None:
 @pytest.mark.asyncio
 async def test_bind_google_refuses_a_second_sub(engine: AsyncEngine) -> None:
     users = PgUserRepository(engine)
-    first = await users.invite("one@example.com", Role.ADMIN, None, None)
-    second = await users.invite("two@example.com", Role.ADMIN, None, None)
+    first = await users.invite("one@example.com", Role.ADMIN, None, None, now=NOW)
+    second = await users.invite("two@example.com", Role.ADMIN, None, None, now=NOW)
     await users.bind_google(first.id, "sub-a", "One", "O")
 
     with pytest.raises(IdentityMismatch):
@@ -211,23 +215,25 @@ async def test_bind_google_refuses_a_second_sub(engine: AsyncEngine) -> None:
 @pytest.mark.asyncio
 async def test_invite_twice_is_email_taken(engine: AsyncEngine) -> None:
     users = PgUserRepository(engine)
-    await users.invite("dup@example.com", Role.ADMIN, None, None)
+    await users.invite("dup@example.com", Role.ADMIN, None, None, now=NOW)
 
     with pytest.raises(EmailTaken):
-        await users.invite("DUP@example.com", Role.ADMIN, None, None)
+        await users.invite("DUP@example.com", Role.ADMIN, None, None, now=NOW)
 
 
 @pytest.mark.asyncio
 async def test_invite_to_an_unknown_facility_is_not_found(engine: AsyncEngine) -> None:
     with pytest.raises(NotFound):
-        await PgUserRepository(engine).invite("x@example.com", Role.STAFF_NURSE, "nowhere", None)
+        await PgUserRepository(engine).invite(
+            "x@example.com", Role.STAFF_NURSE, "nowhere", None, now=NOW
+        )
 
 
 @pytest.mark.asyncio
 async def test_revoke_ends_the_users_sessions(engine: AsyncEngine) -> None:
     world = await build_world(engine)
     users, sessions = PgUserRepository(engine), PgSessionRepository(engine)
-    invited = await users.invite(NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, None)
+    invited = await users.invite(NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, None, now=NOW)
     mine = await sessions.create(invited.id, None, NOW, 12)
     other = await sessions.create(world.nurse_id, None, NOW, 12)
 
@@ -252,9 +258,9 @@ async def test_revoke_ends_the_users_sessions(engine: AsyncEngine) -> None:
 async def test_list_staff_skips_personas_and_orders_by_email(engine: AsyncEngine) -> None:
     world = await build_world(engine)
     users = PgUserRepository(engine)
-    await users.invite("zed@example.com", Role.STAFF_NURSE, world.profile.key, None)
-    await users.invite("amy@example.com", Role.HEAD_NURSE, world.profile.key, None)
-    await users.invite("root@example.com", Role.ADMIN, None, None)
+    await users.invite("zed@example.com", Role.STAFF_NURSE, world.profile.key, None, now=NOW)
+    await users.invite("amy@example.com", Role.HEAD_NURSE, world.profile.key, None, now=NOW)
+    await users.invite("root@example.com", Role.ADMIN, None, None, now=NOW)
 
     everyone = await users.list_staff(None)
     here = await users.list_staff(world.profile.key)
@@ -273,28 +279,28 @@ async def test_bootstrap_admin_only_while_no_active_admin(engine: AsyncEngine) -
     world = await build_world(engine)  # its admin is a demo persona: it does not count
     users = PgUserRepository(engine)
 
-    first = await users.ensure_bootstrap_admin("Root@Example.com")
+    first = await users.ensure_bootstrap_admin("Root@Example.com", NOW)
     assert first is not None
     assert (first.role, first.facility_key, first.status) == (
         Role.ADMIN,
         None,
         UserStatus.INVITED,
     )
-    again = await users.ensure_bootstrap_admin("root@example.com")
+    again = await users.ensure_bootstrap_admin("root@example.com", NOW)
     assert again is not None
     assert again.id == first.id  # still waiting for its first sign-in
     # A nurse's email is never promoted.
-    nurse = await users.invite(NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, None)
-    assert await users.ensure_bootstrap_admin(NURSE_EMAIL) is None
+    nurse = await users.invite(NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, None, now=NOW)
+    assert await users.ensure_bootstrap_admin(NURSE_EMAIL, NOW) is None
     assert (await users.get_user(nurse.id)).role is Role.STAFF_NURSE
     # Once a Google admin is active, nobody else is made one.
     await users.bind_google(first.id, "sub-root", "Root", "R")
-    assert await users.ensure_bootstrap_admin("other@example.com") is None
+    assert await users.ensure_bootstrap_admin("other@example.com", NOW) is None
     assert await users.get_user_by_email("other@example.com") is None
     # A revoked admin is not revived, and no longer counts as active.
     await users.revoke(first.id, NOW)
-    assert await users.ensure_bootstrap_admin("root@example.com") is None
-    made = await users.ensure_bootstrap_admin("next@example.com")
+    assert await users.ensure_bootstrap_admin("root@example.com", NOW) is None
+    made = await users.ensure_bootstrap_admin("next@example.com", NOW)
     assert made is not None
     assert made.role is Role.ADMIN
 
@@ -308,7 +314,7 @@ async def test_fifth_wrong_pin_locks_the_account(
     engine: AsyncEngine,
 ) -> None:
     users = PgUserRepository(engine)
-    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
     assert await users.set_pin(user.id, hash_pin("246813"))
 
     claims = await claim_all(users, user.id)
@@ -333,7 +339,7 @@ async def test_a_right_pin_clears_the_claims_but_never_on_a_locked_account(
     engine: AsyncEngine,
 ) -> None:
     users = PgUserRepository(engine)
-    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
     await users.claim_pin_try(user.id)
     await users.claim_pin_try(user.id)
 
@@ -349,7 +355,7 @@ async def test_a_right_pin_clears_the_claims_but_never_on_a_locked_account(
 @pytest.mark.asyncio
 async def test_lock_pin_locks_only_when_the_tries_are_used_up(engine: AsyncEngine) -> None:
     users = PgUserRepository(engine)
-    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
     for _ in range(MAX_PIN_TRIES - 2):
         await users.claim_pin_try(user.id)
     assert not await users.lock_pin(user.id, NOW)  # three tries claimed: not locked
@@ -379,7 +385,7 @@ async def test_a_persona_never_uses_the_user_level_counter(engine: AsyncEngine) 
 @pytest.mark.asyncio
 async def test_set_pin_writes_only_while_none_is_set(engine: AsyncEngine) -> None:
     users = PgUserRepository(engine)
-    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
     first, second = hash_pin("246813"), hash_pin("135790")
 
     assert await users.set_pin(user.id, first)
@@ -391,7 +397,7 @@ async def test_set_pin_writes_only_while_none_is_set(engine: AsyncEngine) -> Non
 @pytest.mark.asyncio
 async def test_the_pin_hash_is_read_apart_and_never_in_a_repr(engine: AsyncEngine) -> None:
     users = PgUserRepository(engine)
-    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
     assert await users.pin_hash(user.id) is None
 
     assert await users.set_pin(user.id, hash_pin("246813"))
@@ -407,14 +413,14 @@ async def test_the_pin_hash_is_read_apart_and_never_in_a_repr(engine: AsyncEngin
 @pytest.mark.asyncio
 async def test_reset_pin_clears_the_lock_and_ends_the_sessions(engine: AsyncEngine) -> None:
     users, sessions = PgUserRepository(engine), PgSessionRepository(engine)
-    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
     await users.set_pin(user.id, hash_pin("246813"))
     for _ in range(MAX_PIN_TRIES):
         await users.claim_pin_try(user.id)
     await users.lock_pin(user.id, NOW)
     session = await sessions.create(user.id, None, NOW, 12)
 
-    reset = await users.reset_pin(user.id)
+    reset = await users.reset_pin(user.id, by=user.id, now=NOW)
 
     assert (reset.has_pin, reset.pin_locked) == (False, False)
     assert await users.pin_hash(user.id) is None
@@ -593,3 +599,121 @@ async def test_creating_a_session_deletes_that_users_expired_sessions(
     assert hashlib.sha256(other.encode()).hexdigest() in kept  # another user's: left alone
     assert hashlib.sha256(live_before.encode()).hexdigest() in kept  # hers, still alive
     assert hashlib.sha256(fresh.encode()).hexdigest() in kept
+
+
+async def _log(engine: AsyncEngine, *kinds: AuditKind) -> list[AuditEvent]:
+    """The log's rows of these kinds (all kinds if none), in order; the chain must be whole."""
+    async with engine.connect() as conn:
+        rows = await conn.execute(select(tables.audit_event).order_by(tables.audit_event.c.seq))
+        read = [read_row(row) for row in rows]
+    assert first_break(read) is None
+    events = [e for e in read if isinstance(e, AuditEvent)]
+    return [e for e in events if not kinds or e.kind in kinds]
+
+
+@pytest.mark.asyncio
+async def test_invite_logs_the_role_and_the_inviter_never_the_email(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    admin = await users.invite(ADMIN_EMAIL, Role.ADMIN, None, None, now=NOW)
+    world = await build_world(engine)
+    invited = await users.invite(
+        NURSE_EMAIL, Role.STAFF_NURSE, world.profile.key, admin.id, now=NOW
+    )
+
+    first, second = await _log(engine, AuditKind.STAFF_INVITED)
+
+    assert (first.actor_id, first.source, first.subject_id) == (None, AuditSource.SYSTEM, admin.id)
+    assert (second.actor_id, second.source) == (admin.id, AuditSource.API)
+    assert (second.subject_id, second.details) == (invited.id, {"role": "staff_nurse"})
+    assert NURSE_EMAIL not in repr(second)
+
+
+@pytest.mark.asyncio
+async def test_a_refused_invite_adds_no_row(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    await users.invite("dup@example.com", Role.ADMIN, None, None, now=NOW)
+    with pytest.raises(EmailTaken):
+        await users.invite("dup@example.com", Role.ADMIN, None, None, now=NOW)
+    with pytest.raises(NotFound):
+        await users.invite("x@example.com", Role.STAFF_NURSE, "nowhere", None, now=NOW)
+
+    assert len(await _log(engine)) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_bootstrap_admin_is_logged_as_the_system(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    made = await users.ensure_bootstrap_admin("root@example.com", NOW)
+    assert made is not None
+
+    [row] = await _log(engine)
+
+    assert (row.kind, row.source, row.actor_id, row.subject_id) == (
+        AuditKind.STAFF_INVITED,
+        AuditSource.SYSTEM,
+        None,
+        made.id,
+    )
+    assert row.at == NOW
+
+
+@pytest.mark.asyncio
+async def test_revoking_twice_adds_one_row_and_names_who_revoked(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    admin = await users.invite(ADMIN_EMAIL, Role.ADMIN, None, None, now=NOW)
+    target = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
+
+    await users.revoke(target.id, NOW, by=admin.id)
+    await users.revoke(target.id, NOW + timedelta(hours=1), by=admin.id)
+    await users.revoke(admin.id, NOW + timedelta(hours=2))  # no person: the test-only teardown
+
+    by_admin, by_system = await _log(engine, AuditKind.STAFF_REVOKED)
+    assert (by_admin.actor_id, by_admin.source, by_admin.subject_id) == (
+        admin.id,
+        AuditSource.API,
+        target.id,
+    )
+    assert (by_system.actor_id, by_system.source) == (None, AuditSource.SYSTEM)
+
+
+@pytest.mark.asyncio
+async def test_lock_pin_adds_a_row_only_when_it_locks(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
+    await users.claim_pin_try(user.id)
+    assert not await users.lock_pin(user.id, NOW)  # tries left: nothing locked
+    for _ in range(MAX_PIN_TRIES):
+        await users.claim_pin_try(user.id)
+    assert await users.lock_pin(user.id, NOW)
+    assert not await users.lock_pin(user.id, NOW)  # already locked
+
+    [row] = await _log(engine, AuditKind.PIN_LOCKED)
+    assert (row.actor_id, row.subject_id, row.source, row.details) == (
+        user.id,
+        user.id,
+        AuditSource.API,
+        {},
+    )
+
+
+@pytest.mark.asyncio
+async def test_record_pin_failure_logs_the_tries_left(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
+
+    await users.record_pin_failure(user.id, 3, NOW)
+
+    [row] = await _log(engine, AuditKind.PIN_FAILED)
+    assert (row.actor_id, row.subject_id, row.details) == (user.id, user.id, {"tries_left": 3})
+
+
+@pytest.mark.asyncio
+async def test_reset_pin_logs_who_reset_it(engine: AsyncEngine) -> None:
+    users = PgUserRepository(engine)
+    admin = await users.invite(ADMIN_EMAIL, Role.ADMIN, None, None, now=NOW)
+    user = await users.invite(NURSE_EMAIL, Role.ADMIN, None, None, now=NOW)
+
+    await users.reset_pin(user.id, by=admin.id, now=NOW)
+
+    [row] = await _log(engine, AuditKind.PIN_RESET)
+    assert (row.actor_id, row.subject_id, row.source) == (admin.id, user.id, AuditSource.API)
