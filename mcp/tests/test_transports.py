@@ -126,7 +126,7 @@ async def test_http_without_a_token_is_401(engine: AsyncEngine, clock: FixedCloc
         )
     assert [none.status_code, wrong.status_code, not_bearer.status_code] == [401, 401, 401]
     assert right.status_code == 200
-    assert issued.token not in none.text + wrong.text
+    assert issued.token not in not_bearer.text
 
 
 async def test_http_refuses_an_ended_grant(engine: AsyncEngine, clock: FixedClock) -> None:
@@ -151,7 +151,7 @@ async def test_http_refuses_a_foreign_host_header(engine: AsyncEngine, clock: Fi
             json=INITIALIZE,
             headers={**headers, "Host": f"localhost:{server.sockets[0][1]}"},
         )
-    assert foreign.status_code in (400, 403, 421)
+    assert foreign.status_code == 421
     assert local.status_code == 200
 
 
@@ -184,7 +184,7 @@ async def test_each_http_call_answers_for_its_own_grant(
 ) -> None:
     ph = await issue(engine, clock, "SN", PH_RECORD)
     us = await issue(engine, clock, "EC", US_RECORD)
-    # The token file names a third, different grant; HTTP must ignore it.
+    # The token file names the other patient's grant; HTTP must ignore it.
     token_file.parent.mkdir(parents=True, exist_ok=True)
     token_file.write_text(us.token)
     opener = ToolboxOpener(engine, clock)
@@ -217,9 +217,79 @@ async def test_each_http_call_answers_for_its_own_grant(
     ]
 
 
-async def test_stdio_prints_only_protocol_messages(
-    engine: AsyncEngine, database_url: str, token_file: Path
+async def test_a_session_cannot_be_reused_with_another_grants_token(
+    engine: AsyncEngine, clock: FixedClock
 ) -> None:
+    ph = await issue(engine, clock, "SN", PH_RECORD)
+    us = await issue(engine, clock, "EC", US_RECORD)
+    async with running(engine, clock) as server, httpx2.AsyncClient() as http:
+        opened = await http.post(
+            server.url,
+            json=INITIALIZE,
+            headers={**JSON_HEADERS, "Authorization": f"Bearer {ph.token}"},
+        )
+        session = opened.headers["mcp-session-id"]
+        listing = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+        same = await http.post(
+            server.url,
+            json=listing,
+            headers={
+                **JSON_HEADERS,
+                "Authorization": f"Bearer {ph.token}",
+                "Mcp-Session-Id": session,
+            },
+        )
+        other = await http.post(
+            server.url,
+            json=listing,
+            headers={
+                **JSON_HEADERS,
+                "Authorization": f"Bearer {us.token}",
+                "Mcp-Session-Id": session,
+            },
+        )
+    assert (opened.status_code, same.status_code, other.status_code) == (200, 200, 404)
+
+
+# Test-only hook, put on PYTHONPATH as `sitecustomize`: a library that prints. One print runs when
+# `nursing_core.db` is imported (start-up), one when a tool call opens its toolbox (serving), and
+# neither is flushed.
+STRAY_HOOK = """
+import builtins, sys
+
+_import = builtins.__import__
+_done = set()
+
+def _hooked(name, *args, **kwargs):
+    module = _import(name, *args, **kwargs)
+    if name == "nursing_core.db" and "db" not in _done:
+        _done.add("db")
+        print("STRAY-AT-STARTUP")
+    if name == "nursing_mcp.toolboxes" and "tb" not in _done:
+        _done.add("tb")
+        opener = sys.modules["nursing_mcp.toolboxes"].ToolboxOpener
+        call = opener.__call__
+        async def noisy(self, token):
+            print("STRAY-WHILE-SERVING")
+            return await call(self, token)
+        opener.__call__ = noisy
+    return module
+
+builtins.__import__ = _hooked
+"""
+
+
+@dataclass
+class Wire:
+    out: str
+    err: str
+    returncode: int | None
+
+
+async def stdio_conversation(
+    engine: AsyncEngine, database_url: str, token_file: Path, tmp_path: Path, hook: bool = False
+) -> Wire:
+    """Starts `python -m nursing_mcp stdio` with a real grant and talks to it."""
     issued = await issue(engine, SystemClock(), "SN", PH_RECORD)
     token_file.parent.mkdir(parents=True, exist_ok=True)
     token_file.write_text(issued.token)
@@ -240,6 +310,9 @@ async def test_stdio_prints_only_protocol_messages(
         "NURSING_MCP_TOKEN_FILE": str(token_file),
         "LOG_LEVEL": "debug",
     }
+    if hook:
+        (tmp_path / "sitecustomize.py").write_text(STRAY_HOOK)
+        env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), *filter(None, [env.get("PYTHONPATH")])])
     process = await asyncio.create_subprocess_exec(
         sys.executable,
         "-m",
@@ -255,35 +328,66 @@ async def test_stdio_prints_only_protocol_messages(
     assert stdout is not None
     assert stderr is not None
     stderr_task = asyncio.create_task(stderr.read())
-    lines: list[str] = []
+    answers: list[str] = []
 
     async def converse() -> None:
         for message in messages:
             stdin.write((json.dumps(message) + "\n").encode())
             await stdin.drain()
             if "id" in message:  # wait for the answer: closing the input ends the connection
-                lines.append((await stdout.readline()).decode())
+                answers.append((await stdout.readline()).decode())
         stdin.close()
 
     await asyncio.wait_for(converse(), timeout=60)
     rest = await asyncio.wait_for(stdout.read(), timeout=60)
     await asyncio.wait_for(process.wait(), timeout=60)
-    err = await stderr_task
-    out = ("".join(lines)).encode() + rest
-    lines = out.decode().splitlines()
-    assert lines, err.decode()
+    err = (await stderr_task).decode()
+    out = "".join(answers) + rest.decode()
+    assert issued.token not in out + err
+    return Wire(out, err, process.returncode)
+
+
+def assert_protocol_only(wire: Wire) -> dict[int, dict[str, Any]]:
+    """Every standard-output line is a JSON-RPC 2.0 message; returns them by id."""
+    lines = wire.out.splitlines()
+    assert lines, wire.err
     parsed = [json.loads(line) for line in lines]
-    assert all(message["jsonrpc"] == "2.0" for message in parsed)
+    assert all(message["jsonrpc"] == "2.0" for message in parsed), wire.out
     by_id = {message["id"]: message for message in parsed if "id" in message}
     assert set(by_id) == {1, 2, 3}
     assert len(by_id[2]["result"]["tools"]) == len(TOOL_SPECS)
-    assert "result" in by_id[3], (by_id[3], err.decode())
+    assert "result" in by_id[3], (by_id[3], wire.err)
     assert by_id[3]["result"]["isError"] is False
     assert by_id[3]["result"]["content"][0]["text"].startswith("<source")
-    log = err.decode()
-    assert log.strip(), "debug logging should have written something to standard error"
-    assert issued.token not in out.decode() + log
-    assert process.returncode == 0
+    return by_id
+
+
+async def test_stdio_prints_only_protocol_messages(
+    engine: AsyncEngine, database_url: str, token_file: Path, tmp_path: Path
+) -> None:
+    wire = await stdio_conversation(engine, database_url, token_file, tmp_path)
+    assert_protocol_only(wire)
+    assert wire.err.strip(), "debug logging should have written something to standard error"
+    assert wire.returncode == 0
+
+
+async def test_a_stray_print_while_serving_goes_to_standard_error(
+    engine: AsyncEngine, database_url: str, token_file: Path, tmp_path: Path
+) -> None:
+    wire = await stdio_conversation(engine, database_url, token_file, tmp_path, hook=True)
+    assert_protocol_only(wire)
+    assert "STRAY-WHILE-SERVING" not in wire.out
+    assert "STRAY-WHILE-SERVING" in wire.err
+    assert wire.returncode == 0
+
+
+async def test_a_stray_print_at_start_up_goes_to_standard_error(
+    engine: AsyncEngine, database_url: str, token_file: Path, tmp_path: Path
+) -> None:
+    wire = await stdio_conversation(engine, database_url, token_file, tmp_path, hook=True)
+    assert_protocol_only(wire)
+    assert "STRAY-AT-STARTUP" not in wire.out
+    assert "STRAY-AT-STARTUP" in wire.err
 
 
 async def test_stdio_without_a_database_address_is_one_line_on_stderr() -> None:

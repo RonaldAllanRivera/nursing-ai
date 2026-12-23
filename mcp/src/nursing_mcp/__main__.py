@@ -1,10 +1,16 @@
 """`python -m nursing_mcp`: make, list and end grants, or serve the chart tools over standard input
 or on this computer's own address. Every refusal is one line and exit 2."""
 
-import argparse
-import asyncio
 import os
 import sys
+
+from nursing_mcp import wire
+
+if __name__ == "__main__" and sys.argv[1:2] == ["stdio"]:
+    wire.claim()  # before the other imports: the protocol owns standard output from here on
+
+import argparse
+import asyncio
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, NoReturn, TextIO
 from uuid import UUID
@@ -26,7 +32,6 @@ from nursing_mcp.grants import (
     grants_command,
     revoke_command,
 )
-from nursing_mcp.http import serve
 from nursing_mcp.run import configure_logging, serve_stdio
 
 REFUSED = 2
@@ -99,6 +104,8 @@ async def run(argv: Sequence[str], engine: AsyncEngine, clock: Clock, out: TextI
         await serve_stdio(engine, clock)
     elif args.command == "http":
         configure_logging()
+        from nursing_mcp.http import serve  # only this command needs the web server
+
         await serve(engine, clock, args.port)
     elif args.command == "grants":
         await grants_command(engine, clock, out)

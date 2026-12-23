@@ -144,26 +144,29 @@ def test_a_wildcard_address_from_docker_becomes_this_computer(sandbox: Sandbox) 
         assert sandbox.uv_log()["DATABASE_URL"].endswith("@127.0.0.1:55432/app")
 
 
+def _database_url(sandbox: Sandbox, **env: str) -> str:
+    """Runs the script afresh (a stale log can't pass) and returns the URL it handed to uv."""
+    (sandbox.fake / "uv.log").unlink(missing_ok=True)
+    done = sandbox.run(**env)
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+    return sandbox.uv_log()["DATABASE_URL"]
+
+
 def test_the_password_comes_from_the_environment_then_the_dotenv_then_the_default(
     sandbox: Sandbox,
 ) -> None:
-    (sandbox.root / ".env").write_text(
+    env_file = sandbox.root / ".env"
+    env_file.write_text(
         f'OTHER="not this"\nPOSTGRES_PASSWORD={FILE_SECRET}\nANTHROPIC_API_KEY=sk-nope\n'
     )
-    done = sandbox.run(POSTGRES_PASSWORD=SECRET)
-    assert f":{SECRET}@" in sandbox.uv_log()["DATABASE_URL"]
-    done = sandbox.run()
-    assert f":{FILE_SECRET}@" in sandbox.uv_log()["DATABASE_URL"]
-    assert (done.stdout, done.stderr) == ("", "")
-    (sandbox.root / ".env").write_text(f'POSTGRES_PASSWORD="{FILE_SECRET}"\n')
-    sandbox.run()
-    assert f":{FILE_SECRET}@" in sandbox.uv_log()["DATABASE_URL"]
-    (sandbox.root / ".env").write_text("OTHER=1\n")
-    sandbox.run()
-    assert ":localdev@" in sandbox.uv_log()["DATABASE_URL"]
-    (sandbox.root / ".env").unlink()
-    sandbox.run()
-    assert ":localdev@" in sandbox.uv_log()["DATABASE_URL"]
+    assert f":{SECRET}@" in _database_url(sandbox, POSTGRES_PASSWORD=SECRET)
+    assert f":{FILE_SECRET}@" in _database_url(sandbox)
+    env_file.write_text(f'POSTGRES_PASSWORD="{FILE_SECRET}"\n')
+    assert f":{FILE_SECRET}@" in _database_url(sandbox)
+    env_file.write_text("OTHER=1\n")
+    assert ":localdev@" in _database_url(sandbox)
+    env_file.unlink()
+    assert ":localdev@" in _database_url(sandbox)
 
 
 def test_the_dotenv_is_never_sourced_or_echoed(sandbox: Sandbox) -> None:
