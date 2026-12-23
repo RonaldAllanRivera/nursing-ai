@@ -1,6 +1,8 @@
 """Fixtures for the MCP tests: a migrated and seeded template database, a fresh copy per test."""
 
 import asyncio
+import importlib
+import sys
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
@@ -12,6 +14,13 @@ from nursing_core.storage.seed import seed
 from nursing_core.storage.testdb import create_template, fresh_database
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine
+
+# This folder is named `mcp`, like the SDK. Importing the tests by path (importlib mode) registers
+# it as a namespace package called `mcp`, which would hide the SDK from every test. Swap it for
+# the real SDK before any test module imports it.
+if getattr(sys.modules.get("mcp"), "__file__", True) is None:
+    del sys.modules["mcp"]
+    importlib.import_module("mcp")
 
 # The demo night: 08:00 in Manila (the 6-2 shift) and 16:00 the day before in Los Angeles (7a-7p).
 NOW = datetime(2026, 11, 12, 0, 0, tzinfo=UTC)
