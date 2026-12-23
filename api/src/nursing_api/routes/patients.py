@@ -2,9 +2,18 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from nursing_core.demo import load_demo_cases
+from nursing_core.domain.audit import AuditKind
 from nursing_core.domain.patient import PatientSummary
 
-from nursing_api.deps import NotesDep, NurseDep, PatientsDep, QueueDep, ensure_own_facility
+from nursing_api.audit import viewed
+from nursing_api.deps import (
+    AuditDep,
+    NotesDep,
+    NurseDep,
+    PatientsDep,
+    QueueDep,
+    ensure_own_facility,
+)
 from nursing_api.problems import problems
 from nursing_api.routes import SIGNED_IN
 from nursing_api.routes.jobs import job_out, resend_stuck
@@ -17,20 +26,36 @@ router = APIRouter(prefix="/api/v1/patients", tags=["patients"], dependencies=SI
 
 
 @router.get("", response_model=list[PatientSummary], responses=problems(401, 403, 423))
-async def list_patients(nurse: NurseDep, patients: PatientsDep) -> list[PatientSummary]:
+async def list_patients(
+    nurse: NurseDep, patients: PatientsDep, audit: AuditDep
+) -> list[PatientSummary]:
     """The patients of the nurse's facility (403 for the admin, who doesn't chart)."""
-    return await patients.list_patients(nurse.facility_key)
+    found = await patients.list_patients(nurse.facility_key)
+    await viewed(audit, nurse, AuditKind.PATIENT_LIST_VIEWED, encounter_id=None, subject_id=None)
+    return found
 
 
 @router.get(
     "/{patient_id}", response_model=PatientDetail, responses=problems(401, 403, 404, 422, 423)
 )
 async def get_patient(
-    patient_id: UUID, nurse: NurseDep, patients: PatientsDep, notes: NotesDep, queue: QueueDep
+    patient_id: UUID,
+    nurse: NurseDep,
+    patients: PatientsDep,
+    notes: NotesDep,
+    queue: QueueDep,
+    audit: AuditDep,
 ) -> PatientDetail:
     """The patient and this shift's notes."""
     patient = await patients.get_patient(patient_id)
     ensure_own_facility(nurse, patient)
+    await viewed(
+        audit,
+        nurse,
+        AuditKind.PATIENT_VIEWED,
+        encounter_id=patient.encounter_id,
+        subject_id=patient_id,
+    )
     entries = await notes.shift_entries(
         patient.encounter_id, nurse.shift, persona=nurse.user.persona
     )
