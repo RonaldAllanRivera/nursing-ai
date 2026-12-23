@@ -218,12 +218,16 @@ async def check_chain(
                 expected_seen = event.hash
     last_seq = 0 if last is None else last.seq
     last_hash = GENESIS if last is None else last.hash
-    if broken_at is None and expect is not None:
-        if expect[0] == 0:
+    if expect is not None:
+        if broken_at is None and expect[0] == 0:
             broken_at = None if expect[1] == GENESIS else 1
-        elif last_seq < expect[0]:
+        elif broken_at is None and last_seq < expect[0]:
             broken_at = last_seq + 1
-        elif expected_seen != expect[1]:
+        elif (
+            expect[0] > 0
+            and (broken_at is None or expect[0] < broken_at)
+            and expected_seen != expect[1]
+        ):
             broken_at = expect[0]
     return ChainReport(rows, last_seq, last_hash, broken_at)
 

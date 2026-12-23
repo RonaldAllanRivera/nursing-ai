@@ -362,6 +362,13 @@ async def test_a_break_before_the_known_head_wins(engine: AsyncEngine) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_known_head_mismatch_before_a_later_break_wins(engine: AsyncEngine) -> None:
+    await _fill(engine, 4)
+    await _as_owner(engine, "UPDATE audit_event SET source = 'mcp' WHERE seq = 4")
+    assert (await check_chain(engine, expect=(2, "f" * 64))).broken_at == 2
+
+
+@pytest.mark.asyncio
 async def test_a_known_head_on_an_empty_log_names_the_first_row(engine: AsyncEngine) -> None:
     assert (await check_chain(engine, expect=(2, "a" * 64))).broken_at == 1
 
