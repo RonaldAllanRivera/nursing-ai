@@ -14,7 +14,7 @@ from nursing_core.storage import tables
 from nursing_core.storage.audit import event_from_row
 from sqlalchemy import select
 
-from .helpers import PH_STAFF, US_STAFF, MutableClock, keep_open, sign_in
+from .helpers import PH_STAFF, US_STAFF, MutableClock, drain, keep_open, post_note, sign_in
 from .test_notes import make_draft
 
 PH_CASE = next(c for c in load_demo_cases() if c.facility_key == "ph-demo")
@@ -41,9 +41,10 @@ async def test_polling_a_patient_page_adds_one_view(
 ) -> None:
     await sign_in(client, PH_STAFF)
     path = f"/api/v1/patients/{PH_CASE.patient_id}"
-    for _ in range(12):
+    for _ in range(29):  # polling every 30 seconds for 14.5 minutes
         assert (await client.get(path)).status_code == 200
         clock.advance(timedelta(seconds=30))
+        await keep_open(client)
     views = await rows(app, AuditKind.PATIENT_VIEWED, PH_STAFF)
     assert [(v.subject_id, v.encounter_id) for v in views] == [
         (
@@ -51,7 +52,11 @@ async def test_polling_a_patient_page_adds_one_view(
             (await app.state.patients.get_patient(PH_CASE.patient_id)).encounter_id,
         )
     ]
-    clock.advance(timedelta(minutes=15))
+    clock.advance(timedelta(seconds=29))  # 14 minutes 59 seconds after the first view
+    await keep_open(client)
+    assert (await client.get(path)).status_code == 200
+    assert len(await rows(app, AuditKind.PATIENT_VIEWED, PH_STAFF)) == 1
+    clock.advance(timedelta(seconds=2))  # just past 15 minutes
     await keep_open(client)
     assert (await client.get(path)).status_code == 200
     assert len(await rows(app, AuditKind.PATIENT_VIEWED, PH_STAFF)) == 2
@@ -93,9 +98,12 @@ async def test_the_note_page_logs_its_own_kind_once(
 @pytest.mark.asyncio
 async def test_job_polls_are_not_views(app: FastAPI, client: httpx.AsyncClient) -> None:
     await sign_in(client, PH_STAFF)
-    note_id = await make_draft(app, client)  # polls the draft job
-    posted = await app.state.notes.get_note(note_id)
-    assert posted
+    posted = await post_note(client, PH_CASE.patient_id, PH_CASE.rough_note.text, key="key-1")
+    assert posted.status_code == 202, posted.text
+    await drain(app)
+    for _ in range(4):
+        job = await client.get(f"/api/v1/draft-jobs/{posted.json()['id']}")
+        assert job.json()["status"] == "succeeded"
     for kind in (AuditKind.PATIENT_VIEWED, AuditKind.NOTE_VIEWED, AuditKind.PATIENT_LIST_VIEWED):
         assert await rows(app, kind) == []
 

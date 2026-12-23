@@ -726,10 +726,14 @@ async def test_a_personas_wrong_pin_is_logged_too(app: FastAPI, client: httpx.As
     note_id = await make_draft(app, client)
     version = (await confirm_flagged(client, note_id)).json()["version"]
 
-    for _ in range(5):
+    answers = [
         await client.post(url(note_id, "/sign"), json=WRONG_PIN, headers=ifm(version))
+        for _ in range(5)
+    ]
+    assert answers[-1].status_code == 401  # her fifth ends her session
 
     rows = await pin_rows(app, PH_STAFF)
     assert [(r.kind, r.details) for r in rows] == [
         (AuditKind.PIN_FAILED, {"tries_left": n}) for n in (4, 3, 2, 1, 0)
-    ]  # her fifth ends her session; her account never locks, so no pin_locked row
+    ]  # her account never locks, so no pin_locked row
+    assert {(r.source, r.subject_id) for r in rows} == {(AuditSource.API, PH_STAFF)}

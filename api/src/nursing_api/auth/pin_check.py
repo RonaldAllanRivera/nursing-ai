@@ -49,6 +49,9 @@ async def prove_pin(
     - `SessionEnded` (401) for a persona: her tries count per session, and the fifth ends
       that session only.
     A right PIN clears the failures (the user's, or the persona's session's).
+
+    Every wrong PIN adds a `pin_failed` audit row and a lock adds `pin_locked` (a persona's fifth
+    ends her session and adds no lock row).
     """
     user = signed_in.user
     if user.persona:
@@ -80,6 +83,11 @@ async def prove_pin(
             raise SessionGated(SessionGate.PIN_LOCKED)
         return
 
+    if left > 0:  # logged first, so the line exists even if the audit write below fails
+        log.warning("security.pin_failed", user_id=str(user.id), tries_left=left)
+    # The `pin_failed` row is written apart from the claim (a failure is only known after the
+    # verify), so under parallel guesses the rows' `tries_left` can arrive out of countdown order,
+    # and a crash between the claim and the row loses that one row.
     await users.record_pin_failure(user.id, left, clock.now())
     if left == 0:
         if user.persona:
@@ -88,5 +96,4 @@ async def prove_pin(
         if await users.lock_pin(user.id, clock.now()):
             log.warning("security.pin_locked", user_id=str(user.id))
         raise SessionGated(SessionGate.PIN_LOCKED)
-    log.warning("security.pin_failed", user_id=str(user.id), tries_left=left)
     raise PinWrong(left)

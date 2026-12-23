@@ -242,8 +242,8 @@ class PgUserRepository:
             return await _load_user(conn, user_id)
 
     async def revoke(self, user_id: UUID, now: datetime, *, by: UUID | None = None) -> StoredUser:
-        """Ends the user's access and sessions; the row stays. Revoking twice changes nothing
-        (and logs once)."""
+        """Ends the user's access and sessions; the row stays. Revoking twice changes nothing and
+        logs once."""
         async with self._engine.begin() as conn:
             await _load_user(conn, user_id)
             revoked = await conn.scalar(

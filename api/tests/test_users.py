@@ -422,5 +422,8 @@ async def test_revoking_and_resetting_name_the_admin(
         ).all()
     actors = {actor for _, actor in rows}
     assert [kind for kind, _ in rows] == ["staff_invited", "pin_reset", "staff_revoked"]
-    assert len(actors) == 1
-    assert None not in actors
+    async with app.state.engine.connect() as conn:
+        admin_id = await conn.scalar(
+            select(tables.app_user.c.id).where(tables.app_user.c.email == "real.admin@example.com")
+        )
+    assert actors == {admin_id}

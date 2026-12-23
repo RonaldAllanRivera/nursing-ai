@@ -383,3 +383,41 @@ async def test_the_ops_task_reports_the_first_broken_row(database_url: str) -> N
         assert any(entry["event"] == "audit chain broken" and entry["seq"] == 2 for entry in logs)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_ops_task_checks_a_known_head(database_url: str) -> None:
+    ops, engine = real_database_ops(database_url)
+    try:
+        log = PgAuditLog(engine, FixedClock(NOW))
+        written = [await log.record(_audit_event(version)) for version in (1, 2, 3, 4, 5)]
+        head = (5, written[-1].hash)
+        assert (await ops.run("verify-audit-chain", expect=head)).ok
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("ALTER TABLE audit_event DISABLE TRIGGER audit_event_append_only")
+            )
+            await conn.execute(text("DELETE FROM audit_event WHERE seq > 3"))
+            await conn.execute(
+                text("ALTER TABLE audit_event ENABLE TRIGGER audit_event_append_only")
+            )
+        assert (await ops.run("verify-audit-chain")).ok  # a shorter chain is still a chain
+        result = await ops.run("verify-audit-chain", expect=head)
+        assert (result.ok, result.failed, result.audit_broken_at) == (False, ["audit_chain"], 4)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_ops_task_that_cannot_reach_the_database_fails_by_its_own_name() -> None:
+    ops, engine = real_database_ops("postgresql+asyncpg://u@127.0.0.1:1/x")
+    try:
+        with structlog.testing.capture_logs() as logs:
+            result = await ops.run("verify-audit-chain")
+        assert (result.ok, result.failed) == (False, ["verify-audit-chain"])
+        assert result.audit_broken_at is None
+        failed = [entry for entry in logs if entry["event"] == "ops task failed"]
+        assert len(failed) == 1
+        assert set(failed[0]) == {"event", "log_level", "task", "error_class"}
+    finally:
+        await engine.dispose()

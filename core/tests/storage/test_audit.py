@@ -25,10 +25,11 @@ from nursing_core.storage.audit import (
     check_chain,
     event_from_row,
     main,
+    parse_expect,
     read_row,
 )
 from nursing_core.storage.testdb import fresh_database
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import event, insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -388,6 +389,67 @@ async def test_a_break_in_the_second_batch_is_named(engine: AsyncEngine) -> None
     assert report.broken_at == 5
 
 
+@pytest.mark.asyncio
+async def test_a_known_head_inside_a_later_batch_is_checked(engine: AsyncEngine) -> None:
+    written = await _fill(engine, 7)
+    assert (await check_chain(engine, batch=3, expect=(5, written[4].hash))).broken_at is None
+    assert (await check_chain(engine, batch=3, expect=(5, "f" * 64))).broken_at == 5
+
+
+@pytest.mark.asyncio
+async def test_a_known_head_with_a_hash_that_cannot_be_genesis_on_row_zero_breaks(
+    engine: AsyncEngine,
+) -> None:
+    await _fill(engine, 2)
+    assert (await check_chain(engine, expect=(0, "a" * 64))).broken_at == 1
+
+
+@pytest.mark.asyncio
+async def test_a_tampered_row_wins_over_a_known_head_before_it(engine: AsyncEngine) -> None:
+    written = await _fill(engine, 4)
+    await _as_owner(engine, "UPDATE audit_event SET source = 'mcp' WHERE seq = 4")
+    assert (await check_chain(engine, expect=(0, GENESIS))).broken_at == 4
+    assert (await check_chain(engine, expect=(2, written[1].hash))).broken_at == 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("batch", [0, -1])
+async def test_a_batch_below_one_is_refused(engine: AsyncEngine, batch: int) -> None:
+    with pytest.raises(ValueError, match="batch"):
+        await check_chain(engine, batch=batch)
+
+
+@pytest.mark.asyncio
+async def test_the_whole_check_uses_one_connection(engine: AsyncEngine) -> None:
+    await _fill(engine, 7)
+    checkouts: list[int] = []
+    event.listen(engine.sync_engine, "checkout", lambda *_: checkouts.append(1))
+    report = await check_chain(engine, batch=3)
+    assert (report.rows, len(checkouts)) == (7, 1)
+
+
+def test_parse_expect_takes_a_head_and_the_empty_log() -> None:
+    assert parse_expect(f"3:{'a' * 64}") == (3, "a" * 64)
+    assert parse_expect(f"0:{GENESIS}") == (0, GENESIS)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "0:" + "a" * 64,
+        "-1:" + "a" * 64,
+        "3:abc",
+        "3:" + "A" * 64,
+        "3" + "a" * 64,
+        "",
+        "x:" + "a" * 64,
+    ],
+)
+def test_parse_expect_refuses_the_rest(value: str) -> None:
+    with pytest.raises(ValueError, match="SEQ:HASH"):
+        parse_expect(value)
+
+
 @pytest.fixture
 def sync_database(postgres_url: str, template_database: str) -> Iterator[str]:
     """A fresh migrated database for the tests of `main`, which runs its own event loop."""
@@ -454,7 +516,7 @@ def test_main_checks_against_a_known_head(
 
 
 @pytest.mark.parametrize(
-    "expect", ["", "3", "x:" + "a" * 64, "-1:" + "a" * 64, "3:abc", "3:" + "A" * 64]
+    "expect", ["", "3", "x:" + "a" * 64, "0:" + "a" * 64, "3:abc", "3:" + "A" * 64]
 )
 def test_a_malformed_expect_is_an_argument_error(
     expect: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -462,6 +524,16 @@ def test_a_malformed_expect_is_an_argument_error(
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://unused@127.0.0.1:1/unused")
     with pytest.raises(SystemExit) as stopped:
         main(["verify", "--expect", expect])
+    assert stopped.value.code == 2
+    assert "--expect" in capsys.readouterr().err
+
+
+def test_a_negative_expect_is_an_argument_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://unused@127.0.0.1:1/unused")
+    with pytest.raises(SystemExit) as stopped:
+        main(["verify", "--expect=-1:" + "a" * 64])
     assert stopped.value.code == 2
     assert "--expect" in capsys.readouterr().err
 

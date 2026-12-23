@@ -179,8 +179,8 @@ class MemoryAuditLog:
 @dataclass(frozen=True)
 class ChainReport:
     rows: int  # rows read
-    last_seq: int  # 0 for an empty log
-    last_hash: str  # GENESIS for an empty log
+    last_seq: int  # the last row read; 0 for an empty log
+    last_hash: str  # the last row read's hash; GENESIS for an empty log
     broken_at: int | None  # the first row that doesn't follow, or None
 
 
@@ -191,31 +191,34 @@ async def check_chain(
 
     Rows cut from the end leave no break, so `expect=(seq, hash)` is a row noted elsewhere: the log
     must reach that row and its hash must match. A log that ends before it breaks at its first
-    missing row; a different hash breaks at that row. A real break earlier wins.
+    missing row; a different hash breaks at that row. A real break earlier wins. `batch` is the
+    page size and must be at least 1; one connection serves every page.
     """
+    if batch < 1:
+        raise ValueError("batch must be at least 1")
     rows, last, broken_at = 0, None, None
     expected_seen: str | None = None
-    while broken_at is None:
-        after = 0 if last is None else last.seq
-        async with engine.connect() as conn:
+    async with engine.connect() as conn:
+        while broken_at is None:
+            after = 0 if last is None else last.seq
             stored = (
                 await conn.execute(
                     select(_EVENT).where(_EVENT.c.seq > after).order_by(_EVENT.c.seq).limit(batch)
                 )
             ).all()
-        if not stored:
-            break
-        events = [read_row(row) for row in stored]
-        rows += len(events)
-        broken_at = first_break(events, last)
-        for event in events:
-            if isinstance(event, UnreadableRow) or (
-                broken_at is not None and event.seq >= broken_at
-            ):
+            if not stored:
                 break
-            last = event
-            if expect is not None and event.seq == expect[0]:
-                expected_seen = event.hash
+            events = [read_row(row) for row in stored]
+            rows += len(events)
+            broken_at = first_break(events, last)
+            for event in events:
+                if isinstance(event, UnreadableRow) or (
+                    broken_at is not None and event.seq >= broken_at
+                ):
+                    break
+                last = event
+                if expect is not None and event.seq == expect[0]:
+                    expected_seen = event.hash
     last_seq = 0 if last is None else last.seq
     last_hash = GENESIS if last is None else last.hash
     if expect is not None:
@@ -232,12 +235,19 @@ async def check_chain(
     return ChainReport(rows, last_seq, last_hash, broken_at)
 
 
-def _expect(text: str) -> tuple[int, str]:
+def parse_expect(value: str) -> tuple[int, str]:
     """`SEQ:HASH`: a row number (0 only for the empty log) and the 64 lowercase hex of its hash."""
-    match = re.fullmatch(r"(\d+):([0-9a-f]{64})", text)
+    match = re.fullmatch(r"(\d+):([0-9a-f]{64})", value)
     if match is None or (int(match[1]) == 0 and match[2] != GENESIS):
-        raise argparse.ArgumentTypeError("expected SEQ:HASH, the row number and its 64-digit hash")
+        raise ValueError("expected SEQ:HASH, the row number and its 64-digit hash")
     return int(match[1]), match[2]
+
+
+def _expect_argument(value: str) -> tuple[int, str]:
+    try:
+        return parse_expect(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -245,7 +255,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nursing_core.storage.audit")
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify", help="find the first changed row in the audit log")
-    verify.add_argument("--expect", type=_expect, metavar="SEQ:HASH", help="a row noted elsewhere")
+    verify.add_argument(
+        "--expect", type=_expect_argument, metavar="SEQ:HASH", help="a row noted elsewhere"
+    )
     args = parser.parse_args(argv)
     url = os.environ.get("DATABASE_URL")
     if not url:

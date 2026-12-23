@@ -943,9 +943,7 @@ async def test_each_note_write_adds_one_row(engine: AsyncEngine, write: str) -> 
             await repo.discard(note.id, 1, discard)
 
     new = (await _audit_rows(engine))[len(before) :]
-    if write == "add":
-        new = new[:1]  # the rough note's own row, before the claim and the rest
-    assert len(new) == 1
+    assert len(new) == 1  # each write adds its one row and no other
     row = new[0]
     generation = note.generation
     expected: dict[str, tuple[AuditKind, AuditSource, UUID | None, UUID, dict[str, Any]]] = {

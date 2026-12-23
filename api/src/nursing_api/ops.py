@@ -60,8 +60,9 @@ class OpsResult:
     # row count. Empty and None for the other tasks, and when the database check was replaced.
     extensions: dict[str, str] = field(default_factory=dict[str, str])
     glossary_rows: int | None = None
-    # What `verify-audit-chain` read: the rows checked, the last good row as "SEQ:HASH" and the
-    # first row that doesn't follow. None for the other tasks.
+    # What `verify-audit-chain` read: the rows checked, the last row read as "SEQ:HASH" (past
+    # `audit_broken_at` when only a known head didn't match) and the first row that doesn't
+    # follow. None for the other tasks.
     audit_rows: int | None = None
     audit_last: str | None = None
     audit_broken_at: int | None = None
@@ -158,8 +159,12 @@ class Ops:
         self._extensions: dict[str, str] = {}
         self._glossary_rows: int | None = None
 
-    async def run(self, task: str) -> OpsResult:
-        """Run `task` (one of TASKS) and say how it went."""
+    async def run(self, task: str, *, expect: tuple[int, str] | None = None) -> OpsResult:
+        """Run `task` (one of TASKS) and say how it went.
+
+        `expect` is `verify-audit-chain`'s row noted elsewhere, `(seq, hash)`; the other tasks
+        ignore it.
+        """
         if task == "smoke":
             return await self._smoke()
         if task == "seed-demo" and self._settings.app_env != "demo":
@@ -170,7 +175,7 @@ class Ops:
         if task == "seed-demo":
             return await self._guarded(task, self._seed_demo())
         if task == "verify-audit-chain":
-            return await self._verify_audit_chain()
+            return await self._verify_audit_chain(expect)
         raise ValueError("unknown ops task")
 
     async def _seed_demo(self) -> None:
@@ -200,10 +205,10 @@ class Ops:
         log.info("ops task done", task=task)
         return OpsResult(task, ok=True)
 
-    async def _verify_audit_chain(self) -> OpsResult:
+    async def _verify_audit_chain(self, expect: tuple[int, str] | None) -> OpsResult:
         task = "verify-audit-chain"
         try:
-            report = await check_chain(self._engine)
+            report = await check_chain(self._engine, expect=expect)
         except Exception as error:  # answered as a failed task, class only logged
             log.error("ops task failed", task=task, error_class=type(error).__name__)
             return OpsResult(task, ok=False, failed=[task])
