@@ -22,12 +22,17 @@ No tool takes a patient: the grant (below) decides which one.
 Answers come as `<source …>` blocks, one per piece of the chart, so a client can say where a fact
 came from.
 
-**Names come back as tokens.** A patient's name and the names of people in the notes are replaced by
-tokens such as `[PATIENT_1]`, and the same name has the same token in every answer. The tools never
-show a name, and the server never sends a note it can't make safe: it answers that the chart holds
-text that can't be sent safely.
+**What is replaced.** The tools replace what the record itself holds: the patient's name and
+nicknames, the relatives the record lists, and identifiers such as the record number, birth date,
+address, phone numbers and emails. They become tokens such as `[PATIENT_1]`, and the same name has
+the same token in every answer while the server runs. **A name that someone typed into a note and
+that the record doesn't hold** (another patient, a doctor, a visitor) **is not replaced** and comes
+back as typed. When a text can't be made safe to send, the server answers that the chart holds text
+that can't be sent safely, and shows nothing of it.
 
-Every call writes one row to the audit log (see [ADR 0019](adr/0019-ssh-now-and-https-after-go-live-with-grants-per-person.md)).
+Every call made with a live grant writes one row to the audit log, whatever the tool answered. A
+call with no grant or an ended one, or one the database fails, writes none (see
+[ADR 0019](adr/0019-ssh-now-and-https-after-go-live-with-grants-per-person.md)).
 
 ## Grants
 
@@ -47,16 +52,16 @@ uv run --package nursing-mcp python -m nursing_mcp grants
 uv run --package nursing-mcp python -m nursing_mcp revoke <ID>
 ```
 
-- `--shift` takes a shift code; without it the current shift is used.
+- `--shift` takes a shift code and matches only the previous, current or next shift; without it the
+  current shift is used, or the next one if it starts within 30 minutes.
 - `--hours` is from 1 to 12 and defaults to 12.
 - `grants` lists every grant with its state; `revoke` ends one at once.
 - The token is saved to `$NURSING_MCP_TOKEN_FILE`, or to `~/.config/nursing-ai/mcp-token` (the
-  file is mode 0600 and its folder 0700). A new grant replaces the file.
+  file is mode 0600; the command makes a missing folder 0700 but leaves an existing folder's mode
+  as it is). A new grant replaces the file.
 - The person must be a **staff nurse or a head nurse** to read the chart. A grant for any other
   role, for example an admin, answers only `lookup_term`; every other tool refuses it with
   "This access doesn't allow that tool."
-
-A make target may wrap the grant command later.
 
 ## What a refusal looks like
 
@@ -82,9 +87,12 @@ password from `POSTGRES_PASSWORD`, else from the `.env` line, else `localdev` (a
 it), and then runs the stdio server through `uv`. The local database must be running (`make up`).
 
 ```bash
-# from anywhere; use the path of your checkout
+# run this in the folder where you use Claude Code; the path is your checkout's
 claude mcp add --transport stdio nursing-chart -- /path/to/repo/scripts/mcp-stdio.sh
 ```
+
+By default the server is added at local scope: it loads only in the folder where you ran the
+command. Add `--scope user` to have it in every folder.
 
 If your local database runs with a port offset, add it before the name, for example
 `claude mcp add --env PORT_OFFSET=2 --transport stdio nursing-chart -- …`. Then make a grant and
@@ -124,7 +132,8 @@ never opened to the network. You need `openssh-server` on that PC, and a key tha
 stdio script.
 
 1. On the laptop, make a key: `ssh-keygen -t ed25519 -f ~/.ssh/nursing-chart` (on Windows, in
-   PowerShell, the folder is `C:\Users\you\.ssh\`). Give it a passphrase if you can.
+   PowerShell, the folder is `C:\Users\you\.ssh\`). A key with a passphrase works with `BatchMode=yes` only once it is loaded in `ssh-agent`;
+   without a passphrase the key needs no agent, and it can run one script only.
 2. On the PC, add the public key to `~/.ssh/authorized_keys` as a single line that limits it to
    the script:
 
@@ -133,12 +142,21 @@ stdio script.
    ```
 
    `restrict` switches off forwarding, terminals and everything else, and `command=` runs the
-   script whatever the client asks for. Turn password logins off in `sshd_config`
-   (`PasswordAuthentication no`) so only keys work.
+   script whatever the client asks for. Turn password logins off in a drop-in file such as
+   `/etc/ssh/sshd_config.d/10-keys-only.conf` (`PasswordAuthentication no`), because a drop-in that
+   sets `yes` would win over the main file. Check with
+   `sudo sshd -T | grep passwordauthentication`.
+   If the forced command needs a port offset for the database, write it in:
+   `command="env PORT_OFFSET=2 /path/to/repo/scripts/mcp-stdio.sh"`.
 3. Make a grant on the PC (see above). The token file stays there.
-4. On the laptop, open the Claude Desktop config (`%APPDATA%\Claude\claude_desktop_config.json` on
+4. Test the key in a terminal first (add `-T`, since `restrict` gives no terminal):
+   `ssh -T -i C:\Users\you\.ssh\nursing-chart you@your-linux-pc`. The first time, it asks you to
+   accept the PC's host key; answer yes, which records it (Claude Desktop, with `BatchMode=yes`,
+   fails on an unknown host key). It should then give no shell and print nothing; the server waits
+   for protocol messages (press Ctrl+C).
+5. On the laptop, open the Claude Desktop config (`%APPDATA%\Claude\claude_desktop_config.json` on
    Windows; in the app, Settings, Developer, Edit Config) and add the server, then restart Claude
-   Desktop:
+   Desktop (quit it fully, then start it again):
 
    ```json
    {
@@ -156,9 +174,6 @@ stdio script.
    ```
 
    No command is given after the host: the `command=` in `authorized_keys` decides what runs.
-5. Test the key first in a terminal: `ssh -i C:\Users\you\.ssh\nursing-chart you@your-linux-pc`
-   should start the server and wait silently for protocol messages (press Ctrl+C), not give a
-   shell.
 
 To undo it: delete the key line from `authorized_keys`, remove the entry from the Claude Desktop
 config, and `revoke` the grant.

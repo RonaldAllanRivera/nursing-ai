@@ -39,8 +39,10 @@ client is far from the database: Claude Desktop on a laptop, the database on ano
 
 ### What the audit log holds
 
-- **Every call writes one row,** whatever the answer was: the tool, the outcome, a SHA-256 of the
-  arguments and how many documents were returned. No note text, name, email or search term is
+- **Every call made with a live grant writes one row,** whatever the tool answered: the tool, the
+  outcome, a SHA-256 of the arguments and how many documents were returned. A call with no grant
+  or an ended one, a call the database fails, and an HTTP request with a missing, wrong, ended or
+  revoked token write no row. No note text, name, email or search term is
   stored (see [ADR 0018](0018-one-hash-chained-audit-log.md)).
 - **The SHA-256 of a short search term can be guessed** by someone who can try words: they hash a
   list of likely words and compare. The hash shows that two calls used the same term; it doesn't
