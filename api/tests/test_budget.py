@@ -284,14 +284,40 @@ async def test_a_capped_turn_holds_its_worst_case_and_releases_after_recording()
 
 
 @pytest.mark.asyncio
-async def test_the_hold_is_released_when_the_turn_fails() -> None:
+async def test_a_turn_that_fails_unbilled_keeps_its_hold() -> None:
+    # A timed-out call may still be billed: its hold keeps counting until it expires.
     ledger = _Ledger()
     recorder, _ = _recorder([ProviderUnavailable("down")], ledger, Decimal(5))
 
     with pytest.raises(ProviderUnavailable):
         await recorder.turn(_agent_request())
 
-    assert ledger.events == ["hold", "release"]
+    assert ledger.events == ["hold"]
+    assert ledger.recorded == []
+
+
+@pytest.mark.asyncio
+async def test_a_billed_failure_under_a_cap_is_recorded_then_released_then_raised() -> None:
+    ledger = _Ledger()
+    failure = InvalidModelOutput("bad", generation=_generation("0.04"))
+    recorder, _ = _recorder([failure], ledger, Decimal(5))
+
+    with pytest.raises(InvalidModelOutput):
+        await recorder.turn(_agent_request())
+
+    assert ledger.events == ["hold", "record", "release"]
+    assert [generation.cost_usd for _, generation in ledger.recorded] == [Decimal("0.04")]
+
+
+@pytest.mark.asyncio
+async def test_a_billed_failure_with_no_generation_keeps_its_hold() -> None:
+    ledger = _Ledger()
+    recorder, _ = _recorder([InvalidModelOutput("bad")], ledger, Decimal(5))
+
+    with pytest.raises(InvalidModelOutput):
+        await recorder.turn(_agent_request())
+
+    assert ledger.events == ["hold"]
 
 
 @pytest.mark.asyncio

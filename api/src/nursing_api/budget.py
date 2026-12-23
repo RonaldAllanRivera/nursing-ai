@@ -76,7 +76,13 @@ class AgentUsageRecorder:
     `model` is the one the worst case is priced at; it is passed in because `providers`, which
     knows the live model, imports this module. The worst case is one token per character of the
     whole request body, plus the largest answer. The usage is recorded BEFORE the hold is
-    released, so the turn's cost is never counted by neither. `cost_usd` and `generation` are what
+    released, so the turn's cost is never counted by neither.
+
+    The hold is released only once the turn's outcome is recorded: after an answer, or after a
+    failure that carries what it was billed. Any other failure (a timeout, an outage, a missing
+    recording, a failure with no usage) leaves the hold in place until it expires, because a call
+    that failed on our side may still have been billed, and its worst case must keep counting
+    (the note path's guard works the same way). `cost_usd` and `generation` are what
     this recorder has recorded so far: the spend metric, and what a failed run was billed.
     """
 
@@ -116,15 +122,17 @@ class AgentUsageRecorder:
                 None, self._worst_case(request), self._cap, self._clock.now()
             )
         try:
-            try:
-                answer = await self._inner.turn(request)
-            except BilledError as error:
-                # A billed answer that failed inside the model still counts; the error goes on.
-                if error.generation is not None:
-                    await self._record(error.generation)
-                raise
-            await self._record(answer.generation)
-            return answer
-        finally:
-            if hold_id is not None:
-                await self._usage.release(hold_id)
+            answer = await self._inner.turn(request)
+        except BilledError as error:
+            # A billed answer that failed inside the model still counts; the error goes on.
+            if error.generation is not None:
+                await self._record(error.generation)
+                await self._release(hold_id)
+            raise
+        await self._record(answer.generation)
+        await self._release(hold_id)
+        return answer
+
+    async def _release(self, hold_id: UUID | None) -> None:
+        if hold_id is not None:
+            await self._usage.release(hold_id)
