@@ -23,7 +23,7 @@ from nursing_core.storage import tables
 from nursing_core.storage.grants import IssuedGrant, PgGrantRepository
 from nursing_core.storage.rows import shift_columns
 from nursing_mcp.grants import TokenFileError, read_token, write_token
-from nursing_mcp.server import GRANT_ENDED, NO_GRANT, build_server
+from nursing_mcp.server import FAILED, GRANT_ENDED, NO_GRANT, build_server
 from nursing_mcp.toolboxes import ToolboxOpener
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -93,7 +93,7 @@ async def count(engine: AsyncEngine, table: object) -> int:
         return (await conn.execute(select(func.count()).select_from(table))).scalar_one()  # type: ignore[arg-type]
 
 
-async def add_note(setup: Setup, text: str) -> None:
+async def add_note(setup: Setup, text: str, minutes: int = 30) -> None:
     grant = setup.issued.grant
     async with setup.engine.begin() as conn:
         await conn.execute(
@@ -102,7 +102,7 @@ async def add_note(setup: Setup, text: str) -> None:
                 encounter_id=grant.caller.encounter_id,
                 author_id=grant.caller.user_id,
                 text=text,
-                written_at=grant.caller.shift.starts_at + timedelta(minutes=30),
+                written_at=grant.caller.shift.starts_at + timedelta(minutes=minutes),
                 note_format="fdar",
                 idempotency_key=str(uuid4()),
                 body_hash="a" * 64,
@@ -342,14 +342,34 @@ async def test_the_same_name_has_the_same_token_in_two_answers(setup: Setup) -> 
                 )
             )
         ).one()
-    await add_note(setup, f"{name.given_name} {name.family_name} ate well.")
-    notes = text_of(await call(setup.server, "shift_notes", {}))
-    summary = text_of(await call(setup.server, "patient_summary", {}))
-    for answer in (notes, summary):
-        assert name.family_name not in answer
-    token = re.search(r"\[PATIENT_\d+\]", notes)
-    assert token is not None
-    assert text_of(await call(setup.server, "shift_notes", {})) == notes
-    assert token.group(0) in notes
-    again = text_of(await call(setup.server, "shift_notes", {}))
-    assert re.findall(r"\[PATIENT_\d+\]", again) == re.findall(r"\[PATIENT_\d+\]", notes)
+    await add_note(setup, f"{name.given_name} ate well.", minutes=30)
+    first = text_of(await call(setup.server, "shift_notes", {}))
+    assert "[PATIENT_1] ate well." in first
+    # An earlier note now meets the family name before the given name is read again. A fresh
+    # session per call would number the spellings in this new order and move the given name.
+    await add_note(setup, f"{name.family_name} was calm.", minutes=10)
+    second = text_of(await call(setup.server, "shift_notes", {}))
+    assert name.given_name not in second
+    assert name.family_name not in second
+    assert "[PATIENT_1] ate well." in second
+    assert "[PATIENT_1] was calm." not in second
+    assert re.search(r"\[PATIENT_\d+\] was calm\.", second)
+
+
+async def test_an_unreadable_token_file_gets_a_plain_answer(
+    engine: AsyncEngine,
+    clock: FixedClock,
+    token_file: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token_file.parent.mkdir(parents=True)
+    token_file.write_bytes(b"\xff\xfe")
+    server = build_server(ToolboxOpener(engine, clock), read_token)
+    with caplog.at_level(logging.DEBUG):
+        result = await call(server, "allergies", {})
+    assert result.is_error
+    assert text_of(result) in {NO_GRANT, FAILED}
+    logged = " ".join(record.getMessage() for record in caplog.records)
+    assert "UnicodeDecodeError" in logged
+    assert "xff" not in logged
+    assert not any(record.exc_info for record in caplog.records)

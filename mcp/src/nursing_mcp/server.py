@@ -74,6 +74,9 @@ def build_server(
             grant_token = token()
         except TokenFileError:
             return _error(NO_GRANT)
+        except Exception as exc:
+            logger.error("reading the token failed: %s", type(exc).__name__)
+            return _error(FAILED)
         try:
             toolbox = await open_toolbox(grant_token)
         except GrantRefused:
