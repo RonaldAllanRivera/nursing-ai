@@ -96,14 +96,17 @@ def _tool_calls(message: anthropic.types.Message, generation: GenerationInfo) ->
     for block in message.content:
         if block.type != "tool_use":
             continue
-        arguments = cast("object", block.input)  # the SDK doesn't check it
+        # The SDK doesn't check an answer's shape, so each field is read as an object here.
+        call_id = cast("object", getattr(block, "id", None))
+        name = cast("object", getattr(block, "name", None))
+        arguments = cast("object", getattr(block, "input", None))
+        if not isinstance(call_id, str) or not isinstance(name, str):
+            raise InvalidModelOutput("a tool call had no usable id or name", generation=generation)
         if not isinstance(arguments, dict):
             raise InvalidModelOutput(
                 "a tool call's arguments were not an object", generation=generation
             )
-        calls.append(
-            ToolCall(id=block.id, name=block.name, arguments=cast("dict[str, Any]", arguments))
-        )
+        calls.append(ToolCall(id=call_id, name=name, arguments=cast("dict[str, Any]", arguments)))
     return calls
 
 
@@ -118,6 +121,8 @@ def turn_from_message(
     """The turn and what it cost, from one answer to `agent_request_params(request, ...)`; raises
     what `AnthropicAgentModel.turn` raises for a refusal, a cut-off answer or one that is neither
     tool calls nor a handoff."""
+    # Same as `result_from_message` in anthropic.py (to the refusal and cut-off checks below);
+    # the integrator will join them onto one shared function.
     read = read_message(message)
     if read is None:
         # Raised outside any except, so the unreadable answer isn't kept as the context.
@@ -174,6 +179,7 @@ class AnthropicAgentModel:
     ) -> None:
         """`timeout` is one call's limit in seconds and `deadline_s` ends the turn, retries
         included, as in `AnthropicProvider`."""
+        # Same as AnthropicProvider.__init__; the integrator moves both onto one shared factory.
         cost_usd(model, 0, 0)  # an unknown model fails here, not on the first turn
         self.model = model
         self._sleep = sleep

@@ -11,9 +11,11 @@ import pytest
 from nursing_core.agent.tools import AGENT_TOOLS, TOOL_SPECS, ToolName
 from nursing_core.domain.agent import AgentMessage, AgentRequest
 from nursing_core.domain.errors import InvalidModelOutput, ModelRefused, ProviderUnavailable
+from nursing_core.domain.facility import Locale, NoteFormat
+from nursing_core.domain.model_output import DraftRequest
 from nursing_core.ports import AgentModel
 from nursing_core.prompts import HANDOFF_PROMPT_VERSION, load_prompt
-from nursing_core.providers.anthropic import MAX_OUTPUT_TOKENS
+from nursing_core.providers.anthropic import MAX_OUTPUT_TOKENS, result_from_message
 from nursing_core.providers.anthropic_agent import (
     AnthropicAgentModel,
     agent_request_params,
@@ -280,6 +282,57 @@ async def test_a_tool_input_that_is_not_an_object_is_invalid_output() -> None:
     with pytest.raises(InvalidModelOutput) as caught:
         await _model(server).turn(_request())
     assert caught.value.generation is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"id": "toolu_1", "name": 5},
+        {"name": "shift_notes"},
+        {"id": None, "name": "shift_notes"},
+    ],
+    ids=["name-not-a-string", "id-missing", "id-null"],
+)
+async def test_a_malformed_tool_call_is_invalid_output_with_its_generation(
+    fields: dict[str, Any],
+) -> None:
+    bad = {"type": "tool_use", "input": {"term": "private words"}, **fields}
+    server = _Server(_answer([bad], "tool_use"))
+    with pytest.raises(InvalidModelOutput) as caught:
+        await _model(server).turn(_request())
+    assert caught.value.generation is not None
+    assert caught.value.generation.output_tokens == 20
+    assert "private words" not in str(caught.value)
+
+
+def test_the_refusal_bill_matches_the_note_providers() -> None:
+    # Drift guard: this module copies how `result_from_message` prices an answer. If the two
+    # ever differ, the integrator's shared version must make them equal again.
+    message = anthropic.types.Message.model_validate(
+        {
+            "id": "msg_synthetic",
+            "type": "message",
+            "role": "assistant",
+            "model": MODEL,
+            "content": [],
+            "stop_reason": "refusal",
+            "stop_sequence": None,
+            "usage": USAGE,
+        }
+    )
+    note = DraftRequest(
+        redacted_text="pain 6/10",
+        note_format=NoteFormat.FDAR,
+        locale=Locale.EN_US,
+        prompt_version=HANDOFF_PROMPT_VERSION,
+    )
+    with pytest.raises(ModelRefused) as note_error:
+        result_from_message(note, message, model=MODEL, effort="medium", latency_ms=7, batch=False)
+    with pytest.raises(ModelRefused) as agent_error:
+        turn_from_message(_request(), message, model=MODEL, effort="medium", latency_ms=7)
+    assert note_error.value.generation is not None
+    assert agent_error.value.generation == note_error.value.generation
 
 
 def test_an_unreadable_message_is_provider_unavailable() -> None:
