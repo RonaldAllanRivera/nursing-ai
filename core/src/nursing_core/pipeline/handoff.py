@@ -6,7 +6,9 @@ differ and the terms with two meanings. The model decides none of those.
 """
 
 from collections.abc import Sequence
+from decimal import Decimal
 
+from nursing_core.agent.loop import collect_docs, limit_reached
 from nursing_core.agent.tools import ToolName
 from nursing_core.domain.agent import (
     AgentLimits,
@@ -165,15 +167,23 @@ async def run_packed(
                 raise ValueError("the shift's notes could not be read")
             continue
         texts.append(outcome.text)
-        for doc in outcome.docs:
-            docs.setdefault(doc.id, doc)
+        collect_docs(docs, outcome.docs)
 
     blocks: list[dict[str, object]] = []
     if glossary is not None and locale is not None:
         blocks.append(_glossary_block(glossary, locale))
     blocks.append({"type": "text", "text": "\n\n".join(texts) + _ASK})
 
-    if (clock.now() - started).total_seconds() > limits.deadline_s:
+    if (
+        limit_reached(
+            limits,
+            steps=0,
+            tokens=0,
+            cost_usd=Decimal(0),
+            seconds=(clock.now() - started).total_seconds(),
+        )
+        is not None
+    ):
         raise InvalidModelOutput("the run reached its time limit before the model was asked")
     turn = await model.turn(
         AgentRequest(
