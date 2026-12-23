@@ -146,6 +146,11 @@ async def test_two_tool_calls_in_one_turn_get_one_reply() -> None:
     assert run.output is not None
     assert run.steps == 2
     assert [c.id for c in run.tool_calls] == ["t1", "t2"]
+    # Two turns of 10 in, 5 out, 0.001 and 3 ms each, summed.
+    assert run.generation.input_tokens == 20
+    assert run.generation.output_tokens == 10
+    assert run.generation.cost_usd == Decimal("0.002")
+    assert run.generation.latency_ms == 6
 
 
 @pytest.mark.asyncio
@@ -279,6 +284,31 @@ async def test_cost_cap_stops_before_the_next_call() -> None:
     assert run.output is None
     assert len(model.requests) == 1
     assert run.generation.cost_usd == Decimal("0.001")
+
+
+@pytest.mark.asyncio
+async def test_tokens_add_up_over_turns_to_the_cap() -> None:
+    # Each turn is 15 tokens, under the cap of 30 on its own: only the sum reaches it.
+    turns = [_tool_turn(_call("t1")), _tool_turn(_call("t2")), _answer_turn()]
+    model = ScriptedAgentModel(turns)
+    run = await _run(model, limits=AgentLimits(max_tokens=30))
+    assert run.stop is AgentStop.TOKEN_CAP
+    assert run.output is None
+    assert len(model.requests) == 2
+    assert run.generation.input_tokens == 20
+    assert run.generation.output_tokens == 10
+
+
+@pytest.mark.asyncio
+async def test_cost_adds_up_over_turns_to_the_cap() -> None:
+    # Each turn costs 0.001, under the cap of 0.0015 on its own: only the sum reaches it.
+    turns = [_tool_turn(_call("t1")), _tool_turn(_call("t2")), _answer_turn()]
+    model = ScriptedAgentModel(turns)
+    run = await _run(model, limits=AgentLimits(max_cost_usd=Decimal("0.0015")))
+    assert run.stop is AgentStop.COST_CAP
+    assert run.output is None
+    assert len(model.requests) == 2
+    assert run.generation.cost_usd == Decimal("0.002")
 
 
 @pytest.mark.asyncio
