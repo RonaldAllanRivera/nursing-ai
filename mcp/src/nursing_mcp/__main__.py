@@ -1,4 +1,5 @@
-"""`python -m nursing_mcp`: make, list and end grants. Every refusal is one line and exit 2."""
+"""`python -m nursing_mcp`: make, list and end grants, or serve the chart tools over standard input
+or on this computer's own address. Every refusal is one line and exit 2."""
 
 import argparse
 import asyncio
@@ -25,8 +26,11 @@ from nursing_mcp.grants import (
     grants_command,
     revoke_command,
 )
+from nursing_mcp.http import serve
+from nursing_mcp.run import configure_logging, serve_stdio
 
 REFUSED = 2
+DEFAULT_PORT = 8765
 
 
 class _Refusal(Exception):
@@ -72,6 +76,9 @@ def _parser(out: TextIO) -> argparse.ArgumentParser:
     commands.add_parser("grants", help="list every grant")
     revoke = commands.add_parser("revoke", help="end one grant")
     revoke.add_argument("grant_id", metavar="ID", type=UUID)
+    commands.add_parser("stdio", help="serve the chart tools on standard input and output")
+    http = commands.add_parser("http", help="serve the chart tools on 127.0.0.1 only")
+    http.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"default {DEFAULT_PORT}")
     return parser
 
 
@@ -87,6 +94,12 @@ async def run(argv: Sequence[str], engine: AsyncEngine, clock: Clock, out: TextI
             shift=args.shift,
             hours=args.hours,
         )
+    elif args.command == "stdio":
+        configure_logging()
+        await serve_stdio(engine, clock)
+    elif args.command == "http":
+        configure_logging()
+        await serve(engine, clock, args.port)
     elif args.command == "grants":
         await grants_command(engine, clock, out)
     else:
