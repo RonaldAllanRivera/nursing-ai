@@ -2,6 +2,7 @@
 """The grant commands and the opener, on a seeded database."""
 
 import asyncio
+import functools
 import io
 import os
 import stat
@@ -13,7 +14,9 @@ from uuid import UUID
 import pytest
 from nursing_core.clock import FixedClock
 from nursing_core.demo import DEMO_FACILITIES
-from nursing_core.domain.shifts import shift_choices
+from nursing_core.domain.errors import NotFound
+from nursing_core.domain.facility import FacilityProfile
+from nursing_core.domain.shifts import ShiftRef, shift_choices
 from nursing_core.domain.users import Role
 from nursing_core.storage import tables
 from nursing_core.storage.accounts import PgUserRepository
@@ -82,6 +85,7 @@ async def test_the_token_is_never_printed(
     assert token not in said
     listing = await _run(engine, clock, "grants")
     assert token not in listing
+    monkeypatch.setenv("DATABASE_URL", database_url)
     out, err = io.StringIO(), io.StringIO()
     code = await _in_thread(
         lambda: main(
@@ -91,9 +95,12 @@ async def test_the_token_is_never_printed(
             clock=clock,
         )
     )
-    del code
-    seen = capsys.readouterr()
+    assert code == 0
     newest = read_token(token_file)
+    assert newest != token  # a second grant was really issued
+    assert len(await PgGrantRepository(engine, clock).list_grants()) == 2
+    seen = capsys.readouterr()
+    assert err.getvalue() == ""
     for text in (out.getvalue(), err.getvalue(), seen.out, seen.err):
         assert newest not in text
         assert token not in text
@@ -243,6 +250,23 @@ async def test_a_code_shared_by_two_of_the_three_prefers_the_previous() -> None:
     assert pick_shift(previous.code, NOW, us) == previous  # not the next day's
 
 
+async def test_the_current_shift_comes_first_when_codes_repeat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No real profile repeats a code in all three choices, so the choices are made up here.
+    ph = next(f for f in DEMO_FACILITIES if f.key == "ph-demo")
+    base = shift_choices(NOW, ph)
+    same = [s.model_copy(update={"code": "X"}) for s in base]
+
+    def choices(order: list[ShiftRef]) -> Callable[[datetime, FacilityProfile], list[ShiftRef]]:
+        return lambda _now, _facility: order
+
+    monkeypatch.setattr("nursing_mcp.grants.shift_choices", choices(same))
+    assert pick_shift("x", NOW, ph) is same[1]
+    monkeypatch.setattr("nursing_mcp.grants.shift_choices", choices([same[0], same[2], same[1]]))
+    assert pick_shift("X", NOW, ph) is same[2]  # whichever is in the middle is the current one
+
+
 async def test_grants_lists_and_revoke_ends(engine: AsyncEngine, clock: FixedClock) -> None:
     await _run(engine, clock, "grant", "--as", "SN", "--patient", PH_RECORD, "--hours", "1")
     (grant,) = await PgGrantRepository(engine, clock).list_grants()
@@ -258,7 +282,7 @@ async def test_grants_lists_and_revoke_ends(engine: AsyncEngine, clock: FixedClo
     assert "revoked" in await _run(engine, later, "grants")
     await _run(engine, clock, "grant", "--as", "SN", "--patient", PH_RECORD, "--hours", "1")
     assert "expired" in await _run(engine, later, "grants")
-    with pytest.raises(Exception, match="no such grant"):
+    with pytest.raises(NotFound, match="no such grant"):
         await _run(engine, clock, "revoke", str(UUID(int=7)))
 
 
@@ -278,21 +302,28 @@ async def test_a_revoked_grant_stops_the_next_call(
         await opener("not-a-token")
 
 
-async def test_one_token_keeps_one_redaction_session(
+async def test_one_grant_keeps_one_redaction_session(
     engine: AsyncEngine, clock: FixedClock, token_file: Path
 ) -> None:
     await _run(engine, clock, "grant", "--as", "SN", "--patient", PH_RECORD)
     token = read_token(token_file)
     opener = ToolboxOpener(engine, clock)
-    first = await opener(token)
-    second = await opener(token)
-    one = await first.call("patient_summary", {})
-    two = await second.call("patient_summary", {})
-    assert one.text == two.text  # the same names get the same tokens in every answer
     sessions = opener._sessions  # pyright: ignore[reportPrivateUsage]
-    assert len(sessions) == 1
-    rows = await _audit_count(engine)
-    assert rows == 2
+    first = await opener(token)
+    await first.call("patient_summary", {})
+    (grant,) = await PgGrantRepository(engine, clock).list_grants()
+    kept = sessions[grant.id]
+    second = await opener(token)
+    await second.call("patient_summary", {})
+    assert sessions[grant.id] is kept  # the second open did not start a new one
+    await _run(engine, clock, "grant", "--as", "GV", "--patient", PH_RECORD)
+    other_token = read_token(token_file)
+    answer = await (await opener(other_token)).call("patient_summary", {})
+    assert answer.error is None, answer
+    assert len(sessions) == 2
+    (other,) = (g for g in await PgGrantRepository(engine, clock).list_grants() if g.id != grant.id)
+    assert sessions[other.id] is not kept
+    assert await _audit_count(engine) == 3
 
 
 async def _audit_count(engine: AsyncEngine) -> int:
@@ -303,3 +334,44 @@ async def _audit_count(engine: AsyncEngine) -> int:
             )
         ).all()
     return len(found)
+
+
+async def test_a_token_file_that_cannot_be_written_is_reported_with_the_grant(
+    engine: AsyncEngine,
+    clock: FixedClock,
+    token_file: Path,
+    database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    token_file.mkdir(parents=True)  # the path is a folder: the file can't replace it
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    out, err = io.StringIO(), io.StringIO()
+    code = await _in_thread(
+        lambda: main(
+            ["grant", "--as", "SN", "--patient", PH_RECORD], stdout=out, stderr=err, clock=clock
+        )
+    )
+    (grant,) = await PgGrantRepository(engine, clock).list_grants()
+    assert code == 2
+    assert out.getvalue() == ""
+    line = err.getvalue()
+    assert line.count("\n") == 1
+    assert "could not be written" in line
+    assert f"revoke {grant.id}" in line
+    assert "database" not in line
+
+
+async def test_a_bad_command_line_is_one_line_and_exit_two(
+    clock: FixedClock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for argv in (["frobnicate"], ["grant", "--as", "SN"], ["revoke", "not-an-id"]):
+        out, err = io.StringIO(), io.StringIO()
+        code = await _in_thread(functools.partial(main, argv, stdout=out, stderr=err, clock=clock))
+        assert code == 2
+        assert out.getvalue() == ""
+        assert err.getvalue().count("\n") == 1
+    assert capsys.readouterr() == ("", "")  # nothing reached the real streams
+    out, err = io.StringIO(), io.StringIO()
+    assert main(["--help"], stdout=out, stderr=err, clock=clock) == 0
+    assert "usage:" in out.getvalue()
+    assert err.getvalue() == ""

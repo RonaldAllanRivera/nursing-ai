@@ -180,14 +180,20 @@ class PgGrantRepository:
         else:
             async with self._engine.begin() as conn:
                 found = (
-                    await conn.execute(
-                        select(_USER.c.id).where(
-                            _USER.c.persona.is_(True),
-                            func.upper(_USER.c.initials) == who.strip().upper(),
+                    (
+                        await conn.execute(
+                            select(_USER.c.id).where(
+                                _USER.c.persona.is_(True),
+                                func.upper(_USER.c.initials) == who.strip().upper(),
+                            )
                         )
                     )
-                ).scalar_one_or_none()
-            user = None if found is None else await users.get_user(found)
+                    .scalars()
+                    .all()
+                )
+            if len(found) > 1:
+                raise GrantRefused("those initials match more than one person")
+            user = await users.get_user(found[0]) if found else None
         if user is None:
             raise GrantRefused("no such person")
         if user.status is not UserStatus.ACTIVE:

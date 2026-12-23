@@ -17,7 +17,7 @@ from nursing_core.storage.grants import (
     PgGrantRepository,
     hash_token,
 )
-from sqlalchemy import select, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -269,3 +269,20 @@ async def test_the_admin_is_refused_an_ambiguous_record_number(engine: AsyncEngi
     with pytest.raises(GrantRefused, match="more than one"):
         await repo.prepare("VL", record)
     assert (await repo.prepare("SN", record)).encounter_id == world.encounter_id
+
+
+async def test_initials_shared_by_two_people_are_refused(engine: AsyncEngine) -> None:
+    world, repo, _ = await _setup(engine)
+    async with engine.begin() as conn:
+        await conn.execute(
+            insert(tables.app_user).values(
+                id=uuid4(),
+                display_name="Sam Navarro, RN",
+                initials="SN",
+                role="staff_nurse",
+                facility_id=world.facility_id,
+                persona=True,
+            )
+        )
+    with pytest.raises(GrantRefused, match="more than one person"):
+        await repo.prepare("SN", world.identity.record_number)

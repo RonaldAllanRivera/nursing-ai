@@ -108,7 +108,13 @@ async def grant_command(
     target = await repo.prepare(who, patient)
     chosen = pick_shift(shift, clock.now(), target.facility)
     issued = await repo.issue(target.user.id, target.encounter_id, chosen, hours)
-    path = write_token(issued.token)
+    try:
+        path = write_token(issued.token)
+    except OSError:
+        raise GrantRefused(
+            f"the token file at {token_path()} could not be written; "
+            f"end the grant with: revoke {issued.grant.id}"
+        ) from None
     zone = target.facility.timezone
     out.write(f"grant {issued.grant.id}\n")
     out.write(f"ends {local(issued.grant.expires_at, zone)} ({zone})\n")
