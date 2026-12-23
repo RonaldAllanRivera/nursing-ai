@@ -39,6 +39,8 @@ def look_up(term: str, locale: Locale, glossary: GlossaryFile) -> TermLookup:
                 ambiguous=entry.is_ambiguous_for(locale),
                 close=(),
             )
+    if not by_form:
+        return TermLookup(term=None, meanings=(), ambiguous=False, close=())
     near = get_close_matches(wanted, list(by_form), n=len(by_form), cutoff=CLOSE_CUTOFF)
     terms = list(dict.fromkeys(by_form[form] for form in near))
     return TermLookup(term=None, meanings=(), ambiguous=False, close=tuple(terms[:MAX_CLOSE]))

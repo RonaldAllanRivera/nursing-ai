@@ -179,10 +179,10 @@ def test_a_handoff_says_it_is_an_unsigned_ai_draft_and_labels_lines_without_a_qu
             "lines": [
                 _line("S1", "S", "Weak since 2am.", "source_found"),
                 _line("S2", "S", "Slept little.", "summary"),
-                _line("B1", "B", "Dehydrated.", "no_source"),
                 _line("A1", "A", "BP 90/60.", "number_mismatch"),
+                _line("R1", "R", "Fluids.", "no_source"),
             ],
-            "empty_sections": ["R"],
+            "empty_sections": ["B"],
             "source_text": "x",
             "sources": [],
         }
@@ -194,9 +194,9 @@ def test_a_handoff_says_it_is_an_unsigned_ai_draft_and_labels_lines_without_a_qu
         "Requested: 13 Nov 2026 05:10",
         "S: Weak since 2am.",
         "S: Slept little. (a summary, not a quote)",
-        "B: Dehydrated. (no source found)",
+        "B: no lines",
         "A: BP 90/60. (a number differs from its source)",
-        "R: no lines",
+        "R: Fluids. (no source found)",
     ]
 
 
@@ -208,7 +208,7 @@ def test_a_matched_term_lists_its_meanings_and_says_when_there_are_several() -> 
     assert block.id == "lookup_term"
     assert block.body.splitlines() == [
         "Entry: RA",
-        "It has 2 meanings on this ward, and the word alone doesn't say which one the note means.",
+        "It has 2 meanings here, and the word alone doesn't say which one the note means.",
         "Meaning 1: room air",
         "Meaning 2: right arm",
     ]

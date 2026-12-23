@@ -92,3 +92,12 @@ def test_the_packaged_glossary_answers() -> None:
     assert found.term == "BT"
     assert found.ambiguous is True
     assert len(found.meanings) == 4
+
+
+def test_a_glossary_with_nothing_for_the_locale_finds_nothing() -> None:
+    nothing = look_up(
+        "hilo", Locale.EN_PH, GlossaryFile(version="t", review_status="ai_reviewed", terms=())
+    )
+    assert nothing == TermLookup(term=None, meanings=(), ambiguous=False, close=())
+    only_ph = GlossaryFile(version="t", review_status="ai_reviewed", terms=(GLOSSARY.terms[3],))
+    assert look_up("anak", Locale.EN_US, only_ph).close == ()

@@ -3,8 +3,10 @@
 `ChartToolbox.call` is the only way to run a tool. It checks the name, the arguments, the caller's
 role and facility, reads the chart, redacts every string that came from the database or the
 glossary, and writes exactly one audit row, whatever the answer was. A refusal is an answer, never
-an exception; the one thing that does raise is an audit log that can't be written, because a call
-that can't be recorded must not be answered.
+an exception. An audit log that can't be written raises, because a call
+that can't be recorded must not be answered. A call that raises for another reason (the reader or
+the database failing, `session_for` raising) has no answer and no row either: the store that
+failed is usually the database the row would go to.
 """
 
 import hashlib
@@ -47,10 +49,9 @@ from nursing_core.ports import AuditLog, ChartReader, Clock
 
 # The tags that frame data in the prompts: a source's own, and the draft prompt's note and
 # glossary. Read after folding full-width characters and dropping format characters, any case,
-# with spaces allowed after the bracket and attributes before the closing one.
-_FRAME_TAG: Final = re.compile(
-    r"<\s*/?\s*(?:source|rough_note|glossary)(?!\w)[^>]*>", re.IGNORECASE
-)
+# with spaces allowed after the bracket. A tag needs no closing bracket: the answer's own closing
+# tag follows the body, so a half-typed one would be finished for the model.
+_FRAME_TAG: Final = re.compile(r"<\s*/?\s*(?:source|rough_note|glossary)(?!\w)", re.IGNORECASE)
 _READERS: Final = frozenset({Role.STAFF_NURSE, Role.HEAD_NURSE})
 
 _REFUSALS: Final = {
@@ -189,7 +190,7 @@ class ChartToolbox:
                 )
                 return lambda show: handoff_draft(handoff, display, show)
             case _:
-                glossary = self._glossary or _packaged_glossary()
+                glossary = _packaged_glossary() if self._glossary is None else self._glossary
                 wanted = cast(LookupTermArguments, arguments).term
                 found = look_up(wanted, record.facility.locale, glossary)
                 return lambda show: term(found, show)

@@ -15,7 +15,7 @@ from nursing_core.storage import tables
 from nursing_core.storage.chart import PgChartReader
 from nursing_core.storage.patients import PgPatientRepository
 from nursing_core.storage.rows import shift_columns
-from sqlalchemy import insert
+from sqlalchemy import insert, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from .world import NOW, World, build_world, generation, rough_note
@@ -203,3 +203,27 @@ async def test_two_drafts_at_one_instant_go_by_the_higher_id(engine: AsyncEngine
     latest = await PgChartReader(engine, CLOCK).latest_handoff(world.encounter_id, persona=True)
     assert latest is not None
     assert latest.id == high
+
+
+@pytest.mark.asyncio
+async def test_a_json_null_draft_is_not_a_draft(engine: AsyncEngine) -> None:
+    world = await build_world(engine)
+    real = await add_handoff(engine, world, world.nurse_id, minutes=1, text="the real draft")
+    async with engine.begin() as conn:  # the table allows a JSON null where a draft goes
+        await conn.execute(
+            insert(tables.handoff).values(
+                id=uuid4(),
+                encounter_id=world.encounter_id,
+                requested_by=world.nurse_id,
+                idempotency_key=str(uuid4()),
+                mode=HandoffMode.AGENT.value,
+                status=JobStatus.SUCCEEDED.value,
+                created_at=NOW + timedelta(minutes=9),
+                updated_at=NOW + timedelta(minutes=9),
+                draft=text("'null'::jsonb"),
+                **shift_columns(rough_note(world).shift),
+            )
+        )
+    latest = await PgChartReader(engine, CLOCK).latest_handoff(world.encounter_id, persona=True)
+    assert latest is not None
+    assert latest.id == real

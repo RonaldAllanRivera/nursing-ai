@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from nursing_core.domain.agent import SourceDoc
 from nursing_core.domain.facility import FacilitySettings
-from nursing_core.domain.handoff import Handoff
+from nursing_core.domain.handoff import Handoff, SbarSection
 from nursing_core.domain.notes import LineStatus, RoughNote
 from nursing_core.domain.patient import PatientContext, PatientRecord, Vitals
 from nursing_core.domain.units import Quantity, Ucum
@@ -202,11 +202,11 @@ def handoff_draft(handoff: Handoff | None, display: Display, show: Show) -> list
         "This is an unsigned draft written by an AI. It is not part of the record.",
         f"Requested: {when(display, handoff.created_at)}",
     ]
-    lines += [
-        f"{line.section.value}: {show(line.text)}{_LINE_LABELS[line.status]}"
-        for line in handoff.draft.lines
-    ]
-    lines += [f"{section.value}: no lines" for section in handoff.draft.empty_sections]
+    for section in SbarSection:
+        written = [line for line in handoff.draft.lines if line.section is section]
+        lines += [
+            f"{section.value}: {show(line.text)}{_LINE_LABELS[line.status]}" for line in written
+        ] or [f"{section.value}: no lines"]
     return _chart("latest_handoff_draft", title, lines)
 
 
@@ -222,7 +222,7 @@ def term(found: TermLookup, show: Show) -> list[Block]:
     lines = [f"Entry: {show(found.term)}"]
     if found.ambiguous:
         lines.append(
-            f"It has {len(found.meanings)} meanings on this ward, and the word alone doesn't say"
+            f"It has {len(found.meanings)} meanings here, and the word alone doesn't say"
             " which one the note means."
         )
         lines += [f"Meaning {n}: {show(m)}" for n, m in enumerate(found.meanings, start=1)]

@@ -5,7 +5,7 @@ Every method reads and none writes, so a tool built on this can't change the cha
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from nursing_core.domain.handoff import Handoff
@@ -69,7 +69,7 @@ class PgChartReader:
             .where(
                 _HANDOFF.c.encounter_id == encounter_id,
                 _USER.c.persona.is_(persona),
-                _HANDOFF.c.draft.is_not(None),
+                func.jsonb_typeof(_HANDOFF.c.draft) == "object",
             )
             .order_by(_HANDOFF.c.created_at.desc(), _HANDOFF.c.id.desc())
             .limit(1)
