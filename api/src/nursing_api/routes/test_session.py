@@ -102,4 +102,4 @@ async def teardown_test_users(request: Request, clock: ClockDep, users: UsersDep
             )
         ).all()
     for user_id in ids:
-        await users.revoke(user_id, clock.now())
+        await users.revoke(user_id, clock.now(), by=None)  # no person: a SYSTEM row

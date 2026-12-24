@@ -66,6 +66,11 @@ or a line of a note written into it by mistake would stay there.
   change a row and recompute every hash after it. Rows cut from the end leave the rest intact, too.
   Both show only against a copy of the last row's number and hash kept somewhere else, so those two
   values are worth noting outside the database from time to time.
+- **The check is `python -m nursing_core.storage.audit verify [--expect SEQ:HASH]`**
+  (`make verify-audit-chain EXPECT=SEQ:HASH` on a local database, the `verify-audit-chain` ops task
+  on AWS). It prints `ok: N rows, last SEQ:HASH`, or `broken at row SEQ` and exits 1. Note that
+  `SEQ:HASH` outside the database after each check, and at least before a deploy, a restore or a
+  change in who has full rights; the next check passes the latest one back with `--expect`.
 - **The log names no one by itself.** Reading it means looking the ids up, and a row can outlive
   what its id pointed to, because no foreign key protects it.
 - **A new kind of event, or a new detail, is a code change and a migration** (the kinds are also a

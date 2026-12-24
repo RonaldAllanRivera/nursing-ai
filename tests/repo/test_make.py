@@ -131,12 +131,39 @@ def test_seed_migrates_first(fake_repo: Path) -> None:
     ]
 
 
+def test_verify_audit_chain_checks_the_offset_database(fake_repo: Path) -> None:
+    result = run_make("verify-audit-chain", "PORT_OFFSET=2", cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert "DATABASE_URL=postgresql+asyncpg://app:localdev@127.0.0.1:55452/app" in lines
+    assert lines[-1] == "uv run python -m nursing_core.storage.audit verify"
+
+
+def test_verify_audit_chain_passes_a_noted_head_to_expect(fake_repo: Path) -> None:
+    head = "12:" + "a" * 64
+    lines = run_make("verify-audit-chain", f"EXPECT={head}", cwd=fake_repo).stdout.splitlines()
+    assert lines[-1] == f"uv run python -m nursing_core.storage.audit verify --expect {head}"
+
+
+def test_verify_audit_chain_keeps_an_odd_expect_as_one_word(fake_repo: Path) -> None:
+    # The command checks the value; the recipe only hands it over, never to the shell.
+    lines = run_make(
+        "verify-audit-chain", "EXPECT=1:x'; echo INJECTED", cwd=fake_repo
+    ).stdout.splitlines()
+    assert "INJECTED" not in lines
+    assert (
+        lines[-1]
+        == "uv run python -m nursing_core.storage.audit verify --expect 1:x'; echo INJECTED"
+    )
+
+
 @pytest.mark.parametrize(
     "target",
     [
         "spend",
         "migrate",
         "seed",
+        "verify-audit-chain",
         "evals",
         "evals-gate",
         "eval-sections",
@@ -156,7 +183,7 @@ def test_database_targets_never_pass_the_api_key(fake_repo: Path, target: str) -
 
 def test_help_lists_the_database_targets() -> None:
     lines = run_make("help").stdout.splitlines()
-    for target in ("migrate", "seed", "spend"):
+    for target in ("migrate", "seed", "spend", "verify-audit-chain"):
         assert any(line.startswith(f"{target} ") for line in lines), target
     spend = next(line for line in lines if line.startswith("spend "))
     assert "this month's AI spend" in spend

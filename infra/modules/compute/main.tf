@@ -43,7 +43,8 @@ locals {
     ANTHROPIC_API_KEY_SSM_PARAMETER = var.anthropic_api_key_parameter_name
   })
 
-  # A deploy sends this function {"task": "migrate" | "seed-demo" | "smoke"}
+  # A deploy sends this function {"task": "migrate" | "seed-demo" | "smoke"}, and
+  # {"task": "verify-audit-chain"} checks the audit log's chain on demand, all
   # through the same pass-through path as the worker's queue events. It never
   # calls the model, so it gets no Anthropic key. Smoke checks the queue, so it
   # needs the queue URL; it has no queue trigger and no HTTP route.

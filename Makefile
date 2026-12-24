@@ -41,10 +41,10 @@ EMBEDDING_CACHE = $(or $(EMBEDDING_CACHE_DIR),$(HOME)/.cache/nursing-ai-models/i
 EVAL_DEFAULT = --model claude-haiku-5-5 --prompt fdar-v1 --glossary none
 
 .DEFAULT_GOAL := help
-.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed record-replays evals evals-gate evals-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
+.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed verify-audit-chain record-replays evals evals-gate evals-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
 
 help: ## List the targets
-	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk -F ':.*## ' '{printf "%-16s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk -F ':.*## ' '{printf "%-18s %s\n", $$1, $$2}'
 
 ports: ## Print the project name and ports for PORT_OFFSET
 	@echo COMPOSE_PROJECT_NAME=$(COMPOSE_PROJECT_NAME)
@@ -105,6 +105,11 @@ migrate: ## Bring the local database's tables up to date (needs `make up`)
 
 seed: migrate ## Add the synthetic demo facilities, people and patients (never undoes an edit)
 	@$(LOCAL_DB_ENV) uv run python -m nursing_core.storage.seed
+
+# Exit 1 means "broken at row SEQ". EXPECT, a row noted outside the database, also catches rows cut
+# from the end; it is handed over as one quoted word, and the command checks its form.
+verify-audit-chain: ## Check the local audit log's chain (EXPECT=SEQ:HASH, a head noted earlier)
+	@$(LOCAL_DB_ENV) uv run python -m nursing_core.storage.audit verify $(if $(EXPECT),--expect $(call quote,$(EXPECT)))
 
 record-replays: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 record-replays: ## Record the demo drafts from the live model (calls the live model and costs money; needs AI_MODE=live)

@@ -237,12 +237,12 @@ async def test_revoke_ends_the_users_sessions(engine: AsyncEngine) -> None:
     mine = await sessions.create(invited.id, None, NOW, 12)
     other = await sessions.create(world.nurse_id, None, NOW, 12)
 
-    revoked = await users.revoke(invited.id, NOW)
+    revoked = await users.revoke(invited.id, NOW, by=None)
 
     assert revoked.status is UserStatus.REVOKED
     assert await sessions.get(mine.token, NOW) is None
     assert await sessions.get(other.token, NOW) is not None
-    assert await users.revoke(invited.id, NOW + timedelta(hours=1)) == revoked
+    assert await users.revoke(invited.id, NOW + timedelta(hours=1), by=None) == revoked
     async with engine.connect() as conn:
         at = (
             await conn.execute(
@@ -251,7 +251,7 @@ async def test_revoke_ends_the_users_sessions(engine: AsyncEngine) -> None:
         ).scalar_one()
     assert at == NOW
     with pytest.raises(NotFound):
-        await users.revoke(uuid4(), NOW)
+        await users.revoke(uuid4(), NOW, by=None)
 
 
 @pytest.mark.asyncio
@@ -298,7 +298,7 @@ async def test_bootstrap_admin_only_while_no_active_admin(engine: AsyncEngine) -
     assert await users.ensure_bootstrap_admin("other@example.com", NOW) is None
     assert await users.get_user_by_email("other@example.com") is None
     # A revoked admin is not revived, and no longer counts as active.
-    await users.revoke(first.id, NOW)
+    await users.revoke(first.id, NOW, by=None)
     assert await users.ensure_bootstrap_admin("root@example.com", NOW) is None
     made = await users.ensure_bootstrap_admin("next@example.com", NOW)
     assert made is not None
@@ -665,7 +665,8 @@ async def test_revoking_twice_adds_one_row_and_names_who_revoked(engine: AsyncEn
 
     await users.revoke(target.id, NOW, by=admin.id)
     await users.revoke(target.id, NOW + timedelta(hours=1), by=admin.id)
-    await users.revoke(admin.id, NOW + timedelta(hours=2))  # no person: the test-only teardown
+    # No person: the test-only teardown.
+    await users.revoke(admin.id, NOW + timedelta(hours=2), by=None)
 
     by_admin, by_system = await _log(engine, AuditKind.STAFF_REVOKED)
     assert (by_admin.actor_id, by_admin.source, by_admin.subject_id) == (
