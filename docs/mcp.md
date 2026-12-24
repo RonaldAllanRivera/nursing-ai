@@ -25,13 +25,15 @@ came from.
 **What is replaced.** The tools replace what the record itself holds: the patient's name and
 nicknames, the relatives the record lists, and identifiers such as the record number, birth date,
 address, phone numbers and emails. They become tokens such as `[PATIENT_1]`, and the same name has
-the same token in every answer while the server runs. **A name that someone typed into a note and
+the same token in every answer of one conversation (one grant). **A name that someone typed into a note and
 that the record doesn't hold** (another patient, a doctor, a visitor) **is not replaced** and comes
-back as typed. When a text can't be made safe to send, the server answers that the chart holds text
+back as typed. An identifier typed into a note that is not this patient's (for example another
+patient's record number) also passes as typed. When a text can't be made safe to send, the server answers that the chart holds text
 that can't be sent safely, and shows nothing of it.
 
 Every call made with a live grant writes one row to the audit log, whatever the tool answered. A
-call with no grant or an ended one, or one the database fails, writes none (see
+call with no grant, an ended one, or a grant other than the one the conversation began with, or
+one the database fails, writes none (see
 [ADR 0019](adr/0019-ssh-now-and-https-after-go-live-with-grants-per-person.md)).
 
 ## Grants
@@ -58,7 +60,9 @@ uv run --package nursing-mcp python -m nursing_mcp revoke <ID>
 - `grants` lists every grant with its state; `revoke` ends one at once.
 - The token is saved to `$NURSING_MCP_TOKEN_FILE`, or to `~/.config/nursing-ai/mcp-token` (the
   file is mode 0600; the command makes a missing folder 0700 but leaves an existing folder's mode
-  as it is). A new grant replaces the file.
+  as it is). A new grant replaces the file, but a running
+  standard-input server keeps the grant it began with: reconnect it to use the new one (Claude
+  Code: `/mcp`, then reconnect, or restart it; Claude Desktop: restart the app).
 - The person must be a **staff nurse or a head nurse** to read the chart. A grant for any other
   role, for example an admin, answers only `lookup_term`; every other tool refuses it with
   "This access doesn't allow that tool."
@@ -69,6 +73,8 @@ Refusals are plain sentences, returned as an error result:
 
 - "There is no grant on this computer; run the grant command." (no token file)
 - "The grant has ended or was revoked; run the grant command again."
+- "This conversation began with another grant; reconnect the server to use the new one." (standard
+  input only: a different grant is now in the token file)
 - "The chart could not be read just now. Nothing was changed."
 - From the tools themselves: "There is no tool with that name.", "This tool doesn't take those
   arguments.", "This access doesn't allow that tool.", "There is no patient record to read for
@@ -78,8 +84,8 @@ Refusals are plain sentences, returned as an error result:
 
 The server runs as a child of the client and talks over standard input and output. Standard output
 carries protocol messages only; logs go to standard error at the level in `LOG_LEVEL`. The server
-reads the token file on every call, so a new grant works at once and a revoked one stops the next
-call.
+reads the token file on every call, so a revoked grant stops the next call. It serves the first
+grant it opens for as long as it runs: after a new grant, reconnect the server to use it.
 
 `scripts/mcp-stdio.sh` starts it. It finds the repository from its own path, asks Docker Compose
 (`docker compose -p nursing-ai-${PORT_OFFSET:-0} port db 5432`) where the database is, takes the

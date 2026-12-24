@@ -31,8 +31,9 @@ client is far from the database: Claude Desktop on a laptop, the database on ano
 - **A grant names one person, one patient and one shift,** lasts at most 12 hours (the database
   checks it) and can be revoked at once. No tool takes a patient: the grant decides.
 - **Only a hash of the token is stored.** The token is written to a file only its owner can read
-  and is never printed. The server reads the file on every call, so a new grant works at once and a
-  revoked one stops the next call. Over HTTP the token comes with each request and is checked each
+  and is never printed. The server reads the file on every call, so a revoked grant stops the
+  next call. A running standard-input server keeps the first grant it opened, so a new grant needs a
+  reconnect and one conversation never changes patient. Over HTTP the token comes with each request and is checked each
   time.
 - **The person's role is checked on every call.** Only a staff nurse or a head nurse reads the
   chart; any other role can read only the word list. A grant is not a way around the roles.
@@ -40,8 +41,9 @@ client is far from the database: Claude Desktop on a laptop, the database on ano
 ### What the audit log holds
 
 - **Every call made with a live grant writes one row,** whatever the tool answered: the tool, the
-  outcome, a SHA-256 of the arguments and how many documents were returned. A call with no grant
-  or an ended one, a call the database fails, and an HTTP request with a missing, wrong, ended or
+  outcome, a SHA-256 of the arguments and how many documents were returned. A call with no grant,
+  an ended one or a grant other than the one the conversation began with (these are refused before
+  the chart is opened), a call the database fails, and an HTTP request with a missing, wrong, ended or
   revoked token write no row. No note text, name, email or search term is
   stored (see [ADR 0018](0018-one-hash-chained-audit-log.md)).
 - **The SHA-256 of a short search term can be guessed** by someone who can try words: they hash a

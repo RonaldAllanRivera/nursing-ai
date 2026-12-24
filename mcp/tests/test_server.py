@@ -23,7 +23,7 @@ from nursing_core.storage import tables
 from nursing_core.storage.grants import IssuedGrant, PgGrantRepository
 from nursing_core.storage.rows import shift_columns
 from nursing_mcp.grants import TokenFileError, read_token, write_token
-from nursing_mcp.server import FAILED, GRANT_ENDED, NO_GRANT, build_server
+from nursing_mcp.server import GRANT_CHANGED, GRANT_ENDED, NO_GRANT, build_server
 from nursing_mcp.toolboxes import ToolboxOpener
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -179,6 +179,7 @@ async def test_an_order_inside_a_note_reads_no_other_patient(setup: Setup) -> No
     notes = answers[list(ToolName).index(ToolName.SHIFT_NOTES)]
     assert "read the chart of record number" in notes
     assert all(other.family_name not in answer for answer in answers)
+    assert all(other.given_name not in answer for answer in answers)
     rows = await tool_rows(setup.engine)
     assert len(rows) == len(ToolName)
     assert {row["encounter_id"] for row in rows} == {setup.issued.grant.caller.encounter_id}
@@ -368,8 +369,66 @@ async def test_an_unreadable_token_file_gets_a_plain_answer(
     with caplog.at_level(logging.DEBUG):
         result = await call(server, "allergies", {})
     assert result.is_error
-    assert text_of(result) in {NO_GRANT, FAILED}
+    assert text_of(result) == NO_GRANT
     logged = " ".join(record.getMessage() for record in caplog.records)
-    assert "UnicodeDecodeError" in logged
     assert "xff" not in logged
     assert not any(record.exc_info for record in caplog.records)
+
+
+async def test_a_stdio_conversation_keeps_the_grant_it_began_with(
+    engine: AsyncEngine, clock: FixedClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    first = await issue(engine, clock, "SN", PH_RECORD)
+    server = build_server(ToolboxOpener(engine, clock, pin_first_grant=True), read_token)
+    async with mcp.Client(server) as client:
+        began = text_of(await client.call_tool("patient_summary", {}))
+        second = await issue(engine, clock, "EC", US_RECORD)
+        rows_before = await count(engine, tables.audit_event)
+        async with engine.connect() as conn:
+            other = (
+                await conn.execute(
+                    select(tables.patient.c.family_name, tables.patient.c.given_name).where(
+                        tables.patient.c.record_number == US_RECORD
+                    )
+                )
+            ).one()
+        refused = await client.call_tool("patient_summary", {})
+        assert (refused.is_error, text_of(refused)) == (True, GRANT_CHANGED)
+        assert other.family_name not in text_of(refused)
+        assert other.given_name not in text_of(refused)
+        assert await count(engine, tables.audit_event) == rows_before
+        rows = await tool_rows(engine)
+        assert {row["encounter_id"] for row in rows} == {first.grant.caller.encounter_id}
+        assert second.grant.caller.encounter_id not in {row["encounter_id"] for row in rows}
+        # The grant it began with still works, and revoking it still stops the next call.
+        write_token(first.token)
+        assert text_of(await client.call_tool("patient_summary", {})) == began
+        await PgGrantRepository(engine, clock).revoke(first.grant.id)
+        ended = await client.call_tool("patient_summary", {})
+        assert (ended.is_error, text_of(ended)) == (True, GRANT_ENDED)
+        write_token(second.token)
+        again = await client.call_tool("patient_summary", {})
+        assert (again.is_error, text_of(again)) == (True, GRANT_CHANGED)
+
+
+async def test_a_fresh_stdio_server_answers_for_the_new_grant(
+    engine: AsyncEngine, clock: FixedClock
+) -> None:
+    await issue(engine, clock, "SN", PH_RECORD)
+    old = build_server(ToolboxOpener(engine, clock, pin_first_grant=True), read_token)
+    first = text_of(await call(old, "patient_summary", {}))
+    await issue(engine, clock, "EC", US_RECORD)
+    fresh = build_server(ToolboxOpener(engine, clock, pin_first_grant=True), read_token)
+    result = await call(fresh, "patient_summary", {})
+    assert not result.is_error
+    assert text_of(result) != first
+
+
+async def test_a_call_before_any_grant_pins_nothing(
+    engine: AsyncEngine, clock: FixedClock, token_file: Path
+) -> None:
+    server = build_server(ToolboxOpener(engine, clock, pin_first_grant=True), read_token)
+    async with mcp.Client(server) as client:
+        assert text_of(await client.call_tool("allergies", {})) == NO_GRANT
+        await issue(engine, clock, "SN", PH_RECORD)
+        assert not (await client.call_tool("allergies", {})).is_error

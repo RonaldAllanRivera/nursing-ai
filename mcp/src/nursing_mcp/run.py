@@ -40,7 +40,7 @@ def configure_logging() -> None:
 
 async def serve_stdio(engine: AsyncEngine, clock: Clock) -> None:
     """Serves one client on standard input and output until its input closes."""
-    server = build_server(ToolboxOpener(engine, clock), read_token)
+    server = build_server(ToolboxOpener(engine, clock, pin_first_grant=True), read_token)
     out = anyio.wrap_file(TextIOWrapper(wire.claim(), encoding="utf-8", write_through=True))
     async with stdio_server(stdout=out) as (read_stream, write_stream):
         await server.run(read_stream, write_stream, server.create_initialization_options())

@@ -17,7 +17,7 @@ from nursing_core.agent.tools import TOOL_SPECS
 from nursing_core.ports import Toolbox
 from nursing_core.storage.grants import GrantRefused
 
-from nursing_mcp.grants import TokenFileError
+from nursing_mcp.grants import GrantChanged, TokenFileError
 
 SERVER_NAME = "nursing-ai-chart"
 
@@ -30,6 +30,9 @@ INSTRUCTIONS = (
 
 NO_GRANT = "There is no grant on this computer; run the grant command."
 GRANT_ENDED = "The grant has ended or was revoked; run the grant command again."
+GRANT_CHANGED = (
+    "This conversation began with another grant; reconnect the server to use the new one."
+)
 FAILED = "The chart could not be read just now. Nothing was changed."
 
 logger = logging.getLogger(__name__)
@@ -81,6 +84,8 @@ def build_server(
             toolbox = await open_toolbox(grant_token)
         except GrantRefused:
             return _error(GRANT_ENDED)
+        except GrantChanged:
+            return _error(GRANT_CHANGED)
         except Exception as exc:
             logger.error("opening the toolbox failed: %s", type(exc).__name__)
             return _error(FAILED)

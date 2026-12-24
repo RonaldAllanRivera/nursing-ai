@@ -153,6 +153,16 @@ async def test_revoking_an_unknown_grant_is_not_found(engine: AsyncEngine) -> No
         await repo.revoke(world.patient_id)
 
 
+async def test_a_revoked_person_s_grant_is_listed_as_not_active(engine: AsyncEngine) -> None:
+    world, repo, shift = await _setup(engine)
+    await repo.issue(world.nurse_id, world.encounter_id, shift, 4)
+    before = await repo.summaries()
+    assert [s.state(NOW) for s in before] == [GrantState.ACTIVE]
+    await PgUserRepository(engine).revoke(world.nurse_id, NOW)
+    after = await repo.summaries()
+    assert [s.state(NOW) for s in after] == [GrantState.REVOKED]
+
+
 async def test_the_list_is_newest_first_with_ended_ones(engine: AsyncEngine) -> None:
     world, repo, shift = await _setup(engine)
     old = await repo.issue(world.nurse_id, world.encounter_id, shift, 1)

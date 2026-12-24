@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import sys
 from collections.abc import AsyncGenerator
@@ -405,3 +406,32 @@ async def test_stdio_without_a_database_address_is_one_line_on_stderr() -> None:
     out, err = await asyncio.wait_for(process.communicate(), timeout=60)
     assert (out, process.returncode) == (b"", 2)
     assert err.decode().strip() == "DATABASE_URL is not set"
+
+
+async def test_a_failing_grant_check_is_a_bare_503_and_logs_only_the_type(
+    engine: AsyncEngine,
+    clock: FixedClock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    issued = await issue(engine, clock, "SN", PH_RECORD)
+
+    async def failing(self: PgGrantRepository, token: str) -> None:
+        raise RuntimeError(f"select ... where token_hash = 'hunter2' db.internal.example {token}")
+
+    monkeypatch.setattr(PgGrantRepository, "find", failing)
+    with caplog.at_level(logging.DEBUG):
+        async with running(engine, clock) as server, httpx2.AsyncClient() as http:
+            response = await http.post(
+                server.url,
+                json=INITIALIZE,
+                headers={**JSON_HEADERS, "Authorization": f"Bearer {issued.token}"},
+            )
+    assert response.status_code == 503
+    for secret in ("hunter2", "db.internal.example", issued.token, "RuntimeError"):
+        assert secret not in response.text
+    logged = " ".join(record.getMessage() for record in caplog.records)
+    assert "RuntimeError" in logged
+    assert "hunter2" not in logged
+    assert issued.token not in logged
+    assert not any(record.exc_info for record in caplog.records)

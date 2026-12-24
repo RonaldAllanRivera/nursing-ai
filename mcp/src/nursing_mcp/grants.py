@@ -29,7 +29,12 @@ DEFAULT_HOURS: Final = 12
 
 
 class TokenFileError(Exception):
-    """The token file is missing or empty. The message is one plain line and holds no token."""
+    """The token file is missing, empty or unreadable. The message is one plain line and holds no
+    token."""
+
+
+class GrantChanged(Exception):
+    """A running stdio server is asked to use a grant other than the one it began with."""
 
 
 def token_path() -> Path:
@@ -45,6 +50,8 @@ def read_token(path: Path | None = None) -> str:
     where = path or token_path()
     try:
         token = where.read_text(encoding="utf-8").strip()
+    except UnicodeDecodeError:
+        raise TokenFileError(f"the token file at {where} is not readable text") from None
     except FileNotFoundError:
         raise TokenFileError(f"no token file at {where}; run the grant command first") from None
     except OSError:

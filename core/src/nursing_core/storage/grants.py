@@ -54,19 +54,25 @@ class IssuedGrant(DomainModel):
     token: str = Field(repr=False)  # shown once: only its hash is kept
 
 
+def _state_of(grant: Grant, person_revoked: bool, now: datetime) -> GrantState:
+    """The one liveness rule: a grant is active until it, or its person, is revoked, or it ends."""
+    if grant.revoked_at is not None or person_revoked:
+        return GrantState.REVOKED
+    if now >= grant.expires_at:
+        return GrantState.EXPIRED
+    return GrantState.ACTIVE
+
+
 class GrantSummary(DomainModel):
     """A grant with what a list shows of its person and patient."""
 
     grant: Grant
     initials: str
     record_number: str
+    person_revoked: bool = False
 
     def state(self, now: datetime) -> GrantState:
-        if self.grant.revoked_at is not None:
-            return GrantState.REVOKED
-        if now >= self.grant.expires_at:
-            return GrantState.EXPIRED
-        return GrantState.ACTIVE
+        return _state_of(self.grant, self.person_revoked, now)
 
 
 class Target(DomainModel):
@@ -251,11 +257,7 @@ class PgGrantRepository:
             return None
         row = rows[0]
         grant = _grant_from_row(row)
-        if (
-            grant.revoked_at is not None
-            or now >= grant.expires_at
-            or row.user_revoked_at is not None
-        ):
+        if _state_of(grant, row.user_revoked_at is not None, now) is not GrantState.ACTIVE:
             return None
         return grant
 
@@ -271,6 +273,7 @@ class PgGrantRepository:
                 grant=_grant_from_row(row),
                 initials=row.initials,
                 record_number=row.record_number,
+                person_revoked=row.user_revoked_at is not None,
             )
             for row in rows
         ]
