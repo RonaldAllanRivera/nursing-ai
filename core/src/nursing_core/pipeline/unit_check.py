@@ -324,6 +324,7 @@ _COMPARED_UNITS = {
 # The keys of the count units: doses, never settings, and no unit that makes digits after a
 # letter a number ("x2tabs" is a word).
 COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
+# The line breaks, the ones `str.splitlines` breaks at, written for a character class.
 LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
 # Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
 # ends a sentence. The stop of one dotted route ("p.o.", "i.v.", "s.c.", "s.q.", "i.m.", "s.l.",
@@ -331,6 +332,7 @@ LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
 # next word is written as a sentence's first word, a capital letter then a lowercase one
 # ("p.o. Daily"). Every other stop ends the clause: a whole word ("tabs."), an initial ("Vitamin
 # K."), any other dotted run ("d.c.", "a.m.", "e.g.") and a dotted frequency ("q.d.", "b.i.d.").
+# `drug_words._ROUTE` is the same routes as words ("po", "iv", ...), read past before a dose.
 _DOTTED_ROUTES = ("p.o", "i.v", "s.c", "s.q", "i.m", "s.l", "p.r")
 _ROUTE_STOPS = "".join(rf"(?<!\b{re.escape(route)})" for route in _DOTTED_ROUTES)
 CLAUSE_END = re.compile(

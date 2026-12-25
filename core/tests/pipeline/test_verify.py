@@ -648,7 +648,7 @@ def test_an_hours_interval_belongs_to_its_own_drug() -> None:
         ("paracetamol 500 mg every 6 hours", "Paracetamol 500 mg for 6 hours."),
         ("paracetamol 500 mg q 6 hrs", "BP checked 6 times."),
         ("paracetamol 500 mg q4-6h", "Paracetamol 500 mg for 4 hours."),
-        ("UO 120, O2 6L, paracetamol every 6 hours", "UO 6 L."),
+        ("O2 6L, paracetamol every 6 hours", "UO 6 L."),
         # A range read backwards is a different range, not a mix-up of the same one.
         ("paracetamol 500 mg q4-6h", "Paracetamol 500 mg q6-8h."),
     ):
@@ -4068,3 +4068,9 @@ def test_a_dotted_abbreviation_before_a_dose_still_matches_the_same_abbreviation
     assert _check("PCM 500 mg PO", "P.C.M. 500 mg given.", ["PCM 500 mg PO"]).status is (
         LineStatus.SOURCE_FOUND
     )
+
+
+def test_a_capital_frequency_after_a_dotted_route_is_flagged() -> None:
+    # A cost accepted: "P.O. Daily" reads as the start of a new sentence, so the note's "Daily"
+    # is a clause of its own and gives the 500 no frequency.
+    _flagged("Metformin 500 mg P.O. Daily", "Metformin 500 mg daily.")

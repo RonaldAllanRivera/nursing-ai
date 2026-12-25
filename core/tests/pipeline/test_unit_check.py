@@ -917,7 +917,9 @@ def test_every_week_and_every_week_is_two_frequencies() -> None:
     assert {f.meaning for f in found} == {(1, "week")}
 
 
-def test_the_stop_of_a_dotted_route_is_no_clause_end_before_a_lowercase_or_capital_word() -> None:
+def test_the_stop_of_a_dotted_route_is_no_clause_end_before_a_lowercase_or_all_capitals_word() -> (
+    None
+):
     for text in (
         "p.o. b.i.d",
         "P.O. B.I.D",
@@ -957,4 +959,4 @@ def test_the_stop_of_any_other_dotted_run_still_ends_the_clause() -> None:
         ("t.d.s. dose", 5),
         ("P.C.M. 500 mg", 5),
     ):
-        assert next(m.start() for m in CLAUSE_END.finditer(text)) == stop, text
+        assert [m.start() for m in CLAUSE_END.finditer(text)][:1] == [stop], text

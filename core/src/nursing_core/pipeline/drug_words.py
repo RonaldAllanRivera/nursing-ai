@@ -82,6 +82,17 @@ def _words(text: str) -> frozenset[str]:
     return frozenset(text.split())
 
 
+# How the word lists below relate. Each list is the words of one kind; a word may be in several,
+# and the reads (`_READ_PAST` before a dose, `_READ_PAST_AFTER_VERB`, `_READ_PAST_AFTER_DOSE`)
+# are built from them:
+# - `_JOINING` (what joins a dose to its medicine) and `_FUNCTION` (what ends a read) share "at",
+#   "by" and "x" on purpose: before a dose they are read past, after a verb they end the object.
+# - `_ROUTE` is where it is given (here "pr" is a route too; `unit_check._DOTTED_ROUTES` are the
+#   dotted spellings whose stop is no clause end).
+# - `_HOW_GIVEN` (bolus, drip) is read past after a dose; `_DOSE_TRAILING` is what trails a dose
+#   that was changed or given ("protocol", "coverage") and is never the word after it.
+# - `_PLAIN_COMPANION` is the words of `_GENERIC` and `_CARE` that are read past; "meds",
+#   "medication" and "medicine" are left out, so they end the read.
 _VERBS = frozenset(("given", "gave", "administered", "held", "refused"))
 _ROUTE = _words(
     "po iv im sc sq sl pr ivp ivtt ivpb ngt gt via orem os mouth rectum orally intravenously "
@@ -205,7 +216,11 @@ _READ_PAST_AFTER_DOSE = frozenset(
 
 def normal_form(word: str) -> str:
     """How a written word is compared: NFKC, case-folded, dots and trailing punctuation removed,
-    so "P.C.M." is "pcm", and a possessive is its word ("pt's" is "pt")."""
+    so "P.C.M." is "pcm", and a possessive is its word ("pt's" is "pt").
+
+    Not `domain.glossary.normal_form`, which only drops a trailing "." or ":" ("M.S." is "m.s"
+    there): this one drops every dot, so "M.S." and "MS" are one word, and `_linked` reads the
+    glossary's forms through it."""
     folded = unicodedata.normalize("NFKC", word).casefold().replace(".", "")
     folded = folded.removesuffix("'s").removesuffix("\u2019s")
     return folded.rstrip("!?:;,'\"()")
@@ -240,7 +255,7 @@ def _tokens(text: str) -> list[_Token]:
     ]
 
 
-def _per_route_is_read_past(tokens: list[_Token]) -> list[_Token]:
+def _with_per_routes_read_past(tokens: list[_Token]) -> list[_Token]:
     """ "per" right before a route word ("per orem") is part of the route: read past, as a number
     is. Anywhere else it is a function word ("per protocol")."""
     return [
@@ -282,7 +297,7 @@ def _is_frequency(form: str) -> bool:
     return form in _FREQUENCY or _FREQUENCY_FORM.fullmatch(form) is not None
 
 
-def _read_past(token: _Token) -> bool:
+def _is_read_past(token: _Token) -> bool:
     form = token.form
     return (
         not token.is_word
@@ -293,7 +308,7 @@ def _read_past(token: _Token) -> bool:
     )
 
 
-def _candidate(token: _Token, stop: frozenset[str]) -> _Token | None:
+def _drug_word_or_none(token: _Token, stop: frozenset[str]) -> _Token | None:
     """The word, unless it can't be a medicine."""
     form = token.form
     if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form) or _is_frequency(form):
@@ -311,15 +326,15 @@ def _word_before(
             continue
         if token.start < clause_start:
             # "M.S. 2 mg": the stop that ends a dotted abbreviation ends no medicine's clause.
-            if token.end == clause_start and token.dotted and _candidate(token, stop):
+            if token.end == clause_start and token.dotted and _drug_word_or_none(token, stop):
                 return True, token
             return False, None
-        if _read_past(token):
+        if _is_read_past(token):
             continue
         if token.form == "of" or _is_function(token.form):
             # "Tolerance of medication given": what stands before "of" is not the medicine.
             return False, None
-        return True, _candidate(token, stop)
+        return True, _drug_word_or_none(token, stop)
     return False, None
 
 
@@ -342,7 +357,7 @@ def _word_after(
             continue
         if _is_function(token.form):
             return False, None
-        return True, _candidate(token, stop)
+        return True, _drug_word_or_none(token, stop)
     return False, None
 
 
@@ -353,7 +368,6 @@ class DoseReading:
     start: int  # where the dose's number starts
     word: str | None  # the word the dose belongs to (a normal form)
     word_start: int  # where that word starts (-1 when there is none)
-    word_end: int
     before: bool  # whether that word is written before the number
     after_word: str | None  # the word written right after the dose and its unit, if one is
 
@@ -387,7 +401,6 @@ def _dose_readings(
                 start=span.start,
                 word=None if token is None else token.form,
                 word_start=-1 if token is None else token.start,
-                word_end=-1 if token is None else token.end,
                 before=had_word and token is not None,
                 after_word=None if after is None else after.form,
             )
@@ -424,8 +437,8 @@ def _object_words(
 def drug_words(text: str, labels: Collection[str] = ()) -> list[str]:
     """The medicine words of a line, as normal forms, in the order of the dose or verb they belong
     to, each once. `labels` are a table of measures' labels, never medicines ("pulse")."""
-    stop = STOP_WORDS | stop_words_with(labels)
-    tokens = _per_route_is_read_past(_tokens(text))
+    stop = stop_words_with(labels)
+    tokens = _with_per_routes_read_past(_tokens(text))
     ends = clause_ends(text)
     found = sorted(_dose_words(text, tokens, stop, ends) + _object_words(text, tokens, stop, ends))
     return list(dict.fromkeys(word for _, word in found))
@@ -438,8 +451,8 @@ def dose_readings(
     `DoseReading`), in the order of the doses. `labels` are as for `drug_words`; `ends` are the
     text's `clause_ends` when the caller has them. Nothing is kept between calls: the caller
     reads a text once and passes the readings down."""
-    stop = STOP_WORDS | stop_words_with(labels)
-    tokens = _per_route_is_read_past(_tokens(text))
+    stop = stop_words_with(labels)
+    tokens = _with_per_routes_read_past(_tokens(text))
     return tuple(_dose_readings(text, tokens, stop, clause_ends(text) if ends is None else ends))
 
 

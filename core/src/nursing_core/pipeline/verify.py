@@ -24,13 +24,14 @@ hours") is read by meaning and needs a frequency of the same meaning in a found 
 frequency belongs to the number nearest before it in its clause (else the nearest after it; a clause
 ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's period;
 the stop of a dotted route ("p.o.", "i.v.", "s.c.", "s.q.", "i.m.", "s.l.", "p.r.", in any case)
-is none when the next word is lowercase or all capitals, so "Metformin 500 mg PO BID." passes for
-"metformin 500 mg p.o. b.i.d." and "p.o. BID" goes on; when the next word is a capital letter then
-lowercase it is a sentence's first word and the stop ends the clause, so "MTX 15 mg daily." is
-flagged for "MTX 15 mg p.o. Daily folic acid 1 mg." (and "MTX 15 mg weekly." for "MTX 15 mg p.o.
-Weekly. Folic acid 1 mg p.o. Daily.", a cost accepted). Any other stop ends it: after a whole word,
-a lone initial ("Vitamin K."), another dotted run ("d.c.", "a.m.", "e.g.") or a dotted frequency
-("q.d.")),
+is none unless the next word is written as a sentence's first word, so "Metformin 500 mg PO BID."
+passes for "metformin 500 mg p.o. b.i.d." and "p.o. BID" goes on (as it does before a lowercase
+word, a digit, a "(" or anything else); when the next word is a capital letter then a lowercase
+letter the stop ends the clause, so "MTX 15 mg daily." is flagged for "MTX 15 mg p.o. Daily folic
+acid 1 mg." (and "MTX 15 mg weekly." for "MTX 15 mg p.o. Weekly. Folic acid 1 mg p.o. Daily.", and
+"Metformin 500 mg daily." for "Metformin 500 mg P.O. Daily": a cost accepted). Any other stop ends
+it: after a whole word, a lone initial ("Vitamin K."), another dotted run ("d.c.", "a.m.", "e.g.")
+or a dotted frequency ("q.d.")),
 so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the quoted
 "daily" belongs to the 1, not the 15, and "Paracetamol 500 mg q8h." is flagged for the note
 "paracetamol 500 mg q6h, ibuprofen 400 mg q8h": the quoted "q8h" belongs to the 400. A number inside
@@ -80,7 +81,10 @@ whole, as typed ("3 times a day"), in place of every finding it overlaps (a numb
 a unit), so a one-click fix of a number can't keep a wrong period; one the quotes give leaves those
 findings as they are, and a finding it doesn't overlap stays either way ("15 g" in "MTX 15 g
 daily."). A time word right after a line's number ("NPO for 8 hours") needs the same time, by
-meaning, right after a note number of that value ("NPO x 8 hrs"). An hours interval is no such
+meaning, right after a note number of that value ("NPO x 8 hrs"): the line's number is sourced by
+a note number of its value, comparator and time together, and its unit is compared with those
+numbers only, so "NPO for 2 hours." passes for "paracetamol 2 mg PO, NPO x 2 hrs" (the 2 hrs
+sources it) and is flagged for "NPO x 2 mg". An hours interval is no such
 number: "turned every 2 hours" is checked as a frequency, and the note's "q2 hrs" gives it by
 meaning. The same holds in the note: the number of its hours interval is the interval's own, never
 a count, a dose or a time to find, so "Turned for 2 hours." is flagged for "turned every 2 hours",
@@ -171,15 +175,16 @@ a line break or the end): "°" for "38.5°", "*C" for "38.5*C", "i.u" for "4 i.u
 around) join two numbers as an arrow does, wherever an arrow is read between numbers, but they
 carry only a label of the table of measures, never a drug's name or any other label: "HR 88, now
 110" and "HR 88 then 110" give the 110 the label HR, when the two are written alike, while
-"paracetamol 500 mg then 400 mg ibuprofen" gives the 400 no label, so "Paracetamol 400 mg." is
-flagged. So "Pain 2/10." is flagged for "Pain 8/10, now 2/10", whose 2/10 has no label, though it
-passes for "Pain 8/10 -> 2/10". What is written after the first number is not the trend word
-("now" is no run of characters). A trend word is never a number's own label, so "RR 110." is a
-swap for "HR 88, now 110", and "HR 88, now 2 tabs" gives the 2 no label (a unit after one number
-and nothing after the other is not alike). After a number and its unit, the word before a trend
-word is no label either: "HR 88 bpm then 110 bpm" gives the 110 the label HR, never "bpm", so "RR
-110 bpm." is a swap. Between a label and its number a trend word is read past like "is" ("RR now
-88" is an RR reading, "HR now 110" an HR reading); right after a number or another word it is no
+in "paracetamol 500 mg then 400 mg ibuprofen" the "then" carries no "paracetamol" onto the 400,
+which is labelled by the medicine right after it, so "Paracetamol 400 mg." is flagged and
+"Ibuprofen 400 mg." passes. So "Pain 2/10." is flagged for "Pain 8/10, now 2/10", whose 2/10 has no
+label, though it passes for "Pain 8/10 -> 2/10". What is written after the first number is not the
+trend word ("now" is no run of characters). A trend word is never a number's own label, so "RR
+110." is a swap for "HR 88, now 110", and "HR 88, now 2 tabs" gives the 2 no label (a unit after
+one number and nothing after the other is not alike). After a number and its unit, the word before
+a trend word is no label either: "HR 88 bpm then 110 bpm" gives the 110 the label HR, never "bpm",
+so "RR 110 bpm." is a swap. Between a label and its number a trend word is read past like "is" ("RR
+now 88" is an RR reading, "HR now 110" an HR reading); right after a number or another word it is no
 label at all.
 
 A label the quotes use says which of their numbers the line's number must be: under that label
@@ -221,8 +226,9 @@ of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding 
 
 A comma or point inside a number ("5,000", "2.5") is no clause end for a medicine's read either,
 so "Given 5,000 units enoxaparin SC." is "Not in your note" for "heparin 5,000 units SC given"
-(and "Heparin 5,000 units SC given." passes). A medicine the quotes never name is "Not in your
-note", checked before any number: "Ibuprofen 500
+(and "Heparin 5,000 units SC given." passes).
+
+A medicine the quotes never name is "Not in your note", checked before any number: "Ibuprofen 500
 mg PO given." is flagged for "paracetamol 500 mg PO given", and so is "Given ibuprofen.". A line's
 medicine is the word a dose belongs to ("Morphine sulfate 2 mg IV" gives "morphine"; a volume, a
 concentration or a reading has none) and the object of "given", "gave", "administered", "held" or
@@ -237,16 +243,39 @@ every 6 hours given". "PR" and "P.R." are a route there as much as "PO" ("Ibupro
 dropped to compare it: "Given pt's ibuprofen." is flagged for "given pt's paracetamol", and
 "Given pt's paracetamol." passes for "paracetamol given". A dotted abbreviation right before a
 dose is the dose's word ("M.S. 2 mg IV given." is flagged for "hydromorphone 2 mg IV given" and
-"P.C.M. 500 mg given." passes for "PCM 500 mg PO"), though the stop that ends it ends the clause
-("M.S. 500 mg IV." is flagged for "MS 2 mg IV, paracetamol 500 mg PO": the 500 is no morphine's).
-Food, fluids and care are never
-one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath given."). A quote names it by the
-same word in any case, by a glossary entry linking the two ("SSI 4 units SC" names "Insulin 4 units
-SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way round), or by a close misspelling
-("metoclopromide" names "metoclopramide"; one edit at most, so "prednisone" never names
-"prednisolone"). A summary line and the nurse's own edit are checked the
-same way; a summary line with no quotes names nothing. When both medicines are named, the numbers
-decide: "Paracetamol 400 mg." for "paracetamol 500 mg, ibuprofen 400 mg" is a number mismatch.
+"P.C.M. 500 mg given." passes for "PCM 500 mg PO"), though its stop ends the clause: "M.S. 500
+mg IV." is flagged for "MS 2 mg IV, paracetamol 500 mg PO", the 500 being no morphine's. Food,
+fluids and care are never one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath
+given."). A quote names it by the same word in any case, by a glossary entry linking the two ("SSI
+4 units SC" names "Insulin 4 units SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way
+round), or by a close misspelling ("metoclopromide" names "metoclopramide"; one edit at most, so
+"prednisone" never names "prednisolone"). Every meaning of a glossary entry links, whatever region
+it is tagged for: "CR" names "comfort" though that meaning holds in one region only. "SSI" is
+insulin, so "Insulin 10 units." is read as the sliding-scale insulin and is flagged for "SSI 4
+units, glargine 10 units", whose 10 is the glargine's (an ambiguous line is read the cautious way).
+A summary line and the nurse's own edit are checked the same way; a summary line with no quotes
+names nothing. When both medicines are named, the numbers decide: "Paracetamol 400 mg." for
+"paracetamol 500 mg, ibuprofen 400 mg" is a number mismatch.
+"per" is a route only right before a route word ("per orem", "per NGT"), and is read past as
+one; anywhere else it is a function word ("Held per protocol." has no medicine). Words that only
+modify a dose or a medicine are read past, not taken for it: "Metformin last dose held." and
+"Metformin dose held." give "metformin", while "First dose given." and "Single dose given." give
+none. "medication", "meds" and "medicine" are no medicine and end the read, so "Pain medication
+given." and "Sleeping medication refused." give none. A function word ends the object after a verb
+("Given as ordered."), and so does an adverb in "-ly" that is no route: "Ibuprofen given
+promptly." reads the word before the verb instead, "ibuprofen". Both read-backs, the one before a
+dose and the one before a verb, stop at "of" or a function word.
+
+Known limits of that read, stated as they are:
+- Two medicines with no dose: "Given paracetamol and ibuprofen." reads only the first.
+- "Paracetamol for pain given." and "Ibuprofen for pain given." have no medicine word: the read
+  stops at "for".
+- A medicine with neither a dose nor one of the verbs ("Ibuprofen PRN.", "Started on
+  ceftriaxone.") is not compared.
+- After a dotted route a Title-case medicine is cut off ("Gave 500 mg p.o. Ibuprofen." has no
+  medicine word), as the stop is read as a sentence's end.
+- A frequency written before a medicine that has no dose still goes back to the dose before it:
+  "Paracetamol 500 mg daily." passes for "paracetamol 500 mg then daily folic acid".
 """
 
 import re
@@ -356,10 +385,10 @@ _TWO_WORD_LABEL = tuple(
 )
 # A clock time written after a number: "10:30", "2pm", "10 am".
 _CLOCK_AFTER = re.compile(r"(?::\d\d|[ \t]*[ap]\.?m(?![^\W_]))", re.IGNORECASE)
-# A clock time written as four digits: "0600", "2400".
-_CLOCK_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d|2400")
 # A clock time as four digits that make a time, "0000" to "2359".
 _TIME_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d")
+# A clock time written as four digits: "0600", "2400".
+_CLOCK_DIGITS = re.compile(rf"{_TIME_DIGITS.pattern}|2400")
 # "PR" or "P.R." as the last word before a number, a route ("per rectum") as much as a pulse.
 _PR_BEFORE = re.compile(r"(?<![^\W_])p\.?r\.?[ \t]*[:=]?[ \t]*$", re.IGNORECASE)
 # A trend word, whole and not glued to what comes before it: "now", "then" or "later", after
@@ -374,12 +403,10 @@ _ARROW = re.compile(
     rf"(?:[ \t]*(?:-{{1,2}}>|=>)|(?P<trend>{_TREND}))[ \t]*(?:{_COMPARATOR}[ \t]*)?",
     re.IGNORECASE,
 )
-# The line breaks, the ones `str.splitlines` breaks at, written for a character class.
-_LINE_BREAK_CHARACTERS = LINE_BREAK_CHARACTERS
 # A space: any whitespace but a line break.
-_SPACE = rf"[^\S{_LINE_BREAK_CHARACTERS}]"
+_SPACE = rf"[^\S{LINE_BREAK_CHARACTERS}]"
 # A run of line breaks, as between two note lines ("\r\n").
-_LINE_BREAKS = re.compile(rf"[{_LINE_BREAK_CHARACTERS}]+")
+_LINE_BREAKS = re.compile(rf"[{LINE_BREAK_CHARACTERS}]+")
 # One character of what is written right after a number: not a space, a line break, ",", ";" or
 # ")"; a "." only when more follows it ("i.u."), and a "-" or "=" only when no arrow starts there.
 _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
@@ -562,13 +589,13 @@ def assess_text(
     found = [span for span in spans if span is not None]
     if len(found) < len(spans) or (not own_wording and not quotes):
         return LineStatus.NO_SOURCE, []
+    quote_texts = [source.raw[span.start : span.end] for span in found]
+    if unnamed_drug_word(text, quote_texts, _LABELS) is not None:
+        return LineStatus.NO_SOURCE, []
     note_stops = clause_ends(source.raw)
     note_doses = dose_readings(source.raw, _LABELS, note_stops)
     note_frequencies = _note_frequencies(source.raw)
     note_numbers = _note_numbers(source.raw, found, note_doses, note_frequencies)
-    quote_texts = [source.raw[span.start : span.end] for span in found]
-    if unnamed_drug_word(text, quote_texts, _MEASURES) is not None:
-        return LineStatus.NO_SOURCE, []
     note = _Text.read(source.raw, note_doses, note_stops)
     mismatches = _mismatches(text, note_numbers, quote_texts, units, note, found, note_frequencies)
     if mismatches:
@@ -843,7 +870,7 @@ def _inside_the_quote(reading: DoseReading, start: int) -> DoseReading:
     quote's end, as a unit is."""
     if reading.word_start >= start or not reading.before:
         return reading
-    return replace(reading, word=None, word_start=-1, word_end=-1, before=False)
+    return replace(reading, word=None, word_start=-1, before=False)
 
 
 def _labels(
