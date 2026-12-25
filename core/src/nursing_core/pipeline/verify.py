@@ -148,7 +148,8 @@ concentration or a reading has none) and the object of "given", "gave", "adminis
 one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath given."). A quote names it by the
 same word in any case, by a glossary entry linking the two ("SSI 4 units SC" names "Insulin 4 units
 SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way round), or by a close misspelling
-("metoclopromide" names "metoclopramide"). A summary line and the nurse's own edit are checked the
+("metoclopromide" names "metoclopramide"; one edit at most, so "prednisone" never names
+"prednisolone"). A summary line and the nurse's own edit are checked the
 same way; a summary line with no quotes names nothing. When both medicines are named, the numbers
 decide: "Paracetamol 400 mg." for "paracetamol 500 mg, ibuprofen 400 mg" is a number mismatch.
 """

@@ -19,7 +19,8 @@ object: "Metoclopramide given.", "Metoprolol held for HR 52".
 A word is named by the quotes when a word of them has the same normal form, is linked to it by an
 entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
 meanings on the other), or is a close misspelling of it (trigram similarity of at least 0.6, as
-Postgres `pg_trgm` computes it).
+Postgres `pg_trgm` computes it, and at most one edit apart: a letter changed, added or left out,
+or two neighbouring letters swapped).
 
 Stop-list words, each plainly no medicine: food and fluids (water, juice, milk, ...), the words
 for a fluid or diet order (IVF, PNSS, D5LR, ...), generic words (meds, drug, order, ...), care
@@ -34,7 +35,7 @@ import unicodedata
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 from nursing_core.glossary.seed import load_glossary
@@ -55,14 +56,14 @@ def _words(text: str) -> frozenset[str]:
 
 _VERBS = frozenset(("given", "gave", "administered", "held", "refused"))
 _ROUTE = _words(
-    "po iv im sc sq sl ivp ivtt ivpb ngt via per orem orally intravenously rectally "
+    "po iv im sc sq sl ivp ivtt ivpb ngt via orem os mouth rectum orally intravenously rectally "
     "sublingually subcutaneously intramuscularly oral topical"
 )
 _SALT_OR_FORM = _words(
-    "sulfate sulphate sodium chloride hydrochloride hcl phosphate acetate citrate tartrate "
+    "acid sulfate sulphate sodium chloride hydrochloride hcl phosphate acetate citrate tartrate "
     "succinate xr sr er cr la"
 )
-_JOINING = _words("given gave administered at of is was x by mouth taken took received")
+_JOINING = _words("given gave administered at is was x by mouth taken took received")
 _FREQUENCY = _words(
     "od qd bid tid qid qod hs prn stat daily nightly weekly hourly once twice every"
 )
@@ -71,7 +72,8 @@ _DETERMINERS = _words("a an the")
 _PATIENT = _words("pt patient him her them his their")
 _FUNCTION = _words(
     "as per for to at by with due until because and or x through in on from if when after "
-    "before since while but then not no"
+    "before since while but then not no over into within during upon under around throughout "
+    "off up again already also too now earlier later well"
 )
 _FOOD_AND_FLUID = _words(
     "water juice milk formula broth soup coffee tea ice chips fluids fluid diet food meal meals "
@@ -79,12 +81,20 @@ _FOOD_AND_FLUID = _words(
 )
 _GENERIC = _words(
     "meds med medication medications medicine medicines drug drugs dose doses order orders mar "
-    "treatment therapy"
+    "treatment therapy total additional another extra repeat initial remaining"
 )
 _CARE = _words(
     "bath sponge tsb teaching teachings instructions reassurance support comfort care massage "
-    "nebulization"
+    "nebulization neb nebs"
 )
+# Words that are no medicine and are read past, not stopped on, so the medicine next to them is
+# still read: "Metformin dose held.", "Total of 1 g ceftriaxone given.".
+_PLAIN_COMPANION = _words(
+    "dose doses therapy treatment medication medications neb nebs nebulization total "
+    "additional another extra repeat initial remaining"
+)
+# A word before one of these makes "per" a route ("per orem"), else it is a function word.
+_PER_ROUTE = _words("orem os mouth rectum ngt gt po iv im sc sq sl")
 _NUMBER_WORD = _words(
     "zero one two three four five six seven eight nine ten half quarter twice thrice"
 )
@@ -115,12 +125,21 @@ STOP_WORDS = frozenset(
 )
 _NOT_A_DRUG = STOP_WORDS | _DETERMINERS | _ROUTE | _SALT_OR_FORM | _FREQUENCY | {"of"}
 _READ_PAST = frozenset(
-    _ROUTE | _SALT_OR_FORM | _JOINING | _FREQUENCY | _DETERMINERS | _PATIENT | _HOW_GIVEN
+    _ROUTE
+    | _SALT_OR_FORM
+    | _JOINING
+    | _FREQUENCY
+    | _DETERMINERS
+    | _PATIENT
+    | _HOW_GIVEN
+    | _PLAIN_COMPANION
 )
 _READ_PAST_AFTER_VERB = frozenset(
-    _DETERMINERS | _PATIENT | _ROUTE | _NUMBER_WORD | _HOW_GIVEN | {"of"}
+    _DETERMINERS | _PATIENT | _ROUTE | _NUMBER_WORD | _HOW_GIVEN | _PLAIN_COMPANION | {"of"}
 )
-_READ_PAST_AFTER_DOSE = frozenset(_DETERMINERS | _ROUTE | _HOW_GIVEN | {"of", "x"})
+_READ_PAST_AFTER_DOSE = frozenset(
+    _DETERMINERS | _ROUTE | _HOW_GIVEN | _PLAIN_COMPANION | {"of", "x"}
+)
 
 
 def normal_form(word: str) -> str:
@@ -155,6 +174,22 @@ def _tokens(text: str) -> list[_Token]:
         )
         for match in _WORD.finditer(text)
     ]
+
+
+def _per_route_is_read_past(tokens: list[_Token]) -> list[_Token]:
+    """ "per" right before a route word ("per orem") is part of the route: read past, as a number
+    is. Anywhere else it is a function word ("per protocol")."""
+    return [
+        replace(token, is_word=False)
+        if token.form == "per" and i + 1 < len(tokens) and tokens[i + 1].form in _PER_ROUTE
+        else token
+        for i, token in enumerate(tokens)
+    ]
+
+
+def _is_function(form: str) -> bool:
+    """A function word, or an adverb in "-ly" that is no route ("temporarily")."""
+    return form in _FUNCTION or (form.endswith("ly") and form not in _ROUTE)
 
 
 def _clause(text: str, position: int) -> tuple[int, int]:
@@ -198,7 +233,8 @@ def _word_before(
             continue
         if _read_past(token):
             continue
-        if token.form in _FUNCTION:
+        if token.form == "of" or _is_function(token.form):
+            # "Tolerance of medication given": what stands before "of" is not the medicine.
             return False, None
         return True, _candidate(token.form, stop)
     return False, None
@@ -219,7 +255,7 @@ def _word_after(
             continue
         if not token.is_word or token.form in read_past or is_unit_spelling(token.form):
             continue
-        if token.form in _FUNCTION:
+        if _is_function(token.form):
             return False, None
         return True, _candidate(token.form, stop)
     return False, None
@@ -260,7 +296,7 @@ def drug_words(text: str, labels: Collection[str] = ()) -> list[str]:
     """The medicine words of a line, as normal forms, in the order of the dose or verb they belong
     to, each once. `labels` are a table of measures' labels, never medicines ("pulse")."""
     stop = STOP_WORDS | stop_words_with(labels)
-    tokens = _tokens(text)
+    tokens = _per_route_is_read_past(_tokens(text))
     found = sorted(_dose_words(text, tokens, stop) + _object_words(text, tokens, stop))
     return list(dict.fromkeys(word for _, word in found))
 
@@ -275,6 +311,30 @@ def similarity(a: str, b: str) -> float:
     padded with two spaces before and one after, shared trigrams over all trigrams."""
     first, second = _trigrams(a), _trigrams(b)
     return len(first & second) / len(first | second)
+
+
+def within_one_edit(a: str, b: str) -> bool:
+    """Whether two words differ by at most one edit: a letter changed, added or left out, or two
+    neighbouring letters swapped (optimal string alignment distance of 1 or less). A close
+    misspelling needs this as well as the trigram bar, so look-alike medicines ("prednisone",
+    "prednisolone") stay two medicines."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        wrong = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(wrong) == 1:
+            return True
+        return (
+            len(wrong) == 2
+            and wrong[1] == wrong[0] + 1
+            and a[wrong[0]] == b[wrong[1]]
+            and a[wrong[1]] == b[wrong[0]]
+        )
+    short, long = (a, b) if len(a) < len(b) else (b, a)
+    i = next((i for i in range(len(short)) if short[i] != long[i]), len(short))
+    return short[i:] == long[i + 1 :]
 
 
 @cache
@@ -306,7 +366,7 @@ def names(word: str, quote_texts: list[str]) -> bool:
                 continue
             if token.form == word or token.form in linked:
                 return True
-            if similarity(word, token.form) >= SIMILAR_AT:
+            if similarity(word, token.form) >= SIMILAR_AT and within_one_edit(word, token.form):
                 return True
     return False
 

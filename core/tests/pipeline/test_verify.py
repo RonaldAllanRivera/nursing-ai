@@ -3213,3 +3213,42 @@ def test_food_and_fluids_are_not_medicines(
     note: str, text: str, quote: str, status: LineStatus
 ) -> None:
     assert _check(note, text, [quote]).status is status
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("metoprolol held, BP 90/60", "Metoprolol held per protocol."),
+        ("paracetamol 125mg supp", "Paracetamol 125 mg given per rectum."),
+        ("insulin 4 units SC", "Insulin 4 units SC given per sliding scale."),
+        ("ceftriaxone 1g IVTT over 30 minutes", "Ceftriaxone 1 g IV given over 30 minutes."),
+        ("paracetamol 500 mg PO given", "Paracetamol 500 mg PO given into NGT."),
+        ("metoprolol held, HR 52", "Metoprolol held temporarily, HR 52."),
+        ("ceftriaxone 1 g IV given", "Total of 1 g ceftriaxone given."),
+        ("insulin 2 units SC", "Additional 2 units insulin given."),
+        ("ceftriaxone 1 g IV given", "Ceftriaxone therapy held."),
+        ("metformin 500 mg PO", "Metformin dose held."),
+        ("salbutamol neb given", "Salbutamol nebulization given."),
+    ],
+)
+def test_words_after_given_that_are_no_medicine_are_not_read_as_one(quote: str, text: str) -> None:
+    assert _check(quote, text, [quote]).status is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("mefenamic acid 500 mg PO given", "Tranexamic acid 500 mg PO given."),
+        ("folic acid 1 mg PO", "Valproic acid 1 mg PO."),
+        ("insulin held", "Metformin dose held."),
+        ("ceftriaxone 1 g IV given", "Ceftriaxone 1 g IV given; metformin dose given."),
+        ("salbutamol neb given", "Ipratropium neb given."),
+        ("prednisolone 20 mg PO", "Prednisone 20 mg PO."),
+        ("quinidine 200 mg PO", "Quinine 200 mg PO."),
+        ("esomeprazole 40 mg PO", "Omeprazole 40 mg PO."),
+    ],
+)
+def test_a_medicine_hidden_by_a_generic_word_or_a_look_alike_is_not_in_your_note(
+    quote: str, text: str
+) -> None:
+    assert _check(quote, text, [quote]).status is LineStatus.NO_SOURCE

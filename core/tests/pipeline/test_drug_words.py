@@ -7,6 +7,7 @@ from nursing_core.pipeline.drug_words import (
     normal_form,
     similarity,
     unnamed_drug_word,
+    within_one_edit,
 )
 
 
@@ -63,6 +64,24 @@ def test_volumes_concentrations_and_vital_signs_have_no_medicine(text: str) -> N
         ("Metoclopramide 10 mg IV given.", ["metoclopramide"]),
         ("Morphine sulfate IV given.", ["morphine"]),
         ("Ibuprofen was given by mouth.", ["ibuprofen"]),
+        ("Metoprolol held per protocol.", ["metoprolol"]),
+        ("Paracetamol 125 mg given per rectum.", ["paracetamol"]),
+        ("Insulin given per sliding scale.", ["insulin"]),
+        ("Ibuprofen given per orem.", ["ibuprofen"]),
+        ("Given per os ibuprofen.", ["ibuprofen"]),
+        ("Ceftriaxone 1 g IV given over 30 minutes.", ["ceftriaxone"]),
+        ("Metoprolol held temporarily, HR 52.", ["metoprolol"]),
+        ("Metoprolol held again.", ["metoprolol"]),
+        ("Tranexamic acid 500 mg PO given.", ["tranexamic"]),
+        ("Valproic acid 1 mg PO.", ["valproic"]),
+        ("Metformin dose held.", ["metformin"]),
+        ("Ceftriaxone therapy held.", ["ceftriaxone"]),
+        ("Paracetamol 500 mg PO; ceftriaxone dose given.", ["paracetamol", "ceftriaxone"]),
+        ("Ipratropium neb given.", ["ipratropium"]),
+        ("Ipratropium nebulization given.", ["ipratropium"]),
+        ("Total of 1 g ceftriaxone given.", ["ceftriaxone"]),
+        ("Additional 2 units insulin given.", ["insulin"]),
+        ("Extra dose of insulin given.", ["insulin"]),
         ("Ketorolac 30mg given via IV push (IVTT) for pain.", ["ketorolac"]),
         ("Ketorolac 30mg given IV (IV push/IVTT as written).", ["ketorolac"]),
     ],
@@ -85,6 +104,17 @@ def test_the_object_of_given_held_or_refused_is_a_medicine_word(
         "Given 2 tabs.",
         "Held per MD.",
         "Given nebulization.",
+        "Nebulization given.",
+        "Held per protocol.",
+        "Given per orem.",
+        "Feeding held off due to vomiting.",
+        "PNSS 1 L given over 8 hours.",
+        "Given as ordered by RN.",
+        "Given 1x/wk.",
+        "Given two tabs.",
+        "Gave half a tab.",
+        "Given today.",
+        "Tolerance of medication given.",
         "Sponge bath given.",
         "Given IVF.",
     ],
@@ -136,3 +166,58 @@ def test_the_first_medicine_no_quote_names_is_returned() -> None:
     assert unnamed_drug_word("Paracetamol 500 mg.", ["paracetamol 500 mg"]) is None
     assert unnamed_drug_word("BP 120/80.", []) is None
     assert unnamed_drug_word("Ibuprofen 400 mg.", []) == "ibuprofen"
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["orally", "intravenously", "rectally", "sublingually", "subcutaneously", "intramuscularly"],
+)
+def test_a_route_word_is_read_past_not_taken_for_a_medicine(word: str) -> None:
+    assert drug_words(f"Given {word} ibuprofen.") == ["ibuprofen"]
+    assert drug_words(f"Ibuprofen 400 mg {word} given.") == ["ibuprofen"]
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["into", "within", "during", "upon", "again", "already", "promptly", "slowly", "over", "off"],
+)
+def test_a_preposition_or_adverb_after_given_ends_the_object(word: str) -> None:
+    assert drug_words(f"Paracetamol 500 mg PO given {word} NGT.") == ["paracetamol"]
+    assert drug_words(f"Given {word} NGT.") == []
+
+
+def test_a_word_through_is_a_function_word() -> None:
+    assert drug_words("Ibuprofen given through NGT.") == ["ibuprofen"]
+
+
+def test_a_medicine_whose_name_differs_by_more_than_one_edit_is_another_medicine() -> None:
+    assert within_one_edit("metoclopromide", "metoclopramide")
+    assert within_one_edit("amoxycillin", "amoxicillin")
+    assert within_one_edit("metoclopramied", "metoclopramide")  # two neighbours swapped
+    assert within_one_edit("ibuprofen", "ibuprofe")
+    assert within_one_edit("ibuprofen", "ibuprofenn")
+    assert not within_one_edit("prednisone", "prednisolone")  # two letters added
+    assert not within_one_edit("quinine", "quinidine")
+    assert not within_one_edit("omeprazole", "esomeprazole")
+    assert not within_one_edit("ibuprofen", "ibuprofin ")
+
+
+@pytest.mark.parametrize(
+    ("medicine", "quoted"),
+    [
+        ("prednisone", "prednisolone"),
+        ("quinine", "quinidine"),
+        ("omeprazole", "esomeprazole"),
+    ],
+)
+def test_look_alike_medicines_are_told_apart(medicine: str, quoted: str) -> None:
+    assert similarity(medicine, quoted) >= 0.6
+    assert not names(medicine, [f"{quoted} 20 mg PO given"])
+
+
+def test_a_swapped_pair_of_letters_is_the_same_medicine() -> None:
+    assert names("metoclopramide", ["metoclopramied 10 mg IV given"])
+
+
+def test_a_meaning_that_holds_in_one_region_still_names_a_word() -> None:
+    assert names("comfort", ["CR"])
