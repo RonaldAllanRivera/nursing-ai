@@ -124,7 +124,7 @@ def test_a_recommendation_in_the_models_own_words_has_no_source() -> None:
     draft = _check(
         _draft(
             a=[_line("Pressure was low", ("n1", "BP 90/60"), own_wording=True)],
-            r=[_line("Watch the pressure", ("n1", "BP 90/60"), own_wording=True)],
+            r=[_line("Recheck BP 100/70", ("n1", "BP 90/60"), own_wording=True)],
         ),
         docs,
     )
@@ -192,6 +192,19 @@ def _token_for(session: RedactionSession, spelling: str) -> str:
     return next(token for token, original in session.mapping.items() if original == spelling)
 
 
+def test_ms_before_the_patients_name_is_a_title_but_ms_alone_is_not() -> None:
+    identity = IDENTITY.model_copy(update={"family_name": "dela Cruz", "relatives": []})
+    session = RedactionSession(identity)
+    text = "Ms. dela Cruz awake, MS given."
+    redacted = session.redact(text)  # "Ms. [PATIENT_1] [PATIENT_2] awake, MS given."
+    quoted = redacted.split(",")[0]
+    docs = [_note("n1", text)]
+    title = _check(_draft(s=[_line("Awake", ("n1", quoted))]), docs, session)
+    drug = _check(_draft(s=[_line("MS given", ("n1", "MS given"))]), docs, session)
+    assert title.lines[0].ambiguous_terms == []  # "Ms." names her: not the drug
+    assert drug.lines[0].ambiguous_terms == ["MS"]
+
+
 def test_names_are_restored_in_lines_and_quotes() -> None:
     session = _session()
     text = "Daughter Lourdes Villareal at the bedside."
@@ -211,8 +224,9 @@ def test_names_are_restored_in_lines_and_quotes() -> None:
 
 def test_a_source_ending_in_a_number_before_a_unit_word_still_builds() -> None:
     docs = [_note("n1", "Temp 37"), _note("n2", "mg given at noon")]
-    draft = _check(_draft(a=[_line("Temp 37", ("n1", "Temp 37"))]), docs)
-    assert draft.lines[0].number_mismatches == []
+    draft = _check(_draft(a=[_line("Temp 38", ("n1", "Temp 37"))]), docs)
+    assert draft.lines[0].status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in draft.lines[0].number_mismatches] == ["38"]
     assert draft.source_text == "Temp 37\n\nmg given at noon"
 
 

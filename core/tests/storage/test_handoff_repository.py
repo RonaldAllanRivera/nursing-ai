@@ -190,10 +190,15 @@ async def test_notes_and_handoffs_share_one_daily_cap(engine: AsyncEngine) -> No
 async def test_the_cap_counts_from_the_request_time_not_the_clock_alone(
     engine: AsyncEngine,
 ) -> None:
-    world, repo, _ = await _setup(engine)
-    old = NOW - timedelta(hours=25)
-    await repo.add(_handoff(world, created_at=old), "old", daily_cap=1)
-    await repo.add(_handoff(world), "new", daily_cap=1)  # yesterday's does not count
+    world, repo, clock = await _setup(engine)
+    await repo.add(_handoff(world, created_at=NOW), "first", daily_cap=1)
+    # The server's clock has moved on a day, but the request was made a minute after the first:
+    # a check timed from the clock would no longer see the first one and let this through.
+    clock.at = NOW + timedelta(hours=25)
+    with pytest.raises(DailyCapReached):
+        await repo.add(
+            _handoff(world, created_at=NOW + timedelta(minutes=1)), "second", daily_cap=1
+        )
 
 
 @pytest.mark.asyncio
@@ -229,8 +234,8 @@ async def test_requested_by_persona_tells_the_two_sides_apart(engine: AsyncEngin
 @pytest.mark.asyncio
 async def test_latest_breaks_a_tie_on_the_newer_id(engine: AsyncEngine) -> None:
     world, repo, _ = await _setup(engine)
-    low = await repo.add(_handoff(world, id=UUID(int=1)), "a")
-    high = await repo.add(_handoff(world, id=UUID(int=2)), "b")
+    high = await repo.add(_handoff(world, id=UUID(int=2)), "a")  # the higher id goes in first
+    low = await repo.add(_handoff(world, id=UUID(int=1)), "b")
     assert low.id != high.id
     assert await repo.latest(world.encounter_id, persona=True) == high
 
@@ -398,7 +403,7 @@ async def test_resend_due_picks_only_due_ones_up_to_the_limit(engine: AsyncEngin
     assert await repo.resend_due([], limit=5) == []
 
     clock.at = NOW + RESEND_AFTER + timedelta(seconds=3)
-    assert await repo.resend_due(ids, limit=2) == [first.id, second.id]
+    assert set(await repo.resend_due(ids, limit=2)) == {first.id, second.id}  # no order promised
     assert (await _row(engine, first.id)).sent_at == clock.at
     # The marked ones wait another RESEND_AFTER; the one left out by the limit is still due.
     assert await repo.resend_due(ids, limit=5) == [third.id]
@@ -410,7 +415,7 @@ async def test_resend_due_takes_a_running_one_only_after_its_lease(engine: Async
     world, repo, clock = await _setup(engine)
     made = await repo.add(_handoff(world), "a")
     await repo.claim(made.id)
-    await repo.resend_due([made.id], limit=1)  # not due: the claim is fresh (and sent_at unset)
+    assert await repo.resend_due([made.id], limit=1) == []  # not due: the claim is fresh
     clock.at = NOW + RESEND_AFTER + timedelta(seconds=1)
     assert await repo.resend_due([made.id], limit=1) == []  # lease still running
     clock.at = NOW + JOB_LEASE + RESEND_AFTER + timedelta(seconds=1)

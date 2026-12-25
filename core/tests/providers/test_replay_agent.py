@@ -1,14 +1,27 @@
 """Replay of recorded agent turns: the same request gets the same turn at no cost."""
 
+import glob
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
-from nursing_core.agent.fakes import ScriptedAgentModel
-from nursing_core.agent.tools import AGENT_TOOLS
-from nursing_core.domain.agent import AgentMessage, AgentRequest, AgentTurn, ToolCall
+from nursing_core.agent.fakes import FakeToolbox, ScriptedAgentModel
+from nursing_core.agent.loop import agent_opening, run_agent
+from nursing_core.agent.tools import AGENT_TOOLS, ToolName
+from nursing_core.clock import FixedClock
+from nursing_core.domain.agent import (
+    AgentLimits,
+    AgentMessage,
+    AgentRequest,
+    AgentRun,
+    AgentTurn,
+    SourceDoc,
+    ToolCall,
+    ToolOutcome,
+)
 from nursing_core.domain.errors import ReplayMissing
 from nursing_core.domain.handoff import ModelHandoffDraft, ModelHandoffLine, ModelSourceQuote
 from nursing_core.domain.notes import GenerationInfo
@@ -180,3 +193,73 @@ async def test_a_recorded_two_turn_run_replays_to_the_same_turns(tmp_path: Path)
         assert got.output == want.output
         assert got.generation.provider == "replay"
     assert replayed[0].blocks == [TOOL_USE]  # the recording kept no thinking
+
+
+@pytest.mark.asyncio
+async def test_a_recorded_agent_run_replays_through_the_loop_for_nothing(tmp_path: Path) -> None:
+    """The whole loop, not turn by turn: the live run is recorded, and the same run again, with
+    the thinking blocks gone from the recordings, gives the same draft at no cost."""
+    thinking = {"type": "thinking", "thinking": "plan", "signature": "sig=="}
+    text = {"type": "text", "text": "reading", "citations": None}
+    lookup = {"type": "tool_use", "id": "toolu_2", "name": "lookup_term", "input": {"term": "MS"}}
+    first = AgentTurn(
+        blocks=[thinking, text, TOOL_USE, lookup],
+        tool_calls=[
+            ToolCall(id="toolu_1", name="shift_notes", arguments={}),
+            ToolCall(id="toolu_2", name="lookup_term", arguments={"term": "MS"}),
+        ],
+        output=None,
+        generation=_generation(),
+    )
+    answer = ModelHandoffDraft(
+        situation=[
+            ModelHandoffLine(
+                text="Awake",
+                sources=[ModelSourceQuote(source_id="n1", quote="Awake")],
+                own_wording=False,
+            )
+        ],
+        background=[],
+        assessment=[],
+        recommendation=[],
+    )
+    last = AgentTurn(
+        blocks=[
+            {"type": "thinking", "thinking": "done", "signature": "sig2=="},
+            {"type": "text", "text": answer.model_dump_json()},
+        ],
+        tool_calls=[],
+        output=answer,
+        generation=_generation(),
+    )
+
+    def toolbox() -> FakeToolbox:
+        return FakeToolbox(
+            {
+                ToolName.SHIFT_NOTES: ToolOutcome(
+                    "<n1>Awake</n1>",
+                    docs=(SourceDoc(id="n1", kind="note", title="n1", text="Awake"),),
+                ),
+                ToolName.LOOKUP_TERM: ToolOutcome("MS: morphine"),
+            }
+        )
+
+    async def run(model: AgentModel) -> AgentRun:
+        return await run_agent(
+            model,
+            toolbox(),
+            agent_opening(),
+            prompt_version=HANDOFF_PROMPT_VERSION,
+            limits=AgentLimits(),
+            clock=FixedClock(datetime(2026, 12, 1, tzinfo=UTC)),
+        )
+
+    live = await run(RecordingAgentModel(ScriptedAgentModel([first, last]), tmp_path, MODEL))
+    assert len(glob.glob(str(tmp_path / "*.json"))) == 2  # one recording per turn
+    replayed = await run(ReplayAgentModel(tmp_path, MODEL))
+
+    assert replayed.output == live.output == answer
+    assert [call.id for call in replayed.tool_calls] == ["toolu_1", "toolu_2"]
+    assert replayed.steps == live.steps == 2
+    assert replayed.generation.cost_usd == Decimal(0)
+    assert live.generation.cost_usd == Decimal("0.0024")
