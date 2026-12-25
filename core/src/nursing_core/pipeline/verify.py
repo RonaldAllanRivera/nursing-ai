@@ -127,6 +127,17 @@ spelled another way does: "Morphine 500 mg IV." is flagged for "MS 2 mg IV, para
 and "Morphine 2 mg IV." passes (a glossary link or a close misspelling, as for any medicine
 below).
 
+A dose that follows another number, with a medicine word right after its unit, belongs to that
+word, not to the word read back past the other number: "Paracetamol 500 mg p.o. 400 mg ibuprofen."
+is "Not in your note" for "paracetamol 500 mg p.o. 400 mg naproxen", and so is "Metformin 500 mg
+-> 1000 mg glipizide." for "metformin 500 mg -> 1000 mg". When the quotes hold no number under the
+line's medicine (the line's label is one of its medicines and no note number carries that label or
+its alias), the numbers written under another medicine are not its dose: "Ceftriaxone 750 mg IV
+given." is flagged for "ceftriaxone held, cefuroxime 750 mg IV given" and "Paracetamol 400 mg PO
+given." for "Paracetamol given for fever. Ibuprofen 400 mg PO given.", while "Paracetamol 500 mg PO
+given." still passes for "Paracetamol for fever. 500mg PO given" (a number under no medicine is
+anyone's).
+
 A number written right after an arrow or a trend word (below) that has a medicine word right after
 its unit takes that medicine, before the arrow carries a label onto it: "MTX 2 tabs -> 1 tabs
 folic acid" gives the 1 the label folic, so "MTX 1 tabs." (and "MTX 1 mg." for "MTX 2 mg -> 1 mg
@@ -216,7 +227,19 @@ mg PO given." is flagged for "paracetamol 500 mg PO given", and so is "Given ibu
 medicine is the word a dose belongs to ("Morphine sulfate 2 mg IV" gives "morphine"; a volume, a
 concentration or a reading has none) and the object of "given", "gave", "administered", "held" or
 "refused" ("Metoclopramide given.", "Metoprolol held for HR 52"), read back no further than an
-"of" ("Tolerance of medication given." has none); food, fluids and care are never
+"of" ("Tolerance of medication given." has none). Right after the verb, how often and when are
+read past, so the medicine before the verb is still read: "Ibuprofen given stat.", "given PRN.",
+"given q6h.", "Insulin held this morning.", "Amlodipine held tonight.", "Metformin held NPO." and
+"Ibuprofen given w/ water." are "Not in your note" for the paracetamol, metformin, metoprolol and
+insulin the nurse wrote, and "Paracetamol 500 mg PO given q6h." passes for "paracetamol 500 mg PO
+every 6 hours given". "PR" and "P.R." are a route there as much as "PO" ("Ibuprofen given PR.",
+"Given PR ibuprofen.", "Senna given PR." for bisacodyl). A possessive stays with its word and is
+dropped to compare it: "Given pt's ibuprofen." is flagged for "given pt's paracetamol", and
+"Given pt's paracetamol." passes for "paracetamol given". A dotted abbreviation right before a
+dose is the dose's word ("M.S. 2 mg IV given." is flagged for "hydromorphone 2 mg IV given" and
+"P.C.M. 500 mg given." passes for "PCM 500 mg PO"), though the stop that ends it ends the clause
+("M.S. 500 mg IV." is flagged for "MS 2 mg IV, paracetamol 500 mg PO": the 500 is no morphine's).
+Food, fluids and care are never
 one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath given."). A quote names it by the
 same word in any case, by a glossary entry linking the two ("SSI 4 units SC" names "Insulin 4 units
 SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way round), or by a close misspelling
@@ -1109,7 +1132,12 @@ def _mismatches(
                 n for n in note_numbers if n.label in note_medicines and names(label, [n.label])
             ]
         measured = [n for n in note_numbers if measure is not None and n.measure == measure]
-        same_value = [n for n in labelled or note_numbers if n.value == value]
+        pool = labelled or note_numbers
+        if not labelled and label in line_medicines:
+            # The quotes hold no number under this medicine, so a number written under another
+            # medicine is not its dose ("Ceftriaxone 750 mg" for "cefuroxime 750 mg").
+            pool = [n for n in note_numbers if n.label not in note_medicines]
+        same_value = [n for n in pool if n.value == value]
         if measured:
             swapped = all(n.value != value for n in measured)
         else:

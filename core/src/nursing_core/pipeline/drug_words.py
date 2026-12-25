@@ -16,7 +16,14 @@ words ("Given 200 mL of water" has the object "water", which is no medicine). Wh
 follows (the clause ends, or a function word comes next), the word before the verb is the object,
 read back in the same way but no further than an "of" (what stands before "of" is not the
 medicine): "Metoclopramide given.", "Metoprolol held for HR 52", but not "Tolerance of medication
-given".
+given". After the verb, frequency words and forms ("stat", "PRN", "q6h"), time words and "this",
+"that", "am", "pm" and "npo" are read past too ("Insulin held this morning."), "w" is a function
+word ("given w/ water") and "pr" a route ("Ibuprofen given PR."). A possessive stays with its
+word and is dropped to compare it ("Given pt's ibuprofen."). A dotted abbreviation of single
+letters ("M.S.", "P.C.M.") that ends exactly where the dose's clause starts is its word. When
+the word before a dose was read back past another number and a medicine word follows the dose,
+that following word is the dose's own ("Paracetamol 500 mg p.o. 400 mg ibuprofen.": the 400 is
+ibuprofen's).
 
 Both reads stay inside their clause: it ends where `unit_check.CLAUSE_END` says, but not at a comma
 or point inside a number ("Given 5,000 units enoxaparin SC." has the word "enoxaparin"). The
@@ -77,8 +84,8 @@ def _words(text: str) -> frozenset[str]:
 
 _VERBS = frozenset(("given", "gave", "administered", "held", "refused"))
 _ROUTE = _words(
-    "po iv im sc sq sl ivp ivtt ivpb ngt gt via orem os mouth rectum orally intravenously rectally "
-    "sublingually subcutaneously intramuscularly oral topical"
+    "po iv im sc sq sl pr ivp ivtt ivpb ngt gt via orem os mouth rectum orally intravenously "
+    "rectally sublingually subcutaneously intramuscularly oral topical"
 )
 _SALT_OR_FORM = _words(
     "acid sulfate sulphate sodium chloride hydrochloride hcl phosphate acetate citrate tartrate "
@@ -94,7 +101,7 @@ _PATIENT = _words("pt patient him her them his their")
 _FUNCTION = _words(
     "as per for to at by with due until because and or x through in on from if when after "
     "before since while but then not no over into within during upon under around throughout "
-    "off up again already also too now earlier later well"
+    "off up again already also too now earlier later well w"
 )
 _FOOD_AND_FLUID = _words(
     "water juice milk formula broth soup coffee tea ice chips fluids fluid diet food meal meals "
@@ -143,7 +150,9 @@ _TIME = _words(
 _DOSE_UNITS = frozenset(("mg", "mcg", "g", "units", "iu", "meq", "mmol")) | COUNT_UNITS
 _DOSE_RATES = frozenset(("hour", "minute", "day", "week", "month", "shift", "kg"))
 
-_WORD = re.compile(r"(?:[^\W\d_]\.){2,}(?![^\W_])|[^\W_]+")
+# A word, a dotted run of single letters ("P.C.M."), or a word with its possessive ("pt's").
+_WORD = re.compile(r"(?:[^\W\d_]\.){2,}(?![^\W_])|[^\W_]+(?:['\u2019]s(?![^\W_]))?")
+_DOTTED_RUN = re.compile(r"(?:[^\W\d_]\.){2,}")
 
 
 STOP_WORDS = frozenset(
@@ -176,7 +185,10 @@ _READ_PAST = frozenset(
     | _DOSE_TRAILING
 )
 _READ_PAST_AFTER_VERB = frozenset(
-    _DETERMINERS
+    _FREQUENCY
+    | _TIME
+    | {"this", "that", "am", "pm", "npo"}
+    | _DETERMINERS
     | _PATIENT
     | _ROUTE
     | _NUMBER_WORD
@@ -193,8 +205,9 @@ _READ_PAST_AFTER_DOSE = frozenset(
 
 def normal_form(word: str) -> str:
     """How a written word is compared: NFKC, case-folded, dots and trailing punctuation removed,
-    so "P.C.M." is "pcm"."""
+    so "P.C.M." is "pcm", and a possessive is its word ("pt's" is "pt")."""
     folded = unicodedata.normalize("NFKC", word).casefold().replace(".", "")
+    folded = folded.removesuffix("'s").removesuffix("\u2019s")
     return folded.rstrip("!?:;,'\"()")
 
 
@@ -211,6 +224,7 @@ class _Token:
     start: int
     end: int
     is_word: bool  # has a letter and does not start with a digit: a number glued to a unit isn't
+    dotted: bool = False  # a dotted abbreviation of single letters ("M.S.", "P.C.M.")
 
 
 def _tokens(text: str) -> list[_Token]:
@@ -220,6 +234,7 @@ def _tokens(text: str) -> list[_Token]:
             start=match.start(),
             end=match.end(),
             is_word=any(c.isalpha() for c in match.group()) and not match.group()[0].isdigit(),
+            dotted=_DOTTED_RUN.fullmatch(match.group()) is not None,
         )
         for match in _WORD.finditer(text)
     ]
@@ -281,7 +296,7 @@ def _read_past(token: _Token) -> bool:
 def _candidate(token: _Token, stop: frozenset[str]) -> _Token | None:
     """The word, unless it can't be a medicine."""
     form = token.form
-    if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form):
+    if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form) or _is_frequency(form):
         return None
     return token
 
@@ -292,8 +307,13 @@ def _word_before(
     """The word right before `limit` in its clause, read back past what is not a word of its
     own. Returns whether there was a word, and its token when it is a drug word."""
     for token in reversed(tokens):
-        if token.end > limit or token.start < clause_start:
+        if token.end > limit:
             continue
+        if token.start < clause_start:
+            # "M.S. 2 mg": the stop that ends a dotted abbreviation ends no medicine's clause.
+            if token.end == clause_start and token.dotted and _candidate(token, stop):
+                return True, token
+            return False, None
         if _read_past(token):
             continue
         if token.form == "of" or _is_function(token.form):
@@ -318,6 +338,8 @@ def _word_after(
             continue
         if not token.is_word or token.form in read_past or is_unit_spelling(token.form):
             continue
+        if read_past is _READ_PAST_AFTER_VERB and _is_frequency(token.form):
+            continue
         if _is_function(token.form):
             return False, None
         return True, _candidate(token, stop)
@@ -340,7 +362,8 @@ def _dose_readings(
     text: str, tokens: list[_Token], stop: frozenset[str], ends: list[int]
 ) -> list[DoseReading]:
     found: list[DoseReading] = []
-    for _, span in numbers_in(text):
+    numbers = [span for _, span in numbers_in(text)]
+    for span in numbers:
         unit = written_unit(text, span)
         if unit is None or unit.compared not in _DOSE_UNITS:
             continue
@@ -349,6 +372,12 @@ def _dose_readings(
         clause_start, clause_end = _clause(span.start, len(text), ends)
         had_word, token = _word_before(tokens, span.start, clause_start, stop)
         _, after = _word_after(tokens, unit.end, clause_end, _READ_PAST_AFTER_DOSE, stop)
+        if token is not None and after is not None:
+            # "500 mg p.o. 400 mg ibuprofen": a medicine written right after a dose is that
+            # dose's own when the word before it was read back past another number.
+            first = bisect_left(numbers, token.end, key=lambda number: number.start)
+            if first < len(numbers) and numbers[first].start < span.start:
+                had_word, token = False, after
         if not had_word:
             token = after
         if token is None and after is None:

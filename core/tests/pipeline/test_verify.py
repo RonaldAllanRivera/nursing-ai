@@ -3755,3 +3755,316 @@ def test_a_long_source_is_read_for_its_clause_ends_as_often_as_a_short_one(
         return counter.calls
 
     assert reads(30) == reads(3)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        ("paracetamol given stat", "Ibuprofen given stat.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given PRN", "Ibuprofen given PRN.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given today", "Ibuprofen given today.", None, LineStatus.NO_SOURCE),
+        ("metformin held this morning", "Insulin held this morning.", None, LineStatus.NO_SOURCE),
+        ("metformin held this AM", "Insulin held this AM.", None, LineStatus.NO_SOURCE),
+        (
+            "ceftriaxone given this shift",
+            "Cefuroxime given this shift.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        ("paracetamol given once", "Ibuprofen given once.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given q6h", "Ibuprofen given q6h.", None, LineStatus.NO_SOURCE),
+        ("metoprolol held, HR 52", "Amlodipine held, HR 52.", None, LineStatus.NO_SOURCE),
+        ("metoprolol held tonight", "Amlodipine held tonight.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given IV", "Ibuprofen given IV.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given as ordered", "Ibuprofen given as ordered.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given twice", "Ibuprofen given twice.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given again", "Ibuprofen given again.", None, LineStatus.NO_SOURCE),
+        ("paracetamol refused by pt", "Ibuprofen refused by pt.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given by mouth", "Ibuprofen given by mouth.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given at bedtime", "Ibuprofen given at bedtime.", None, LineStatus.NO_SOURCE),
+        (
+            "paracetamol given as scheduled",
+            "Ibuprofen given as scheduled.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        ("paracetamol given promptly", "Ibuprofen given promptly.", None, LineStatus.NO_SOURCE),
+        ("insulin held, NPO", "Metformin held, NPO.", None, LineStatus.NO_SOURCE),
+        ("insulin held NPO", "Metformin held NPO.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given w/ water", "Ibuprofen given w/ water.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given PO", "Ibuprofen given PO.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given via NGT", "Ibuprofen given via NGT.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given per orem", "Ibuprofen given per orem.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given stat", "Paracetamol given stat.", None, LineStatus.SOURCE_FOUND),
+        ("paracetamol given today", "Paracetamol given today.", None, LineStatus.SOURCE_FOUND),
+        (
+            "metformin held this morning",
+            "Metformin held this morning.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+        ("insulin held NPO", "Insulin held NPO.", None, LineStatus.SOURCE_FOUND),
+    ],
+)
+def test_the_medicine_before_given_or_held_is_read_when_a_time_or_how_often_follows(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        (
+            "paracetamol 500 mg PO every 6 hours given",
+            "Paracetamol 500 mg PO given q6h.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "morphine 2 mg IV every 4 hours PRN given",
+            "Morphine 2 mg IV given q4h PRN.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "paracetamol 500 mg PO q6h given",
+            "Paracetamol 500 mg PO given q6h.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "ondansetron 4 mg IV x1 given",
+            "Ondansetron 4 mg IV given x1.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+        ("Paracetamol 500 mg q6h", "Paracetamol given q6h.", None, LineStatus.SOURCE_FOUND),
+        (
+            "paracetamol 500 mg every 6 hours",
+            "Paracetamol given q6h.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "paracetamol 500 mg q6h PRN",
+            "Paracetamol 500 mg q6h PRN given.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_how_often_after_given_is_no_medicine_and_is_read_past(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        ("paracetamol given PR", "Ibuprofen given PR.", None, LineStatus.NO_SOURCE),
+        ("paracetamol P.R. given", "Ibuprofen P.R. given.", None, LineStatus.NO_SOURCE),
+        ("paracetamol supp given P.R.", "Ibuprofen supp given P.R.", None, LineStatus.NO_SOURCE),
+        ("given PR paracetamol", "Given PR ibuprofen.", None, LineStatus.NO_SOURCE),
+        ("paracetamol 125 mg PR given", "Ibuprofen 125 mg PR given.", None, LineStatus.NO_SOURCE),
+        ("bisacodyl supp given PR", "Senna given PR.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given PR", "Paracetamol given PR.", None, LineStatus.SOURCE_FOUND),
+        ("metoprolol held, PR 52", "Metoprolol held for PR 52.", None, LineStatus.SOURCE_FOUND),
+    ],
+)
+def test_pr_as_a_route_does_not_hide_the_medicine(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        ("pt's paracetamol given", "Given pt's ibuprofen.", None, LineStatus.NO_SOURCE),
+        (
+            "metformin held tonight's dose",
+            "Insulin held tonight's dose.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "patient's own paracetamol given",
+            "Patient's own ibuprofen given.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        ("given patient's paracetamol", "Given patient's ibuprofen.", None, LineStatus.NO_SOURCE),
+        ("paracetamol given", "Given pt's paracetamol.", None, LineStatus.SOURCE_FOUND),
+        (
+            "metformin held, tonight's dose",
+            "Metformin held tonight's dose.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_a_possessive_keeps_its_word_so_the_medicine_after_it_is_read(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        (
+            "MTX 2 tabs -> 1 tabs folic acid",
+            "MTX 2 tabs -> 1 tabs aspirin.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "paracetamol 500 mg -> 400 mg naproxen",
+            "Paracetamol 500 mg -> 400 mg ibuprofen.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "heparin 1000 units/hr -> 1200 units/hr",
+            "Heparin 1000 units/hr -> 1200 units/hr enoxaparin.",
+            None,
+            LineStatus.NUMBER_MISMATCH,
+        ),
+        (
+            "MTX 2 tabs -> 1 tabs folic acid",
+            "MTX 2 tabs, then 1 tabs aspirin.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "metformin 500 mg -> 1000 mg",
+            "Metformin 500 mg -> 1000 mg glipizide.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "Paracetamol 500 mg PO given",
+            "Paracetamol 500 mg PO given, 400 mg ibuprofen.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "Paracetamol 500 mg 400 mg PO given",
+            "Paracetamol 500 mg 400 mg ibuprofen PO given.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "MTX 2 tabs -> 1 tabs folic acid",
+            "MTX 2 tabs -> 1 tabs folinic acid.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "paracetamol 500 mg p.o. 400 mg naproxen",
+            "Paracetamol 500 mg p.o. 400 mg ibuprofen.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "paracetamol 500 mg p.o. 2 tabs naproxen",
+            "Paracetamol 500 mg p.o. 2 tabs ibuprofen.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "metformin 500 mg p.o. 1 tab folic acid",
+            "Metformin 500 mg p.o. 1 tab aspirin.",
+            None,
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "MTX 2 tabs -> 1 tabs folic acid",
+            "MTX 2 tabs -> 1 tabs folic acid.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_the_medicine_written_after_a_dose_that_follows_another_number_is_compared(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        (
+            "paracetamol given, ibuprofen 400 mg PO given",
+            "Paracetamol 400 mg PO given.",
+            None,
+            LineStatus.NUMBER_MISMATCH,
+        ),
+        (
+            "Paracetamol given for fever. Ibuprofen 400 mg PO given.",
+            "Paracetamol 400 mg PO given.",
+            None,
+            LineStatus.NUMBER_MISMATCH,
+        ),
+        (
+            "Gave paracetamol and ibuprofen 400 mg",
+            "Gave paracetamol 400 mg.",
+            None,
+            LineStatus.NUMBER_MISMATCH,
+        ),
+        (
+            "ceftriaxone held, cefuroxime 750 mg IV given",
+            "Ceftriaxone 750 mg IV given.",
+            None,
+            LineStatus.NUMBER_MISMATCH,
+        ),
+        (
+            "metoprolol held for HR 52, amlodipine 5 mg PO given",
+            "Metoprolol 5 mg PO held.",
+            None,
+            LineStatus.NUMBER_MISMATCH,
+        ),
+        (
+            "Paracetamol for fever. 500mg PO given",
+            "Paracetamol 500 mg PO given.",
+            ["500mg PO given", "Paracetamol"],
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "pt febrile, given paracetamol: 500mg PO",
+            "Paracetamol 500 mg PO given.",
+            None,
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_another_medicines_number_does_not_source_a_dose_the_quotes_hold_none_for(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quotes", "status"),
+    [
+        ("ibuprofen 500 mg PO given", "P.C.M. 500 mg PO given.", None, LineStatus.NO_SOURCE),
+        ("hydromorphone 2 mg IV given", "M.S. 2 mg IV given.", None, LineStatus.NO_SOURCE),
+        ("clopidogrel 75 mg PO given", "A.S.A. 80 mg PO given.", None, LineStatus.NO_SOURCE),
+        ("MS 2 mg IV, paracetamol 500 mg PO", "M.S. 500 mg IV.", None, LineStatus.NUMBER_MISMATCH),
+        ("M.S. 2 mg IV given", "Morphine 2 mg IV given.", None, LineStatus.SOURCE_FOUND),
+        ("morphine 2 mg IV given", "M.S. 2 mg IV given.", None, LineStatus.SOURCE_FOUND),
+    ],
+)
+def test_a_dotted_abbreviation_before_a_dose_is_read_as_its_medicine(
+    note: str, text: str, quotes: list[str] | None, status: LineStatus
+) -> None:
+    assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+def test_a_dotted_abbreviation_before_a_dose_still_matches_the_same_abbreviation_undotted() -> None:
+    assert _check("PCM 500 mg PO", "P.C.M. 500 mg given.", ["PCM 500 mg PO"]).status is (
+        LineStatus.SOURCE_FOUND
+    )

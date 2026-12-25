@@ -247,7 +247,8 @@ def test_a_dose_reading_has_the_word_before_the_dose_and_the_word_after_it() -> 
     text = "MTX 2 tabs -> 1 tabs folic acid"
     first, second = dose_readings(text)
     assert (first.word, first.before, first.start) == ("mtx", True, 4)
-    assert (second.word, second.before, second.after_word) == ("mtx", True, "folic")
+    # The dose written after another number takes the medicine written right after it.
+    assert (second.word, second.before, second.after_word) == ("folic", False, "folic")
     [only] = dose_readings("2 tabs of paracetamol")
     assert (only.word, only.before, only.after_word) == ("paracetamol", False, "paracetamol")
     assert dose_readings("HR 88, T 38") == ()
@@ -327,3 +328,41 @@ def test_the_stop_of_a_dotted_route_does_not_cut_a_dose_from_its_medicine() -> N
     assert reading.after_word == "paracetamol"
     # A stop after a whole word still ends the clause.
     assert dose_readings("Gave 500 mg PO. Paracetamol.") == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Ibuprofen given stat.", ["ibuprofen"]),
+        ("Ibuprofen given PRN.", ["ibuprofen"]),
+        ("Ibuprofen given today.", ["ibuprofen"]),
+        ("Ibuprofen given once.", ["ibuprofen"]),
+        ("Ibuprofen given q6h.", ["ibuprofen"]),
+        ("Insulin held this morning.", ["insulin"]),
+        ("Insulin held this AM.", ["insulin"]),
+        ("Amlodipine held tonight.", ["amlodipine"]),
+        ("Metformin held NPO.", ["metformin"]),
+        ("Ibuprofen given w/ water.", ["ibuprofen"]),
+        ("Paracetamol 500 mg PO given q6h.", ["paracetamol"]),
+        ("Paracetamol given q6h.", ["paracetamol"]),
+        ("Ibuprofen given PR.", ["ibuprofen"]),
+        ("Ibuprofen P.R. given.", ["ibuprofen"]),
+        ("Given PR ibuprofen.", ["ibuprofen"]),
+        ("Senna given PR.", ["senna"]),
+        ("Given patient's ibuprofen.", ["ibuprofen"]),
+        ("Given pt's paracetamol.", ["paracetamol"]),
+        ("M.S. 2 mg IV given.", ["ms"]),
+        ("P.C.M. 500 mg PO given.", ["pcm"]),
+        ("Paracetamol 500 mg p.o. 400 mg ibuprofen.", ["paracetamol", "ibuprofen"]),
+    ],
+)
+def test_the_medicine_is_read_in_the_common_ways_a_nurse_writes_it(
+    text: str, expected: list[str]
+) -> None:
+    assert drug_words(text) == expected
+
+
+def test_pr_before_a_number_is_still_a_pulse_label_and_a_time_route() -> None:
+    assert drug_words("PR 88.") == []
+    assert drug_words("Paracetamol 1 g PR 1400.") == ["paracetamol"]
+    assert drug_words("Paracetamol 1 g P.R. 1400.") == ["paracetamol"]
