@@ -31,6 +31,12 @@ stands right before a medicine and its dose (`ends_between_medicines`), and a me
 follows a position with only spaces between (`dose_after`), are where clauses and frequencies
 split between two medicines.
 
+What trails a dose that was changed or given is no medicine either ("heparin 1000 units ->
+1200 units protocol"): protocol, coverage, replacement, relief, noted, titrated, titration, given,
+started, ordered, increased, decreased, continued, running, infusing, effect, response, achieved,
+maintained, sliding, scale. The word after a dose is read no further than a function word ("1200
+units per protocol" has none).
+
 Stop-list words, each plainly no medicine: food and fluids (water, juice, milk, ...), the words
 for a fluid or diet order (IVF, PNSS, D5LR, ...), generic words (meds, drug, order, ...), care
 given that is no medicine (bath, teaching, nebulization, ...), unit spellings, patient words,
@@ -117,6 +123,13 @@ _MODIFIER = _words(
     "first second third last next final single full usual booster bedtime missed physical "
     "breathing respiratory sleeping pain"
 )
+# What is written after a dose that was changed or after a dose given: never a medicine ("heparin
+# 1000 units/hr -> 1200 units/hr protocol", "insulin 4 units -> 6 units coverage").
+_DOSE_TRAILING = _words(
+    "protocol coverage replacement relief noted titrated titration given started ordered "
+    "increased decreased continued running infusing effect response achieved maintained "
+    "sliding scale"
+)
 _TIME = _words(
     "day days week weeks wk wks month months hour hours hr hrs min mins minute minutes shift "
     "morning night evening today tonight"
@@ -138,6 +151,7 @@ STOP_WORDS = frozenset(
     | _MODIFIER
     | _TIME
     | _NUMBER_WORD
+    | _DOSE_TRAILING
 )
 _NOT_A_DRUG = STOP_WORDS | _DETERMINERS | _ROUTE | _SALT_OR_FORM | _FREQUENCY | {"of"}
 _READ_PAST = frozenset(
@@ -159,6 +173,7 @@ _READ_PAST_AFTER_VERB = frozenset(
     | _HOW_GIVEN
     | _PLAIN_COMPANION
     | _MODIFIER
+    | _DOSE_TRAILING
     | {"of"}
 )
 _READ_PAST_AFTER_DOSE = frozenset(
@@ -357,51 +372,52 @@ def drug_words(text: str, labels: Collection[str] = ()) -> list[str]:
     return list(dict.fromkeys(word for _, word in found))
 
 
-@cache
-def _readings(text: str, labels: frozenset[str]) -> tuple[DoseReading, ...]:
+def dose_readings(text: str, labels: Collection[str] = ()) -> tuple[DoseReading, ...]:
+    """Each dose of a text with the word it belongs to and the word right after it (see
+    `DoseReading`), in the order of the doses. `labels` are as for `drug_words`. Nothing is
+    kept between calls: the caller reads a text once and passes the readings down."""
     stop = STOP_WORDS | stop_words_with(labels)
     tokens = _per_route_is_read_past(_tokens(text))
     return tuple(_dose_readings(text, tokens, stop))
 
 
-def dose_readings(text: str, labels: Collection[str] = ()) -> tuple[DoseReading, ...]:
-    """Each dose of a text with the word it belongs to and the word right after it (see
-    `DoseReading`), in the order of the doses. `labels` are as for `drug_words`."""
-    return _readings(text, frozenset(labels))
-
-
 _AND = re.compile(r"(?<![^\W_])and(?![^\W_])|&", re.IGNORECASE)
+# What may stand between a position and the medicine written there: a route, "the", "also", how
+# a dose is given.
+_BETWEEN = _ROUTE | _DETERMINERS | _HOW_GIVEN | {"also"}
 
 
-def ends_between_medicines(text: str, labels: Collection[str] = ()) -> list[tuple[int, int]]:
+def _starts_the_medicine_after(text: str, position: int, reading: DoseReading) -> bool:
+    """Whether a dose's medicine, or the dose itself when it is written before its medicine,
+    starts at `position` or after it with only spaces, route words, "the", "also" and how a dose
+    is given between."""
+    start = reading.word_start if reading.before else reading.start
+    if start < position:
+        return False
+    return all(
+        normal_form(word) in _BETWEEN for word in _WORD.findall(text[position:start])
+    ) and not any(c in text[position:start] for c in ",;.\n\r")
+
+
+def ends_between_medicines(text: str, readings: Collection[DoseReading]) -> list[tuple[int, int]]:
     """Where each "and" (or "&") that stands right before a medicine and its dose is, as
-    (start, end): "paracetamol 15, 1x/d and heparin 2 units". It ends the clause before it."""
-    starts = {reading.word_start for reading in dose_readings(text, labels) if reading.before}
+    (start, end): "paracetamol 15, 1x/d and heparin 2 units", also "and SC heparin 2 units" and
+    "and 2 units heparin". It ends the clause before it."""
     return [
         (match.start(), match.end())
         for match in _AND.finditer(text)
-        if any(not text[match.end() : start].strip() for start in starts if start >= match.end())
+        if any(_starts_the_medicine_after(text, match.end(), reading) for reading in readings)
     ]
 
 
-def dose_after(text: str, position: int, labels: Collection[str] = ()) -> int | None:
-    """Where the number starts of a dose whose medicine word is written, with only spaces
-    between, at `position` or after ("daily KCl 20 mEq" from the end of "daily"); None when no
-    dose's word starts there."""
-    for reading in dose_readings(text, labels):
-        if (
-            reading.before
-            and reading.word_start >= position
-            and not text[position : reading.word_start].strip()
-        ):
+def dose_after(text: str, position: int, readings: Collection[DoseReading]) -> int | None:
+    """Where the number starts of a dose whose medicine is written at `position` or after it
+    ("daily KCl 20 mEq" from the end of "daily", also "daily PO KCl 20 mEq" and "daily 20 mEq
+    KCl"); None when no dose's medicine starts there."""
+    for reading in readings:
+        if _starts_the_medicine_after(text, position, reading):
             return reading.start
     return None
-
-
-def is_read_past(word: str) -> bool:
-    """Whether a dose is read past this word, as it is a route, a joining word, a frequency
-    word, how a dose is given ("PO", "given", "BID", "bolus")."""
-    return _read_past(_Token(form=normal_form(word), start=0, end=0, is_word=True))
 
 
 def _trigrams(word: str) -> frozenset[str]:

@@ -3411,3 +3411,131 @@ def test_a_line_number_needs_one_note_number_with_its_comparator_and_unit_togeth
     _flagged(note, "Paracetamol 500 mg.")
     _passes(note, "Paracetamol 500 tabs.")
     _passes(note, "Paracetamol >500 mg.")
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("paracetamol 500 mg q6h x 3 days", "Paracetamol x 3 days."),
+        ("ceftriaxone 1 g IV daily x 7 days", "Ceftriaxone x 7 days."),
+        ("metoprolol 25 mg PO x 2 doses", "Metoprolol x 2 doses."),
+        ("morphine 2 mg IV given @ 0800", "Morphine given @ 0800."),
+        ("paracetamol 500 mg PO given at 0800", "Paracetamol given at 0800."),
+        ("IVF D5LR 1 L @ 125 mL/hr", "D5LR @ 125 mL/hr."),
+        ("D5LR 1 L @ 30 gtts/min", "D5LR @ 30 gtts/min."),
+        ("O2 2L via NC at 0800", "O2 via NC at 0800."),
+        ("O2 2L via NC x 2 hours", "O2 x 2 hours."),
+        ("c/o pain 7/10 x 2 days", "Pain x 2 days."),
+        ("fever 38.5 x 3 days", "Fever x 3 days."),
+        ("vomiting 3 episodes x 2 days", "Vomiting x 2 days."),
+        ("foley 16 Fr x 3 days", "Foley x 3 days."),
+        ("paracetamol 500 mg given x 2 doses", "Paracetamol given x 2 doses."),
+        ("heparin 5000 units SC q12h x 5 days", "Heparin x 5 days."),
+        ("insulin 4 units SC given at 0800", "Insulin given at 0800."),
+        ("paracetamol 500 mg IV via NGT at 1400", "Paracetamol via NGT at 1400."),
+    ],
+)
+def test_a_count_or_time_after_x_or_at_signs_borrows_no_medicine(note: str, text: str) -> None:
+    _passes(note, text)
+
+
+@pytest.mark.parametrize(
+    "trailing",
+    ["protocol", "titrated", "coverage", "replacement", "relief noted", "per protocol", "today"],
+)
+def test_a_dose_change_followed_by_a_plain_word_still_passes(trailing: str) -> None:
+    for first, second, text in (
+        ("heparin 1000 units/hr", "1200 units/hr", "Heparin 1200 units/hr."),
+        ("insulin 4 units", "6 units", "Insulin 6 units."),
+        ("KCl 20 mEq", "40 mEq", "KCl 40 mEq."),
+        ("morphine 2 mg", "4 mg", "Morphine 4 mg."),
+    ):
+        _passes(f"{first} -> {second} {trailing}", text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "passes"),
+    [
+        ("metformin 500 mg with meals BID insulin 4 units", "Insulin 4 units BID.", False),
+        ("metformin 500 mg after meals TID insulin 4 units SC", "Insulin 4 units TID.", False),
+        ("metformin 500 mg after meals TID insulin 4 units SC", "Metformin 500 mg TID.", True),
+        ("paracetamol 500 mg for pain PRN ibuprofen 400 mg", "Ibuprofen 400 mg PRN.", False),
+        ("paracetamol 500 mg for pain PRN ibuprofen 400 mg", "Paracetamol 500 mg PRN.", True),
+        ("paracetamol 500 mg as needed q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", False),
+        ("paracetamol 500 mg as needed q6h ibuprofen 400 mg", "Paracetamol 500 mg q6h.", True),
+        (
+            "omeprazole 40 mg before breakfast daily metoprolol 25 mg",
+            "Metoprolol 25 mg daily.",
+            False,
+        ),
+        (
+            "omeprazole 40 mg before breakfast daily metoprolol 25 mg",
+            "Omeprazole 40 mg daily.",
+            True,
+        ),
+        ("paracetamol 500 mg PO q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", False),
+        ("paracetamol 500 mg then q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", True),
+        ("paracetamol 500 mg and q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", True),
+        ("paracetamol 500 mg + q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", True),
+        ("paracetamol 500 mg now q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", True),
+        ("paracetamol 500 mg later q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", True),
+        ("paracetamol 500 mg & q6h ibuprofen 400 mg", "Ibuprofen 400 mg q6h.", True),
+    ],
+)
+def test_only_then_and_an_arrow_or_a_clause_end_part_a_frequency_from_the_dose_before_it(
+    note: str, text: str, passes: bool
+) -> None:
+    line = _check(note, text, [note])
+    assert (line.status is LineStatus.SOURCE_FOUND) is passes, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "passes"),
+    [
+        ("MS 2 mg IV, paracetamol 500 mg PO", "Morphine 500 mg IV.", False),
+        ("SSI 4 units SC, heparin 5000 units SC", "Insulin 5000 units SC.", False),
+        ("Morphine 2 mg IV, paracetamol 500 mg PO", "MS 500 mg IV.", False),
+        ("MS 2 mg IV, paracetamol 500 mg PO", "Morphine 2 mg IV.", True),
+        ("SSI 4 units SC, heparin 5000 units SC", "Insulin 4 units SC.", True),
+        ("Morphine 2 mg IV, paracetamol 500 mg PO", "MS 2 mg IV.", True),
+    ],
+)
+def test_a_dose_is_matched_with_its_medicine_by_any_name_for_it(
+    note: str, text: str, passes: bool
+) -> None:
+    line = _check(note, text, [note])
+    assert (line.status is LineStatus.SOURCE_FOUND) is passes, (note, text)
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "paracetamol 15, 1x/d and 2 units heparin",
+        "paracetamol 15, 1x/d and SC heparin 2 units",
+        "paracetamol 15, 1x/d and also heparin 2 units",
+        "paracetamol 15, 1x/d and the heparin 2 units",
+    ],
+)
+def test_and_ends_a_clause_before_a_medicine_whatever_stands_between(note: str) -> None:
+    _flagged(note, "Heparin 2 units a day.")
+
+
+def test_a_frequency_before_a_route_and_a_medicine_belongs_to_that_medicines_dose() -> None:
+    note = "NS 1,000 mL then daily PO KCl 20 mEq"
+    _flagged(note, "NS 1,000 mL daily.")
+    _passes(note, "KCl 20 mEq daily.")
+
+
+def test_a_dose_change_to_a_different_unit_keeps_its_medicine() -> None:
+    note = "paracetamol 500 mg -> 2 tabs, ibuprofen 2 tabs"
+    _passes(note, "Paracetamol 2 tabs.")
+    _passes(note, "Ibuprofen 2 tabs.")
+    _flagged("paracetamol 500 mg -> 2 tabs, ibuprofen 3 tabs", "Paracetamol 3 tabs.")
+
+
+def test_a_quote_that_starts_after_the_medicine_word_gives_its_dose_no_label() -> None:
+    # Labels are read only inside the quote: the quote "500 mg" carries no medicine of its own.
+    note = "paracetamol 500 mg, ibuprofen 400 mg"
+    quotes = ["paracetamol", "500 mg"]
+    assert _check(note, "Paracetamol 500 mg.", quotes).status is LineStatus.SOURCE_FOUND
+    assert _check(note, "Paracetamol 400 mg.", quotes).status is LineStatus.NUMBER_MISMATCH

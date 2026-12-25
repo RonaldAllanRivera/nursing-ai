@@ -70,9 +70,8 @@ evening, never "daily". "every" or "each" and two periods joined by "and" or "&"
 and evening", "each morning & every evening") is a meaning of its own, one of each, never either
 alone, so "every morning" is not "every morning and evening". The second period is a different
 one: "every week and every week" is two frequencies, one for each of two medicines. A count is
-"twice" or "thrice", or
-a number (digits, read by value so "3"
-and "3.0" are one, or a number word from two to ten) before "times" or "x". It is followed by an
+"twice" or "thrice", or a number (digits, read by value so "3" and "3.0" are one, or a number word
+from two to ten) before "times" or "x". It is followed by an
 adverb ("daily", "nightly"), by "everyday", by "a", "an", "per", "every", "each" or "every other"
 and a period, or by "/" and a period (spaces around the "/" are fine): "twice a day", "twice daily",
 "2 times every day", "2 times everyday", "2x daily", "2x/day" and "2 times / day" are two a day, "2

@@ -6,7 +6,6 @@ from nursing_core.pipeline.drug_words import (
     dose_readings,
     drug_words,
     ends_between_medicines,
-    is_read_past,
     names,
     normal_form,
     similarity,
@@ -254,22 +253,70 @@ def test_a_dose_reading_has_the_word_before_the_dose_and_the_word_after_it() -> 
     assert dose_readings("HR 88, T 38") == ()
 
 
-def test_a_dose_after_a_position_is_the_one_whose_medicine_follows_with_only_spaces() -> None:
+@pytest.mark.parametrize(
+    "trailing",
+    [
+        "protocol",
+        "coverage",
+        "replacement",
+        "relief noted",
+        "titrated",
+        "titration",
+        "started",
+        "increased",
+        "decreased",
+        "continued",
+        "running",
+        "infusing",
+        "effect",
+        "response",
+        "achieved",
+        "maintained",
+        "sliding scale",
+        "per protocol",
+    ],
+)
+def test_a_word_that_trails_a_dose_change_is_no_medicine(trailing: str) -> None:
+    [_, second] = dose_readings(f"heparin 1000 units -> 1200 units {trailing}")
+    assert second.after_word is None
+    assert second.word == "heparin"
+
+
+def test_a_dose_after_a_position_is_the_one_whose_medicine_follows() -> None:
     text = "NS 1,000 mL then daily KCl 20 mEq"
-    assert dose_after(text, text.index("daily") + len("daily")) == text.index("20")
-    assert dose_after(text, text.index("then")) is None
-    assert dose_after("daily, KCl 20 mEq", len("daily")) is None
-    assert dose_after("KCl 20 mEq daily", len("KCl 20 mEq daily")) is None
+    doses = dose_readings(text)
+    assert dose_after(text, text.index("daily") + len("daily"), doses) == text.index("20")
+    assert dose_after(text, text.index("then"), doses) is None
+    text = "daily, KCl 20 mEq"
+    assert dose_after(text, len("daily"), dose_readings(text)) is None
+    text = "KCl 20 mEq daily"
+    assert dose_after(text, len(text), dose_readings(text)) is None
+    # A route, "the" or "also" may stand between; a dose written before its medicine counts.
+    for text in (
+        "daily PO KCl 20 mEq",
+        "daily the KCl 20 mEq",
+        "daily also KCl 20 mEq",
+        "daily 20 mEq KCl",
+    ):
+        assert dose_after(text, len("daily"), dose_readings(text)) == text.index("20"), text
 
 
 def test_an_and_before_a_medicine_and_its_dose_ends_the_clause_before_it() -> None:
     text = "paracetamol 15, 1x/d and heparin 2 units"
-    assert ends_between_medicines(text) == [(text.index("and"), text.index("and") + 3)]
-    assert ends_between_medicines("every morning and evening") == []
-    assert ends_between_medicines("paracetamol 500 mg and 2 tabs") == []
-    assert ends_between_medicines("paracetamol 500 mg & ibuprofen 400 mg") == [(19, 20)]
-
-
-def test_words_a_dose_is_read_past_are_told_from_other_words() -> None:
-    assert all(is_read_past(word) for word in ("PO", "given", "BID", "bolus", "via"))
-    assert not any(is_read_past(word) for word in ("then", "and", "now", "paracetamol"))
+    ends = ends_between_medicines(text, dose_readings(text))
+    assert ends == [(text.index("and"), text.index("and") + 3)]
+    for text in (
+        "paracetamol 15, 1x/d and 2 units heparin",
+        "paracetamol 15, 1x/d and SC heparin 2 units",
+        "paracetamol 15, 1x/d and also heparin 2 units",
+        "paracetamol 15, 1x/d and the heparin 2 units",
+    ):
+        assert len(ends_between_medicines(text, dose_readings(text))) == 1, text
+    for text in (
+        "every morning and evening",
+        "paracetamol 500 mg and 2 tabs",
+        "paracetamol 500 mg and rest, heparin 2 units",
+    ):
+        assert ends_between_medicines(text, dose_readings(text)) == [], text
+    text = "paracetamol 500 mg & ibuprofen 400 mg"
+    assert ends_between_medicines(text, dose_readings(text)) == [(19, 20)]
