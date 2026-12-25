@@ -83,7 +83,7 @@ async def read_handoff(
             except Exception as error:  # the poll answers anyway
                 log.warning(
                     "handoff resend failed",
-                    handoff_id=str(handoff_id),
+                    job_id=str(handoff_id),
                     error_class=type(error).__name__,
                 )
     await audit.record_view(

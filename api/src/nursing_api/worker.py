@@ -25,7 +25,6 @@ from nursing_core.domain.errors import (
     NotFound,
     ReplayMissing,
 )
-from nursing_core.domain.glossary import GlossaryFile
 from nursing_core.domain.grants import Caller
 from nursing_core.domain.handoff import HandoffMode
 from nursing_core.domain.jobs import JobFailure, JobKind
@@ -313,7 +312,6 @@ class HandoffWorker:
         report_spend: Callable[[Decimal], None] | None = None,
         *,
         limits: AgentLimits = AgentLimits(),  # noqa: B008 - frozen, so safe to share
-        glossary: GlossaryFile | None = None,
     ) -> None:
         self._handoffs = handoffs
         self._patients = patients
@@ -323,7 +321,7 @@ class HandoffWorker:
         self._toolbox_for = toolbox_for
         self._report_spend = report_spend
         self._limits = limits
-        self._glossary = glossary if glossary is not None else load_glossary()
+        self._glossary = load_glossary()
 
     async def run(self, handoff_id: UUID) -> None:
         handoff = await claim_with_retries(self._handoffs.claim, handoff_id)
@@ -384,7 +382,7 @@ class HandoffWorker:
                     job_id=str(handoff_id),
                     error_class=type(error).__name__,
                 )
-                await self._fail(handoff_id, JobFailure.PROVIDER_ERROR)
+                await self._fail(handoff_id, JobFailure.PROVIDER_ERROR, run.generation)
         finally:
             if self._report_spend is not None:
                 self._report_spend(recorder.cost_usd if recorder is not None else Decimal(0))

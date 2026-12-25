@@ -196,6 +196,14 @@ async def ask(
     return await app.state.handoffs.add(queued, key or str(uuid4()))
 
 
+async def names_of(app: FastAPI, handoff: Handoff) -> list[str]:
+    """The names of the patient the handoff is about: canaries that must not reach a log."""
+    patient = await app.state.patients.get_patient_by_encounter(handoff.encounter_id)
+    names = [patient.identity.given_name, patient.identity.family_name]
+    assert all(names)
+    return names
+
+
 async def drafted_rows(app: FastAPI) -> int:
     async with app.state.engine.connect() as conn:
         count = await conn.scalar(
@@ -303,6 +311,7 @@ async def test_a_run_stopped_by_a_limit_is_a_failed_handoff_not_a_partial_one(
         await app.state.handoff_worker.run(handoff.id)
         failed = await app.state.handoffs.get(handoff.id)
         assert await drafted_rows(app) == 0
+        names = await names_of(app, handoff)
     assert (failed.status, failed.failure) == (JobStatus.FAILED, JobFailure.INVALID_OUTPUT)
     assert failed.draft is None
     assert failed.generation is not None
@@ -313,6 +322,7 @@ async def test_a_run_stopped_by_a_limit_is_a_failed_handoff_not_a_partial_one(
     # Metadata only: not the note, nor a name.
     assert "zebracanary-note-text" not in caplog.text
     assert "Awake and calm" not in caplog.text
+    assert all(name not in caplog.text for name in names)  # nor the patient's name
 
 
 @pytest.mark.asyncio
@@ -332,6 +342,39 @@ async def test_a_failure_logs_the_handoff_and_the_error_class_only(
     assert "RuntimeError" in caplog.text
     assert canary not in caplog.text
     assert "zebracanary-note-text" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_draft_the_model_wrote_never_reaches_the_log(
+    database_url: str, clock: MutableClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    canary = "zebracanary-model-words"
+    written = ModelHandoffDraft(
+        situation=[
+            ModelHandoffLine(
+                text=f"Awake and calm, {canary}.",
+                sources=[ModelSourceQuote(source_id="n1", quote="Awake and calm")],
+                own_wording=False,
+            )
+        ],
+        background=[],
+        assessment=[],
+        recommendation=[],
+    )
+    turn = answer_turn().model_copy(update={"output": written})
+    async with handoff_app(
+        database_url, clock, models=ModelSpy([turn]), toolboxes=ToolboxSpy()
+    ) as app:
+        handoff = await ask(app)
+        await app.state.handoff_worker.run(handoff.id)
+        done = await app.state.handoffs.get(handoff.id)
+        names = await names_of(app, handoff)
+    assert done.status is JobStatus.SUCCEEDED
+    assert done.draft is not None
+    assert canary in done.draft.lines[0].text  # the model's words were saved...
+    assert canary not in caplog.text  # ...and never logged
+    assert all(name not in caplog.text for name in names)
 
 
 @pytest.mark.asyncio
@@ -419,6 +462,8 @@ async def test_a_draft_that_cannot_be_saved_fails_as_provider_error(
         await app.state.handoff_worker.run(handoff.id)
         failed = await app.state.handoffs.get(handoff.id)
     assert (failed.status, failed.failure) == (JobStatus.FAILED, JobFailure.PROVIDER_ERROR)
+    assert failed.generation is not None  # the answer was billed, so its cost is kept
+    assert failed.generation.cost_usd == Decimal("0.01")
     assert "handoff not saved" in caplog.text
     assert canary not in caplog.text
 

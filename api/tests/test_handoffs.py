@@ -113,6 +113,20 @@ async def test_a_shift_with_no_notes_is_409(client: httpx.AsyncClient, app: Fast
 
 
 @pytest.mark.asyncio
+async def test_the_other_sides_notes_do_not_count_toward_a_handoff(
+    client: httpx.AsyncClient, app: FastAPI
+) -> None:
+    invited = await add_invited_nurse(app, "ph-demo")
+    async with client_for(app) as other:
+        await sign_in(other, invited)
+        await seed_note(other)  # a note of the invited side on the same encounter and shift
+    await sign_in(client, PH_STAFF)
+    response = await client.post(ASK, headers=KEY)
+    assert (response.status_code, response.json()["code"]) == (409, "no_shift_notes")
+    assert await handoff_rows(app) == 0
+
+
+@pytest.mark.asyncio
 async def test_asking_answers_202_with_a_location_and_an_unsigned_draft(
     client: httpx.AsyncClient,
 ) -> None:
@@ -313,6 +327,7 @@ async def test_a_failed_resend_never_fails_the_poll(
     assert "handoff resend failed" in caplog.text
     assert "RuntimeError" in caplog.text
     assert "zebracanary-queue-text" not in caplog.text
+    assert f"'job_id': '{asked['id']}'" in caplog.text  # the id key the log allows
 
 
 @pytest.mark.asyncio
