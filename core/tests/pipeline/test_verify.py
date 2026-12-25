@@ -1113,9 +1113,17 @@ def test_a_rate_or_a_dose_unit_on_the_line_needs_it_in_the_note() -> None:
     assert _rate_status("heparin 1000", "Heparin 1000.").status is LineStatus.SOURCE_FOUND
 
 
+def test_a_heart_rate_does_not_source_a_medicines_dose_of_the_same_value() -> None:
+    # The 100 of "HR 100" is no paracetamol dose: the note gives paracetamol 500, so the line's
+    # value is a swap (it was a unit finding before a dose was matched with its medicine).
+    note = "T 38, given paracetamol 500mg, HR 100"
+    [mismatch] = _check(note, "Given 100 mg paracetamol.", [note]).number_mismatches
+    assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "100")
+    assert mismatch.note_text == "500"
+
+
 def test_a_note_number_without_a_dose_unit_does_not_source_one() -> None:
     for note, text, on in [
-        ("T 38, given paracetamol 500mg, HR 100", "Given 100 mg paracetamol.", "100 mg"),
         ("insulin 5 units, HR 88", "88 units given.", "88 units"),
         ("insulin drip 5/hr", "Insulin drip at 5 units/hr.", "5 units/hr"),
         ("HR 88 bpm", "88 units.", "88 units"),
@@ -3263,3 +3271,143 @@ def test_a_medicine_hidden_by_a_generic_word_or_a_look_alike_is_not_in_your_note
     quote: str, text: str
 ) -> None:
     assert _check(quote, text, [quote]).status is LineStatus.NO_SOURCE
+
+
+def _flagged(note: str, text: str) -> DraftLine:
+    line = _check(note, text, [note])
+    assert line.status is LineStatus.NUMBER_MISMATCH, (note, text)
+    assert line.number_mismatches
+    return line
+
+
+def _passes(note: str, text: str) -> None:
+    line = _check(note, text, [note])
+    assert line.status is LineStatus.SOURCE_FOUND, (note, text, line.number_mismatches)
+
+
+@pytest.mark.parametrize(
+    ("note", "litres"),
+    [
+        ("O2 @ 5L", "5"),
+        ("O2 at 5L", "5"),
+        ("O2 via NC 5L", "5"),
+        ("O2 x 5L", "5"),
+        ("O2 per NRB 15L", "15"),
+        ("O2 via NC at 5L", "5"),
+        ("O2 @ 5 L, HR 88", "5"),
+    ],
+)
+def test_oxygen_litres_written_past_a_device_are_not_urine_output(note: str, litres: str) -> None:
+    _flagged(note, f"UO {litres} L.")
+    _passes(note, f"O2 {litres} L.")
+
+
+def test_oxygen_litres_next_to_a_urine_output_stay_apart() -> None:
+    note = "O2 via NC 5L, UO 400 mL"
+    _flagged(note, "UO 5 mL.")
+    _flagged(note, "O2 400 mL.")
+    _passes(note, "UO 400 mL.")
+    _passes(note, "O2 5 L.")
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("paracetamol given 500 mg, ibuprofen 400 mg", "Paracetamol 400 mg."),
+        ("paracetamol 1 mg, ibuprofen 2 mg", "Paracetamol at 2 mg."),
+        ("paracetamol 1 tab, ibuprofen 2 tabs", "Paracetamol given at 2 tabs."),
+        ("paracetamol x 1 tab, ibuprofen 2 tabs", "Paracetamol 2 tabs."),
+        ("paracetamol 500 mg, ibuprofen given 400 mg", "Ibuprofen 500 mg."),
+        ("morphine sulfate 2 mg IV, folic acid 5 mg PO", "Morphine sulfate 5 mg IV."),
+    ],
+)
+def test_a_dose_is_matched_with_its_own_medicine(note: str, text: str) -> None:
+    _flagged(note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("paracetamol given 500 mg, ibuprofen 400 mg", "Paracetamol 500 mg."),
+        ("paracetamol given 500 mg, ibuprofen 400 mg", "Ibuprofen 400 mg."),
+        ("paracetamol at 2 mg, ibuprofen 4 mg", "Paracetamol 2 mg."),
+        ("paracetamol x 1 tab, ibuprofen 2 tabs", "Ibuprofen 2 tabs."),
+        ("morphine sulfate 2 mg IV, folic acid 5 mg PO", "Folic acid 5 mg PO."),
+        ("morphine sulfate 2 mg IV, folic acid 5 mg PO", "Morphine sulfate 2 mg IV."),
+        ("2 tabs of paracetamol, 400 mg ibuprofen", "Ibuprofen 400 mg."),
+        ("2 tabs of paracetamol, 400 mg ibuprofen", "Paracetamol 2 tabs."),
+    ],
+)
+def test_a_dose_restating_its_own_medicine_still_passes(note: str, text: str) -> None:
+    _passes(note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("MTX 2 tabs -> 1 tabs folic acid", "MTX 1 tabs."),
+        ("MTX 2 mg -> 1 mg folic acid", "MTX 1 mg."),
+        ("paracetamol 500 mg then 400 mg ibuprofen", "Paracetamol 400 mg."),
+    ],
+)
+def test_a_medicine_written_after_a_dose_owns_it_before_an_arrow_carries_a_label(
+    note: str, text: str
+) -> None:
+    _flagged(note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("MTX 2 tabs -> 1 tabs folic acid", "Folic acid 1 tabs."),
+        ("MTX 2 tabs -> 1 tabs folic acid", "MTX 2 tabs."),
+        ("MTX 2 mg -> 1 mg folic acid", "Folic acid 1 mg."),
+        ("MTX 2 mg -> 1 mg", "MTX 1 mg."),
+        ("MTX 2 mg -> 1 mg", "MTX 2 mg."),
+        ("paracetamol 500 mg then 400 mg ibuprofen", "Ibuprofen 400 mg."),
+    ],
+)
+def test_a_dose_change_of_one_medicine_still_passes(note: str, text: str) -> None:
+    _passes(note, text)
+
+
+def test_a_frequency_written_before_a_medicine_belongs_to_the_dose_after_it() -> None:
+    note = "NS 1,000 mL then daily KCl 20 mEq"
+    _flagged(note, "NS 1,000 mL daily.")
+    _passes(note, "KCl 20 mEq daily.")
+    _passes(note, "NS 1,000 mL.")
+
+
+def test_a_frequency_right_after_a_dose_stays_with_that_dose() -> None:
+    note = "paracetamol 500 mg daily then ibuprofen 400 mg BID"
+    _passes(note, "Paracetamol 500 mg daily.")
+    _passes(note, "Ibuprofen 400 mg BID.")
+    _flagged(note, "Paracetamol 500 mg BID.")
+    _flagged(note, "Ibuprofen 400 mg daily.")
+
+
+def test_and_ends_a_clause_between_two_medicines() -> None:
+    note = "paracetamol 15, 1x/d and heparin 2 units later 4 units paracetamol"
+    _flagged(note, "Heparin 2 units a day.")
+    _flagged(note, "Heparin 2 units daily.")
+
+
+def test_and_between_two_medicines_keeps_each_frequency_with_its_own() -> None:
+    note = "paracetamol 500 mg daily and ibuprofen 400 mg BID"
+    _passes(note, "Paracetamol 500 mg daily.")
+    _passes(note, "Ibuprofen 400 mg BID.")
+    _flagged(note, "Paracetamol 500 mg BID.")
+    _flagged(note, "Ibuprofen 400 mg daily.")
+
+
+def test_two_every_week_frequencies_for_two_medicines_are_two_frequencies() -> None:
+    note = "MTX 15 mg every week and every week folic acid 1 mg"
+    _passes(note, "MTX 15 mg every week.")
+    _passes(note, "Folic acid 1 mg every week.")
+
+
+def test_a_line_number_needs_one_note_number_with_its_comparator_and_unit_together() -> None:
+    note = "paracetamol 500 tabs, paracetamol >500 mg"
+    _flagged(note, "Paracetamol 500 mg.")
+    _passes(note, "Paracetamol 500 tabs.")
+    _passes(note, "Paracetamol >500 mg.")

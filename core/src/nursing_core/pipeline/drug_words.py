@@ -24,6 +24,13 @@ meanings on the other), or is a close misspelling of it (trigram similarity of a
 Postgres `pg_trgm` computes it, and at most one edit apart: a letter changed, added or left out,
 or two neighbouring letters swapped).
 
+A dose's drug word is also the label the number of the dose is read under, and where it is
+written ("MTX 2 tabs -> 1 tabs folic acid": the word right after the dose, "folic", is read too),
+so the checks of a line can match a number with its own medicine (`dose_readings`). An "and" that
+stands right before a medicine and its dose (`ends_between_medicines`), and a medicine word that
+follows a position with only spaces between (`dose_after`), are where clauses and frequencies
+split between two medicines.
+
 Stop-list words, each plainly no medicine: food and fluids (water, juice, milk, ...), the words
 for a fluid or diet order (IVF, PNSS, D5LR, ...), generic words (meds, drug, order, ...), care
 given that is no medicine (bath, teaching, nebulization, ...), unit spellings, patient words,
@@ -233,18 +240,19 @@ def _read_past(token: _Token) -> bool:
     )
 
 
-def _candidate(form: str, stop: frozenset[str]) -> str | None:
+def _candidate(token: _Token, stop: frozenset[str]) -> _Token | None:
     """The word, unless it can't be a medicine."""
+    form = token.form
     if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form):
         return None
-    return form
+    return token
 
 
 def _word_before(
     tokens: list[_Token], limit: int, clause_start: int, stop: frozenset[str]
-) -> tuple[bool, str | None]:
+) -> tuple[bool, _Token | None]:
     """The word right before `limit` in its clause, read back past what is not a word of its
-    own. Returns whether there was a word, and the drug word when it is one."""
+    own. Returns whether there was a word, and its token when it is a drug word."""
     for token in reversed(tokens):
         if token.end > limit or token.start < clause_start:
             continue
@@ -253,7 +261,7 @@ def _word_before(
         if token.form == "of" or _is_function(token.form):
             # "Tolerance of medication given": what stands before "of" is not the medicine.
             return False, None
-        return True, _candidate(token.form, stop)
+        return True, _candidate(token, stop)
     return False, None
 
 
@@ -263,10 +271,10 @@ def _word_after(
     clause_end: int,
     read_past: frozenset[str],
     stop: frozenset[str],
-) -> tuple[bool, str | None]:
+) -> tuple[bool, _Token | None]:
     """The first word at or after `limit` in its clause, read past `read_past` and numbers.
     Returns whether it is a word that can be an object (not a function word, not the clause's
-    end), and the drug word when it is one."""
+    end), and its token when it is a drug word."""
     for token in tokens:
         if token.start < limit or token.start >= clause_end:
             continue
@@ -274,12 +282,24 @@ def _word_after(
             continue
         if _is_function(token.form):
             return False, None
-        return True, _candidate(token.form, stop)
+        return True, _candidate(token, stop)
     return False, None
 
 
-def _dose_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
-    found: list[tuple[int, str]] = []
+@dataclass(frozen=True, slots=True)
+class DoseReading:
+    """What a dose's drug words are, and where, in a text."""
+
+    start: int  # where the dose's number starts
+    word: str | None  # the word the dose belongs to (a normal form)
+    word_start: int  # where that word starts (-1 when there is none)
+    word_end: int
+    before: bool  # whether that word is written before the number
+    after_word: str | None  # the word written right after the dose and its unit, if one is
+
+
+def _dose_readings(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[DoseReading]:
+    found: list[DoseReading] = []
     for _, span in numbers_in(text):
         unit = written_unit(text, span)
         if unit is None or unit.compared not in _DOSE_UNITS:
@@ -287,12 +307,31 @@ def _dose_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[t
         if any(per not in _DOSE_RATES for per in unit.rate):
             continue
         clause_start, clause_end = _clause(text, span.start)
-        had_word, word = _word_before(tokens, span.start, clause_start, stop)
+        had_word, token = _word_before(tokens, span.start, clause_start, stop)
+        _, after = _word_after(tokens, unit.end, clause_end, _READ_PAST_AFTER_DOSE, stop)
         if not had_word:
-            _, word = _word_after(tokens, unit.end, clause_end, _READ_PAST_AFTER_DOSE, stop)
-        if word is not None:
-            found.append((span.start, word))
+            token = after
+        if token is None and after is None:
+            continue
+        found.append(
+            DoseReading(
+                start=span.start,
+                word=None if token is None else token.form,
+                word_start=-1 if token is None else token.start,
+                word_end=-1 if token is None else token.end,
+                before=had_word and token is not None,
+                after_word=None if after is None else after.form,
+            )
+        )
     return found
+
+
+def _dose_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
+    return [
+        (reading.start, reading.word)
+        for reading in _dose_readings(text, tokens, stop)
+        if reading.word is not None
+    ]
 
 
 def _object_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
@@ -301,11 +340,11 @@ def _object_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list
         if not verb.is_word or verb.form not in _VERBS:
             continue
         clause_start, clause_end = _clause(text, verb.start)
-        is_object, word = _word_after(tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop)
+        is_object, token = _word_after(tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop)
         if not is_object:
-            _, word = _word_before(tokens, verb.start, clause_start, stop)
-        if word is not None:
-            found.append((verb.start, word))
+            _, token = _word_before(tokens, verb.start, clause_start, stop)
+        if token is not None:
+            found.append((verb.start, token.form))
     return found
 
 
@@ -316,6 +355,53 @@ def drug_words(text: str, labels: Collection[str] = ()) -> list[str]:
     tokens = _per_route_is_read_past(_tokens(text))
     found = sorted(_dose_words(text, tokens, stop) + _object_words(text, tokens, stop))
     return list(dict.fromkeys(word for _, word in found))
+
+
+@cache
+def _readings(text: str, labels: frozenset[str]) -> tuple[DoseReading, ...]:
+    stop = STOP_WORDS | stop_words_with(labels)
+    tokens = _per_route_is_read_past(_tokens(text))
+    return tuple(_dose_readings(text, tokens, stop))
+
+
+def dose_readings(text: str, labels: Collection[str] = ()) -> tuple[DoseReading, ...]:
+    """Each dose of a text with the word it belongs to and the word right after it (see
+    `DoseReading`), in the order of the doses. `labels` are as for `drug_words`."""
+    return _readings(text, frozenset(labels))
+
+
+_AND = re.compile(r"(?<![^\W_])and(?![^\W_])|&", re.IGNORECASE)
+
+
+def ends_between_medicines(text: str, labels: Collection[str] = ()) -> list[tuple[int, int]]:
+    """Where each "and" (or "&") that stands right before a medicine and its dose is, as
+    (start, end): "paracetamol 15, 1x/d and heparin 2 units". It ends the clause before it."""
+    starts = {reading.word_start for reading in dose_readings(text, labels) if reading.before}
+    return [
+        (match.start(), match.end())
+        for match in _AND.finditer(text)
+        if any(not text[match.end() : start].strip() for start in starts if start >= match.end())
+    ]
+
+
+def dose_after(text: str, position: int, labels: Collection[str] = ()) -> int | None:
+    """Where the number starts of a dose whose medicine word is written, with only spaces
+    between, at `position` or after ("daily KCl 20 mEq" from the end of "daily"); None when no
+    dose's word starts there."""
+    for reading in dose_readings(text, labels):
+        if (
+            reading.before
+            and reading.word_start >= position
+            and not text[position : reading.word_start].strip()
+        ):
+            return reading.start
+    return None
+
+
+def is_read_past(word: str) -> bool:
+    """Whether a dose is read past this word, as it is a route, a joining word, a frequency
+    word, how a dose is given ("PO", "given", "BID", "bolus")."""
+    return _read_past(_Token(form=normal_form(word), start=0, end=0, is_word=True))
 
 
 def _trigrams(word: str) -> frozenset[str]:

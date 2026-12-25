@@ -906,3 +906,9 @@ def test_every_and_two_periods_joined_by_and_is_a_meaning_of_its_own() -> None:
         ("every day", (0, 9), (1, "day")),
         ("nightly", (14, 21), (1, "night")),
     ]
+
+
+def test_every_week_and_every_week_is_two_frequencies() -> None:
+    found = frequencies_in("MTX 15 mg every week and every week folic acid", after_a_unit=False)
+    assert [f.text for f in found] == ["every week", "every week"]
+    assert {f.meaning for f in found} == {(1, "week")}

@@ -68,7 +68,9 @@ own meaning, not "daily", and "every second day" means the same as "every other 
 evening are periods of their own: "every morning" and "each evening" are one a morning and one an
 evening, never "daily". "every" or "each" and two periods joined by "and" or "&" ("every morning
 and evening", "each morning & every evening") is a meaning of its own, one of each, never either
-alone, so "every morning" is not "every morning and evening". A count is "twice" or "thrice", or
+alone, so "every morning" is not "every morning and evening". The second period is a different
+one: "every week and every week" is two frequencies, one for each of two medicines. A count is
+"twice" or "thrice", or
 a number (digits, read by value so "3"
 and "3.0" are one, or a number word from two to ten) before "times" or "x". It is followed by an
 adverb ("daily", "nightly"), by "everyday", by "a", "an", "per", "every", "each" or "every other"
@@ -202,10 +204,13 @@ def _connected(connectors: str) -> str:
 _EVERYDAY = r"(?P<everyday>everyday)"
 _EVERY_OTHER = rf"every{_SEP}(?:other|second){_SEP}(?P<other>{_PERIODS})"
 # Read alone, "every" and "each" take a period, or two joined by "and" or "&" ("every morning and
-# evening", "each morning and every evening"); after a count "a", "an" and "per" do too.
+# evening", "each morning and every evening"); after a count "a", "an" and "per" do too. The
+# second period is a different one: "every week and every week" is two frequencies (two medicines),
+# not one.
 _EVERY = (
     rf"{_EVERYDAY}|(?:every|each){_SEP}(?P<period>{_PERIODS})"
-    rf"(?:{_SEP}(?:and|&){_SEP}(?:(?:every|each){_SEP})?(?P<also>{_PERIODS}))?|{_EVERY_OTHER}"
+    rf"(?:{_SEP}(?:and|&){_SEP}(?:(?:every|each){_SEP})?(?!(?P=period)\b)(?P<also>{_PERIODS}))?"
+    rf"|{_EVERY_OTHER}"
 )
 _COUNTED_EACH = (
     rf"(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per|every|each')}"

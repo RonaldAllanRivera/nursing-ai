@@ -2,7 +2,11 @@
 
 import pytest
 from nursing_core.pipeline.drug_words import (
+    dose_after,
+    dose_readings,
     drug_words,
+    ends_between_medicines,
+    is_read_past,
     names,
     normal_form,
     similarity,
@@ -238,3 +242,34 @@ def test_a_swapped_pair_of_letters_is_the_same_medicine() -> None:
 
 def test_a_meaning_that_holds_in_one_region_still_names_a_word() -> None:
     assert names("comfort", ["CR"])
+
+
+def test_a_dose_reading_has_the_word_before_the_dose_and_the_word_after_it() -> None:
+    text = "MTX 2 tabs -> 1 tabs folic acid"
+    first, second = dose_readings(text)
+    assert (first.word, first.before, first.start) == ("mtx", True, 4)
+    assert (second.word, second.before, second.after_word) == ("mtx", True, "folic")
+    [only] = dose_readings("2 tabs of paracetamol")
+    assert (only.word, only.before, only.after_word) == ("paracetamol", False, "paracetamol")
+    assert dose_readings("HR 88, T 38") == ()
+
+
+def test_a_dose_after_a_position_is_the_one_whose_medicine_follows_with_only_spaces() -> None:
+    text = "NS 1,000 mL then daily KCl 20 mEq"
+    assert dose_after(text, text.index("daily") + len("daily")) == text.index("20")
+    assert dose_after(text, text.index("then")) is None
+    assert dose_after("daily, KCl 20 mEq", len("daily")) is None
+    assert dose_after("KCl 20 mEq daily", len("KCl 20 mEq daily")) is None
+
+
+def test_an_and_before_a_medicine_and_its_dose_ends_the_clause_before_it() -> None:
+    text = "paracetamol 15, 1x/d and heparin 2 units"
+    assert ends_between_medicines(text) == [(text.index("and"), text.index("and") + 3)]
+    assert ends_between_medicines("every morning and evening") == []
+    assert ends_between_medicines("paracetamol 500 mg and 2 tabs") == []
+    assert ends_between_medicines("paracetamol 500 mg & ibuprofen 400 mg") == [(19, 20)]
+
+
+def test_words_a_dose_is_read_past_are_told_from_other_words() -> None:
+    assert all(is_read_past(word) for word in ("PO", "given", "BID", "bolus", "via"))
+    assert not any(is_read_past(word) for word in ("then", "and", "now", "paracetamol"))

@@ -27,7 +27,15 @@ so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg
 "daily" belongs to the 1, not the 15, and "Paracetamol 500 mg q8h." is flagged for the note
 "paracetamol 500 mg q6h, ibuprofen 400 mg q8h": the quoted "q8h" belongs to the 400. A number inside
 a frequency (the "2" of "2 times a day") never owns any frequency, a comma or point inside a number
-("5,000", "2.5") is no clause end, and owners are compared by value ("5,000" is "5000"). The note's
+("5,000", "2.5") is no clause end, and owners are compared by value ("5,000" is "5000"). An "and"
+right before a medicine and its dose ends a clause too: in "paracetamol 15, 1x/d and heparin 2
+units later 4 units paracetamol" the "1x/d" is no heparin's, so "Heparin 2 units a day." is
+flagged. A frequency written right before a medicine and its dose belongs to that dose when
+something stands between it and the number before it ("then", "and", an arrow): "NS 1,000 mL then
+daily KCl 20 mEq" gives "daily" to the 20, so "NS 1,000 mL daily." is flagged and "KCl 20 mEq
+daily." passes; with nothing between, it stays with the number before it ("paracetamol 500 mg
+daily then ibuprofen 400 mg": the daily is the 500's). "every week and every week" is two
+frequencies (two medicines), not one ("every morning and evening" is still one). The note's
 owner is found in the note as typed, even past the quote's edges. In the line, a frequency with no
 number in its clause takes the nearest number before it in the line, else the nearest after it ("MTX
 15 mg PO, daily."); in the note it takes none, so a drug written with no dose ("folic acid daily")
@@ -68,11 +76,36 @@ setting, so "at 2 tabs" is the dose given at that point and its "at" is read pas
 joining word with no label before it ("at 0800"), the word is itself the label. Labels are read only
 in the quotes, from the last few characters before the number.
 
-A number with no label of its own, written right after an arrow ("HR 88->110", with only spaces,
-the arrow and its own comparator after the previous number and its unit), takes that number's label
-when both are written alike: both "/" groups or neither, and the same written right after each,
-compared in any case and without spaces, and read even past the quote's end. What is written right
-after a number is the unit (one the code reads or only knows) or the rate read there, as typed
+A label is read past what only joins a number to it: "@", "given", "gave", "administered", "x",
+"at" before a dose or a setting ("at 2 mg", "at 5L"), and "via" or "per" with the device or route
+after it, one or two words ("via NC", "per NRB"), up to two of them. "O2 @ 5L", "O2 at 5L", "O2
+via NC 5L", "O2 x 5L" and "O2 per NRB 15L" give the litres the label O2, so "UO 5 L." and "UO 15
+L." are flagged for them, while "O2 5 L." passes; "paracetamol given 500 mg, ibuprofen 400 mg"
+gives the 500 the label paracetamol, so "Paracetamol 400 mg." is flagged. A unit, a joining word
+or a trend word before the bridge is no label ("paracetamol 500 mg x 3 days" gives the 3 the label
+"x" as before), nor is a label of the table other than a gas name ("Sat at 2L 95%": the 2L is a
+setting, not the saturation).
+
+A dose, a number with a dose unit (mg, mcg, g, units, a count unit such as tabs), is labelled with
+the medicine it belongs to, never with the word right before it: "Morphine sulfate 2 mg IV" and
+"Paracetamol PO 500 mg" are morphine's and paracetamol's, "2 tabs of paracetamol" and "400 mg
+ibuprofen" paracetamol's and ibuprofen's (the reading of a medicine's word is below). A dose with
+no medicine word, and any other number, takes the word right before it. When the quotes hold a
+number under a medicine, the line's dose of that medicine must be one of them: "Paracetamol 400
+mg." is flagged for "paracetamol 500 mg, ibuprofen 400 mg", and "HR 100" is no paracetamol's 100
+("Given 100 mg paracetamol." for "T 38, given paracetamol 500mg, HR 100" is a swap, not a unit
+finding).
+
+A number written right after an arrow or a trend word (below) that has a medicine word right after
+its unit takes that medicine, before the arrow carries a label onto it: "MTX 2 tabs -> 1 tabs
+folic acid" gives the 1 the label folic, so "MTX 1 tabs." (and "MTX 1 mg." for "MTX 2 mg -> 1 mg
+folic acid") is flagged, while "Folic acid 1 tabs." and "MTX 2 tabs." pass, and "MTX 1 mg." passes
+for "MTX 2 mg -> 1 mg" (a dose that changed). Otherwise a number with no label of its own, written
+right after an arrow ("HR 88->110", with only spaces, the arrow and its own comparator after the
+previous number and its unit), takes that number's label when both are written alike: both "/"
+groups or neither, and the same written right after each, compared in any case and without
+spaces, and read even past the quote's end. What is written right after a number is the unit (one
+the code reads or only knows) or the rate read there, as typed
 ("°C", "bpm", "/hr"). With neither, a run of punctuation only right after the number is skipped
 and what follows it is read in its place: dashes (a hyphen, an en or an em dash), ":", "(", "!",
 "?" and ellipses ("..." or the one character for it), glued to the number or after spaces and
@@ -113,7 +146,8 @@ for "T", "heart rate" for "HR"), so when the quotes give that measure numbers, a
 one of them is a swap. When they give a measure of the table no number at all, a value they give
 only under other measures of the table is a swap too ("Temp 88." for "HR 88 RR 20"). A gas name
 that measures something ("O2", "FiO2", "PaO2") is a measure of its own, so "UO 5 L." is flagged
-for "O2 5L", and "O2 95%." for "O2 sat 95%" (a saturation, not the oxygen given). A wrong
+for "O2 5L" and for "O2 @ 5L" (a label is read past "@" and the like, above), and "O2 95%." for
+"O2 sat 95%" (a saturation, not the oxygen given). A wrong
 value offers the note number of its label, else of its measure, when there is one, but none when
 a quoted number of the line's value has no label of the table ("HR 110." for "HR 88 at rest, 110
 walking"): the line may mean that reading, and a one-click fix would write an older one over it. A
@@ -122,7 +156,10 @@ it stands before the quote starts, and is compared by meaning (">=" is "≥", "=
 arrow ("->", "-->", "=>") and "~" are not comparators, and nor is an "=<" glued to a "-", "=", "<"
 or ">" before it ("HR -=<100", "HR >=<100"). A line number whose value matches must
 carry the comparator, or none, of a note number of that value: "HR 100" for "HR >100" is
-flagged, naming ">100". A comparator word is read like the symbol, by meaning, in any case
+flagged, naming ">100". It is one note number that must match the line number on value, label,
+comparator and unit together, not one for each: "Paracetamol 500 mg." is flagged for "paracetamol
+500 tabs, paracetamol >500 mg", as the 500 tabs has no mg and the >500 mg a comparator. A
+comparator word is read like the symbol, by meaning, in any case
 ("Above", "AT LEAST"), wherever a symbol is read: before a number, after an arrow ("HR 88 ->
 above 100") and between a label and its number ("HR is above 100"), where it is never taken
 for a label. "above", "over", "greater than" and "more than" are ">"; "below", "under" and
@@ -179,7 +216,13 @@ from nursing_core.domain.units import (
     Ucum,
     UnitDefaults,
 )
-from nursing_core.pipeline.drug_words import unnamed_drug_word
+from nursing_core.pipeline.drug_words import (
+    dose_after,
+    dose_readings,
+    ends_between_medicines,
+    is_read_past,
+    unnamed_drug_word,
+)
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
     CLAUSE_END,
@@ -191,6 +234,7 @@ from nursing_core.pipeline.unit_check import (
     WrittenUnit,
     bare_rate_end_after,
     frequencies_in,
+    is_unit_spelling,
     number_value,
     numbers_in,
     time_after,
@@ -305,6 +349,21 @@ _LOOK_BACK = 64
 _COMPARATOR_BEFORE = re.compile(rf"({_COMPARATOR})[ \t]*$")
 # What a label measures, in the spellings a ward or the model uses, so "Temp 88, heart rate 37.8"
 # can't take its values from "T 37.8 HR 88".
+_GAS_NAMES = (
+    "o2",
+    "fio2",
+    "pao2",
+    "paco2",
+    "sao2",
+    "svo2",
+    "scvo2",
+    "etco2",
+    "co2",
+    "po2",
+    "pco2",
+    "pvo2",
+    "petco2",
+)
 _MEASURES = {
     **dict.fromkeys(("t", "temp", "temperature", "bt"), "temp"),
     **dict.fromkeys(("hr", "pr", "pulse", "pulse rate", "heart rate"), "pulse"),
@@ -328,26 +387,12 @@ _MEASURES = {
     **dict.fromkeys(("wt", "weight"), "weight"),
     # A gas name that measures something is a measure of its own, so a value the quotes give
     # only under "O2 2L" is never "UO 2".
-    **{
-        gas: gas
-        for gas in (
-            "o2",
-            "fio2",
-            "pao2",
-            "paco2",
-            "sao2",
-            "svo2",
-            "scvo2",
-            "etco2",
-            "co2",
-            "po2",
-            "pco2",
-            "pvo2",
-            "petco2",
-        )
-    },
+    **{gas: gas for gas in _GAS_NAMES},
     **dict.fromkeys(("cbg", "rbs", "fbs", "glucose", "blood sugar"), "glucose"),
 }
+
+# The labels of the table, as drug words must leave them out.
+_LABELS = frozenset(_MEASURES)
 
 _PRECEDENCE = (
     LineStatus.NO_SOURCE,
@@ -480,6 +525,7 @@ class _Read:
     # long to read, so the number is written alike to no other.
     alike: tuple[bool, str] | None
     at_is_value: bool  # whether an "at" before it is read past ("HR at 88" but not "at 0600")
+    at_setting: bool  # whether it is a setting ("5L"), which a label is read back past "at" to
 
 
 def _is_setting(unit: WrittenUnit) -> bool:
@@ -621,18 +667,40 @@ def _reads(
                 end=end + (unit is None and text.startswith("%", end)),
                 alike=None if key is None else ("/" in written, key),
                 at_is_value=_at_is_value(text, written, span, unit),
+                at_setting=unit is not None
+                and _is_setting(unit)
+                and not (_CLOCK_DIGITS.fullmatch(written) or _CLOCK_AFTER.match(text, span.end)),
             )
         )
     return out
 
 
-def _label_before(text: str, past_at: bool) -> str | None:
-    """The label right before a number, given the text up to it, folded.
+# What may stand between a label and its number without being the label: "@", "given", "gave",
+# "administered", "x", "at" (before a dose or a setting only), and "via" or "per" with the device
+# or route written after it, one or two words ("via NC", "per NRB", "via nasal cannula"). Up to
+# two of them, as the joiners above are.
+_BRIDGE_WORDS = r"[ \t]+(?:given|gave|administered|x)(?![^\W_])"
+_BRIDGE_DEVICE = r"[ \t]+(?:via|per)(?![^\W_])(?:[ \t]+[^\W\d_][^\W_]*){1,2}"
+_BRIDGE = (
+    rf"(?:[ \t]*@|{_BRIDGE_WORDS}|{_BRIDGE_DEVICE})",
+    rf"(?:[ \t]*@|{_BRIDGE_WORDS}|{_BRIDGE_DEVICE}|[ \t]+at(?![^\W_]))",
+)
+_BRIDGED = tuple(re.compile(rf"{bridge}{{1,2}}{_JOINERS}", re.IGNORECASE) for bridge in _BRIDGE)
+# Words that are never the label a bridge is read past to.
+_NOT_A_LABEL = frozenset(
+    ("given", "gave", "administered", "x", "at", "via", "per", "is", "was", "of", *_TREND_WORDS)
+)
 
-    A two-word label from the measures table ("heart rate") is the label as a whole; any other
-    label is the one word right before the number. A joining word is read past, "at" only when
-    `past_at`: a clock time or a setting after "at" is not the value of the label before it.
-    """
+
+def _is_vitals_label(label: str) -> bool:
+    """Whether the label is one of the table's, a gas name apart ("sat 2L" is a setting, not the
+    saturation; "O2 @ 5L" is the oxygen given)."""
+    return label in _MEASURES and label not in _GAS_NAMES
+
+
+def _plain_label(text: str, past_at: bool) -> str | None:
+    """The label right before a number, given the text up to it, folded: the joining words
+    ("is", "at" when `past_at`, a trend word) are read past, and nothing else."""
     # A comparator word is never a label, nor a piece of one: "HR 88 -> above 100" has no label
     # of its own for the 100.
     word = _comparator_before(text, len(text))
@@ -650,33 +718,75 @@ def _label_before(text: str, past_at: bool) -> str | None:
     return None if label in _TREND_WORDS else label
 
 
+def _label_before(text: str, past_at: bool, past_dose_at: bool = False) -> str | None:
+    """The label right before a number, given the text up to it, folded.
+
+    A two-word label from the measures table ("heart rate") is the label as a whole; any other
+    label is the one word right before the number. A joining word is read past, "at" only when
+    `past_at`: a clock time or a setting after "at" is not the value of the label before it.
+    What a number is written past is read past too (`_BRIDGE`): "O2 @ 5L", "O2 via NC 5L",
+    "O2 x 5L", "paracetamol given 500 mg" label their number O2 and paracetamol, and so does
+    "O2 at 5L" (`past_dose_at`, for a number written with a dose or setting unit); a unit, a
+    joining word or a trend word before the bridge is no label, and the word right before the
+    number is the label then.
+    """
+    bridged = _BRIDGED[past_dose_at].search(text)
+    if bridged is not None:
+        label = _plain_label(text[: bridged.start()], past_at=True)
+        if (
+            label is not None
+            and label not in _NOT_A_LABEL
+            and not is_unit_spelling(label)
+            and not _is_vitals_label(label)
+        ):
+            return label
+    return _plain_label(text, past_at)
+
+
 def _labels(text: str, reads: list[_Read], start: int = 0) -> dict[int, str | None]:
     """The label of each number that starts at or after `start`, by where it starts, in one pass.
 
-    Labels are read only after `start`. A number written right after an arrow or a trend word
-    ("HR 88->110", "HR 88, now 110": only spaces, the arrow or the word with its "," before it, and
-    its own comparator between the previous number with its unit and this one) has no label of its
-    own, whatever is written before it ("HR 88 bpm then 110 bpm"). It takes the previous number's
-    label when the two are written alike: both "/" groups or neither, and the same written right
-    after each (see `_written_after`). A trend word carries only a label of the measures table
-    ("HR 88, now 110"), never a drug's name or another word ("paracetamol 500 mg then 400 mg
-    ibuprofen"); an arrow carries any label.
+    Labels are read only after `start`. A dose (a number with a dose unit) is labelled with the
+    word it belongs to, the drug word ("Morphine sulfate 2 mg" is morphine's, "2 tabs of
+    paracetamol" paracetamol's: `drug_words.dose_readings`); any other number, and a dose with
+    no drug word, with the word right before it, past what a number is written past (see
+    `_label_before`).
+
+    A number written right after an arrow or a trend word ("HR 88->110", "HR 88, now 110": only
+    spaces, the arrow or the word with its "," before it, and its own comparator between the
+    previous number with its unit and this one) has no label of its own, whatever is written
+    before it ("HR 88 bpm then 110 bpm"), except the drug word written right after the dose and
+    its unit ("MTX 2 tabs -> 1 tabs folic acid": the 1 is folic acid's). Else it takes the
+    previous number's label when the two are written alike: both "/" groups or neither, and the
+    same written right after each (see `_written_after`). A trend word carries only a label of the
+    measures table ("HR 88, now 110"), never a drug's name or another word ("paracetamol 500 mg
+    then 400 mg ibuprofen"); an arrow carries any label.
     """
+    doses = {reading.start + start: reading for reading in dose_readings(text[start:], _LABELS)}
     labels: dict[int, str | None] = {}
     previous: tuple[str | None, _Read] | None = None
     for read in reads:
         if read.span.start < start:
             continue
         label: str | None = None
+        dose = doses.get(read.span.start)
         if previous is not None and (
             joined := _ARROW.fullmatch(text, previous[1].end, read.span.start)
         ):
             before, last = previous
             carried = joined.group("trend") is None or before in _MEASURES
-            if carried and read.alike is not None and last.alike == read.alike:
+            if dose is not None and dose.after_word is not None:
+                label = dose.after_word
+            elif carried and read.alike is not None and last.alike == read.alike:
                 label = before
+            elif dose is not None:
+                label = dose.word
+        elif dose is not None and dose.word is not None:
+            label = dose.word
         else:
-            label = _label_before(_look_back(text, start, read.span.start), read.at_is_value)
+            label = _label_before(
+                _look_back(text, start, read.span.start), read.at_is_value, read.at_setting
+            )
         labels[read.span.start] = label
         previous = (label, read)
     return labels
@@ -925,7 +1035,8 @@ def _mismatches(
                 )
             )
             continue
-        if all(n.comparator != (None if comparator is None else comparator[0]) for n in same_value):
+        written_comparator = None if comparator is None else comparator[0]
+        if all(n.comparator != written_comparator for n in same_value):
             # ">100" needs a 100 the note writes with ">", and "100" a 100 it writes with none.
             # No note number is offered when another quoted number of this value has no label
             # of the table ("HR 100." for "HR >100 at rest, 100 walking").
@@ -947,6 +1058,9 @@ def _mismatches(
                 )
             )
             continue
+        # From here on only a note number with the line number's own comparator can source it, so
+        # its unit and time are compared with that number's, not with another of its value.
+        same_value = [n for n in same_value if n.comparator == written_comparator]
         time = time_after(text, span) if drafted is None else None
         if time is not None and all(n.time != time[0] for n in same_value):
             # "for 2 hours" needs a 2 the note writes with hours: the 2 of "2mg" isn't one.
@@ -962,6 +1076,8 @@ def _mismatches(
                 )
             )
             continue
+        if time is not None:
+            same_value = [n for n in same_value if n.time == time[0]]
         if drafted is None and any(_inside(span.start, span.end, f) for f in counted):
             # A count ("2 times a day", "2x/d", "x2/day") is no dose, so its unit is not checked:
             # the frequency it is in is checked by meaning.
@@ -1028,17 +1144,21 @@ class _QuotedFrequency:
 def _clause_of(text: str, frequency: Span, tokens: list[tuple[str, Span]]) -> tuple[int, int]:
     """Where the clause holding `frequency` starts and ends in `text`.
 
-    A comma or point inside a number ("5,000", "2.5") is no clause end.
+    A comma or point inside a number ("5,000", "2.5") is no clause end. An "and" that stands
+    right before a medicine and its dose is one ("paracetamol 15, 1x/d and heparin 2 units": the
+    "1x/d" is no heparin's).
     """
     ends = [
-        m
+        (m.start(), m.end())
         for m in _CLAUSE_END.finditer(text)
         if not any(_inside(m.start(), m.end(), span) for _, span in tokens)
     ]
-    start = max((m.end() for m in ends if m.end() <= frequency.start), default=0)
+    # An "and" right before a medicine and its dose ends the clause before it too.
+    ends += ends_between_medicines(text, _LABELS)
+    start = max((end for _, end in ends if end <= frequency.start), default=0)
     # A full stop that ends the frequency itself ("b.i.d.") ends its clause; one inside it doesn't.
     end = min(
-        (m.start() for m in ends if m.start() >= frequency.start and m.end() >= frequency.end),
+        (low for low, high in ends if low >= frequency.start and high >= frequency.end),
         default=len(text),
     )
     return start, end
@@ -1065,6 +1185,14 @@ def _owner(
         for written, span in tokens
         if not any(_overlaps(f, span) for f in frequencies)
     ]
+    # A frequency written right before a dose's medicine ("then daily KCl 20 mEq") belongs to
+    # that dose, unless it follows the number before it with nothing between ("500 mg daily
+    # ibuprofen 400 mg": the daily is the 500's).
+    dose = dose_after(text, frequency.end, _LABELS)
+    if dose is not None and _is_apart_from_the_number_before(text, frequency, numbers):
+        for written, span in numbers:
+            if span.start == dose and span.end <= end:
+                return _Owner(number_value(written), span)
     for bounded in (True, False):
         if not bounded and not past_the_clause:
             break
@@ -1078,6 +1206,28 @@ def _owner(
             written, span = min(after, key=lambda n: n[1].start)
             return _Owner(number_value(written), span)
     return None
+
+
+_ARROW_BETWEEN = re.compile(r"-{1,2}>|=>")
+
+
+def _is_apart_from_the_number_before(
+    text: str, frequency: Span, numbers: list[tuple[str, Span]]
+) -> bool:
+    """Whether something stands between the number nearest before a frequency (with its unit)
+    and the frequency: a clause end, an arrow, or a word that is no route, joining word or other
+    word a dose is read past ("then", "and", "now"). True when there is no number before it."""
+    before = [span for _, span in numbers if span.end <= frequency.start]
+    if not before:
+        return True
+    last = max(before, key=lambda span: span.end)
+    unit = written_unit(text, last)
+    between = text[last.end if unit is None else min(unit.end, frequency.start) : frequency.start]
+    return (
+        _CLAUSE_END.search(between) is not None
+        or _ARROW_BETWEEN.search(between) is not None
+        or any(not is_read_past(word) for word in _WORD.findall(between))
+    )
 
 
 def _stretch_words(
