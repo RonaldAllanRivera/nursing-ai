@@ -34,8 +34,10 @@ split between two medicines.
 What trails a dose that was changed or given is no medicine either ("heparin 1000 units ->
 1200 units protocol"): protocol, coverage, replacement, relief, noted, titrated, titration, given,
 started, ordered, increased, decreased, continued, running, infusing, effect, response, achieved,
-maintained, sliding, scale. The word after a dose is read no further than a function word ("1200
-units per protocol" has none).
+maintained, sliding, scale. They are never the drug word and are read past before a dose or a
+verb ("Heparin titration 1000 units/hr" gives heparin), and they end the reading of the word
+after a dose, which is read no further than a function word ("1200 units per protocol" has
+none).
 
 Stop-list words, each plainly no medicine: food and fluids (water, juice, milk, ...), the words
 for a fluid or diet order (IVF, PNSS, D5LR, ...), generic words (meds, drug, order, ...), care
@@ -151,9 +153,12 @@ STOP_WORDS = frozenset(
     | _MODIFIER
     | _TIME
     | _NUMBER_WORD
-    | _DOSE_TRAILING
 )
-_NOT_A_DRUG = STOP_WORDS | _DETERMINERS | _ROUTE | _SALT_OR_FORM | _FREQUENCY | {"of"}
+# Never the drug word, but not stop words: they are read past before a dose or a verb, so the
+# medicine written before them is still read ("Heparin titration 1000 units/hr").
+_NOT_A_DRUG = (
+    STOP_WORDS | _DOSE_TRAILING | _DETERMINERS | _ROUTE | _SALT_OR_FORM | _FREQUENCY | {"of"}
+)
 _READ_PAST = frozenset(
     _ROUTE
     | _SALT_OR_FORM
@@ -164,6 +169,7 @@ _READ_PAST = frozenset(
     | _HOW_GIVEN
     | _PLAIN_COMPANION
     | _MODIFIER
+    | _DOSE_TRAILING
 )
 _READ_PAST_AFTER_VERB = frozenset(
     _DETERMINERS

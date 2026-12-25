@@ -3539,3 +3539,42 @@ def test_a_quote_that_starts_after_the_medicine_word_gives_its_dose_no_label() -
     quotes = ["paracetamol", "500 mg"]
     assert _check(note, "Paracetamol 500 mg.", quotes).status is LineStatus.SOURCE_FOUND
     assert _check(note, "Paracetamol 400 mg.", quotes).status is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("heparin 1200 units/hr", "Enoxaparin continued 1200 units/hr."),
+        ("insulin 10 units SC", "Heparin maintained 10 units SC."),
+        ("potassium 20 mEq PO", "Magnesium replacement 20 mEq PO."),
+        ("heparin 1000 units/hr", "Enoxaparin titration 1000 units/hr."),
+        ("2 mg IV given", "Morphine titrated 2 mg IV."),
+        ("1000 units/hr", "Heparin protocol 1000 units/hr."),
+        ("20 mEq PO given", "KCl replacement 20 mEq PO given."),
+        ("4 units SC given", "Insulin sliding scale 4 units given."),
+        ("4 units SC given", "Insulin coverage 4 units SC given."),
+        ("drip at 1200 units/hr", "Heparin increased 1200 units/hr."),
+    ],
+)
+def test_a_word_before_a_dose_does_not_hide_a_medicine_the_note_never_names(
+    note: str, text: str
+) -> None:
+    assert _check(note, text, [note]).status is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("heparin 1200 units/hr", "Heparin increased 1200 units/hr."),
+        ("insulin 4 units SC given", "Insulin coverage 4 units SC given."),
+        ("heparin 1000 units/hr", "Heparin titration 1000 units/hr."),
+    ],
+)
+def test_a_word_before_a_dose_is_read_past_to_the_medicine(note: str, text: str) -> None:
+    _passes(note, text)
+
+
+def test_a_line_naming_the_medicine_with_a_dose_the_abbreviation_does_not_own_is_flagged() -> None:
+    # "SSI" is insulin, so "Insulin 10 units." is read as the sliding-scale insulin and its 10
+    # is not SSI's 4: the line is flagged (an ambiguous line is read the cautious way).
+    _flagged("SSI 4 units, glargine 10 units", "Insulin 10 units.")
