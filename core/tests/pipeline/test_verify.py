@@ -695,10 +695,26 @@ def test_a_dotted_route_does_not_end_the_clause() -> None:
         ("morphine 2 mg i.v. q4h", "Morphine 2 mg IV q4h."),
         ("morphine 2 mg I.M. q4h", "Morphine 2 mg IM q4h."),
         ("nitroglycerin 0.4 mg s.l. PRN", "Nitroglycerin 0.4 mg SL PRN."),
+        ("metformin 500 mg P.O. B.I.D.", "Metformin 500 mg BID."),
+        ("metformin 500 mg p.o. BID", "Metformin 500 mg BID."),
     ):
         assert _status(note, text) is LineStatus.SOURCE_FOUND, (note, text)
     # A whole word, a lone initial and a dotted frequency still end their clause.
     for note, text in (
+        # So does any dotted run that is no route ("d.c.", "a.c.", "p.c.", "a.m.").
+        ("MTX 15 mg d.c. Daily folic acid 1 mg.", "MTX 15 mg daily."),
+        ("Heparin 5000 units d.c. Daily weights done.", "Heparin 5000 units daily."),
+        ("Paracetamol 500 mg given p.c. Daily weights done.", "Paracetamol 500 mg daily."),
+        ("Insulin 10 units a.c. Weekly labs.", "Insulin 10 units weekly."),
+        # A route's stop before a sentence's first word (capital, then lowercase) ends it.
+        ("MTX 15 mg p.o. Daily folic acid 1 mg.", "MTX 15 mg daily."),
+        ("MTX 15 mg P.O. Daily folic acid 1 mg.", "MTX 15 mg daily."),
+        ("Enoxaparin 40 mg s.c. Daily weights done.", "Enoxaparin 40 mg daily."),
+        ("Vitamin K 10 mg i.m. Daily INR ordered.", "Vitamin K 10 mg daily."),
+        ("Morphine 2 mg i.v. Hourly obs.", "Morphine 2 mg hourly."),
+        ("Gave 400 mg p.o. Paracetamol 500 mg p.o.", "Gave paracetamol 400 mg."),
+        # The accepted cost: "p.o. Weekly." is a sentence end, so the dose lends nothing.
+        ("MTX 15 mg p.o. Weekly. Folic acid 1 mg p.o. Daily.", "MTX 15 mg weekly."),
         ("metformin 500 mg PO. MTX 15 mg weekly.", "MTX 15 mg BID."),
         ("Vitamin K 1 mg. MTX 15 mg weekly.", "MTX 15 mg BID."),
         ("Folic acid q.d. MTX 15 mg weekly.", "MTX 15 mg QD."),

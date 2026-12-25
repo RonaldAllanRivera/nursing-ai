@@ -23,9 +23,14 @@ found quote. A frequency ("daily", "every day", "twice a day", "BID", "b.i.d.", 
 hours") is read by meaning and needs a frequency of the same meaning in a found quote, and a
 frequency belongs to the number nearest before it in its clause (else the nearest after it; a clause
 ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's period;
-the stop inside a dotted abbreviation of single letters ("p.o.", "i.v.", "P.C.M.") is none, so
-"Metformin 500 mg PO BID." passes for "metformin 500 mg p.o. b.i.d.", while the stop after a whole
-word, a lone initial ("Vitamin K.") or a dotted frequency ("q.d.") still ends it),
+the stop of a dotted route ("p.o.", "i.v.", "s.c.", "s.q.", "i.m.", "s.l.", "p.r.", in any case)
+is none when the next word is lowercase or all capitals, so "Metformin 500 mg PO BID." passes for
+"metformin 500 mg p.o. b.i.d." and "p.o. BID" goes on; when the next word is a capital letter then
+lowercase it is a sentence's first word and the stop ends the clause, so "MTX 15 mg daily." is
+flagged for "MTX 15 mg p.o. Daily folic acid 1 mg." (and "MTX 15 mg weekly." for "MTX 15 mg p.o.
+Weekly. Folic acid 1 mg p.o. Daily.", a cost accepted). Any other stop ends it: after a whole word,
+a lone initial ("Vitamin K."), another dotted run ("d.c.", "a.m.", "e.g.") or a dotted frequency
+("q.d.")),
 so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the quoted
 "daily" belongs to the 1, not the 15, and "Paracetamol 500 mg q8h." is flagged for the note
 "paracetamol 500 mg q6h, ibuprofen 400 mg q8h": the quoted "q8h" belongs to the 400. A number inside

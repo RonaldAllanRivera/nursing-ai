@@ -326,13 +326,15 @@ _COMPARED_UNITS = {
 COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
 LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
 # Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
-# ends a sentence. The stop of a dotted abbreviation of single letters is no sentence end when it
-# names a route or a form ("p.o.", "i.v.", "P.C.M."): "Metformin 500 mg p.o. b.i.d." goes on. One
-# after a whole word or a lone initial ("tabs.", "Vitamin K.") still ends it, and so does the stop
-# of a dotted frequency ("q.d.", "b.i.d.", "p.r.n."), which closes its own clause.
-_FREQUENCY_STOPS = "|".join(rf"(?<=\b{r'\.'.join(word)})" for word in _DOTTED)
+# ends a sentence. The stop of one dotted route ("p.o.", "i.v.", "s.c.", "s.q.", "i.m.", "s.l.",
+# "p.r.", in any case) is no sentence end, so "Metformin 500 mg p.o. b.i.d." goes on, unless the
+# next word is written as a sentence's first word, a capital letter then a lowercase one
+# ("p.o. Daily"). Every other stop ends the clause: a whole word ("tabs."), an initial ("Vitamin
+# K."), any other dotted run ("d.c.", "a.m.", "e.g.") and a dotted frequency ("q.d.", "b.i.d.").
+_DOTTED_ROUTES = ("p.o", "i.v", "s.c", "s.q", "i.m", "s.l", "p.r")
+_ROUTE_STOPS = "".join(rf"(?<!\b{re.escape(route)})" for route in _DOTTED_ROUTES)
 CLAUSE_END = re.compile(
-    rf"[,;{LINE_BREAK_CHARACTERS}]|(?:{_FREQUENCY_STOPS}|(?<!\b[^\W\d_]\.[^\W\d_]))\.(?=\s|$)",
+    rf"[,;{LINE_BREAK_CHARACTERS}]|{_ROUTE_STOPS}\.(?=\s|$)|\.(?=\s+(?-i:[A-Z][a-z]))",
     re.IGNORECASE,
 )
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of

@@ -917,21 +917,44 @@ def test_every_week_and_every_week_is_two_frequencies() -> None:
     assert {f.meaning for f in found} == {(1, "week")}
 
 
-def test_the_stop_of_a_dotted_abbreviation_is_no_clause_end() -> None:
+def test_the_stop_of_a_dotted_route_is_no_clause_end_before_a_lowercase_or_capital_word() -> None:
     for text in (
         "p.o. b.i.d",
+        "P.O. B.I.D",
+        "p.o. BID",
+        "i.v. q6h",
         "Gave i.v. push",
         "given s.c. daily",
-        "P.C.M. 500 mg",
-        "a p.m. dose",
+        "s.q. weekly",
+        "i.m. PRN",
+        "s.l. now",
+        "p.r. at 1400",
     ):
-        stops = [m.start() for m in CLAUSE_END.finditer(text)]
-        assert stops == [], text
-    # After a whole word, a lone initial or a dotted frequency, the stop still ends the clause.
+        assert [m.start() for m in CLAUSE_END.finditer(text)] == [], text
+
+
+def test_the_stop_of_a_dotted_route_ends_the_clause_before_a_sentences_first_word() -> None:
+    for text, stop in (
+        ("MTX 15 mg p.o. Daily folic acid", 13),
+        ("MTX 15 mg P.O. Daily folic acid", 13),
+        ("Morphine 2 mg i.v. Hourly obs", 17),
+    ):
+        assert [m.start() for m in CLAUSE_END.finditer(text)] == [stop], text
+
+
+def test_the_stop_of_any_other_dotted_run_still_ends_the_clause() -> None:
     for text, stop in (
         ("Given 2 tabs. Resting.", 12),
         ("Vitamin K. Resting.", 9),
         ("MTX q.d. folic acid", 7),
         ("PRN p.r.n. then", 9),
+        ("MTX 15 mg d.c. daily", 13),
+        ("Insulin 10 units a.c. weekly", 20),
+        ("given p.c. daily", 9),
+        ("at 2 p.m. dose", 8),
+        ("a.m. dose", 3),
+        ("e.g. dose", 3),
+        ("t.d.s. dose", 5),
+        ("P.C.M. 500 mg", 5),
     ):
         assert next(m.start() for m in CLAUSE_END.finditer(text)) == stop, text
