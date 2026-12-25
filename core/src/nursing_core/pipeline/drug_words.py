@@ -9,13 +9,14 @@ A dose is a number with a dose unit (mg, mcg, g, units, iu, meq, mmol, or a coun
 tabs), a rate after it only per a time or per kg. Volumes, drops, oxygen flow and concentrations
 ("mg/dL") are no dose. A dose's word is the nearest word before the number in its clause, read
 back past route words, salt and release-form words, joining words, frequency words and other
-doses' numbers and units, but never past "of" (what stands before "of" is not the medicine:
-"Tolerance of medication given"): "Morphine sulfate 2 mg IV" gives "morphine". With no word before
-it, the nearest word after the dose and its unit is taken: "2 tabs of paracetamol". A verb's
-object is the first word after it, read past determiners, patient words, a number with its unit,
-"of" and route words ("Given 200 mL of water" has the object "water", which is no medicine). When
-no object follows (the clause ends, or a function word comes next), the word before the verb is
-the object: "Metoclopramide given.", "Metoprolol held for HR 52".
+doses' numbers and units: "Morphine sulfate 2 mg IV" gives "morphine". With no word before it, the
+nearest word after the dose and its unit is taken: "2 tabs of paracetamol". A verb's object is the
+first word after it, read past determiners, patient words, a number with its unit, "of" and route
+words ("Given 200 mL of water" has the object "water", which is no medicine). When no object
+follows (the clause ends, or a function word comes next), the word before the verb is the object,
+read back in the same way but no further than an "of" (what stands before "of" is not the
+medicine): "Metoclopramide given.", "Metoprolol held for HR 52", but not "Tolerance of medication
+given".
 
 A word is named by the quotes when a word of them has the same normal form, is linked to it by an
 entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
@@ -141,12 +142,20 @@ _READ_PAST = frozenset(
     | _PATIENT
     | _HOW_GIVEN
     | _PLAIN_COMPANION
+    | _MODIFIER
 )
 _READ_PAST_AFTER_VERB = frozenset(
-    _DETERMINERS | _PATIENT | _ROUTE | _NUMBER_WORD | _HOW_GIVEN | _PLAIN_COMPANION | {"of"}
+    _DETERMINERS
+    | _PATIENT
+    | _ROUTE
+    | _NUMBER_WORD
+    | _HOW_GIVEN
+    | _PLAIN_COMPANION
+    | _MODIFIER
+    | {"of"}
 )
 _READ_PAST_AFTER_DOSE = frozenset(
-    _DETERMINERS | _ROUTE | _HOW_GIVEN | _PLAIN_COMPANION | {"of", "x"}
+    _DETERMINERS | _ROUTE | _HOW_GIVEN | _PLAIN_COMPANION | _MODIFIER | {"of", "x"}
 )
 
 
