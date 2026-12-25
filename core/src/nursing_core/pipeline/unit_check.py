@@ -68,9 +68,10 @@ own meaning, not "daily", and "every second day" means the same as "every other 
 evening are periods of their own: "every morning" and "each evening" are one a morning and one an
 evening, never "daily". "every" or "each" and two periods joined by "and" or "&" ("every morning
 and evening", "each morning & every evening") is a meaning of its own, one of each, never either
-alone, so "every morning" is not "every morning and evening". A count is "twice" or "thrice", or
-a number (digits, read by value so "3"
-and "3.0" are one, or a number word from two to ten) before "times" or "x". It is followed by an
+alone, so "every morning" is not "every morning and evening". The second period is a different
+one: "every week and every week" is two frequencies, one for each of two medicines. A count is
+"twice" or "thrice", or a number (digits, read by value so "3" and "3.0" are one, or a number word
+from two to ten) before "times" or "x". It is followed by an
 adverb ("daily", "nightly"), by "everyday", by "a", "an", "per", "every", "each" or "every other"
 and a period, or by "/" and a period (spaces around the "/" are fine): "twice a day", "twice daily",
 "2 times every day", "2 times everyday", "2x daily", "2x/day" and "2 times / day" are two a day, "2
@@ -202,10 +203,13 @@ def _connected(connectors: str) -> str:
 _EVERYDAY = r"(?P<everyday>everyday)"
 _EVERY_OTHER = rf"every{_SEP}(?:other|second){_SEP}(?P<other>{_PERIODS})"
 # Read alone, "every" and "each" take a period, or two joined by "and" or "&" ("every morning and
-# evening", "each morning and every evening"); after a count "a", "an" and "per" do too.
+# evening", "each morning and every evening"); after a count "a", "an" and "per" do too. The
+# second period is a different one: "every week and every week" is two frequencies (two medicines),
+# not one.
 _EVERY = (
     rf"{_EVERYDAY}|(?:every|each){_SEP}(?P<period>{_PERIODS})"
-    rf"(?:{_SEP}(?:and|&){_SEP}(?:(?:every|each){_SEP})?(?P<also>{_PERIODS}))?|{_EVERY_OTHER}"
+    rf"(?:{_SEP}(?:and|&){_SEP}(?:(?:every|each){_SEP})?(?!(?P=period)\b)(?P<also>{_PERIODS}))?"
+    rf"|{_EVERY_OTHER}"
 )
 _COUNTED_EACH = (
     rf"(?:{_SEP}(?:(?P<adverb>{'|'.join(_ADVERBS)})|{_connected('an|a|per|every|each')}"
@@ -320,6 +324,21 @@ _COMPARED_UNITS = {
 # The keys of the count units: doses, never settings, and no unit that makes digits after a
 # letter a number ("x2tabs" is a word).
 COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
+# The line breaks, the ones `str.splitlines` breaks at, written for a character class.
+LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
+# Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
+# ends a sentence. The stop of one dotted route ("p.o.", "i.v.", "s.c.", "s.q.", "i.m.", "s.l.",
+# "p.r.", in any case) is no sentence end, so "Metformin 500 mg p.o. b.i.d." goes on, unless the
+# next word is written as a sentence's first word, a capital letter then a lowercase one
+# ("p.o. Daily"). Every other stop ends the clause: a whole word ("tabs."), an initial ("Vitamin
+# K."), any other dotted run ("d.c.", "a.m.", "e.g.") and a dotted frequency ("q.d.", "b.i.d.").
+# `drug_words._ROUTE` is the same routes as words ("po", "iv", ...), read past before a dose.
+_DOTTED_ROUTES = ("p.o", "i.v", "s.c", "s.q", "i.m", "s.l", "p.r")
+_ROUTE_STOPS = "".join(rf"(?<!\b{re.escape(route)})" for route in _DOTTED_ROUTES)
+CLAUSE_END = re.compile(
+    rf"[,;{LINE_BREAK_CHARACTERS}]|{_ROUTE_STOPS}\.(?=\s|$)|\.(?=\s+(?-i:[A-Z][a-z]))",
+    re.IGNORECASE,
+)
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of
 # them ("HR121bpm") leaves the digits a number, and a note number followed by one has a unit.
 _UNIT_SPELLINGS = frozenset(
@@ -407,6 +426,11 @@ class WrittenUnit:
     end: int  # where the unit, with its rate, ends in the text
 
 
+def is_unit_spelling(word: str) -> bool:
+    """Whether a word, in any case, is a unit spelling the code knows ("mg", "tabs", "mL")."""
+    return word.casefold() in _UNIT_SPELLINGS
+
+
 def numbers_in(text: str) -> list[tuple[str, Span]]:
     """Every number, "/" group or mixed number as written, with its span in `text`.
 
@@ -446,7 +470,7 @@ def frequencies_in(text: str, *, after_a_unit: bool) -> list[WrittenFrequency]:
             match.group(),
             Span(start=match.start(), end=match.end()),
             _meaning(match),
-            interval=bool(match.groupdict().get("hours") or match.groupdict().get("low")),
+            interval=_is_interval(match),
         )
         for pattern in _FREQUENCY_PATTERNS
         for match in pattern.finditer(text)
@@ -493,6 +517,13 @@ def _after_a_unit(text: str) -> list[WrittenFrequency]:
     return out
 
 
+def _is_interval(match: re.Match[str]) -> bool:
+    """Whether a frequency match is an hours interval ("q6h", "every 4-6 hours"): the one kind
+    whose number is its own, and the only one written with "hours" or a range."""
+    groups = match.groupdict()
+    return bool(groups.get("hours") or groups.get("low"))
+
+
 def _meaning(match: re.Match[str]) -> FrequencyMeaning:
     groups = match.groupdict()
     if groups.get("abbreviation"):
@@ -501,9 +532,11 @@ def _meaning(match: re.Match[str]) -> FrequencyMeaning:
         return ("abbreviation", match["dotted"].replace(".", "").casefold())
     if groups.get("spaced"):
         return ("abbreviation", "qd")
-    if groups.get("low"):
-        return (f"{int(match['low'])} to {int(match['high'])}", "hours")
-    if groups.get("hours"):
+    if _is_interval(match):
+        if groups.get("low"):
+            # "q6-4h" is "q4-6h": the range is read low to high.
+            low, high = sorted((int(match["low"]), int(match["high"])))
+            return (f"{low} to {high}", "hours")
         hours = int(match["hours"])
         return (Decimal(1), "hour") if hours == 1 else (Decimal(hours), "hours")
     count = Decimal(1)

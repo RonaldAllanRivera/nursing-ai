@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from nursing_core.domain.notes import Span
 from nursing_core.domain.units import Ucum
 from nursing_core.pipeline.unit_check import (
+    CLAUSE_END,
     WrittenUnit,
     _meaning,  # pyright: ignore[reportPrivateUsage]
     bare_rate_end_after,
@@ -818,6 +819,8 @@ def test_an_hours_interval_is_a_frequency() -> None:
     for text in ("q1h", "every 1 hour"):
         assert _only_meaning(text) == _only_meaning("every hour") == _only_meaning("hourly")
     ranged = _only_meaning("q4-6h")
+    for text in ("q6-4h", "every 6 to 4 hours", "q 6-4 hrs"):
+        assert _only_meaning(text) == ranged, text
     for text in ("q 4-6 hrs", "q4\u20136h", "every 4-6 hours", "every 4 to 6 hours"):
         assert _only_meaning(text) == ranged, text
     assert ranged != every_4_hours
@@ -906,3 +909,54 @@ def test_every_and_two_periods_joined_by_and_is_a_meaning_of_its_own() -> None:
         ("every day", (0, 9), (1, "day")),
         ("nightly", (14, 21), (1, "night")),
     ]
+
+
+def test_every_week_and_every_week_is_two_frequencies() -> None:
+    found = frequencies_in("MTX 15 mg every week and every week folic acid", after_a_unit=False)
+    assert [f.text for f in found] == ["every week", "every week"]
+    assert {f.meaning for f in found} == {(1, "week")}
+
+
+def test_the_stop_of_a_dotted_route_is_no_clause_end_before_a_lowercase_or_all_capitals_word() -> (
+    None
+):
+    for text in (
+        "p.o. b.i.d",
+        "P.O. B.I.D",
+        "p.o. BID",
+        "i.v. q6h",
+        "Gave i.v. push",
+        "given s.c. daily",
+        "s.q. weekly",
+        "i.m. PRN",
+        "s.l. now",
+        "p.r. at 1400",
+    ):
+        assert [m.start() for m in CLAUSE_END.finditer(text)] == [], text
+
+
+def test_the_stop_of_a_dotted_route_ends_the_clause_before_a_sentences_first_word() -> None:
+    for text, stop in (
+        ("MTX 15 mg p.o. Daily folic acid", 13),
+        ("MTX 15 mg P.O. Daily folic acid", 13),
+        ("Morphine 2 mg i.v. Hourly obs", 17),
+    ):
+        assert [m.start() for m in CLAUSE_END.finditer(text)] == [stop], text
+
+
+def test_the_stop_of_any_other_dotted_run_still_ends_the_clause() -> None:
+    for text, stop in (
+        ("Given 2 tabs. Resting.", 12),
+        ("Vitamin K. Resting.", 9),
+        ("MTX q.d. folic acid", 7),
+        ("PRN p.r.n. then", 9),
+        ("MTX 15 mg d.c. daily", 13),
+        ("Insulin 10 units a.c. weekly", 20),
+        ("given p.c. daily", 9),
+        ("at 2 p.m. dose", 8),
+        ("a.m. dose", 3),
+        ("e.g. dose", 3),
+        ("t.d.s. dose", 5),
+        ("P.C.M. 500 mg", 5),
+    ):
+        assert [m.start() for m in CLAUSE_END.finditer(text)][:1] == [stop], text
