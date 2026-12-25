@@ -1,5 +1,8 @@
 """Deciding each line's status from its quotes, numbers and units."""
 
+import re
+from collections.abc import Iterator
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -15,9 +18,11 @@ from nursing_core.domain.notes import (
     Span,
 )
 from nursing_core.domain.units import Ucum, UnitDefaults
+from nursing_core.pipeline import drug_words as drug_words_module
+from nursing_core.pipeline import verify as verify_module
 from nursing_core.pipeline.redact import redact, restore
 from nursing_core.pipeline.text import prepare
-from nursing_core.pipeline.unit_check import written_unit
+from nursing_core.pipeline.unit_check import CLAUSE_END, WrittenFrequency, written_unit
 from nursing_core.pipeline.verify import (
     assess_text,
     check_line,
@@ -3659,3 +3664,94 @@ def test_a_line_naming_the_medicine_with_a_dose_the_abbreviation_does_not_own_is
     # "SSI" is insulin, so "Insulin 10 units." is read as the sliding-scale insulin and its 10
     # is not SSI's 4: the line is flagged (an ambiguous line is read the cautious way).
     _flagged("SSI 4 units, glargine 10 units", "Insulin 10 units.")
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("furosemide 40 mg IV, daily and p.o. KCl 20 mEq", "KCl 20 mEq daily."),
+        ("furosemide 40 mg IV, daily and PO KCl 20 mEq", "KCl 20 mEq daily."),
+        ("furosemide 40 mg IV, BID and p.o. KCl 20 mEq", "KCl 20 mEq BID."),
+        ("metformin 500 mg, 1x/d and s.c. insulin 4 units", "Insulin 4 units once a day."),
+        ("NS 1,000 mL then daily p.o. KCl 20 mEq", "NS 1,000 mL daily."),
+        ("NS 1,000 mL then daily PO KCl 20 mEq", "NS 1,000 mL daily."),
+        (
+            "paracetamol 15, 1x/d and p.o. heparin 2 units later 4 units paracetamol",
+            "Heparin 2 units a day.",
+        ),
+        (
+            "paracetamol 15, 1x/d and PO heparin 2 units later 4 units paracetamol",
+            "Heparin 2 units a day.",
+        ),
+    ],
+)
+def test_a_dotted_route_before_a_medicine_does_not_hand_it_the_frequency_before(
+    note: str, text: str
+) -> None:
+    assert _status(note, text) is LineStatus.NUMBER_MISMATCH, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("NS 1,000 mL then daily p.o. KCl 20 mEq", "KCl 20 mEq daily."),
+        ("NS 1,000 mL then daily PO KCl 20 mEq", "KCl 20 mEq daily."),
+        ("furosemide 40 mg IV, daily and p.o. KCl 20 mEq", "KCl 20 mEq p.o."),
+    ],
+)
+def test_a_dotted_route_before_a_medicine_still_passes_its_own_frequency(
+    note: str, text: str
+) -> None:
+    _passes(note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("heparin 5,000 units SC given", "Given 5,000 units enoxaparin SC."),
+        ("heparin 5,000 units SC", "5,000 units enoxaparin SC."),
+        ("heparin 5000 units SC given", "Given 5000 units enoxaparin SC."),
+        ("Pen G 1,000,000 units IV", "Given 1,000,000 units ampicillin IV."),
+    ],
+)
+def test_a_comma_inside_a_number_does_not_hide_the_medicine_after_the_dose(
+    note: str, text: str
+) -> None:
+    assert _status(note, text) is LineStatus.NO_SOURCE, (note, text)
+    _passes(note, text.replace("enoxaparin", "heparin").replace("ampicillin", "Pen G"))
+
+
+def test_the_note_is_read_for_its_frequencies_once_per_line_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    real = verify_module._note_frequencies  # pyright: ignore[reportPrivateUsage]
+
+    def counting(raw: str) -> list[WrittenFrequency]:
+        calls.append(raw)
+        return real(raw)
+
+    monkeypatch.setattr(verify_module, "_note_frequencies", counting)
+    _passes("paracetamol 500 mg daily, ibuprofen 400 mg BID", "Ibuprofen 400 mg BID.")
+    assert len(calls) == 1
+
+
+def test_a_long_source_is_read_for_its_clause_ends_as_often_as_a_short_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Counting:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def finditer(self, text: str) -> Iterator[re.Match[str]]:
+            self.calls += 1
+            return CLAUSE_END.finditer(text)
+
+    def reads(doses: int) -> int:
+        note = ", ".join(f"paracetamol {100 + i} mg PO given q6h" for i in range(doses))
+        counter = Counting()
+        monkeypatch.setattr(drug_words_module, "CLAUSE_END", counter)
+        _passes(note, "Paracetamol 100 mg PO given q6h.")
+        return counter.calls
+
+    assert reads(30) == reads(3)

@@ -18,6 +18,10 @@ read back in the same way but no further than an "of" (what stands before "of" i
 medicine): "Metoclopramide given.", "Metoprolol held for HR 52", but not "Tolerance of medication
 given".
 
+Both reads stay inside their clause: it ends where `unit_check.CLAUSE_END` says, but not at a comma
+or point inside a number ("Given 5,000 units enoxaparin SC." has the word "enoxaparin"). The
+ends are read once per text (`clause_ends`) and passed down.
+
 A word is named by the quotes when a word of them has the same normal form, is linked to it by an
 entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
 meanings on the other), or is a close misspelling of it (trigram similarity of at least 0.6, as
@@ -49,7 +53,7 @@ is given (bolus, drip, infusing) is read past, as a route is.
 
 import re
 import unicodedata
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass, replace
@@ -237,12 +241,25 @@ def _is_function(form: str) -> bool:
     return form in _FUNCTION or (form.endswith("ly") and form not in _ROUTE)
 
 
-def _clause(text: str, position: int) -> tuple[int, int]:
-    """Where the clause around `position` starts and ends."""
-    ends = [match.start() for match in CLAUSE_END.finditer(text)]
+def clause_ends(text: str) -> list[int]:
+    """Where each clause of a text ends (the place of its stop), read once per text: a comma or
+    point inside a number ("5,000", "2.5") is none."""
+    spans = [span for _, span in numbers_in(text)]  # in order, apart from one another
+    ends: list[int] = []
+    for match in CLAUSE_END.finditer(text):
+        # The last number that starts at or before the stop: the stop is inside it or after it.
+        last = bisect_right(spans, match.start(), key=lambda span: span.start) - 1
+        if last < 0 or match.start() >= spans[last].end:
+            ends.append(match.start())
+    return ends
+
+
+def _clause(position: int, length: int, ends: list[int]) -> tuple[int, int]:
+    """Where the clause around `position` starts and ends, in a text of `length` characters whose
+    clause ends are `ends`."""
     before = bisect_right(ends, position - 1)
     start = 0 if before == 0 else ends[before - 1] + 1
-    end = ends[before] if before < len(ends) else len(text)
+    end = ends[before] if before < len(ends) else length
     return start, end
 
 
@@ -319,7 +336,9 @@ class DoseReading:
     after_word: str | None  # the word written right after the dose and its unit, if one is
 
 
-def _dose_readings(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[DoseReading]:
+def _dose_readings(
+    text: str, tokens: list[_Token], stop: frozenset[str], ends: list[int]
+) -> list[DoseReading]:
     found: list[DoseReading] = []
     for _, span in numbers_in(text):
         unit = written_unit(text, span)
@@ -327,7 +346,7 @@ def _dose_readings(text: str, tokens: list[_Token], stop: frozenset[str]) -> lis
             continue
         if any(per not in _DOSE_RATES for per in unit.rate):
             continue
-        clause_start, clause_end = _clause(text, span.start)
+        clause_start, clause_end = _clause(span.start, len(text), ends)
         had_word, token = _word_before(tokens, span.start, clause_start, stop)
         _, after = _word_after(tokens, unit.end, clause_end, _READ_PAST_AFTER_DOSE, stop)
         if not had_word:
@@ -347,20 +366,24 @@ def _dose_readings(text: str, tokens: list[_Token], stop: frozenset[str]) -> lis
     return found
 
 
-def _dose_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
+def _dose_words(
+    text: str, tokens: list[_Token], stop: frozenset[str], ends: list[int]
+) -> list[tuple[int, str]]:
     return [
         (reading.start, reading.word)
-        for reading in _dose_readings(text, tokens, stop)
+        for reading in _dose_readings(text, tokens, stop, ends)
         if reading.word is not None
     ]
 
 
-def _object_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
+def _object_words(
+    text: str, tokens: list[_Token], stop: frozenset[str], ends: list[int]
+) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
     for verb in tokens:
         if not verb.is_word or verb.form not in _VERBS:
             continue
-        clause_start, clause_end = _clause(text, verb.start)
+        clause_start, clause_end = _clause(verb.start, len(text), ends)
         is_object, token = _word_after(tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop)
         if not is_object:
             _, token = _word_before(tokens, verb.start, clause_start, stop)
@@ -374,17 +397,21 @@ def drug_words(text: str, labels: Collection[str] = ()) -> list[str]:
     to, each once. `labels` are a table of measures' labels, never medicines ("pulse")."""
     stop = STOP_WORDS | stop_words_with(labels)
     tokens = _per_route_is_read_past(_tokens(text))
-    found = sorted(_dose_words(text, tokens, stop) + _object_words(text, tokens, stop))
+    ends = clause_ends(text)
+    found = sorted(_dose_words(text, tokens, stop, ends) + _object_words(text, tokens, stop, ends))
     return list(dict.fromkeys(word for _, word in found))
 
 
-def dose_readings(text: str, labels: Collection[str] = ()) -> tuple[DoseReading, ...]:
+def dose_readings(
+    text: str, labels: Collection[str] = (), ends: list[int] | None = None
+) -> tuple[DoseReading, ...]:
     """Each dose of a text with the word it belongs to and the word right after it (see
-    `DoseReading`), in the order of the doses. `labels` are as for `drug_words`. Nothing is
-    kept between calls: the caller reads a text once and passes the readings down."""
+    `DoseReading`), in the order of the doses. `labels` are as for `drug_words`; `ends` are the
+    text's `clause_ends` when the caller has them. Nothing is kept between calls: the caller
+    reads a text once and passes the readings down."""
     stop = STOP_WORDS | stop_words_with(labels)
     tokens = _per_route_is_read_past(_tokens(text))
-    return tuple(_dose_readings(text, tokens, stop))
+    return tuple(_dose_readings(text, tokens, stop, clause_ends(text) if ends is None else ends))
 
 
 _AND = re.compile(r"(?<![^\W_])and(?![^\W_])|&", re.IGNORECASE)
@@ -393,35 +420,49 @@ _AND = re.compile(r"(?<![^\W_])and(?![^\W_])|&", re.IGNORECASE)
 _BETWEEN = _ROUTE | _DETERMINERS | _HOW_GIVEN | {"also"}
 
 
-def _starts_the_medicine_after(text: str, position: int, reading: DoseReading) -> bool:
+def _starts_the_medicine_after(
+    text: str, position: int, reading: DoseReading, ends: list[int]
+) -> bool:
     """Whether a dose's medicine, or the dose itself when it is written before its medicine,
     starts at `position` or after it with only spaces, route words, "the", "also" and how a dose
-    is given between."""
+    is given between, and no clause end: the stop of a dotted route is none ("daily p.o. KCl
+    20 mEq")."""
     start = reading.word_start if reading.before else reading.start
     if start < position:
         return False
-    return all(
-        normal_form(word) in _BETWEEN for word in _WORD.findall(text[position:start])
-    ) and not any(c in text[position:start] for c in ",;.\n\r")
+    first = bisect_left(ends, position)
+    if first < len(ends) and ends[first] < start:
+        return False
+    return all(normal_form(word) in _BETWEEN for word in _WORD.findall(text[position:start]))
 
 
-def ends_between_medicines(text: str, readings: Collection[DoseReading]) -> list[tuple[int, int]]:
+def ends_between_medicines(
+    text: str, readings: Collection[DoseReading], ends: list[int] | None = None
+) -> list[tuple[int, int]]:
     """Where each "and" (or "&") that stands right before a medicine and its dose is, as
     (start, end): "paracetamol 15, 1x/d and heparin 2 units", also "and SC heparin 2 units" and
-    "and 2 units heparin". It ends the clause before it."""
+    "and 2 units heparin". It ends the clause before it. `ends` are the text's `clause_ends`
+    when the caller has them."""
+    stops = clause_ends(text) if ends is None else ends
     return [
         (match.start(), match.end())
         for match in _AND.finditer(text)
-        if any(_starts_the_medicine_after(text, match.end(), reading) for reading in readings)
+        if any(
+            _starts_the_medicine_after(text, match.end(), reading, stops) for reading in readings
+        )
     ]
 
 
-def dose_after(text: str, position: int, readings: Collection[DoseReading]) -> int | None:
+def dose_after(
+    text: str, position: int, readings: Collection[DoseReading], ends: list[int] | None = None
+) -> int | None:
     """Where the number starts of a dose whose medicine is written at `position` or after it
     ("daily KCl 20 mEq" from the end of "daily", also "daily PO KCl 20 mEq" and "daily 20 mEq
-    KCl"); None when no dose's medicine starts there."""
+    KCl"); None when no dose's medicine starts there. `ends` are the text's `clause_ends` when
+    the caller has them."""
+    stops = clause_ends(text) if ends is None else ends
     for reading in readings:
-        if _starts_the_medicine_after(text, position, reading):
+        if _starts_the_medicine_after(text, position, reading, stops):
             return reading.start
     return None
 

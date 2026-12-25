@@ -43,7 +43,11 @@ medicine ("and SC heparin 2 units", "and 2 units heparin"). A frequency written 
 medicine and its dose belongs to that dose when "then", "and", "&", "+", "now", "later", an arrow
 or a clause end stands between it and the number before it: "NS 1,000 mL then daily KCl 20 mEq"
 and "NS 1,000 mL then daily PO KCl 20 mEq" give "daily" to the 20, so "NS 1,000 mL daily." is
-flagged and "KCl 20 mEq daily." passes. Any other word between ("with meals", "for pain", "as
+flagged and "KCl 20 mEq daily." passes. The stop of a dotted route between them is no clause
+end, as anywhere else: "NS 1,000 mL then daily p.o. KCl 20 mEq" reads as the one with "PO", and
+"furosemide 40 mg IV, daily and p.o. KCl 20 mEq" gives its "daily" to no KCl, so "KCl 20 mEq
+daily." is flagged (as is the same note with "BID", or with "s.c. insulin 4 units" for "Insulin 4
+units once a day."). Any other word between ("with meals", "for pain", "as
 needed") keeps the frequency with the number before it: "metformin 500 mg with meals BID insulin 4
 units" gives the BID to the 500, so "Insulin 4 units BID." is flagged; so does nothing between
 ("paracetamol 500 mg daily then ibuprofen 400 mg": the daily is the 500's). A known limit: "q6h
@@ -204,7 +208,10 @@ hrs." for "NS 1 L in more than 8 hrs" names "more than 8" for "over 8", and "BP 
 comparator finding names no note number when another quoted number of the line's value has no label
 of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding does not either.
 
-A medicine the quotes never name is "Not in your note", checked before any number: "Ibuprofen 500
+A comma or point inside a number ("5,000", "2.5") is no clause end for a medicine's read either,
+so "Given 5,000 units enoxaparin SC." is "Not in your note" for "heparin 5,000 units SC given"
+(and "Heparin 5,000 units SC given." passes). A medicine the quotes never name is "Not in your
+note", checked before any number: "Ibuprofen 500
 mg PO given." is flagged for "paracetamol 500 mg PO given", and so is "Given ibuprofen.". A line's
 medicine is the word a dose belongs to ("Morphine sulfate 2 mg IV" gives "morphine"; a volume, a
 concentration or a reading has none) and the object of "given", "gave", "administered", "held" or
@@ -224,6 +231,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from functools import partial
+from typing import Self
 
 from nursing_core.domain.model_output import ModelLine
 from nursing_core.domain.notes import (
@@ -246,6 +254,7 @@ from nursing_core.domain.units import (
 from nursing_core.pipeline.drug_words import (
     STOP_WORDS,
     DoseReading,
+    clause_ends,
     dose_after,
     dose_readings,
     ends_between_medicines,
@@ -254,7 +263,6 @@ from nursing_core.pipeline.drug_words import (
 )
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
-    CLAUSE_END,
     COUNT_UNITS,
     LINE_BREAK_CHARACTERS,
     FrequencyMeaning,
@@ -349,8 +357,6 @@ _LINE_BREAK_CHARACTERS = LINE_BREAK_CHARACTERS
 _SPACE = rf"[^\S{_LINE_BREAK_CHARACTERS}]"
 # A run of line breaks, as between two note lines ("\r\n").
 _LINE_BREAKS = re.compile(rf"[{_LINE_BREAK_CHARACTERS}]+")
-# Where a clause ends (see `unit_check.CLAUSE_END`).
-_CLAUSE_END = CLAUSE_END
 # One character of what is written right after a number: not a space, a line break, ",", ";" or
 # ")"; a "." only when more follows it ("i.u."), and a "-" or "=" only when no arrow starts there.
 _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
@@ -502,6 +508,24 @@ def restore_line(line: DraftLine, note: MatchText, units: UnitDefaults) -> Draft
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Text:
+    """A text read once for where its frequencies belong: its numbers, its doses and where its
+    clauses end, so no frequency reads the text again."""
+
+    text: str
+    doses: Collection[DoseReading]
+    stops: list[int]  # `drug_words.clause_ends`: no stop inside a number ("5,000")
+    tokens: list[tuple[str, Span]]  # `numbers_in(text)`
+    ends: list[tuple[int, int]]  # the stops, and the "and" before a medicine and its dose
+
+    @classmethod
+    def read(cls, text: str, doses: Collection[DoseReading], stops: list[int]) -> Self:
+        ends = [(stop, stop + 1) for stop in stops]
+        ends += ends_between_medicines(text, doses, stops)
+        return cls(text, doses, stops, numbers_in(text), ends)
+
+
 def assess_text(
     text: str,
     quotes: list[SourceQuote],
@@ -515,12 +539,15 @@ def assess_text(
     found = [span for span in spans if span is not None]
     if len(found) < len(spans) or (not own_wording and not quotes):
         return LineStatus.NO_SOURCE, []
-    note_doses = dose_readings(source.raw, _LABELS)
-    note_numbers = _note_numbers(source.raw, found, note_doses)
+    note_stops = clause_ends(source.raw)
+    note_doses = dose_readings(source.raw, _LABELS, note_stops)
+    note_frequencies = _note_frequencies(source.raw)
+    note_numbers = _note_numbers(source.raw, found, note_doses, note_frequencies)
     quote_texts = [source.raw[span.start : span.end] for span in found]
     if unnamed_drug_word(text, quote_texts, _MEASURES) is not None:
         return LineStatus.NO_SOURCE, []
-    mismatches = _mismatches(text, note_numbers, quote_texts, units, source.raw, found, note_doses)
+    note = _Text.read(source.raw, note_doses, note_stops)
+    mismatches = _mismatches(text, note_numbers, quote_texts, units, note, found, note_frequencies)
     if mismatches:
         return LineStatus.NUMBER_MISMATCH, mismatches
     return (LineStatus.SUMMARY if own_wording else LineStatus.SOURCE_FOUND), []
@@ -909,7 +936,10 @@ def _exempt_over(text: str, end: int) -> int | None:
 
 
 def _note_numbers(
-    raw: str, quote_spans: list[Span], doses: Collection[DoseReading]
+    raw: str,
+    quote_spans: list[Span],
+    doses: Collection[DoseReading],
+    frequencies: list[WrittenFrequency],
 ) -> list[_NoteNumber]:
     """The numbers of the typed note that overlap a found quote, each compared whole.
 
@@ -918,7 +948,7 @@ def _note_numbers(
     """
     out: list[_NoteNumber] = []
     tokens = numbers_in(raw)
-    intervals = [f.span for f in _note_frequencies(raw) if f.interval]
+    intervals = [f.span for f in frequencies if f.interval]
     for quote in quote_spans:
         # The numbers that overlap the quote, which follow one another in `tokens`.
         first = bisect_right(tokens, quote.start, key=lambda token: token[1].end)
@@ -1032,9 +1062,9 @@ def _mismatches(
     note_numbers: list[_NoteNumber],
     quote_texts: list[str],
     units: UnitDefaults,
-    raw: str,
+    note: _Text,
     found: list[Span],
-    note_doses: Collection[DoseReading],
+    note_frequencies: list[WrittenFrequency],
 ) -> list[NumberMismatch]:
     # An hours interval ("q6h", "every 6 hours") owns its number and any word it is written in:
     # it is checked by meaning, so it is no number or word to find on its own.
@@ -1053,9 +1083,10 @@ def _mismatches(
         and not any(_inside(span.start, span.end, f) for f in intervals)
     ]
     reads = _reads(text, numbers_in(text))
-    line_doses = dose_readings(text, _LABELS)
+    line_stops = clause_ends(text)
+    line_doses = dose_readings(text, _LABELS, line_stops)
     line_medicines = _medicines(line_doses)
-    note_medicines = _medicines(note_doses)
+    note_medicines = _medicines(note.doses)
     labels = _labels(text, reads, line_doses)
     # The line's frequencies: a number with no unit inside one is its count ("2 times a day").
     counted = [f.span for f in in_the_line]
@@ -1193,7 +1224,14 @@ def _mismatches(
             )
         )
     return sorted(
-        _with_frequencies(text, out, raw, found, note_doses, line_doses, in_the_line),
+        _with_frequencies(
+            out,
+            note,
+            note_frequencies,
+            found,
+            _Text.read(text, line_doses, line_stops),
+            in_the_line,
+        ),
         key=lambda m: m.draft_span.start,
     )
 
@@ -1222,61 +1260,48 @@ class _QuotedFrequency:
     words: tuple[str, ...]  # the words to that number and on its far side (`_stretch_words`)
 
 
-def _clause_of(
-    text: str,
-    frequency: Span,
-    tokens: list[tuple[str, Span]],
-    doses: Collection[DoseReading],
-) -> tuple[int, int]:
-    """Where the clause holding `frequency` starts and ends in `text`.
+def _clause_of(read: _Text, frequency: Span) -> tuple[int, int]:
+    """Where the clause holding `frequency` starts and ends in the text.
 
     A comma or point inside a number ("5,000", "2.5") is no clause end. An "and" that stands
     right before a medicine and its dose is one ("paracetamol 15, 1x/d and heparin 2 units": the
     "1x/d" is no heparin's).
     """
-    ends = [
-        (m.start(), m.end())
-        for m in _CLAUSE_END.finditer(text)
-        if not any(_inside(m.start(), m.end(), span) for _, span in tokens)
-    ]
-    # An "and" right before a medicine and its dose ends the clause before it too.
-    ends += ends_between_medicines(text, doses)
+    ends = read.ends
     start = max((end for _, end in ends if end <= frequency.start), default=0)
     # A full stop that ends the frequency itself ("b.i.d.") ends its clause; one inside it doesn't.
     end = min(
         (low for low, high in ends if low >= frequency.start and high >= frequency.end),
-        default=len(text),
+        default=len(read.text),
     )
     return start, end
 
 
 def _owner(
-    text: str,
+    read: _Text,
     frequency: Span,
     frequencies: list[Span],
-    tokens: list[tuple[str, Span]],
-    doses: Collection[DoseReading],
     *,
     past_the_clause: bool = False,
 ) -> _Owner | None:
-    """The number a frequency belongs to in `text`, or None when it has none.
+    """The number a frequency belongs to in a text, or None when it has none.
 
     That is the number nearest before the frequency in its clause, else the one nearest after it.
     A number inside any frequency ("2" of "2 times a day") is never the one. With
     `past_the_clause`, a frequency with no number in its clause takes the nearest number before
-    it anywhere in the text, else the nearest after it. `tokens` is `numbers_in(text)`.
+    it anywhere in the text, else the nearest after it.
     """
-    start, end = _clause_of(text, frequency, tokens, doses)
+    start, end = _clause_of(read, frequency)
     numbers = [
         (written, span)
-        for written, span in tokens
+        for written, span in read.tokens
         if not any(_overlaps(f, span) for f in frequencies)
     ]
     # A frequency written right before a dose's medicine ("then daily KCl 20 mEq") belongs to
     # that dose, unless it follows the number before it with nothing between ("500 mg daily
     # ibuprofen 400 mg": the daily is the 500's).
-    dose = dose_after(text, frequency.end, doses)
-    if dose is not None and _is_apart_from_the_number_before(text, frequency, numbers):
+    dose = dose_after(read.text, frequency.end, read.doses, read.stops)
+    if dose is not None and _is_apart_from_the_number_before(read, frequency, numbers):
         for written, span in numbers:
             if span.start == dose and span.end <= end:
                 return _Owner(number_value(written), span)
@@ -1300,7 +1325,7 @@ _ARROW_BETWEEN = re.compile(r"-{1,2}>|=>")
 
 
 def _is_apart_from_the_number_before(
-    text: str, frequency: Span, numbers: list[tuple[str, Span]]
+    read: _Text, frequency: Span, numbers: list[tuple[str, Span]]
 ) -> bool:
     """Whether one of these stands between the number nearest before a frequency (with its unit)
     and the frequency: a clause end, an arrow, "then", "and", "&", "+", "now" or "later". Any
@@ -1310,10 +1335,12 @@ def _is_apart_from_the_number_before(
     if not before:
         return True
     last = max(before, key=lambda span: span.end)
-    unit = written_unit(text, last)
-    between = text[last.end if unit is None else min(unit.end, frequency.start) : frequency.start]
+    unit = written_unit(read.text, last)
+    after = last.end if unit is None else min(unit.end, frequency.start)
+    between = read.text[after : frequency.start]
+    # The clause ends of the whole text, so the stop of a dotted route sees the word after it.
     return (
-        _CLAUSE_END.search(between) is not None
+        any(after <= stop < frequency.start for stop in read.stops)
         or _ARROW_BETWEEN.search(between) is not None
         or any(word in _SEPARATORS for word in _WORD.findall(between.casefold()))
         or "+" in between
@@ -1321,13 +1348,7 @@ def _is_apart_from_the_number_before(
     )
 
 
-def _stretch_words(
-    text: str,
-    frequency: Span,
-    owner: Span,
-    tokens: list[tuple[str, Span]],
-    doses: Collection[DoseReading],
-) -> tuple[str, ...]:
+def _stretch_words(read: _Text, frequency: Span, owner: Span) -> tuple[str, ...]:
     """The words between a frequency and its number and on the frequency's far side, casefolded.
 
     With the number before the frequency, that is from the number's end to the end of the
@@ -1336,11 +1357,11 @@ def _stretch_words(
     IV." for "KCl PO, BID; Furosemide 40 mg IV"). The frequency itself is left out.
     """
     if owner.end <= frequency.start:
-        _, end = _clause_of(text, frequency, tokens, doses)
+        _, end = _clause_of(read, frequency)
         start, end = owner.end, max(end, frequency.end)
     else:
         start, end = 0, owner.start
-    around = f"{text[start : frequency.start]} {text[frequency.end : end]}"
+    around = f"{read.text[start : frequency.start]} {read.text[frequency.end : end]}"
     return tuple(_WORD.findall(around.casefold()))
 
 
@@ -1385,12 +1406,11 @@ def _holds_both_sides(quote: Span, inside: Span, wrapped: list[tuple[Span, Span,
 
 
 def _with_frequencies(
-    text: str,
     found: list[NumberMismatch],
-    raw: str,
+    note: _Text,
+    in_the_note: list[WrittenFrequency],
     quote_spans: list[Span],
-    note_doses: Collection[DoseReading],
-    line_doses: Collection[DoseReading],
+    line: _Text,
     in_the_line: list[WrittenFrequency],
 ) -> list[NumberMismatch]:
     """The line's findings, where a frequency no found quote gives replaces them.
@@ -1415,8 +1435,7 @@ def _with_frequencies(
     number and the end of the clause, or from the start of the text to that number when it comes
     after the frequency (`_stretch_words`): the line copies the note.
     """
-    in_the_note = _note_frequencies(raw)
-    wrapped = _wrapped_frequencies(raw)
+    wrapped = _wrapped_frequencies(note.text)
     placed = [
         (f.meaning, f.span)
         for f in in_the_note
@@ -1425,15 +1444,12 @@ def _with_frequencies(
         )
     ]
     note_spans = [f.span for f in in_the_note]
-    note_tokens = numbers_in(raw)
     quoted: list[_QuotedFrequency] = []
     for meaning, span in placed:
-        in_clause = _owner(raw, span, note_spans, note_tokens, note_doses)
-        past = _owner(raw, span, note_spans, note_tokens, note_doses, past_the_clause=True)
+        in_clause = _owner(note, span, note_spans)
+        past = _owner(note, span, note_spans, past_the_clause=True)
         before = past is not None and past.span.end <= span.start
-        words = (
-            () if past is None else _stretch_words(raw, span, past.span, note_tokens, note_doses)
-        )
+        words = () if past is None else _stretch_words(note, span, past.span)
         quoted.append(
             _QuotedFrequency(
                 meaning, None if in_clause is None else in_clause.value, past, before, words
@@ -1442,23 +1458,22 @@ def _with_frequencies(
     in_the_quotes = {q.meaning for q in quoted}
     owned = {(q.meaning, q.in_clause) for q in quoted}
     line_spans = [f.span for f in in_the_line]
-    line_tokens = numbers_in(text)
 
     def given(f: WrittenFrequency) -> bool:
         """Whether the quotes give this line frequency: one of its meaning that belongs to a
         note number of its owner's value, any of its meaning when it has no owner at all, or,
         for one whose clause has no number, the note's frequency it copies (same meaning, no
         number in its clause, the same nearest number on the same side, the same words)."""
-        in_clause = _owner(text, f.span, line_spans, line_tokens, line_doses)
+        in_clause = _owner(line, f.span, line_spans)
         if in_clause is not None:
             return (f.meaning, in_clause.value) in owned
-        owner = _owner(text, f.span, line_spans, line_tokens, line_doses, past_the_clause=True)
+        owner = _owner(line, f.span, line_spans, past_the_clause=True)
         if owner is None:
             return f.meaning in in_the_quotes
         if (f.meaning, owner.value) in owned:
             return True
         before = owner.span.end <= f.span.start
-        words = _stretch_words(text, f.span, owner.span, line_tokens, line_doses)
+        words = _stretch_words(line, f.span, owner.span)
         return any(
             q.meaning == f.meaning
             and q.in_clause is None
