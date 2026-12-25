@@ -329,6 +329,18 @@ def test_the_stop_of_a_dotted_route_does_not_cut_a_dose_from_its_medicine() -> N
     assert dose_readings("Gave 500 mg PO. Paracetamol.") == ()
 
 
+def test_a_dotted_word_that_is_no_medicine_leaves_the_dose_to_the_medicine_after_it() -> None:
+    # "a.c." (before meals) is read back across its own stop, but it is a frequency.
+    [reading] = dose_readings("Insulin a.c. 4 units glargine.")
+    assert (reading.word, reading.before) == ("glargine", False)
+
+
+@pytest.mark.parametrize("text", ["M.S. 2 mg IV given.", "M.S. 2 mg slow IV push."])
+def test_a_dotted_medicine_keeps_its_dose_whatever_word_follows_it(text: str) -> None:
+    [reading] = dose_readings(text)
+    assert (reading.word, reading.before) == ("ms", True)
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
@@ -350,9 +362,21 @@ def test_the_stop_of_a_dotted_route_does_not_cut_a_dose_from_its_medicine() -> N
         ("Senna given PR.", ["senna"]),
         ("Given patient's ibuprofen.", ["ibuprofen"]),
         ("Given pt's paracetamol.", ["paracetamol"]),
+        ("GIVEN PT'S IBUPROFEN.", ["ibuprofen"]),
         ("M.S. 2 mg IV given.", ["ms"]),
         ("P.C.M. 500 mg PO given.", ["pcm"]),
         ("Paracetamol 500 mg p.o. 400 mg ibuprofen.", ["paracetamol", "ibuprofen"]),
+        ("Given at 8 a.m. 500 mg ibuprofen.", ["ibuprofen"]),
+        ("Given at 8 AM 500 mg ibuprofen.", ["ibuprofen"]),
+        ("At 10 p.m. 5 mg hydromorphone given.", ["hydromorphone"]),
+        ("Ibuprofen am dose given.", ["ibuprofen"]),
+        ("PRN meds e.g. 500 mg ibuprofen.", ["ibuprofen"]),
+        ("Given s.o.s. 500 mg ibuprofen.", ["ibuprofen"]),
+        ("Insulin a.c. 4 units glargine.", ["glargine"]),
+        ("Insulin p.c. 4 units glargine.", ["glargine"]),
+        ("Heparin d.c. 5000 units dalteparin started.", ["dalteparin"]),
+        ("AC 50 g PO given.", ["ac"]),
+        ("Ibuprofen SOS given.", ["ibuprofen"]),
     ],
 )
 def test_the_medicine_is_read_in_the_common_ways_a_nurse_writes_it(

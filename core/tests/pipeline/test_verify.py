@@ -3896,7 +3896,9 @@ def test_pr_as_a_route_does_not_hide_the_medicine(
             LineStatus.NO_SOURCE,
         ),
         ("given patient's paracetamol", "Given patient's ibuprofen.", None, LineStatus.NO_SOURCE),
+        ("GIVEN PT'S PARACETAMOL", "GIVEN PT'S IBUPROFEN.", None, LineStatus.NO_SOURCE),
         ("paracetamol given", "Given pt's paracetamol.", None, LineStatus.SOURCE_FOUND),
+        ("given pt's paracetamol", "GIVEN PT'S PARACETAMOL.", None, LineStatus.SOURCE_FOUND),
         (
             "metformin held, tonight's dose",
             "Metformin held tonight's dose.",
@@ -4062,6 +4064,154 @@ def test_a_dotted_abbreviation_before_a_dose_is_read_as_its_medicine(
     note: str, text: str, quotes: list[str] | None, status: LineStatus
 ) -> None:
     assert _check(note, text, quotes or [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        (
+            "given at 8 a.m. 500 mg paracetamol",
+            "Given at 8 a.m. 500 mg ibuprofen.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "at 10 p.m. 5 mg morphine given",
+            "At 10 p.m. 5 mg hydromorphone given.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "PRN meds e.g. 500 mg paracetamol",
+            "PRN meds e.g. 500 mg ibuprofen.",
+            LineStatus.NO_SOURCE,
+        ),
+        ("insulin a.c. 4 units lispro", "Insulin a.c. 4 units glargine.", LineStatus.NO_SOURCE),
+        (
+            "heparin d.c. 5000 units enoxaparin started",
+            "Heparin d.c. 5000 units dalteparin started.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "given at 8 a.m. 500 mg paracetamol",
+            "Given at 8 a.m. 500 mg paracetamol.",
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "at 10 p.m. 5 mg morphine given",
+            "At 10 p.m. 5 mg morphine given.",
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "PRN meds e.g. 500 mg paracetamol",
+            "PRN meds e.g. 500 mg paracetamol.",
+            LineStatus.SOURCE_FOUND,
+        ),
+        ("insulin a.c. 4 units lispro", "Insulin a.c. 4 units lispro.", LineStatus.SOURCE_FOUND),
+        (
+            "heparin d.c. 5000 units enoxaparin started",
+            "Heparin d.c. 5000 units enoxaparin started.",
+            LineStatus.SOURCE_FOUND,
+        ),
+        ("given p.c. 500 mg paracetamol", "Given p.c. 500 mg ibuprofen.", LineStatus.NO_SOURCE),
+        ("given s.o.s. 500 mg paracetamol", "Given s.o.s. 500 mg ibuprofen.", LineStatus.NO_SOURCE),
+        (
+            "given a.s.a.p. 500 mg paracetamol",
+            "Given a.s.a.p. 500 mg ibuprofen.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "PRN meds i.e. 500 mg paracetamol",
+            "PRN meds i.e. 500 mg ibuprofen.",
+            LineStatus.NO_SOURCE,
+        ),
+    ],
+)
+def test_a_dotted_word_that_is_no_medicine_leaves_the_dose_to_the_medicine_after_it(
+    note: str, text: str, status: LineStatus
+) -> None:
+    # Each dotted word here is read back across its own stop, as "M.S." is, but is no medicine,
+    # so the one written right after the dose is read.
+    assert _check(note, text, [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        ("sorbitol 50 g PO given", "AC 50 g PO given.", LineStatus.NO_SOURCE),
+        ("sorbitol 50 g via NGT", "Given AC 50 g via NGT.", LineStatus.NO_SOURCE),
+        ("AC 50 g PO given", "AC 50 g PO given.", LineStatus.SOURCE_FOUND),
+        ("paracetamol 500 mg given", "Given SOS 500 mg ibuprofen.", LineStatus.NO_SOURCE),
+        ("paracetamol 500 mg given", "Ibuprofen SOS given.", LineStatus.NO_SOURCE),
+        ("paracetamol 500 mg given", "Given asap 500 mg ibuprofen.", LineStatus.NO_SOURCE),
+    ],
+)
+def test_an_abbreviation_that_names_a_medicine_undotted_is_still_compared(
+    note: str, text: str, status: LineStatus
+) -> None:
+    # Only dotted "a.c." is before meals: "AC" is activated charcoal. "SOS" and "asap" are
+    # frequencies in any spelling, read past like "stat", never where the read stops.
+    assert _check(note, text, [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        ("A.S.A. 325 mg PO caplet given", "P.C.M. 325 mg PO caplet given.", LineStatus.NO_SOURCE),
+        ("H.M. 2 mg slow IV push", "M.S. 2 mg slow IV push.", LineStatus.NO_SOURCE),
+        (
+            "H.M. 2 mg IV ondansetron 4 mg IV",
+            "M.S. 2 mg IV ondansetron 4 mg IV.",
+            LineStatus.NO_SOURCE,
+        ),
+        ("morphine 2 mg slow IV push", "M.S. 2 mg slow IV push.", LineStatus.SOURCE_FOUND),
+        ("MS 2 mg IV, effective", "M.S. 2 mg IV effective.", LineStatus.SOURCE_FOUND),
+        ("PCM 500 mg 1 caplet PO", "P.C.M. 500 mg caplet PO.", LineStatus.SOURCE_FOUND),
+        ("PCM 500 mg PO for fever", "P.C.M. 500 mg PO fever.", LineStatus.SOURCE_FOUND),
+    ],
+)
+def test_a_dotted_medicine_keeps_its_dose_whatever_word_follows_it(
+    note: str, text: str, status: LineStatus
+) -> None:
+    # Only a dotted word that is plainly no medicine gives its dose away: "slow", "caplet" or
+    # another medicine after the dose never takes it from "M.S." or "P.C.M.".
+    assert _check(note, text, [note]).status is status, (note, text)
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        ("paracetamol dose given this morning", "Ibuprofen am dose given.", LineStatus.NO_SOURCE),
+        (
+            "insulin glargine evening dose held",
+            "Insulin lispro pm dose held.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "given at 8 AM 500 mg paracetamol",
+            "Given at 8 AM 500 mg ibuprofen.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "given at 10 pm 5 mg morphine",
+            "Given at 10 pm 5 mg hydromorphone.",
+            LineStatus.NO_SOURCE,
+        ),
+        (
+            "heparin 1000 units/hr from 10 pm",
+            "Heparin from 10 pm @ 1000 units/hr.",
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "paracetamol 500 mg given 8 am",
+            "Given 8 am x 500 mg paracetamol.",
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_am_and_pm_are_times_that_hide_no_medicine(
+    note: str, text: str, status: LineStatus
+) -> None:
+    # Read past before a dose or a verb, and never a medicine or a measure's label.
+    assert _check(note, text, [note]).status is status, (note, text)
 
 
 def test_a_dotted_abbreviation_before_a_dose_still_matches_the_same_abbreviation_undotted() -> None:

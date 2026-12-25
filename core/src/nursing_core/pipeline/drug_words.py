@@ -16,11 +16,15 @@ words ("Given 200 mL of water" has the object "water", which is no medicine). Wh
 follows (the clause ends, or a function word comes next), the word before the verb is the object,
 read back in the same way but no further than an "of" (what stands before "of" is not the
 medicine): "Metoclopramide given.", "Metoprolol held for HR 52", but not "Tolerance of medication
-given". After the verb, frequency words and forms ("stat", "PRN", "q6h"), time words and "this",
-"that", "am", "pm" and "npo" are read past too ("Insulin held this morning."), "w" is a function
-word ("given w/ water") and "pr" a route ("Ibuprofen given PR."). A possessive stays with its
-word and is dropped to compare it ("Given pt's ibuprofen."). A dotted abbreviation of single
-letters ("M.S.", "P.C.M.") that ends exactly where the dose's clause starts is its word. When
+given". After the verb, frequency words and forms ("stat", "PRN", "q6h"), time words (with "am"
+and "pm"), "this", "that" and "npo" are read past too ("Insulin held this morning."); "am" and
+"pm" are read past before a dose or a verb as well. "w" is a function word ("given w/ water")
+and "pr" a route ("Ibuprofen given PR."). A possessive stays with its word, in any case, and is
+dropped to compare it ("Given pt's ibuprofen.", "GIVEN PT'S IBUPROFEN."). A dotted abbreviation
+of single letters ("M.S.", "P.C.M.") that ends exactly where the dose's clause starts is its
+word, unless it is plainly no medicine: a time ("a.m."), a frequency ("h.s.", "s.o.s.",
+"a.s.a.p.", in any spelling) or, dotted only, "a.c.", "p.c.", "e.g.", "i.e." or "d.c." ("AC" is
+activated charcoal); then the medicine after the dose is read. When
 the word before a dose was read back past another number and a medicine word follows the dose,
 that following word is the dose's own ("Paracetamol 500 mg p.o. 400 mg ibuprofen.": the 400 is
 ibuprofen's).
@@ -104,8 +108,12 @@ _SALT_OR_FORM = _words(
 )
 _JOINING = _words("given gave administered at is was x by mouth taken took received")
 _FREQUENCY = _words(
-    "od qd bid tid qid qod hs prn stat daily nightly weekly hourly once twice every"
+    "od qd bid tid qid qod hs asap sos prn stat daily nightly weekly hourly once twice every"
 )
+# No medicine when written dotted ("a.c.", "p.c.", "e.g.", "i.e.", "d.c."), where a dotted run
+# before a dose is read back across its own stop, as "M.S." is. Undotted they may be one: "AC"
+# is activated charcoal.
+_DOTTED_NOT_A_DRUG = _words("ac pc eg ie dc")
 _FREQUENCY_FORM = re.compile(r"(?:q\d+(?:h|hr|hrs)?|x\d+)", re.IGNORECASE)
 _DETERMINERS = _words("a an the")
 _PATIENT = _words("pt patient him her them his their")
@@ -156,13 +164,14 @@ _DOSE_TRAILING = _words(
 )
 _TIME = _words(
     "day days week weeks wk wks month months hour hours hr hrs min mins minute minutes shift "
-    "morning night evening today tonight"
+    "morning night evening today tonight am pm"
 )
 _DOSE_UNITS = frozenset(("mg", "mcg", "g", "units", "iu", "meq", "mmol")) | COUNT_UNITS
 _DOSE_RATES = frozenset(("hour", "minute", "day", "week", "month", "shift", "kg"))
 
-# A word, a dotted run of single letters ("P.C.M."), or a word with its possessive ("pt's").
-_WORD = re.compile(r"(?:[^\W\d_]\.){2,}(?![^\W_])|[^\W_]+(?:['\u2019]s(?![^\W_]))?")
+# A word, a dotted run of single letters ("P.C.M."), or a word with its possessive ("pt's",
+# "PT'S").
+_WORD = re.compile(r"(?:[^\W\d_]\.){2,}(?![^\W_])|[^\W_]+(?:['\u2019][sS](?![^\W_]))?")
 _DOTTED_RUN = re.compile(r"(?:[^\W\d_]\.){2,}")
 
 
@@ -183,6 +192,8 @@ STOP_WORDS = frozenset(
 _NOT_A_DRUG = (
     STOP_WORDS | _DOSE_TRAILING | _DETERMINERS | _ROUTE | _SALT_OR_FORM | _FREQUENCY | {"of"}
 )
+# "am" and "pm" are time words, and read past too, so the medicine before them is still read
+# ("Ibuprofen am dose given.", "Given at 8 AM 500 mg ibuprofen.").
 _READ_PAST = frozenset(
     _ROUTE
     | _SALT_OR_FORM
@@ -194,11 +205,12 @@ _READ_PAST = frozenset(
     | _PLAIN_COMPANION
     | _MODIFIER
     | _DOSE_TRAILING
+    | {"am", "pm"}
 )
 _READ_PAST_AFTER_VERB = frozenset(
     _FREQUENCY
     | _TIME
-    | {"this", "that", "am", "pm", "npo"}
+    | {"this", "that", "npo"}
     | _DETERMINERS
     | _PATIENT
     | _ROUTE
@@ -313,6 +325,8 @@ def _drug_word_or_none(token: _Token, stop: frozenset[str]) -> _Token | None:
     form = token.form
     if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form) or _is_frequency(form):
         return None
+    if token.dotted and form in _DOTTED_NOT_A_DRUG:
+        return None
     return token
 
 
@@ -344,16 +358,19 @@ def _word_after(
     clause_end: int,
     read_past: frozenset[str],
     stop: frozenset[str],
+    *,
+    past_frequencies: bool = False,
 ) -> tuple[bool, _Token | None]:
-    """The first word at or after `limit` in its clause, read past `read_past` and numbers.
-    Returns whether it is a word that can be an object (not a function word, not the clause's
-    end), and its token when it is a drug word."""
+    """The first word at or after `limit` in its clause, read past `read_past` and numbers, and
+    past frequency forms ("q6h") when `past_frequencies`. Returns whether it is a word that can
+    be an object (not a function word, not the clause's end), and its token when it is a drug
+    word."""
     for token in tokens:
         if token.start < limit or token.start >= clause_end:
             continue
         if not token.is_word or token.form in read_past or is_unit_spelling(token.form):
             continue
-        if read_past is _READ_PAST_AFTER_VERB and _is_frequency(token.form):
+        if past_frequencies and _is_frequency(token.form):
             continue
         if _is_function(token.form):
             return False, None
@@ -426,7 +443,9 @@ def _object_words(
         if not verb.is_word or verb.form not in _VERBS:
             continue
         clause_start, clause_end = _clause(verb.start, len(text), ends)
-        is_object, token = _word_after(tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop)
+        is_object, token = _word_after(
+            tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop, past_frequencies=True
+        )
         if not is_object:
             _, token = _word_before(tokens, verb.start, clause_start, stop)
         if token is not None:

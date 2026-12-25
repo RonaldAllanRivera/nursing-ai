@@ -239,12 +239,21 @@ read past, so the medicine before the verb is still read: "Ibuprofen given stat.
 "Ibuprofen given w/ water." are "Not in your note" for the paracetamol, metformin, metoprolol and
 insulin the nurse wrote, and "Paracetamol 500 mg PO given q6h." passes for "paracetamol 500 mg PO
 every 6 hours given". "PR" and "P.R." are a route there as much as "PO" ("Ibuprofen given PR.",
-"Given PR ibuprofen.", "Senna given PR." for bisacodyl). A possessive stays with its word and is
-dropped to compare it: "Given pt's ibuprofen." is flagged for "given pt's paracetamol", and
-"Given pt's paracetamol." passes for "paracetamol given". A dotted abbreviation right before a
-dose is the dose's word ("M.S. 2 mg IV given." is flagged for "hydromorphone 2 mg IV given" and
-"P.C.M. 500 mg given." passes for "PCM 500 mg PO"), though its stop ends the clause: "M.S. 500
-mg IV." is flagged for "MS 2 mg IV, paracetamol 500 mg PO", the 500 being no morphine's. Food,
+"Given PR ibuprofen.", "Senna given PR." for bisacodyl). A possessive stays with its word, in
+any case, and is dropped to compare it: "Given pt's ibuprofen." is flagged for "given pt's
+paracetamol", and "Given pt's paracetamol." and "GIVEN PT'S PARACETAMOL." pass for "paracetamol
+given". A dotted abbreviation right before a dose is the dose's word ("M.S. 2 mg IV given." is
+flagged for "hydromorphone 2 mg IV given" and "P.C.M. 500 mg given." passes for "PCM 500 mg
+PO"), though its stop ends the clause: "M.S. 500 mg IV." is flagged for "MS 2 mg IV, paracetamol
+500 mg PO", the 500 being no morphine's; whatever follows the dose, "M.S. 2 mg slow IV push."
+keeps "M.S.". A dotted word that is plainly no medicine is not taken: a time ("a.m.", "p.m."), a
+frequency ("h.s.", "s.o.s.", "a.s.a.p.") or, dotted only, "a.c.", "p.c.", "e.g.", "i.e.", "d.c."
+(undotted "AC 50 g PO given." is activated charcoal, and is flagged for sorbitol). So "Given at 8
+a.m. 500 mg ibuprofen.", "PRN meds e.g. 500 mg ibuprofen.", "Insulin a.c. 4 units glargine." and
+"Heparin d.c. 5000 units dalteparin started." are flagged for the paracetamol, lispro and
+enoxaparin the nurse wrote. "am" and "pm", dotted or not, are read past before a dose or a verb,
+and "SOS" and "asap" are frequencies in any spelling: "Given at 8 AM 500 mg ibuprofen.",
+"Ibuprofen am dose given." and "Ibuprofen SOS given." are flagged for paracetamol. Food,
 fluids and care are never one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath
 given."). A quote names it by the same word in any case, by a glossary entry linking the two ("SSI
 4 units SC" names "Insulin 4 units SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way
@@ -276,6 +285,10 @@ Known limits of that read, stated as they are:
   medicine word), as the stop is read as a sentence's end.
 - A frequency written before a medicine that has no dose still goes back to the dose before it:
   "Paracetamol 500 mg daily." passes for "paracetamol 500 mg then daily folic acid".
+- A time word other than "am" or "pm" between a medicine and its verb hides the medicine:
+  "Metoprolol morning dose held." passes for "metformin morning dose held".
+- After a dotted frequency, a medicine cut off from its dose by a comma is not read: "Insulin a.c.
+  4 units, glargine." passes for "insulin a.c. 4 units lispro".
 """
 
 import re
