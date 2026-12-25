@@ -144,7 +144,8 @@ A medicine the quotes never name is "Not in your note", checked before any numbe
 mg PO given." is flagged for "paracetamol 500 mg PO given", and so is "Given ibuprofen.". A line's
 medicine is the word a dose belongs to ("Morphine sulfate 2 mg IV" gives "morphine"; a volume, a
 concentration or a reading has none) and the object of "given", "gave", "administered", "held" or
-"refused" ("Metoclopramide given.", "Metoprolol held for HR 52"); food, fluids and care are never
+"refused" ("Metoclopramide given.", "Metoprolol held for HR 52"), read back no further than an
+"of" ("Tolerance of medication given." has none); food, fluids and care are never
 one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath given."). A quote names it by the
 same word in any case, by a glossary entry linking the two ("SSI 4 units SC" names "Insulin 4 units
 SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way round), or by a close misspelling

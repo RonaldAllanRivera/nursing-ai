@@ -9,12 +9,13 @@ A dose is a number with a dose unit (mg, mcg, g, units, iu, meq, mmol, or a coun
 tabs), a rate after it only per a time or per kg. Volumes, drops, oxygen flow and concentrations
 ("mg/dL") are no dose. A dose's word is the nearest word before the number in its clause, read
 back past route words, salt and release-form words, joining words, frequency words and other
-doses' numbers and units: "Morphine sulfate 2 mg IV" gives "morphine". With no word before it,
-the nearest word after the dose and its unit is taken: "2 tabs of paracetamol". A verb's object
-is the first word after it, read past determiners, patient words, a number with its unit, "of"
-and route words ("Given 200 mL of water" has the object "water", which is no medicine). When no
-object follows (the clause ends, or a function word comes next), the word before the verb is the
-object: "Metoclopramide given.", "Metoprolol held for HR 52".
+doses' numbers and units, but never past "of" (what stands before "of" is not the medicine:
+"Tolerance of medication given"): "Morphine sulfate 2 mg IV" gives "morphine". With no word before
+it, the nearest word after the dose and its unit is taken: "2 tabs of paracetamol". A verb's
+object is the first word after it, read past determiners, patient words, a number with its unit,
+"of" and route words ("Given 200 mL of water" has the object "water", which is no medicine). When
+no object follows (the clause ends, or a function word comes next), the word before the verb is
+the object: "Metoclopramide given.", "Metoprolol held for HR 52".
 
 A word is named by the quotes when a word of them has the same normal form, is linked to it by an
 entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
@@ -56,7 +57,7 @@ def _words(text: str) -> frozenset[str]:
 
 _VERBS = frozenset(("given", "gave", "administered", "held", "refused"))
 _ROUTE = _words(
-    "po iv im sc sq sl ivp ivtt ivpb ngt via orem os mouth rectum orally intravenously rectally "
+    "po iv im sc sq sl ivp ivtt ivpb ngt gt via orem os mouth rectum orally intravenously rectally "
     "sublingually subcutaneously intramuscularly oral topical"
 )
 _SALT_OR_FORM = _words(
@@ -88,9 +89,10 @@ _CARE = _words(
     "nebulization neb nebs"
 )
 # Words that are no medicine and are read past, not stopped on, so the medicine next to them is
-# still read: "Metformin dose held.", "Total of 1 g ceftriaxone given.".
+# still read: "Metformin dose held.", "Total of 1 g ceftriaxone given.". "medication", "meds" and
+# "medicine" are not among them: they end the read ("Pain medication given.").
 _PLAIN_COMPANION = _words(
-    "dose doses therapy treatment medication medications neb nebs nebulization total "
+    "dose doses therapy treatment neb nebs nebulization total "
     "additional another extra repeat initial remaining"
 )
 # A word before one of these makes "per" a route ("per orem"), else it is a function word.
@@ -102,6 +104,11 @@ _HOW_GIVEN = _words(
     "bolus drip infusion infusing push loading maintenance continuous running started"
 )
 _STAFF = _words("md doctor dr rn nurse physician provider ordered needed")
+# Plainly-not-medicine modifiers: "first dose", "pain medication", "physical therapy".
+_MODIFIER = _words(
+    "first second third last next final single full usual booster bedtime missed physical "
+    "breathing respiratory sleeping pain"
+)
 _TIME = _words(
     "day days week weeks wk wks month months hour hours hr hrs min mins minute minutes shift "
     "morning night evening today tonight"
@@ -120,6 +127,7 @@ STOP_WORDS = frozenset(
     | _PATIENT
     | _FUNCTION
     | _STAFF
+    | _MODIFIER
     | _TIME
     | _NUMBER_WORD
 )

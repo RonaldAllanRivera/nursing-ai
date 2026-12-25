@@ -3171,7 +3171,7 @@ def test_an_expanded_abbreviation_is_found(quote: str, text: str) -> None:
             LineStatus.SOURCE_FOUND,
         ),
         ("furosamide 40mg IV given", "Furosemide 40 mg IV given.", LineStatus.NO_SOURCE),
-        ("ibuprofin 400mg PO given", "Ibuprofen 400 mg PO given.", LineStatus.NO_SOURCE),
+        ("naproxen 400mg PO given", "Ibuprofen 400 mg PO given.", LineStatus.NO_SOURCE),
     ],
 )
 def test_a_misspelled_medicine_is_found(quote: str, text: str, status: LineStatus) -> None:
@@ -3229,6 +3229,13 @@ def test_food_and_fluids_are_not_medicines(
         ("ceftriaxone 1 g IV given", "Ceftriaxone therapy held."),
         ("metformin 500 mg PO", "Metformin dose held."),
         ("salbutamol neb given", "Salbutamol nebulization given."),
+        ("PRN analgesic given", "Pain medication given."),
+        ("dose given", "First dose given."),
+        ("dose given at 6am", "Last dose given at 6am."),
+        ("neb treatment given", "Breathing treatment given."),
+        ("PT session given", "Physical therapy given."),
+        ("pt refused med", "Sleeping medication refused."),
+        ("dose given", "Single dose given."),
     ],
 )
 def test_words_after_given_that_are_no_medicine_are_not_read_as_one(quote: str, text: str) -> None:

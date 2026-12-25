@@ -67,6 +67,7 @@ def test_volumes_concentrations_and_vital_signs_have_no_medicine(text: str) -> N
         ("Metoprolol held per protocol.", ["metoprolol"]),
         ("Paracetamol 125 mg given per rectum.", ["paracetamol"]),
         ("Insulin given per sliding scale.", ["insulin"]),
+        ("Paracetamol 500 mg given per GT.", ["paracetamol"]),
         ("Ibuprofen given per orem.", ["ibuprofen"]),
         ("Given per os ibuprofen.", ["ibuprofen"]),
         ("Ceftriaxone 1 g IV given over 30 minutes.", ["ceftriaxone"]),
@@ -114,6 +115,15 @@ def test_the_object_of_given_held_or_refused_is_a_medicine_word(
         "Given two tabs.",
         "Gave half a tab.",
         "Given today.",
+        "Pain medication given.",
+        "First dose given.",
+        "Last dose given at 6am.",
+        "Breathing treatment given.",
+        "Physical therapy given.",
+        "Sleeping medication refused.",
+        "Single dose given.",
+        "MD held.",
+        "Doctor gave.",
         "Tolerance of medication given.",
         "Sponge bath given.",
         "Given IVF.",
@@ -199,7 +209,7 @@ def test_a_medicine_whose_name_differs_by_more_than_one_edit_is_another_medicine
     assert not within_one_edit("prednisone", "prednisolone")  # two letters added
     assert not within_one_edit("quinine", "quinidine")
     assert not within_one_edit("omeprazole", "esomeprazole")
-    assert not within_one_edit("ibuprofen", "ibuprofin ")
+    assert not within_one_edit("metoclopramide", "metoclopromid")  # two edits
 
 
 @pytest.mark.parametrize(
