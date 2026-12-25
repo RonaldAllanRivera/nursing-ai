@@ -139,6 +139,18 @@ hrs." for "NS 1 L in more than 8 hrs" names "more than 8" for "over 8", and "BP 
 "BP 120 above 80" names "above 80" for "over 80". A
 comparator finding names no note number when another quoted number of the line's value has no label
 of the table ("HR 100." for "HR >100 at rest, 100 walking"), as a value finding does not either.
+
+A medicine the quotes never name is "Not in your note", checked before any number: "Ibuprofen 500
+mg PO given." is flagged for "paracetamol 500 mg PO given", and so is "Given ibuprofen.". A line's
+medicine is the word a dose belongs to ("Morphine sulfate 2 mg IV" gives "morphine"; a volume, a
+concentration or a reading has none) and the object of "given", "gave", "administered", "held" or
+"refused" ("Metoclopramide given.", "Metoprolol held for HR 52"); food, fluids and care are never
+one ("Given 200 mL of water.", "Refused breakfast.", "Sponge bath given."). A quote names it by the
+same word in any case, by a glossary entry linking the two ("SSI 4 units SC" names "Insulin 4 units
+SC", "MS 2 mg IV" names "Morphine 2 mg IV", and the other way round), or by a close misspelling
+("metoclopromide" names "metoclopramide"). A summary line and the nurse's own edit are checked the
+same way; a summary line with no quotes names nothing. When both medicines are named, the numbers
+decide: "Paracetamol 400 mg." for "paracetamol 500 mg, ibuprofen 400 mg" is a number mismatch.
 """
 
 import re
@@ -165,9 +177,12 @@ from nursing_core.domain.units import (
     Ucum,
     UnitDefaults,
 )
+from nursing_core.pipeline.drug_words import unnamed_drug_word
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
+    CLAUSE_END,
     COUNT_UNITS,
+    LINE_BREAK_CHARACTERS,
     FrequencyMeaning,
     NumberValue,
     WrittenFrequency,
@@ -250,14 +265,13 @@ _ARROW = re.compile(
     re.IGNORECASE,
 )
 # The line breaks, the ones `str.splitlines` breaks at, written for a character class.
-_LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
+_LINE_BREAK_CHARACTERS = LINE_BREAK_CHARACTERS
 # A space: any whitespace but a line break.
 _SPACE = rf"[^\S{_LINE_BREAK_CHARACTERS}]"
 # A run of line breaks, as between two note lines ("\r\n").
 _LINE_BREAKS = re.compile(rf"[{_LINE_BREAK_CHARACTERS}]+")
-# Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
-# ends a sentence.
-_CLAUSE_END = re.compile(rf"[,;{_LINE_BREAK_CHARACTERS}]|\.(?=\s|$)")
+# Where a clause ends (see `unit_check.CLAUSE_END`).
+_CLAUSE_END = CLAUSE_END
 # One character of what is written right after a number: not a space, a line break, ",", ";" or
 # ")"; a "." only when more follows it ("i.u."), and a "-" or "=" only when no arrow starts there.
 _RUN_CHARACTER = r"(?:[^\s,;).=-]|\.(?=\S)|-(?!-?>)|=(?!>))"
@@ -423,6 +437,8 @@ def assess_text(
         return LineStatus.NO_SOURCE, []
     note_numbers = _note_numbers(source.raw, found)
     quote_texts = [source.raw[span.start : span.end] for span in found]
+    if unnamed_drug_word(text, quote_texts, _MEASURES) is not None:
+        return LineStatus.NO_SOURCE, []
     mismatches = _mismatches(text, note_numbers, quote_texts, units, source.raw, found)
     if mismatches:
         return LineStatus.NUMBER_MISMATCH, mismatches

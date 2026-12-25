@@ -353,7 +353,11 @@ def test_a_leading_dot_decimal_is_not_matched_by_a_whole_number() -> None:
 
 
 def test_digits_inside_a_word_are_not_a_number_to_match() -> None:
-    line = _check("D5LR running", "5 units insulin given, D5LR running.", ["D5LR running"])
+    line = _check(
+        "insulin D5LR running",
+        "5 units insulin given, D5LR running.",
+        ["insulin D5LR running"],
+    )
     assert _kinds(line) == [MismatchKind.VALUE]
     assert line.number_mismatches[0].draft_text == "5"
     ok = _check("D5LR running", "D5LR running.", ["D5LR running"])
@@ -490,7 +494,7 @@ def test_a_quote_that_stops_inside_a_group_still_passes_the_whole_group() -> Non
 
 
 def test_a_quote_that_stops_inside_a_word_has_no_number() -> None:
-    line = _check("D5LR running", "5 units insulin, D5 running.", ["D5"])
+    line = _check("insulin D5LR running", "5 units insulin, D5 running.", ["insulin D5"])
     assert line.status is LineStatus.NUMBER_MISMATCH
     assert _kinds(line)[0] is MismatchKind.VALUE
 
@@ -725,7 +729,7 @@ def test_each_frequency_word_must_appear_whole_in_a_quote_in_any_case() -> None:
     # Only whole words: these merely start like one.
     for text in (
         "Status unchanged.",
-        "Statin held.",
+        "Statin noted.",
         "Oddly calm.",
         "Bidet used.",
         "Hourglass shape.",
@@ -1186,7 +1190,7 @@ def test_per_kilogram_is_a_rate_in_either_spelling() -> None:
 
 
 def test_dose_units_spelled_as_words_are_compared() -> None:
-    _flagged_unit("norepi 0.05 micrograms/kg/min", "Norepinephrine 0.05 mg/kg/min.")
+    _flagged_unit("norepinephrine 0.05 micrograms/kg/min", "Norepinephrine 0.05 mg/kg/min.")
     _flagged_unit("1 mg", "1 gram given.")
     for note, text in [
         ("100 mL", "100 milliliters given."),
@@ -1880,7 +1884,7 @@ def test_a_quote_never_gives_a_frequency_by_a_or_an_and_a_period_after_a_dose() 
     # words ("a day or two ago"): so a quoted "15 mg a day" can't stand for "daily".
     note = "MTX 15 mg weekly, last dose 15 mg a day ago"
     for quotes in (["last dose 15 mg a day"], ["MTX 15 mg weekly", "last dose 15 mg a day"]):
-        [mismatch] = _check(note, "MTX 15 mg daily.", quotes).number_mismatches
+        [mismatch] = _check(note, "Last dose 15 mg daily.", quotes).number_mismatches
         assert (mismatch.kind, mismatch.draft_text) == (MismatchKind.VALUE, "daily"), quotes
         assert (mismatch.note_text, mismatch.note_span) == (None, None), quotes
     note = "started metformin 500 mg a week ago, now 500 mg daily"
@@ -2547,7 +2551,7 @@ def test_a_count_unit_is_a_dose_never_a_setting() -> None:
 
 
 def test_gas_name_digit_is_not_a_number() -> None:
-    line = _check("SpO2 95%", "Paracetamol 2 tabs given.", ["SpO2 95%"])
+    line = _check("paracetamol SpO2 95%", "Paracetamol 2 tabs given.", ["paracetamol SpO2 95%"])
     assert line.status is LineStatus.NUMBER_MISMATCH
     assert _kinds(line) == [MismatchKind.VALUE]
     assert line.number_mismatches[0].draft_text == "2"
@@ -3117,3 +3121,95 @@ def test_every_and_two_periods_is_a_frequency_of_its_own() -> None:
     _flagged_on(note, text, [note], "every morning and evening")
     note = "metformin 500 mg every morning and evening"
     assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND
+
+
+def test_a_medicine_the_note_never_names_is_not_in_your_note() -> None:
+    note = "paracetamol 500 mg PO given"
+    line = _check(note, "Ibuprofen 500 mg PO given.", ["paracetamol 500 mg PO given"])
+    assert (line.status, line.number_mismatches) == (LineStatus.NO_SOURCE, [])
+    line = _check(note, "Given ibuprofen.", ["paracetamol 500 mg PO given"])
+    assert line.status is LineStatus.NO_SOURCE
+    line = _check(note, "Paracetamol 500 mg PO given.", ["paracetamol 500 mg PO given"])
+    assert line.status is LineStatus.SOURCE_FOUND
+    line = _check(note, "Metoclopramide given.", ["paracetamol 500 mg PO given"])
+    assert line.status is LineStatus.NO_SOURCE
+    line = _check(note, "Ibuprofen held for HR 52", ["paracetamol 500 mg PO given"])
+    assert line.status is LineStatus.NO_SOURCE
+
+
+def test_a_medicine_in_the_nurses_edit_or_a_summary_is_compared_too() -> None:
+    note = "paracetamol 500 mg PO given"
+    line = _check(note, "Paracetamol 500 mg PO given.", ["paracetamol 500 mg PO given"])
+    edited = recheck_line(line, "Ibuprofen 500 mg PO given.", prepare(note), PH)
+    assert edited.status is LineStatus.NO_SOURCE
+    summary = _check(note, "Ibuprofen 500 mg given.", ["paracetamol 500 mg"], own=True)
+    assert summary.status is LineStatus.NO_SOURCE
+    own = _check(note, "Paracetamol 500 mg given.", ["paracetamol 500 mg"], own=True)
+    assert own.status is LineStatus.SUMMARY
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("SSI 4 units SC given", "Insulin 4 units SC given."),
+        ("MS 2 mg IV given", "Morphine 2 mg IV given."),
+        ("morphine 2 mg IV given", "MS 2 mg IV given."),
+        ("sliding scale insulin 4 units SC", "SSI 4 units SC."),
+    ],
+)
+def test_an_expanded_abbreviation_is_found(quote: str, text: str) -> None:
+    line = _check(quote, text, [quote])
+    assert line.status is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("quote", "text", "status"),
+    [
+        (
+            "metoclopromide 10mg IV given",
+            "Metoclopramide 10 mg IV given.",
+            LineStatus.SOURCE_FOUND,
+        ),
+        ("furosamide 40mg IV given", "Furosemide 40 mg IV given.", LineStatus.NO_SOURCE),
+        ("ibuprofin 400mg PO given", "Ibuprofen 400 mg PO given.", LineStatus.NO_SOURCE),
+    ],
+)
+def test_a_misspelled_medicine_is_found(quote: str, text: str, status: LineStatus) -> None:
+    assert _check(quote, text, [quote]).status is status
+
+
+def test_a_dose_moved_to_the_other_medicine_is_a_mismatch() -> None:
+    note = "paracetamol 500 mg, ibuprofen 400 mg"
+    line = _check(note, "Paracetamol 400 mg.", [note])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert line.number_mismatches
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "quote", "status"),
+    [
+        (
+            "pinainom ng water 200ml",
+            "Given 200 mL of water to drink.",
+            "pinainom ng water 200ml",
+            LineStatus.SOURCE_FOUND,
+        ),
+        ("breakfast refused", "Refused breakfast.", "breakfast refused", LineStatus.SOURCE_FOUND),
+        (
+            "IVF D5LR 1 L at 30 gtts/min",
+            "IV fluid D5LR 1 L at 30 gtts/min.",
+            "D5LR 1 L at 30 gtts/min",
+            LineStatus.SOURCE_FOUND,
+        ),
+        (
+            "PO intake 200 mL juice",
+            "PO intake 200 mL juice.",
+            "PO intake 200 mL juice",
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_food_and_fluids_are_not_medicines(
+    note: str, text: str, quote: str, status: LineStatus
+) -> None:
+    assert _check(note, text, [quote]).status is status

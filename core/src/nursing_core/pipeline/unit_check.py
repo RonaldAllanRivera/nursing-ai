@@ -320,6 +320,10 @@ _COMPARED_UNITS = {
 # The keys of the count units: doses, never settings, and no unit that makes digits after a
 # letter a number ("x2tabs" is a word).
 COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
+LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
+# Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
+# ends a sentence.
+CLAUSE_END = re.compile(rf"[,;{LINE_BREAK_CHARACTERS}]|\.(?=\s|$)")
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of
 # them ("HR121bpm") leaves the digits a number, and a note number followed by one has a unit.
 _UNIT_SPELLINGS = frozenset(
@@ -405,6 +409,11 @@ class WrittenUnit:
     compared: str | None  # the dose or volume unit compared by spelling, if one is written
     rate: tuple[str, ...]  # what it is per ("hour"; "kg", "minute"), empty when it is no rate
     end: int  # where the unit, with its rate, ends in the text
+
+
+def is_unit_spelling(word: str) -> bool:
+    """Whether a word, in any case, is a unit spelling the code knows ("mg", "tabs", "mL")."""
+    return word.casefold() in _UNIT_SPELLINGS
 
 
 def numbers_in(text: str) -> list[tuple[str, Span]]:

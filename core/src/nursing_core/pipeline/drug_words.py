@@ -1,0 +1,321 @@
+"""The medicine words of a draft line, and whether the words the nurse quoted name them too.
+
+A drug word is the word a dose belongs to, or the object of "given", "gave", "administered",
+"held" or "refused". The code keeps no medicine table of its own: it reads a word, never
+decides whether it is a medicine. What it does keep is a list of words that are plainly not one
+(`STOP_WORDS`), so food, fluids and care given never count.
+
+A dose is a number with a dose unit (mg, mcg, g, units, iu, meq, mmol, or a count unit such as
+tabs), a rate after it only per a time or per kg. Volumes, drops, oxygen flow and concentrations
+("mg/dL") are no dose. A dose's word is the nearest word before the number in its clause, read
+back past route words, salt and release-form words, joining words, frequency words and other
+doses' numbers and units: "Morphine sulfate 2 mg IV" gives "morphine". With no word before it,
+the nearest word after the dose and its unit is taken: "2 tabs of paracetamol". A verb's object
+is the first word after it, read past determiners, patient words, a number with its unit, "of"
+and route words ("Given 200 mL of water" has the object "water", which is no medicine). When no
+object follows (the clause ends, or a function word comes next), the word before the verb is the
+object: "Metoclopramide given.", "Metoprolol held for HR 52".
+
+A word is named by the quotes when a word of them has the same normal form, is linked to it by an
+entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
+meanings on the other), or is a close misspelling of it (trigram similarity of at least 0.6, as
+Postgres `pg_trgm` computes it).
+
+Stop-list words, each plainly no medicine: food and fluids (water, juice, milk, ...), the words
+for a fluid or diet order (IVF, PNSS, D5LR, ...), generic words (meds, drug, order, ...), care
+given that is no medicine (bath, teaching, nebulization, ...), unit spellings, patient words,
+verbs of giving, function words, staff words (MD, RN, ordered), time words (day, wk, hours),
+number words (two, half) and the labels of a table of measures the caller passes in. How a dose
+is given (bolus, drip, infusing) is read past, as a route is.
+"""
+
+import re
+import unicodedata
+from bisect import bisect_right
+from collections import defaultdict
+from collections.abc import Collection
+from dataclasses import dataclass
+from functools import cache
+
+from nursing_core.glossary.seed import load_glossary
+from nursing_core.pipeline.unit_check import (
+    CLAUSE_END,
+    COUNT_UNITS,
+    is_unit_spelling,
+    numbers_in,
+    written_unit,
+)
+
+SIMILAR_AT = 0.6
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+_VERBS = frozenset(("given", "gave", "administered", "held", "refused"))
+_ROUTE = _words(
+    "po iv im sc sq sl ivp ivtt ivpb ngt via per orem orally intravenously rectally "
+    "sublingually subcutaneously intramuscularly oral topical"
+)
+_SALT_OR_FORM = _words(
+    "sulfate sulphate sodium chloride hydrochloride hcl phosphate acetate citrate tartrate "
+    "succinate xr sr er cr la"
+)
+_JOINING = _words("given gave administered at of is was x by mouth taken took received")
+_FREQUENCY = _words(
+    "od qd bid tid qid qod hs prn stat daily nightly weekly hourly once twice every"
+)
+_FREQUENCY_FORM = re.compile(r"(?:q\d+(?:h|hr|hrs)?|x\d+)", re.IGNORECASE)
+_DETERMINERS = _words("a an the")
+_PATIENT = _words("pt patient him her them his their")
+_FUNCTION = _words(
+    "as per for to at by with due until because and or x through in on from if when after "
+    "before since while but then not no"
+)
+_FOOD_AND_FLUID = _words(
+    "water juice milk formula broth soup coffee tea ice chips fluids fluid diet food meal meals "
+    "breakfast lunch dinner snack snacks sips feeding feeds ivf pnss d5lr d5w ns lr plr nss"
+)
+_GENERIC = _words(
+    "meds med medication medications medicine medicines drug drugs dose doses order orders mar "
+    "treatment therapy"
+)
+_CARE = _words(
+    "bath sponge tsb teaching teachings instructions reassurance support comfort care massage "
+    "nebulization"
+)
+_NUMBER_WORD = _words(
+    "zero one two three four five six seven eight nine ten half quarter twice thrice"
+)
+_HOW_GIVEN = _words(
+    "bolus drip infusion infusing push loading maintenance continuous running started"
+)
+_STAFF = _words("md doctor dr rn nurse physician provider ordered needed")
+_TIME = _words(
+    "day days week weeks wk wks month months hour hours hr hrs min mins minute minutes shift "
+    "morning night evening today tonight"
+)
+_DOSE_UNITS = frozenset(("mg", "mcg", "g", "units", "iu", "meq", "mmol")) | COUNT_UNITS
+_DOSE_RATES = frozenset(("hour", "minute", "day", "week", "month", "shift", "kg"))
+
+_WORD = re.compile(r"(?:[^\W\d_]\.){2,}(?![^\W_])|[^\W_]+")
+
+
+STOP_WORDS = frozenset(
+    _VERBS
+    | _FOOD_AND_FLUID
+    | _GENERIC
+    | _CARE
+    | _PATIENT
+    | _FUNCTION
+    | _STAFF
+    | _TIME
+    | _NUMBER_WORD
+)
+_NOT_A_DRUG = STOP_WORDS | _DETERMINERS | _ROUTE | _SALT_OR_FORM | _FREQUENCY | {"of"}
+_READ_PAST = frozenset(
+    _ROUTE | _SALT_OR_FORM | _JOINING | _FREQUENCY | _DETERMINERS | _PATIENT | _HOW_GIVEN
+)
+_READ_PAST_AFTER_VERB = frozenset(
+    _DETERMINERS | _PATIENT | _ROUTE | _NUMBER_WORD | _HOW_GIVEN | {"of"}
+)
+_READ_PAST_AFTER_DOSE = frozenset(_DETERMINERS | _ROUTE | _HOW_GIVEN | {"of", "x"})
+
+
+def normal_form(word: str) -> str:
+    """How a written word is compared: NFKC, case-folded, dots and trailing punctuation removed,
+    so "P.C.M." is "pcm"."""
+    folded = unicodedata.normalize("NFKC", word).casefold().replace(".", "")
+    return folded.rstrip("!?:;,'\"()")
+
+
+def stop_words_with(labels: Collection[str]) -> frozenset[str]:
+    """The stop list plus a table of measures' labels ("hr", "heart rate": every word of one)."""
+    return STOP_WORDS | frozenset(
+        normal_form(word) for label in labels for word in _WORD.findall(label)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Token:
+    form: str  # the normal form
+    start: int
+    end: int
+    is_word: bool  # has a letter and does not start with a digit: a number glued to a unit isn't
+
+
+def _tokens(text: str) -> list[_Token]:
+    return [
+        _Token(
+            form=normal_form(match.group()),
+            start=match.start(),
+            end=match.end(),
+            is_word=any(c.isalpha() for c in match.group()) and not match.group()[0].isdigit(),
+        )
+        for match in _WORD.finditer(text)
+    ]
+
+
+def _clause(text: str, position: int) -> tuple[int, int]:
+    """Where the clause around `position` starts and ends."""
+    ends = [match.start() for match in CLAUSE_END.finditer(text)]
+    before = bisect_right(ends, position - 1)
+    start = 0 if before == 0 else ends[before - 1] + 1
+    end = ends[before] if before < len(ends) else len(text)
+    return start, end
+
+
+def _is_frequency(form: str) -> bool:
+    return form in _FREQUENCY or _FREQUENCY_FORM.fullmatch(form) is not None
+
+
+def _read_past(token: _Token) -> bool:
+    form = token.form
+    return (
+        not token.is_word
+        or form in _READ_PAST
+        or form in _NUMBER_WORD
+        or _is_frequency(form)
+        or is_unit_spelling(form)
+    )
+
+
+def _candidate(form: str, stop: frozenset[str]) -> str | None:
+    """The word, unless it can't be a medicine."""
+    if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form):
+        return None
+    return form
+
+
+def _word_before(
+    tokens: list[_Token], limit: int, clause_start: int, stop: frozenset[str]
+) -> tuple[bool, str | None]:
+    """The word right before `limit` in its clause, read back past what is not a word of its
+    own. Returns whether there was a word, and the drug word when it is one."""
+    for token in reversed(tokens):
+        if token.end > limit or token.start < clause_start:
+            continue
+        if _read_past(token):
+            continue
+        if token.form in _FUNCTION:
+            return False, None
+        return True, _candidate(token.form, stop)
+    return False, None
+
+
+def _word_after(
+    tokens: list[_Token],
+    limit: int,
+    clause_end: int,
+    read_past: frozenset[str],
+    stop: frozenset[str],
+) -> tuple[bool, str | None]:
+    """The first word at or after `limit` in its clause, read past `read_past` and numbers.
+    Returns whether it is a word that can be an object (not a function word, not the clause's
+    end), and the drug word when it is one."""
+    for token in tokens:
+        if token.start < limit or token.start >= clause_end:
+            continue
+        if not token.is_word or token.form in read_past or is_unit_spelling(token.form):
+            continue
+        if token.form in _FUNCTION:
+            return False, None
+        return True, _candidate(token.form, stop)
+    return False, None
+
+
+def _dose_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
+    found: list[tuple[int, str]] = []
+    for _, span in numbers_in(text):
+        unit = written_unit(text, span)
+        if unit is None or unit.compared not in _DOSE_UNITS:
+            continue
+        if any(per not in _DOSE_RATES for per in unit.rate):
+            continue
+        clause_start, clause_end = _clause(text, span.start)
+        had_word, word = _word_before(tokens, span.start, clause_start, stop)
+        if not had_word:
+            _, word = _word_after(tokens, unit.end, clause_end, _READ_PAST_AFTER_DOSE, stop)
+        if word is not None:
+            found.append((span.start, word))
+    return found
+
+
+def _object_words(text: str, tokens: list[_Token], stop: frozenset[str]) -> list[tuple[int, str]]:
+    found: list[tuple[int, str]] = []
+    for verb in tokens:
+        if not verb.is_word or verb.form not in _VERBS:
+            continue
+        clause_start, clause_end = _clause(text, verb.start)
+        is_object, word = _word_after(tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop)
+        if not is_object:
+            _, word = _word_before(tokens, verb.start, clause_start, stop)
+        if word is not None:
+            found.append((verb.start, word))
+    return found
+
+
+def drug_words(text: str, labels: Collection[str] = ()) -> list[str]:
+    """The medicine words of a line, as normal forms, in the order of the dose or verb they belong
+    to, each once. `labels` are a table of measures' labels, never medicines ("pulse")."""
+    stop = STOP_WORDS | stop_words_with(labels)
+    tokens = _tokens(text)
+    found = sorted(_dose_words(text, tokens, stop) + _object_words(text, tokens, stop))
+    return list(dict.fromkeys(word for _, word in found))
+
+
+def _trigrams(word: str) -> frozenset[str]:
+    padded = f"  {word.casefold()} "
+    return frozenset(padded[i : i + 3] for i in range(len(padded) - 2))
+
+
+def similarity(a: str, b: str) -> float:
+    """Trigram similarity of two words as Postgres `pg_trgm` computes it: each lower-cased word
+    padded with two spaces before and one after, shared trigrams over all trigrams."""
+    first, second = _trigrams(a), _trigrams(b)
+    return len(first & second) / len(first | second)
+
+
+@cache
+def _linked() -> dict[str, frozenset[str]]:
+    """Each form of a glossary entry and the words of its meanings, linked both ways."""
+    links: defaultdict[str, set[str]] = defaultdict(set)
+    for entry in load_glossary().terms:
+        forms = {normal_form(form) for form in entry.forms}
+        meant = {
+            normal_form(word)
+            for meaning in entry.meanings
+            for word in _WORD.findall(meaning.text.split("(")[0])
+            if len(word) >= 3 and not word.isdigit()
+        }
+        for form in forms:
+            links[form] |= meant
+        for word in meant:
+            links[word] |= forms
+    return {word: frozenset(linked) for word, linked in links.items()}
+
+
+def names(word: str, quote_texts: list[str]) -> bool:
+    """Whether a word of the quotes is the same word (by normal form), is linked to it by the
+    glossary, or is a close misspelling of it."""
+    linked = _linked().get(word, frozenset())
+    for quoted in quote_texts:
+        for token in _tokens(quoted):
+            if not token.is_word:
+                continue
+            if token.form == word or token.form in linked:
+                return True
+            if similarity(word, token.form) >= SIMILAR_AT:
+                return True
+    return False
+
+
+def unnamed_drug_word(
+    text: str, quote_texts: list[str], labels: Collection[str] = ()
+) -> str | None:
+    """The first medicine word of the line that no quote names, or None."""
+    for word in drug_words(text, labels):
+        if not names(word, quote_texts):
+            return word
+    return None
