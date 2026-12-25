@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from nursing_core.domain.notes import Span
 from nursing_core.domain.units import Ucum
 from nursing_core.pipeline.unit_check import (
+    CLAUSE_END,
     WrittenUnit,
     _meaning,  # pyright: ignore[reportPrivateUsage]
     bare_rate_end_after,
@@ -818,6 +819,8 @@ def test_an_hours_interval_is_a_frequency() -> None:
     for text in ("q1h", "every 1 hour"):
         assert _only_meaning(text) == _only_meaning("every hour") == _only_meaning("hourly")
     ranged = _only_meaning("q4-6h")
+    for text in ("q6-4h", "every 6 to 4 hours", "q 6-4 hrs"):
+        assert _only_meaning(text) == ranged, text
     for text in ("q 4-6 hrs", "q4\u20136h", "every 4-6 hours", "every 4 to 6 hours"):
         assert _only_meaning(text) == ranged, text
     assert ranged != every_4_hours
@@ -912,3 +915,23 @@ def test_every_week_and_every_week_is_two_frequencies() -> None:
     found = frequencies_in("MTX 15 mg every week and every week folic acid", after_a_unit=False)
     assert [f.text for f in found] == ["every week", "every week"]
     assert {f.meaning for f in found} == {(1, "week")}
+
+
+def test_the_stop_of_a_dotted_abbreviation_is_no_clause_end() -> None:
+    for text in (
+        "p.o. b.i.d",
+        "Gave i.v. push",
+        "given s.c. daily",
+        "P.C.M. 500 mg",
+        "a p.m. dose",
+    ):
+        stops = [m.start() for m in CLAUSE_END.finditer(text)]
+        assert stops == [], text
+    # After a whole word, a lone initial or a dotted frequency, the stop still ends the clause.
+    for text, stop in (
+        ("Given 2 tabs. Resting.", 12),
+        ("Vitamin K. Resting.", 9),
+        ("MTX q.d. folic acid", 7),
+        ("PRN p.r.n. then", 9),
+    ):
+        assert next(m.start() for m in CLAUSE_END.finditer(text)) == stop, text

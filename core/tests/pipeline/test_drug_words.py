@@ -320,3 +320,10 @@ def test_an_and_before_a_medicine_and_its_dose_ends_the_clause_before_it() -> No
         assert ends_between_medicines(text, dose_readings(text)) == [], text
     text = "paracetamol 500 mg & ibuprofen 400 mg"
     assert ends_between_medicines(text, dose_readings(text)) == [(19, 20)]
+
+
+def test_the_stop_of_a_dotted_route_does_not_cut_a_dose_from_its_medicine() -> None:
+    [reading] = dose_readings("Gave 500 mg p.o. paracetamol.")
+    assert reading.after_word == "paracetamol"
+    # A stop after a whole word still ends the clause.
+    assert dose_readings("Gave 500 mg PO. Paracetamol.") == ()

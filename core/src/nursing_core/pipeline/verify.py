@@ -22,7 +22,10 @@ A word whose number can't be compared by value ("D5W", "SpO2", "two") must appea
 found quote. A frequency ("daily", "every day", "twice a day", "BID", "b.i.d.", "q6h", "every 6
 hours") is read by meaning and needs a frequency of the same meaning in a found quote, and a
 frequency belongs to the number nearest before it in its clause (else the nearest after it; a clause
-ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's period),
+ends at a comma, a semicolon, any line break, a lone carriage return too, or a sentence's period;
+the stop inside a dotted abbreviation of single letters ("p.o.", "i.v.", "P.C.M.") is none, so
+"Metformin 500 mg PO BID." passes for "metformin 500 mg p.o. b.i.d.", while the stop after a whole
+word, a lone initial ("Vitamin K.") or a dotted frequency ("q.d.") still ends it),
 so "MTX 15 mg daily." is flagged for the note "MTX 15 mg weekly, folic acid 1 mg daily": the quoted
 "daily" belongs to the 1, not the 15, and "Paracetamol 500 mg q8h." is flagged for the note
 "paracetamol 500 mg q6h, ibuprofen 400 mg q8h": the quoted "q8h" belongs to the 400. A number inside
@@ -70,7 +73,11 @@ findings as they are, and a finding it doesn't overlap stays either way ("15 g" 
 daily."). A time word right after a line's number ("NPO for 8 hours") needs the same time, by
 meaning, right after a note number of that value ("NPO x 8 hrs"). An hours interval is no such
 number: "turned every 2 hours" is checked as a frequency, and the note's "q2 hrs" gives it by
-meaning.
+meaning. The same holds in the note: the number of its hours interval is the interval's own, never
+a count, a dose or a time to find, so "Turned for 2 hours." is flagged for "turned every 2 hours",
+"Paracetamol 500 mg for 6 hours." for "paracetamol 500 mg every 6 hours", "BP checked 6 times." for
+"paracetamol 500 mg q 6 hrs", and "UO 6 L." for a note whose only 6 is in "every 6 hours". A range
+reads low to high whichever way it is written: "q6-4h" is "q4-6h".
 
 A number's label is the word right before it, or a two-word label from the table of measures
 ("heart rate", "pulse rate") as a whole, read past one ":" or "=", one "~" or "(" and a comparator
@@ -82,6 +89,10 @@ setting, so "at 2 tabs" is the dose given at that point and its "at" is read pas
 joining word with no label before it ("at 0800"), the word is itself the label. Labels are read only
 in the quotes, from the last few characters before the number; the one thing read past a quote's
 end is the medicine written right after a dose (below), as a unit and an owner are.
+
+"PR" and "P.R." right before a clock time (four digits that make a time, "0000" to "2359", or
+digits with ":" or am/pm) label no number: "Paracetamol 1 g PR 1400." is a route and a time, no
+pulse of 1400, while "PR 88." still reads 88 as a pulse.
 
 A number with a dose, volume or oxygen-flow unit has its label read past what only joins it to
 the label: "@", "given", "gave", "administered", "x", "at", and "via" or "per" with the device or
@@ -311,6 +322,10 @@ _TWO_WORD_LABEL = tuple(
 _CLOCK_AFTER = re.compile(r"(?::\d\d|[ \t]*[ap]\.?m(?![^\W_]))", re.IGNORECASE)
 # A clock time written as four digits: "0600", "2400".
 _CLOCK_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d|2400")
+# A clock time as four digits that make a time, "0000" to "2359".
+_TIME_DIGITS = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d")
+# "PR" or "P.R." as the last word before a number, a route ("per rectum") as much as a pulse.
+_PR_BEFORE = re.compile(r"(?<![^\W_])p\.?r\.?[ \t]*[:=]?[ \t]*$", re.IGNORECASE)
 # A trend word, whole and not glued to what comes before it: "now", "then" or "later", after
 # spaces and an optional ",". It joins two numbers as an arrow does and is never a number's own
 # label; between a label and its number it is read past like "is" ("HR now 110"). It has no case
@@ -823,9 +838,12 @@ def _labels(
         elif dose is not None and dose.word is not None:
             label = dose.word
         else:
-            label = _label_before(
-                _look_back(text, start, read.span.start), read.at_is_value, read.bridgeable
-            )
+            before = _look_back(text, start, read.span.start)
+            label = _label_before(before, read.at_is_value, read.bridgeable)
+            if _PR_BEFORE.search(before) and (
+                _TIME_DIGITS.fullmatch(read.written) or _CLOCK_AFTER.match(text, read.span.end)
+            ):
+                label = None  # "PR 1400" is a route and a time, not a pulse
         labels[read.span.start] = label
         previous = (label, read)
     return labels
@@ -895,6 +913,7 @@ def _note_numbers(
     """
     out: list[_NoteNumber] = []
     tokens = numbers_in(raw)
+    intervals = [f.span for f in _note_frequencies(raw) if f.interval]
     for quote in quote_spans:
         # The numbers that overlap the quote, which follow one another in `tokens`.
         first = bisect_right(tokens, quote.start, key=lambda token: token[1].end)
@@ -903,6 +922,8 @@ def _note_numbers(
         labels = _labels(raw, reads, doses, quote.start)
         for read in reads:
             written, span, unit = read.written, read.span, read.unit
+            if any(_inside(span.start, span.end, f) for f in intervals):
+                continue  # an hours interval's number is the interval's own, no dose or count
             label = labels.get(span.start)
             with_unit = Span(start=span.start, end=read.bare_end if unit is None else unit.end)
             time = time_after(raw, span)
@@ -1012,7 +1033,8 @@ def _mismatches(
 ) -> list[NumberMismatch]:
     # An hours interval ("q6h", "every 6 hours") owns its number and any word it is written in:
     # it is checked by meaning, so it is no number or word to find on its own.
-    intervals = [f.span for f in frequencies_in(text, after_a_unit=True) if f.interval]
+    in_the_line = frequencies_in(text, after_a_unit=True)
+    intervals = [f.span for f in in_the_line if f.interval]
     out = [
         NumberMismatch(
             kind=MismatchKind.VALUE,
@@ -1031,7 +1053,7 @@ def _mismatches(
     note_medicines = _medicines(note_doses)
     labels = _labels(text, reads, line_doses)
     # The line's frequencies: a number with no unit inside one is its count ("2 times a day").
-    counted = [f.span for f in frequencies_in(text, after_a_unit=True)]
+    counted = [f.span for f in in_the_line]
     for read in reads:
         written, span, drafted = read.written, read.span, read.unit
         if any(_inside(span.start, span.end, f) for f in intervals):
@@ -1166,7 +1188,7 @@ def _mismatches(
             )
         )
     return sorted(
-        _with_frequencies(text, out, raw, found, note_doses, line_doses),
+        _with_frequencies(text, out, raw, found, note_doses, line_doses, in_the_line),
         key=lambda m: m.draft_span.start,
     )
 
@@ -1364,6 +1386,7 @@ def _with_frequencies(
     quote_spans: list[Span],
     note_doses: Collection[DoseReading],
     line_doses: Collection[DoseReading],
+    in_the_line: list[WrittenFrequency],
 ) -> list[NumberMismatch]:
     """The line's findings, where a frequency no found quote gives replaces them.
 
@@ -1413,7 +1436,6 @@ def _with_frequencies(
         )
     in_the_quotes = {q.meaning for q in quoted}
     owned = {(q.meaning, q.in_clause) for q in quoted}
-    in_the_line = frequencies_in(text, after_a_unit=True)
     line_spans = [f.span for f in in_the_line]
     line_tokens = numbers_in(text)
 

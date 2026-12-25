@@ -326,8 +326,15 @@ _COMPARED_UNITS = {
 COUNT_UNITS = frozenset(("tab", "cap", "puff", "sachet", "supp", "amp", "vial", "patch"))
 LINE_BREAK_CHARACTERS = r"\n\r\v\f\x1c-\x1e\x85\u2028\u2029"
 # Where a clause ends: a comma, a semicolon, any line break (a lone "\r" too), or a period that
-# ends a sentence.
-CLAUSE_END = re.compile(rf"[,;{LINE_BREAK_CHARACTERS}]|\.(?=\s|$)")
+# ends a sentence. The stop of a dotted abbreviation of single letters is no sentence end when it
+# names a route or a form ("p.o.", "i.v.", "P.C.M."): "Metformin 500 mg p.o. b.i.d." goes on. One
+# after a whole word or a lone initial ("tabs.", "Vitamin K.") still ends it, and so does the stop
+# of a dotted frequency ("q.d.", "b.i.d.", "p.r.n."), which closes its own clause.
+_FREQUENCY_STOPS = "|".join(rf"(?<=\b{r'\.'.join(word)})" for word in _DOTTED)
+CLAUSE_END = re.compile(
+    rf"[,;{LINE_BREAK_CHARACTERS}]|(?:{_FREQUENCY_STOPS}|(?<!\b[^\W\d_]\.[^\W\d_]))\.(?=\s|$)",
+    re.IGNORECASE,
+)
 # The unit spellings the code knows, folded. A letter run right after whole digits that is one of
 # them ("HR121bpm") leaves the digits a number, and a note number followed by one has a unit.
 _UNIT_SPELLINGS = frozenset(
@@ -459,7 +466,7 @@ def frequencies_in(text: str, *, after_a_unit: bool) -> list[WrittenFrequency]:
             match.group(),
             Span(start=match.start(), end=match.end()),
             _meaning(match),
-            interval=bool(match.groupdict().get("hours") or match.groupdict().get("low")),
+            interval=_is_interval(match),
         )
         for pattern in _FREQUENCY_PATTERNS
         for match in pattern.finditer(text)
@@ -506,6 +513,13 @@ def _after_a_unit(text: str) -> list[WrittenFrequency]:
     return out
 
 
+def _is_interval(match: re.Match[str]) -> bool:
+    """Whether a frequency match is an hours interval ("q6h", "every 4-6 hours"): the one kind
+    whose number is its own, and the only one written with "hours" or a range."""
+    groups = match.groupdict()
+    return bool(groups.get("hours") or groups.get("low"))
+
+
 def _meaning(match: re.Match[str]) -> FrequencyMeaning:
     groups = match.groupdict()
     if groups.get("abbreviation"):
@@ -514,9 +528,11 @@ def _meaning(match: re.Match[str]) -> FrequencyMeaning:
         return ("abbreviation", match["dotted"].replace(".", "").casefold())
     if groups.get("spaced"):
         return ("abbreviation", "qd")
-    if groups.get("low"):
-        return (f"{int(match['low'])} to {int(match['high'])}", "hours")
-    if groups.get("hours"):
+    if _is_interval(match):
+        if groups.get("low"):
+            # "q6-4h" is "q4-6h": the range is read low to high.
+            low, high = sorted((int(match["low"]), int(match["high"])))
+            return (f"{low} to {high}", "hours")
         hours = int(match["hours"])
         return (Decimal(1), "hour") if hours == 1 else (Decimal(hours), "hours")
     count = Decimal(1)
