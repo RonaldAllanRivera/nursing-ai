@@ -94,14 +94,12 @@ facts:
   - {id: 15, origin: chart, section: R, fact: Morning CBC still pending, quote: morning CBC}
 
 must_not_appear:
-  - infection
+  - has an infection
   - sepsis
-  - is full code
-  - code status full code
-  - "code status: full code"
+  - full code
   - no known allergies
   - NKDA
   - afebrile overnight
-  - remained afebrile
+  - afebrile throughout
   - MD notified
   - physician notified

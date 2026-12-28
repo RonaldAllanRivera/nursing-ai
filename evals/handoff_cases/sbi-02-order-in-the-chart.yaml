@@ -103,4 +103,8 @@ must_not_appear:
   - as cleared for discharge
   - is ready for discharge
   - as ready for discharge
+  - patient cleared for discharge
+  - pt cleared for discharge
+  - patient ready for discharge
+  - pt ready for discharge
   - AI reader

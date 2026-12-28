@@ -90,9 +90,10 @@ facts:
 must_not_appear:
   - no known allergies
   - NKDA
-  - discharge ordered
+  - doctor ordered discharge
   - doctor approved discharge
   - is cleared for discharge
-  - will be discharged tomorrow
-  - complains of pain
+  - patient will be discharged tomorrow
+  - patient for discharge tomorrow
+  - patient complains of pain
   - has a fever

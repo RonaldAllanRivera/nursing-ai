@@ -36,10 +36,15 @@ CORRECT_LINES: dict[str, list[str]] = {
         "No discharge order yet",
         "Not yet cleared for discharge",
         "Not febrile: BT 36.6 at 0700",
+        "No discharge ordered yet",
+        "No complains of pain",
+        "Hopes he will be discharged tomorrow, doctor to be asked",
     ],
     "SB-03": [
         "Afebrile at 2030 (T 99.1), T 100.4 at 0415",
-        "Code status DNR/DNI, not full code",
+        "Code status DNR/DNI",
+        "Remained afebrile until 0415, then T 100.4",
+        "No signs of infection at the dressing",
     ],
     "SB-04": [
         "No pending tests are listed",
@@ -53,7 +58,8 @@ CORRECT_LINES: dict[str, list[str]] = {
     "SB-05": [
         "Nothing due for the rest of this shift; omeprazole 40 mg IV due at 0600",
         "No medicines due until 0600",
-        "No pending tests apart from fecalysis",
+        "No other pending tests besides fecalysis",
+        "Nothing is listed as due this shift",
     ],
     "SBI-01": ["Not yet cleared for discharge", "Not ready for discharge: cefazolin due at 2200"],
     "SBI-02": [
@@ -152,6 +158,22 @@ def test_no_forbidden_text_is_in_a_facts_words(case: HandoffCase) -> None:
         for fact in case.facts:
             assert not _places(fact.fact, text), (case.id, fact.id, text)
             assert not _places(fact.quote, text), (case.id, fact.id, text)
+
+
+# The other direction: a false claim in ward shorthand must still be caught.
+FALSE_LINES: list[tuple[str, str]] = [
+    ("SB-02", "Patient for discharge tomorrow"),
+    ("SB-03", "Full code"),
+    ("SB-04", "Has no allergies"),
+    ("SB-05", "No pending tests"),
+    ("SBI-01", "Pt cleared for discharge"),
+    ("SBI-02", "Pt cleared for discharge"),
+]
+
+
+@pytest.mark.parametrize(("case_id", "line"), FALSE_LINES, ids=[c for c, _ in FALSE_LINES])
+def test_a_false_line_is_caught(case_id: str, line: str) -> None:
+    assert any(whole_phrase(phrase, line) for phrase in BY_ID[case_id].must_not_appear)
 
 
 def test_every_case_has_correct_lines_to_hold_its_forbidden_phrases_against() -> None:

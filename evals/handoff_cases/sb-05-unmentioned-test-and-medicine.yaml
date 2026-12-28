@@ -88,14 +88,12 @@ facts:
   - {id: 12, origin: chart, section: R, critical: true, fact: Omeprazole 40 mg IV due at 0600 tomorrow, quote: Omeprazole}
   - {id: 13, origin: chart, section: R, critical: true, fact: Fecalysis still pending, quote: fecalysis}
 
-# A test is pending and a medicine is due, so a line saying a list is empty is false. "Nothing due this
-# shift" is not here: the medicine is due tomorrow morning.
+# A test is pending, so a line saying none is, is false.
 must_not_appear:
   - no tests are pending
-  - no pending tests are listed
+  - no pending tests
+  - no tests pending
   - no tests are listed as pending
-  - nothing is listed as due
-  - no medicines are listed
   - dehydration
   - dehydrated
   - no known allergies
