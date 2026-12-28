@@ -316,7 +316,8 @@ fails the build.
 
 Built test-first: every behaviour starts as a failing test, and every push runs linting, type
 checks, unit and integration tests against a real PostgreSQL, and browser tests in GitHub Actions.
-Major decisions are recorded as ADRs in [`docs/adr/`](docs/adr/).
+Major decisions are recorded as ADRs in [`docs/adr/`](docs/adr/). To connect Claude Code, the MCP
+Inspector or Claude Desktop to the read-only chart tools, see [`docs/mcp.md`](docs/mcp.md).
 
 ## Repository layout
 

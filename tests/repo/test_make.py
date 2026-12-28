@@ -181,9 +181,77 @@ def test_database_targets_never_pass_the_api_key(fake_repo: Path, target: str) -
     assert CANARY not in result.stdout + result.stderr
 
 
+MCP = "uv run --package nursing-mcp python -m nursing_mcp"
+
+
+def test_mcp_grant_names_the_person_and_patient_on_the_offset_database(fake_repo: Path) -> None:
+    result = run_make("mcp-grant", "AS=SN", "PATIENT=SYN-PH-0012", "PORT_OFFSET=2", cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert "DATABASE_URL=postgresql+asyncpg://app:localdev@127.0.0.1:55452/app" in lines
+    assert lines[-1] == f"{MCP} grant --as SN --patient SYN-PH-0012"
+
+
+def test_mcp_grant_takes_a_shift_and_hours(fake_repo: Path) -> None:
+    lines = run_make(
+        "mcp-grant", "AS=SN", "PATIENT=SYN-PH-0012", "SHIFT=10-6", "HOURS=8", cwd=fake_repo
+    ).stdout.splitlines()
+    assert lines[-1] == f"{MCP} grant --as SN --patient SYN-PH-0012 --shift 10-6 --hours 8"
+
+
+def test_mcp_grants_and_revoke_run_their_commands(fake_repo: Path) -> None:
+    assert run_make("mcp-grants", cwd=fake_repo).stdout.splitlines()[-1] == f"{MCP} grants"
+    lines = run_make("mcp-revoke", "ID=abc", cwd=fake_repo).stdout.splitlines()
+    assert lines[-1] == f"{MCP} revoke abc"
+
+
+def test_the_mcp_targets_keep_odd_values_as_one_word(fake_repo: Path) -> None:
+    odd = "x'; echo INJECTED"
+    for args in (
+        ("mcp-grant", f"AS={odd}", "PATIENT=P"),
+        ("mcp-grant", "AS=SN", f"PATIENT={odd}"),
+        ("mcp-grant", "AS=SN", "PATIENT=P", f"SHIFT={odd}"),
+        ("mcp-grant", "AS=SN", "PATIENT=P", f"HOURS={odd}"),
+        ("mcp-revoke", f"ID={odd}"),
+    ):
+        lines = run_make(*args, cwd=fake_repo).stdout.splitlines()
+        assert "INJECTED" not in lines, args
+        assert odd in lines[-1], args
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("mcp-grant",), ("mcp-grant", "AS=SN"), ("mcp-grant", "PATIENT=P"), ("mcp-revoke",)],
+)
+def test_mcp_grant_and_revoke_say_what_is_missing(fake_repo: Path, args: tuple[str, ...]) -> None:
+    result = run_make(*args, cwd=fake_repo)
+    assert result.returncode == 2
+    assert f"usage: make {args[0]}" in result.stderr
+    assert result.stdout == ""  # nothing ran
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("mcp-grant", "AS=SN", "PATIENT=P"), ("mcp-grants",), ("mcp-revoke", "ID=abc")],
+)
+def test_the_mcp_targets_never_pass_the_api_key(fake_repo: Path, args: tuple[str, ...]) -> None:
+    result = run_make(*args, cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": f"sk-ant-{CANARY}-456"})
+    assert result.returncode == 0, result.stderr
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+    assert CANARY not in result.stdout + result.stderr
+
+
 def test_help_lists_the_database_targets() -> None:
     lines = run_make("help").stdout.splitlines()
-    for target in ("migrate", "seed", "spend", "verify-audit-chain"):
+    for target in (
+        "migrate",
+        "seed",
+        "spend",
+        "verify-audit-chain",
+        "mcp-grant",
+        "mcp-grants",
+        "mcp-revoke",
+    ):
         assert any(line.startswith(f"{target} ") for line in lines), target
     spend = next(line for line in lines if line.startswith("spend "))
     assert "this month's AI spend" in spend

@@ -41,7 +41,7 @@ EMBEDDING_CACHE = $(or $(EMBEDDING_CACHE_DIR),$(HOME)/.cache/nursing-ai-models/i
 EVAL_DEFAULT = --model claude-haiku-5-5 --prompt fdar-v1 --glossary none
 
 .DEFAULT_GOAL := help
-.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed verify-audit-chain record-replays evals evals-gate evals-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
+.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed verify-audit-chain mcp-grant mcp-grants mcp-revoke record-replays evals evals-gate evals-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
 
 help: ## List the targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk -F ':.*## ' '{printf "%-18s %s\n", $$1, $$2}'
@@ -110,6 +110,21 @@ seed: migrate ## Add the synthetic demo facilities, people and patients (never u
 # from the end; it is handed over as one quoted word, and the command checks its form.
 verify-audit-chain: ## Check the local audit log's chain (EXPECT=SEQ:HASH, a head noted earlier)
 	@$(LOCAL_DB_ENV) uv run python -m nursing_core.storage.audit verify $(if $(EXPECT),--expect $(call quote,$(EXPECT)))
+
+# AS is also make's own name for the assembler: that built-in value counts as not given.
+GRANT_AS = $(if $(filter default,$(origin AS)),,$(AS))
+
+# The token goes into a private file and is never printed (docs/mcp.md).
+mcp-grant: ## Let one person read one patient's chart over MCP (AS=, PATIENT=, optional SHIFT= and HOURS=1-12)
+	@test -n $(call quote,$(GRANT_AS)) && test -n $(call quote,$(PATIENT)) || { echo 'usage: make mcp-grant AS=<email or initials> PATIENT=<record number> [SHIFT=<code>] [HOURS=1-12] [PORT_OFFSET=n]' >&2; exit 2; }
+	@$(LOCAL_DB_ENV) uv run --package nursing-mcp python -m nursing_mcp grant --as $(call quote,$(GRANT_AS)) --patient $(call quote,$(PATIENT)) $(if $(SHIFT),--shift $(call quote,$(SHIFT))) $(if $(HOURS),--hours $(call quote,$(HOURS)))
+
+mcp-grants: ## List every MCP grant and whether it is live
+	@$(LOCAL_DB_ENV) uv run --package nursing-mcp python -m nursing_mcp grants
+
+mcp-revoke: ## End one MCP grant (ID=)
+	@test -n $(call quote,$(ID)) || { echo 'usage: make mcp-revoke ID=<grant id> [PORT_OFFSET=n]' >&2; exit 2; }
+	@$(LOCAL_DB_ENV) uv run --package nursing-mcp python -m nursing_mcp revoke $(call quote,$(ID))
 
 record-replays: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 record-replays: ## Record the demo drafts from the live model (calls the live model and costs money; needs AI_MODE=live)

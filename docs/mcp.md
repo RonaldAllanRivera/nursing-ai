@@ -54,6 +54,10 @@ uv run --package nursing-mcp python -m nursing_mcp grants
 uv run --package nursing-mcp python -m nursing_mcp revoke <ID>
 ```
 
+For the local Compose database there is a short form that needs no `DATABASE_URL`:
+`make mcp-grant AS=<email or persona initials> PATIENT=<record number>` (optional `SHIFT=`, `HOURS=`
+and `PORT_OFFSET=`), `make mcp-grants` and `make mcp-revoke ID=<ID>`.
+
 - `--shift` takes a shift code and matches only the previous, current or next shift; without it the
   current shift is used, or the next one if it starts within 30 minutes.
 - `--hours` is from 1 to 12 and defaults to 12.

@@ -1,7 +1,9 @@
+import ast
 import importlib
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -85,6 +87,28 @@ def test_only_the_worker_import_and_evals_bring_the_embedder(repo_root: Path) ->
     assert "nursing-core" in deps("mcp")
     assert any(d.startswith("scikit-learn") for d in deps("evals"))
     assert not any(d.startswith("scikit-learn") for d in deps("api") + deps("mcp"))
+
+
+def test_mcp_declares_every_library_it_imports(repo_root: Path) -> None:
+    # A library that arrives only through the SDK would vanish with an SDK release that drops it.
+    imported: set[str] = set()
+    for file in (repo_root / "mcp" / "src").rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text())):
+            if isinstance(node, ast.Import):
+                imported |= {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                imported.add(node.module.split(".")[0])
+    outside = imported - sys.stdlib_module_names - {"nursing_mcp", "_typeshed"}
+    dependencies = _project(repo_root, "mcp")["dependencies"]
+    declared = {re.split(r"[\[=<>~ ]", str(d))[0].replace("-", "_") for d in dependencies}
+    assert "mcp" in outside
+    assert outside <= declared
+
+
+def test_ruff_sorts_the_mcp_sdk_as_a_library(repo_root: Path) -> None:
+    # The folder mcp/ has the SDK's name, so ruff would take `import mcp` for our own code.
+    cfg = tomllib.loads((repo_root / "pyproject.toml").read_text())["tool"]
+    assert "mcp" in cfg["ruff"]["lint"]["isort"]["known-third-party"]
 
 
 def _installed_with(repo_root: Path, package: str) -> set[str]:

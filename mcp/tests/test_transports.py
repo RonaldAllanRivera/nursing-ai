@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import mcp
 import mcp_types
 import pytest
 from mcp.client.streamable_http import streamable_http_client
@@ -25,8 +26,6 @@ from nursing_mcp.http import HOST, make_server
 from nursing_mcp.server import build_server
 from nursing_mcp.toolboxes import ToolboxOpener
 from sqlalchemy.ext.asyncio import AsyncEngine
-
-import mcp
 
 pytestmark = pytest.mark.asyncio
 

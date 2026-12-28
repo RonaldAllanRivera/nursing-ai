@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+import mcp
 import mcp_types
 import pytest
 import pytest_asyncio
@@ -27,8 +28,6 @@ from nursing_mcp.server import GRANT_CHANGED, GRANT_ENDED, NO_GRANT, build_serve
 from nursing_mcp.toolboxes import ToolboxOpener
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
-
-import mcp
 
 pytestmark = pytest.mark.asyncio
 
