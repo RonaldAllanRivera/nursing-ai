@@ -11,6 +11,7 @@ from nursing_core.prompts import prompt_sha256
 from nursing_core.providers.anthropic_agent import handoff_output_schema, tool_definitions
 from nursing_evals.handoffs.results import (
     HandoffConfig,
+    HandoffResults,
     HandoffSlot,
     handoff_tools_sha256,
     load_handoff_results,
@@ -66,3 +67,13 @@ async def test_a_run_is_saved_whole_and_read_back(kit: Any, tmp_path: Path) -> N
     with pytest.raises(FileExistsError, match="already saved"):
         save_handoff_results(results, tmp_path, new=True)
     save_handoff_results(results, tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_an_unfinished_run_is_saved_and_read_back(kit: Any, tmp_path: Path) -> None:
+    results = await kit.run("notes", [kit.answer()], "SB-01")
+    unfinished = HandoffResults.model_validate({**results.model_dump(), "finished_at": None})
+
+    path = save_handoff_results(unfinished, tmp_path)
+
+    assert load_handoff_results(path).finished_at is None

@@ -79,7 +79,7 @@ class HandoffResults(DomainModel):
     sdk_version: str
     git_commit: str
     started_at: AwareDatetime
-    finished_at: AwareDatetime
+    finished_at: AwareDatetime | None  # None: the run has not ended
     records: list[HandoffRecord]
 
 

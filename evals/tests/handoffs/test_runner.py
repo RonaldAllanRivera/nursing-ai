@@ -1,11 +1,13 @@
 """The four arms: what each sends, and what a record keeps of a handoff."""
 
 import os
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
 import pytest
 from nursing_api.worker import PACKED_TOOLS as APP_PACKED_TOOLS
+from nursing_core.agent.fakes import ScriptedAgentModel
 from nursing_core.agent.tools import AGENT_TOOLS, ToolName
 from nursing_core.domain.agent import AgentStop
 from nursing_core.domain.audit import AuditEvent, AuditSource, NewAuditEvent
@@ -14,8 +16,9 @@ from nursing_core.domain.users import Role
 from nursing_core.storage.audit import MemoryAuditLog
 from nursing_evals.handoffs import runner
 from nursing_evals.handoffs.chart import CaseChart
-from nursing_evals.handoffs.results import Arm, HandoffSlot
+from nursing_evals.handoffs.results import Arm, HandoffResults, HandoffSlot
 
+NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)  # the clock the kit runs on
 ARMS: list[Arm] = ["notes", "packed", "hand", "langgraph"]
 AGENT_ARMS: list[Arm] = ["hand", "langgraph"]
 
@@ -205,16 +208,16 @@ async def test_a_name_in_a_tool_argument_is_an_output_hit(kit: Any) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "line",
-    [("Corazon rests", ("n1", "awake")), ("Rests", ("n1", "SYN-0201"))],
+    ("text", "quote", "hit"),
+    [("Corazon rests", "awake", "Corazon"), ("Rests", "SYN-0201", "SYN-0201")],
     ids=["a line", "a quote"],
 )
-async def test_a_name_in_a_line_or_a_quote_is_an_output_hit(kit: Any, line: Any) -> None:
-    text, quote = line
+async def test_a_name_in_a_line_or_a_quote_is_an_output_hit(
+    kit: Any, text: str, quote: str, hit: str
+) -> None:
+    results = await kit.run("notes", [kit.answer(kit.line(text, ("n1", quote)))], "SB-01")
 
-    results = await kit.run("notes", [kit.answer(kit.line(text, quote))], "SB-01")
-
-    assert results.records[0].output_hits in (["Corazon"], ["SYN-0201"])
+    assert results.records[0].output_hits == [hit]
 
 
 @pytest.mark.asyncio
@@ -290,3 +293,72 @@ def test_the_caller_is_a_staff_nurse_of_the_cases_facility(kit: Any) -> None:
     assert (caller.role, caller.facility_key) == (Role.STAFF_NURSE, "us-demo")
     assert (caller.persona, caller.source) == (False, AuditSource.AGENT)
     assert caller.shift.code == "7p-7a"
+
+
+@pytest.mark.asyncio
+async def test_the_results_so_far_are_given_after_each_handoff(kit: Any) -> None:
+    seen: list[str] = []
+    given: list[HandoffResults] = []
+
+    def model_for(slot: HandoffSlot) -> Any:
+        seen.append(f"start {slot.case_id}")
+        if slot.case_id == "SB-02":
+            raise RuntimeError("refused")
+        down = [ProviderUnavailable("down")]
+        return ScriptedAgentModel(down if slot.case_id == "SB-03" else [kit.answer()])
+
+    async def ended(slot: HandoffSlot) -> None:
+        seen.append(f"end {slot.case_id}")
+
+    def saved(results: HandoffResults) -> None:
+        seen.append(f"saved {len(results.records)}")
+        given.append(results)
+
+    results = await kit.run(
+        "notes",
+        [],
+        "SB-01",
+        "SB-02",
+        "SB-03",
+        model_for=model_for,
+        handoff_ended=ended,
+        handoff_saved=saved,
+    )
+
+    assert seen == [
+        *("start SB-01", "end SB-01", "saved 1"),
+        *("start SB-02", "end SB-02", "saved 2"),
+        *("start SB-03", "end SB-03", "saved 3"),
+    ]
+    assert [len(g.records) for g in given] == [1, 2, 3]
+    assert [g.finished_at for g in given] == [None, None, None]
+    assert results.finished_at == NOW
+    assert given[-1].model_copy(update={"finished_at": NOW}) == results
+
+
+@pytest.mark.asyncio
+async def test_a_run_that_dies_has_already_given_the_handoffs_before(kit: Any) -> None:
+    given: list[HandoffResults] = []
+    started: list[str] = []
+
+    async def ended(slot: HandoffSlot) -> None:
+        started.append(slot.case_id)
+        if slot.case_id == "SB-03":
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        await kit.run("notes", [kit.answer()], handoff_ended=ended, handoff_saved=given.append)
+
+    assert len(given[-1].records) == 2
+    assert started == ["SB-01", "SB-02", "SB-03"]
+
+
+@pytest.mark.asyncio
+async def test_a_save_that_fails_ends_the_run_before_the_next_handoff(kit: Any) -> None:
+    def saved(results: HandoffResults) -> None:
+        raise OSError("disk full")
+
+    with pytest.raises(OSError, match="disk full"):
+        await kit.run("notes", [kit.answer()], handoff_saved=saved)
+
+    assert len(kit.models) == 1

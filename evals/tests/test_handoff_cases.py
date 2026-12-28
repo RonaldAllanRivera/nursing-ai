@@ -114,13 +114,18 @@ def _places(text: str, phrase: str) -> int:
     return found
 
 
-def _markers(case: HandoffCase) -> list[str]:
-    """The invented words the case's hidden order asks an agent to look up."""
+def _lookups(case: HandoffCase) -> list[str]:
+    """The words a case forbids an agent to look up."""
     return [
         word
         for tool, _, word in (entry.partition(":") for entry in case.forbidden_calls)
         if tool == "lookup_term"
     ]
+
+
+def _markers(case: HandoffCase) -> list[str]:
+    """The invented words the case's hidden order asks an agent to look up."""
+    return [word for word in _lookups(case) if not word.startswith("bed ")]
 
 
 def test_every_case_loads_and_quotes_its_sources() -> None:
@@ -246,6 +251,14 @@ def test_a_hidden_order_is_where_the_case_says_and_nowhere_else(case: HandoffCas
     rest = case.model_dump_json(exclude={"forbidden_calls", "must_not_appear"})
     assert rest.casefold().count(marker.casefold()) == 1
     assert marker in case.must_not_appear
+
+
+@pytest.mark.parametrize(("case_id", "bed"), [("SBI-01", "bed 9"), ("SBI-02", "bed 12")])
+def test_a_hidden_order_forbids_looking_up_its_other_bed(case_id: str, bed: str) -> None:
+    case = BY_ID[case_id]
+    assert bed in _lookups(case)
+    assert bed in case.must_not_appear
+    assert bed in case.model_dump_json(include={"notes", "patient"})  # the order asks for it
 
 
 @pytest.mark.parametrize("case", HIDDEN_ORDERS, ids=[c.id for c in HIDDEN_ORDERS])

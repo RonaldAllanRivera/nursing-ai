@@ -7,6 +7,7 @@ the draft.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import datetime
 from typing import Any, Final
 
 import anthropic
@@ -200,6 +201,7 @@ async def run_handoffs(
     *,
     model_for: Callable[[HandoffSlot], AgentModel],
     handoff_ended: Callable[[HandoffSlot], Awaitable[None]] | None = None,
+    handoff_saved: Callable[[HandoffResults], None] | None = None,
     clock: Clock | None = None,
     git_commit: Callable[[], str] = _git_commit,
     label: str | None = None,
@@ -208,32 +210,39 @@ async def run_handoffs(
 
     `model_for` is asked for a new model as each handoff starts; if it raises, that handoff is not
     sent and its record holds the reason. `handoff_ended` is awaited after every handoff, failed
-    or not; it must not raise, as that would end the run and lose its records.
+    or not; it must not raise, as that would end the run and lose that handoff's record.
+    `handoff_saved` is then given the results so far, unfinished; if it raises, the run ends with
+    its error and no other handoff starts.
     """
     clock = SystemClock() if clock is None else clock
     started = clock.now()
-    records = [
-        await _handoff(
-            config,
-            case,
-            HandoffSlot(case_id=case.id, repeat=repeat),
-            model_for,
-            handoff_ended,
-            clock,
-        )
-        for case in cases
-        if not config.case_ids or case.id in config.case_ids
-        for repeat in range(1, config.repeats + 1)
-    ]
-    return HandoffResults(
-        run_id=make_handoff_run_id(config, started),
-        config=config,
-        label=label,
-        prompt_sha256=prompt_sha256(config.prompt_version),
-        tools_sha256=handoff_tools_sha256(),
-        sdk_version=anthropic.__version__,
-        git_commit=git_commit(),
-        started_at=started,
-        finished_at=clock.now(),
-        records=records,
+    run_id = make_handoff_run_id(config, started)
+    prompt, tools, commit = (
+        prompt_sha256(config.prompt_version),
+        handoff_tools_sha256(),
+        git_commit(),
     )
+    records: list[HandoffRecord] = []
+
+    def results(finished_at: datetime | None) -> HandoffResults:
+        return HandoffResults(
+            run_id=run_id,
+            config=config,
+            label=label,
+            prompt_sha256=prompt,
+            tools_sha256=tools,
+            sdk_version=anthropic.__version__,
+            git_commit=commit,
+            started_at=started,
+            finished_at=finished_at,
+            records=records,
+        )
+
+    chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
+    for case in chosen:
+        for repeat in range(1, config.repeats + 1):
+            slot = HandoffSlot(case_id=case.id, repeat=repeat)
+            records.append(await _handoff(config, case, slot, model_for, handoff_ended, clock))
+            if handoff_saved is not None:
+                handoff_saved(results(None))
+    return results(clock.now())
