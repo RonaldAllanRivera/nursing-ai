@@ -134,6 +134,11 @@ elif tool == "aws":
         if task == "smoke" and os.environ.get("FAKE_SMOKE_READ") != "nothing":
             out["extensions"] = {"vector": "0.8.0", "pg_trgm": "1.6"}
             out["glossary_rows"] = 412
+        if task == "verify-audit-chain":
+            if os.environ.get("FAKE_AUDIT_READ") != "nothing":
+                out["audit_rows"], out["audit_last"] = 7, "7:" + "a" * 64
+            if not ok:
+                out["failed"], out["audit_broken_at"] = ["audit_chain"], 5
         if os.environ.get("FAKE_MISSING_OK") == task:
             out = {"errorMessage": "boom"}
         with open(args[-1], "w") as handle:
@@ -267,6 +272,7 @@ NORMAL_DEMO = [
     "s3 cp index",
     "invalidate",
     "check alarms",
+    "invoke verify-audit-chain",
 ]
 FIRST_DEMO = [
     "pnpm build",
@@ -283,6 +289,7 @@ FIRST_DEMO = [
     "s3 cp index",
     "invalidate",
     "check alarms",
+    "invoke verify-audit-chain",
 ]
 
 
@@ -752,6 +759,31 @@ def test_deploy_prints_a_question_mark_for_what_the_smoke_did_not_say(sandbox: P
     run = run_deploy(sandbox, "demo", extra={"FAKE_SMOKE_READ": "nothing"})
     assert run.result.returncode == 0, run.result.stderr
     assert "deploy: smoke read vector ?, pg_trgm ?, glossary rows ?" in run.result.stdout
+
+
+def test_deploy_prints_the_audit_logs_last_row(sandbox: Path) -> None:
+    # The deploy log keeps a copy of the last row outside the database: only against such a copy do
+    # rows cut from the end show.
+    run = run_deploy(sandbox, "demo")
+    lines = run.result.stdout.splitlines()
+    check = lines.index("deploy: verify-audit-chain")
+    assert lines[check + 1] == f"deploy: audit log ok, 7 rows, last 7:{'a' * 64}"
+
+
+def test_deploy_prints_a_question_mark_for_what_the_chain_check_did_not_say(sandbox: Path) -> None:
+    run = run_deploy(sandbox, "demo", extra={"FAKE_AUDIT_READ": "nothing"})
+    assert run.result.returncode == 0, run.result.stderr
+    assert "deploy: audit log ok, ? rows, last ?" in run.result.stdout
+
+
+def test_a_broken_audit_log_ends_the_deploy_red_after_every_step(sandbox: Path) -> None:
+    # A changed row never mends, so stopping earlier would block every later deploy, a fix too.
+    run = run_deploy(sandbox, "demo", extra={"FAKE_FAIL_TASK": "verify-audit-chain"})
+    assert run.result.returncode != 0
+    assert steps(run) == NORMAL_DEMO
+    assert "deploy: verify-audit-chain failed (audit_chain)" in run.result.stderr
+    assert "deploy: the audit log is broken at row 5" in run.result.stderr
+    assert "deploy: done" not in run.result.stdout
 
 
 def test_only_the_smoke_prints_a_read_line(sandbox: Path) -> None:

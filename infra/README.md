@@ -60,6 +60,7 @@ reach from outside. Its `POST /events` takes `{"task": "..."}`:
 | `migrate` | Runs the database migrations. |
 | `seed-demo` | Loads the synthetic demo data. Demo environment only; prod refuses it. |
 | `smoke` | Checks every dependency, as below. |
+| `verify-audit-chain` | Checks that no row of the audit log was changed. It also answers `audit_rows`, `audit_last` (`SEQ:HASH`, the last row) and `audit_broken_at`. Send `"expect": "SEQ:HASH"`, a row noted earlier, to find rows cut from the end too. |
 
 It answers with JSON, `{"task": ..., "ok": true|false, "failed": [names]}`, and the deploy script
 reads `ok`. `smoke` checks:
@@ -241,7 +242,8 @@ In order, it:
    image (it waits up to 5 minutes for the state lock). On the **first deploy** the ops function does not exist yet, so the apply comes first and
    the migration after it. The first apply is slow, because the functions wait for CloudFront.
 5. In `demo` only, runs `seed-demo`.
-6. Runs `smoke`. Any task whose answer is not `ok` stops the deploy.
+6. Runs `smoke`. Any task whose answer is not `ok` stops the deploy. (`verify-audit-chain` runs last,
+   in step 9.)
 7. Uploads the web app to S3. Vite's content-hashed `assets/` get a one-year
    `immutable` cache header and are never deleted, so a tab still on the old build can load its
    lazy routes (a few KB of old files stay); every other file (the fonts and their licence) gets `no-cache`, and
@@ -250,6 +252,10 @@ In order, it:
    `/index.html` in CloudFront.
 8. Checks the alarms: one in `ALARM`, or one watching the wrong HTTP API or queue, fails the
    deploy. One still in `INSUFFICIENT_DATA` (new alarms start there) prints a warning with its name.
+9. Runs `verify-audit-chain` and prints the audit log's last row (`SEQ:HASH`), so each deploy's
+   output keeps a copy outside the database. A broken log fails the deploy only here, when everything
+   is already live: a changed row never mends, so an earlier stop would block every later deploy.
+   The check does not send an earlier copy back; do that by hand with `expect`.
 
 If a first deploy's apply fails after it made the ops function but before the database can be
 reached, the next run no longer looks like a first deploy, so it takes the normal path (migrate

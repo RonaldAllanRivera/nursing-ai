@@ -350,6 +350,13 @@ async def test_a_known_head_that_matches_passes(engine: AsyncEngine) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_row_number_below_zero_is_refused(engine: AsyncEngine) -> None:
+    # The log starts at row 1: a caller that skipped `parse_expect` must not be told "ok".
+    with pytest.raises(ValueError, match="row number"):
+        await check_chain(engine, expect=(-1, "f" * 64))
+
+
+@pytest.mark.asyncio
 async def test_a_known_head_with_another_hash_breaks_at_that_row(engine: AsyncEngine) -> None:
     await _fill(engine, 3)
     assert (await check_chain(engine, expect=(2, "f" * 64))).broken_at == 2

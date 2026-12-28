@@ -70,7 +70,9 @@ or a line of a note written into it by mistake would stay there.
   (`make verify-audit-chain EXPECT=SEQ:HASH` on a local database, the `verify-audit-chain` ops task
   on AWS). It prints `ok: N rows, last SEQ:HASH`, or `broken at row SEQ` and exits 1. Note that
   `SEQ:HASH` outside the database after each check, and at least before a deploy, a restore or a
-  change in who has full rights; the next check passes the latest one back with `--expect`.
+  change in who has full rights; the next check passes the latest one back with `--expect`
+  (`"expect"` in the ops task). Each deploy ends with this check and prints that row, so its output
+  is one such copy.
 - **The log names no one by itself.** Reading it means looking the ids up, and a row can outlive
   what its id pointed to, because no foreign key protects it.
 - **A new kind of event, or a new detail, is a code change and a migration** (the kinds are also a

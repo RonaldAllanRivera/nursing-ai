@@ -196,6 +196,8 @@ async def check_chain(
     """
     if batch < 1:
         raise ValueError("batch must be at least 1")
+    if expect is not None and expect[0] < 0:
+        raise ValueError("a row number is never below 0")
     rows, last, broken_at = 0, None, None
     expected_seen: str | None = None
     async with engine.connect() as conn:

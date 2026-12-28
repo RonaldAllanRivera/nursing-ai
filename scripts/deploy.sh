@@ -2,7 +2,7 @@
 # Deploys the whole stack for one environment: builds the web app (first, without any AWS_*
 # variable), builds the image once and pushes it to ECR, points the ops function at it, migrates,
 # applies infra/live with that image, seeds the demo (demo only), smoke-tests, uploads the web app
-# and checks the alarms.
+# and checks the alarms and the audit log.
 #
 #   scripts/deploy.sh demo|prod
 #
@@ -202,7 +202,15 @@ if not isinstance(answer, dict) or answer.get("ok") is not True:
     failed = answer.get("failed") if isinstance(answer, dict) else None
     names = ", ".join(str(n) for n in failed) if isinstance(failed, list) else "no answer"
     print(f"deploy: {task} failed ({names})", file=sys.stderr)
+    broken = answer.get("audit_broken_at") if isinstance(answer, dict) else None
+    if isinstance(broken, int):
+        print(f"deploy: the audit log is broken at row {broken}", file=sys.stderr)
     sys.exit(1)
+if task == "verify-audit-chain":
+    # Ids and hashes only. This copy, outside the database, is what shows rows cut from the end.
+    rows, last = answer.get("audit_rows"), answer.get("audit_last")
+    count = "?" if rows is None else rows
+    print(f"deploy: audit log ok, {count} rows, last {last or '?'}")
 if task == "smoke":
     # What the smoke read from the database; a value it did not report prints as ?.
     found = answer.get("extensions")
@@ -330,6 +338,9 @@ main() {
   run_ops_task smoke
   upload_web
   check_alarms
+  # Last: a changed row never mends, so stopping any earlier would block every later deploy, one
+  # that fixes the cause too. Everything is live by now; the deploy still ends red.
+  run_ops_task verify-audit-chain
   say "done: ${IMAGE_TAG}"
 }
 

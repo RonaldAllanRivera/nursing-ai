@@ -15,6 +15,7 @@ from nursing_api.ops import OpsResult
 from nursing_api.routes import events
 from nursing_api.settings import Settings
 from nursing_core.demo import load_demo_cases
+from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
 from nursing_core.domain.errors import DatabaseWaking
 from nursing_core.domain.jobs import JobFailure, JobStatus
 from nursing_core.storage import tables
@@ -184,9 +185,11 @@ async def test_a_job_whose_outcome_cannot_be_recorded_answers_5xx(
 class FakeOps:
     def __init__(self) -> None:
         self.tasks: list[str] = []
+        self.expected: list[tuple[int, str] | None] = []
 
-    async def run(self, task: str) -> OpsResult:
+    async def run(self, task: str, *, expect: tuple[int, str] | None = None) -> OpsResult:
         self.tasks.append(task)
+        self.expected.append(expect)
         failed = ["sqs"] if task == "smoke" else []
         return OpsResult(task=task, ok=not failed, failed=failed)
 
@@ -232,7 +235,7 @@ async def test_ops_answer_is_the_task_ok_and_failed_names_with_500_when_not_ok()
 @pytest.mark.asyncio
 async def test_smoke_answer_also_carries_what_it_read_and_other_tasks_do_not() -> None:
     class ReadingOps(FakeOps):
-        async def run(self, task: str) -> OpsResult:
+        async def run(self, task: str, *, expect: tuple[int, str] | None = None) -> OpsResult:
             return OpsResult(
                 task=task,
                 ok=True,
@@ -276,6 +279,62 @@ async def test_a_failed_smoke_still_says_what_it_read_and_null_when_it_read_noth
         "extensions": {},
         "glossary_rows": None,
     }
+
+
+@pytest.mark.asyncio
+async def test_the_chain_check_answers_what_it_read_and_takes_a_noted_row(
+    database_url: str, clock: MutableClock
+) -> None:
+    ask = {"task": "verify-audit-chain"}
+    async with running_app(database_url, clock, app_role="ops") as app:
+        for _ in range(2):
+            await app.state.audit.record(
+                NewAuditEvent(
+                    kind=AuditKind.HANDOFF_VIEWED, source=AuditSource.SYSTEM, actor_id=None
+                )
+            )
+        async with client_for(app) as client:
+            whole = await client.post("/events", json=ask)
+            last = whole.json()["audit_last"]
+            known = await client.post("/events", json={**ask, "expect": last})
+            cut = await client.post("/events", json={**ask, "expect": f"3:{'a' * 64}"})
+    assert whole.status_code == 200
+    assert whole.json() == {
+        "task": "verify-audit-chain",
+        "ok": True,
+        "failed": [],
+        "audit_rows": 2,
+        "audit_last": last,
+        "audit_broken_at": None,
+    }
+    assert last.startswith("2:")
+    assert (known.status_code, known.json()) == (200, whole.json())
+    # Rows cut from the end leave no break: only the noted row shows that row 3 is missing.
+    assert (cut.status_code, cut.json()["audit_broken_at"]) == (500, 3)
+    assert cut.json()["failed"] == ["audit_chain"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("expect", ["3", "x:y", f"-1:{'a' * 64}", 7, ["1"], {}, "", None])
+async def test_a_noted_row_that_is_not_seq_and_hash_is_400_and_runs_nothing(
+    expect: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings = Settings(database_url=UNUSED, app_role="ops")
+    app = create_app(settings)
+    app.state.settings = settings  # no lifespan runs here
+    app.state.ops = FakeOps()
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        bad = await client.post("/events", json={"task": "verify-audit-chain", "expect": expect})
+        other = await client.post("/events", json={"task": "migrate", "expect": expect})
+    assert (bad.status_code, bad.json()) == (
+        400,
+        {"task": "verify-audit-chain", "ok": False, "failed": ["expect"]},
+    )
+    assert "ops task refused" in caplog.text
+    # Only the chain check has a noted row: another task never looks at the word.
+    assert other.status_code == 200
+    assert (app.state.ops.tasks, app.state.ops.expected) == (["migrate"], [None])
 
 
 @pytest.mark.asyncio
