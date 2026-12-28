@@ -10,10 +10,11 @@ a half times the estimate stops before its next chunk.
 
 import json
 import math
+import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from functools import cache
 from typing import Any, Final, Protocol
 from uuid import UUID, uuid4
@@ -41,6 +42,10 @@ HAIKU: Final = "claude-haiku-5-5"
 _CHARS_PER_TOKEN: Final = Decimal("3.5")
 _HAIKU_FACTOR: Final = Decimal("1.3")
 _JUDGE_EXPECTED_OUTPUT: Final = 300  # a verdict list is short
+CAP_NAME: Final = "AI_MONTHLY_CAP_USD"
+# The exit code of a live run that billed past its estimate or stopped early: going on needs a
+# fresh OK of a new estimate.
+NEEDS_A_FRESH_OK: Final = 3
 
 
 class LiveRefused(Exception):
@@ -447,6 +452,31 @@ def judge_spend(results: RunResults) -> SpendCheck | None:
         return None
     stopped = _first_stop(f.reason for f in results.judge.failures.values())
     return SpendCheck("judge", results.judge.total_cost_usd, expected, stopped)
+
+
+# what a dry run plans against ---------------------------------------------------------------------
+
+
+def planning_cap(
+    asked: Decimal | None, env_cap: Callable[[], Decimal | str]
+) -> tuple[Decimal | None, str] | str:
+    """What a dry run plans against and how to say it: `--cap-left`, else the whole monthly cap
+    of the environment, else nothing; or what is wrong with that cap."""
+    if asked is None and os.environ.get(CAP_NAME):
+        cap = env_cap()
+        if isinstance(cap, str):
+            return cap
+        return cap, (
+            f"planned against the whole monthly cap (${cap}), not what this month has left: "
+            "pass --cap-left to plan against that"
+        )
+    return asked, f"planned against --cap-left ${asked}"
+
+
+def approve_amount(total: Decimal) -> Decimal:
+    """The amount `--approve-usd` must cover, rounded up to a hundredth of a cent so the printed
+    amount always passes."""
+    return total.quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
 
 
 # the ledger ---------------------------------------------------------------------------------------

@@ -19,7 +19,7 @@ import sys
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import anthropic
@@ -45,13 +45,17 @@ from nursing_evals.gate import (
     load_baseline,
     run_gate,
 )
+from nursing_evals.handoffs import cli as handoffs
 from nursing_evals.metrics import compute_metrics
 from nursing_evals.money import (
+    CAP_NAME,
+    NEEDS_A_FRESH_OK,
     Estimate,
     LiveRefused,
     RunPlan,
     SpendCheck,
     UsageLedger,
+    approve_amount,
     batch_spend,
     chunk_plan,
     describe,
@@ -60,6 +64,7 @@ from nursing_evals.money import (
     guard_live,
     judge_plan,
     judge_spend,
+    planning_cap,
     sync_spend,
 )
 from nursing_evals.recordings import (
@@ -89,10 +94,6 @@ DEFAULT_EMBEDDING_CACHE_DIR = Path("~/.cache/nursing-ai-models/intfloat--multili
 _BATCH_OR_TIMING = (
     "batch and timing runs are live: use --provider anthropic, where the money guards apply"
 )
-# The exit code of a live run that billed past its estimate or stopped early: going on needs a
-# fresh OK of a new estimate.
-NEEDS_A_FRESH_OK = 3
-_CAP_NAME = "AI_MONTHLY_CAP_USD"
 # Errors whose own words are ours to print; any other error is named by its type only, as a
 # provider's or a database's message is not ours to print.
 _OUR_WORDS = (AiBudgetReached, LiveRefused, ValueError, FileExistsError, HoldNotReleased)
@@ -187,6 +188,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     base.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     base.add_argument("--out", type=Path, default=BASELINE_PATH)
+    handoffs.add_arguments(
+        commands.add_parser("handoffs", help="draft every handoff case with one arm"),
+        amount=_decimal,
+    )
     return parser
 
 
@@ -402,11 +407,11 @@ def _env_cap() -> Decimal | str:
     """The monthly cap from the environment, or what is wrong with it: it must be a finite amount
     above 0 (NaN, Infinity, 0 or a negative would switch the cap off or refuse everything)."""
     try:
-        cap = Decimal(os.environ[_CAP_NAME])
+        cap = Decimal(os.environ[CAP_NAME])
     except InvalidOperation:
         cap = None
     if cap is None or not cap.is_finite() or cap <= 0:
-        return f"{_CAP_NAME} must be a finite amount above 0"
+        return f"{CAP_NAME} must be a finite amount above 0"
     return cap
 
 
@@ -619,10 +624,8 @@ def _live_run(args: argparse.Namespace, config: RunConfig) -> int:
 
 
 def _to_approve(got: Estimate) -> str:
-    """The exact amount `--approve-usd` must cover, rounded up to a hundredth of a cent so the
-    printed amount always passes."""
-    total = expected_total(got).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
     parts = "drafts plus judge" if got.judge is not None else "drafts"
+    total = approve_amount(expected_total(got))
     return f"to approve this run: --approve-usd {total} (the expected cost, {parts})"
 
 
@@ -645,17 +648,10 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
     search = _search_settings(args, config)
     if isinstance(search, str):
         return _fail(search)
-    cap_left = args.cap_left
-    basis = f"planned against --cap-left ${cap_left}"
-    if cap_left is None and os.environ.get(_CAP_NAME):
-        cap = _env_cap()
-        if isinstance(cap, str):
-            return _fail(cap)
-        cap_left = cap
-        basis = (
-            f"planned against the whole monthly cap (${cap}), not what this month has left: "
-            "pass --cap-left to plan against that"
-        )
+    planned = planning_cap(args.cap_left, _env_cap)
+    if isinstance(planned, str):
+        return _fail(planned)
+    cap_left, basis = planned
     try:
         got = asyncio.run(_estimate(args, config, search))
     except _DatabaseUnusable as err:
@@ -721,6 +717,18 @@ def _resume(args: argparse.Namespace) -> int:
     return _ended(results, path, [batch_spend(results), judge_spend(results)])
 
 
+def _handoff_services() -> handoffs.Services:
+    """What the handoff command shares with a note run."""
+    return handoffs.Services(
+        live_settings=_live_settings,
+        ledger=_ledger,
+        env_cap=_env_cap,
+        bad_amount=_bad_amount,
+        fail=_fail,
+        database_error=_DatabaseUnusable,
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "resume":
@@ -731,6 +739,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _report(args)
     if args.command == "baseline":
         return _baseline(args)
+    if args.command == "handoffs":
+        return handoffs.run(args, _handoff_services())
     bad = _bad_amount(args)
     if bad is not None:
         return _fail(bad)

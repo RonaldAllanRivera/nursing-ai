@@ -201,7 +201,7 @@ async def run_handoffs(
     *,
     model_for: Callable[[HandoffSlot], AgentModel],
     handoff_ended: Callable[[HandoffSlot], Awaitable[None]] | None = None,
-    handoff_saved: Callable[[HandoffResults], None] | None = None,
+    handoff_saved: Callable[[HandoffResults], object] | None = None,
     clock: Clock | None = None,
     git_commit: Callable[[], str] = _git_commit,
     label: str | None = None,
