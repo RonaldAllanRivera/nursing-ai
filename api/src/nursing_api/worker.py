@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 import structlog
 from nursing_core.agent.loop import agent_opening, run_agent
+from nursing_core.agent.toolbox import ChartToolbox
 from nursing_core.agent.tools import AGENT_TOOLS, ToolName
 from nursing_core.demo import DEMO_SETUP
 from nursing_core.domain.agent import AgentLimits, AgentRun, AgentStop
@@ -37,8 +38,16 @@ from nursing_core.pipeline.fdar import run_fdar_pipeline
 from nursing_core.pipeline.handoff import check_handoff, run_packed
 from nursing_core.pipeline.redact import RedactionSession
 from nursing_core.pipeline.sources import SourcePack
-from nursing_core.ports import AgentModel, Clock, GlossaryRetriever, LlmProvider, Toolbox
+from nursing_core.ports import (
+    AgentModel,
+    AuditLog,
+    Clock,
+    GlossaryRetriever,
+    LlmProvider,
+    Toolbox,
+)
 from nursing_core.prompts import GLOSSARY_PROMPTS, HANDOFF_PROMPT_VERSION
+from nursing_core.storage.chart import PgChartReader
 from nursing_core.storage.glossary import PgGlossaryRepository
 from nursing_core.storage.handoffs import PgHandoffRepository
 from nursing_core.storage.repositories import (
@@ -259,13 +268,19 @@ class DraftWorker:
 ToolboxFactory = Callable[[Caller, RedactionSession, Sequence[ToolName]], Toolbox]
 
 
-def unjoined_toolbox(
-    caller: Caller, session: RedactionSession, names: Sequence[ToolName]
-) -> Toolbox:
-    """Until the chart tools are joined to the worker (the integrator's step), a handoff can't read
-    the chart: raise NotImplementedError, so the job fails as `provider_error`."""
-    del caller, session, names
-    raise NotImplementedError("the chart tools are not joined to the worker yet")
+def chart_toolboxes(engine: AsyncEngine, audit: AuditLog, clock: Clock) -> ToolboxFactory:
+    """The real chart tools, for a handoff's requester: they read that person's own side of the
+    shift's notes, write one audit row a call, and redact with the run's one session, so a name
+    keeps its token from the first tool's answer to the finished draft."""
+    reader = PgChartReader(engine, clock)
+
+    def toolbox_for(
+        caller: Caller, session: RedactionSession, names: Sequence[ToolName]
+    ) -> Toolbox:
+        # The worker made the session from this same patient, so the identity isn't needed here.
+        return ChartToolbox(reader, audit, caller, lambda _identity: session, clock, names)
+
+    return toolbox_for
 
 
 # Packed mode reads the chart with every tool but the glossary lookup: the glossary is sent whole.

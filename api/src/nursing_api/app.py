@@ -54,8 +54,8 @@ from nursing_api.worker import (
     DraftWorker,
     HandoffWorker,
     ToolboxFactory,
+    chart_toolboxes,
     glossary_setup,
-    unjoined_toolbox,
 )
 
 
@@ -138,7 +138,7 @@ def create_app(
                 app.state.users,
                 the_clock,
                 handoff_model_factory(resolved, app.state.usage, the_clock, agent_model_for),
-                toolbox_for or unjoined_toolbox,
+                toolbox_for or chart_toolboxes(engine, app.state.audit, the_clock),
                 emit_ai_spend if resolved.app_role == "worker" else None,
             )
             app.state.handoff_worker = handoff_worker

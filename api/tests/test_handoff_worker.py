@@ -19,7 +19,6 @@ from nursing_api.worker import (
     DEMO_HANDOFF_MODE,
     PACKED_TOOLS,
     HandoffWorker,
-    unjoined_toolbox,
 )
 from nursing_core.agent.fakes import FakeToolbox, ScriptedAgentModel
 from nursing_core.agent.tools import AGENT_TOOLS, ToolName
@@ -54,7 +53,15 @@ from nursing_core.storage import tables
 from pydantic import SecretStr
 from sqlalchemy import func, select
 
-from .helpers import NOW, PH_STAFF, MutableClock, add_invited_nurse, client_for
+from .helpers import (
+    NOW,
+    PH_STAFF,
+    MutableClock,
+    add_invited_nurse,
+    client_for,
+    post_note,
+    sign_in,
+)
 
 TEST_KEY = SecretStr("sk-ant-test-not-real")
 NOTE_TEXT = "Awake and calm, zebracanary-note-text."
@@ -297,6 +304,77 @@ def test_a_demo_persona_always_runs_packed() -> None:
     assert DEMO_HANDOFF_MODE is HandoffMode.PACKED
 
 
+# --- with the real chart tools --------------------------------------------------------------------
+
+
+async def tool_rows(app: FastAPI) -> list[Any]:
+    async with app.state.engine.connect() as conn:
+        event = tables.audit_event
+        query = select(event).where(event.c.kind == "tool_called").order_by(event.c.seq)
+        return list((await conn.execute(query)).all())
+
+
+def sent_text(models: ModelSpy) -> str:
+    """Everything the model was sent in the whole run."""
+    return json.dumps(
+        [message.blocks for request in models.model.requests for message in request.messages]
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", list(HandoffMode))
+async def test_a_handoff_on_real_postgres_logs_every_tool_call(
+    database_url: str, clock: MutableClock, mode: HandoffMode
+) -> None:
+    asked = [ToolName.SHIFT_NOTES, ToolName.ALLERGIES, ToolName.LOOKUP_TERM]
+    arguments = {ToolName.LOOKUP_TERM: {"term": "BP"}}
+    calls = [ToolCall(id=n.value, name=n.value, arguments=arguments.get(n, {})) for n in asked]
+    reading = AgentTurn(
+        blocks=[{"type": "text", "text": "reading"}],
+        tool_calls=calls,
+        output=None,
+        generation=generation(),
+    )
+    script: list[AgentTurn | Exception] = [answer_turn()]
+    if mode is HandoffMode.AGENT:
+        script.insert(0, reading)
+    models = ModelSpy(script)
+    async with handoff_app(database_url, clock, models=models) as app:  # the app's own tools
+        patient = (await app.state.patients.list_patients("ph-demo"))[0]
+        name = (await app.state.patients.get_patient(patient.id)).identity.given_name
+        invited = await add_invited_nurse(app, "ph-demo")
+        for author, text in (
+            (PH_STAFF, f"{name} seen. {NOTE_TEXT}"),
+            (invited, "othersidecanary: pain 6/10."),  # same patient, same shift
+        ):
+            async with client_for(app) as client:
+                await sign_in(client, author)
+                posted = await post_note(client, patient.id, text, "note-1")
+                assert posted.status_code == 202, posted.text
+        handoff = await ask(app, mode)
+        await app.state.handoff_worker.run(handoff.id)
+        done = await app.state.handoffs.get(handoff.id)
+        rows = await tool_rows(app)
+
+    assert done.status is JobStatus.SUCCEEDED, done.failure
+    assert done.draft is not None
+    assert [line.status for line in done.draft.lines] == [LineStatus.SOURCE_FOUND]
+    expected = asked if mode is HandoffMode.AGENT else PACKED_TOOLS
+    assert [row.details["tool"] for row in rows] == [tool.value for tool in expected]
+    assert {row.details["outcome"] for row in rows} == {"ok"}
+    assert {(row.source, row.actor_id, row.encounter_id) for row in rows} == {
+        ("agent", PH_STAFF, handoff.encounter_id)
+    }
+    # The requester's own side only, and with the run's one redaction: the model never sees the
+    # name, and the nurse sees it again in the draft's source.
+    sent = sent_text(models)
+    assert "zebracanary-note-text" in sent
+    assert "othersidecanary" not in sent
+    assert name not in sent
+    assert f"{name} seen." in done.draft.source_text
+    assert "othersidecanary" not in done.draft.source_text
+
+
 # --- failures -----------------------------------------------------------------------------------
 
 
@@ -408,24 +486,6 @@ async def test_notes_that_cannot_be_sent_fail_the_handoff_as_note_unsendable(
         failed = await app.state.handoffs.get(handoff.id)
     assert (failed.status, failed.failure) == (JobStatus.FAILED, JobFailure.NOTE_UNSENDABLE)
     assert models.model.requests == []  # the model was never asked
-
-
-@pytest.mark.asyncio
-async def test_without_the_chart_tools_joined_the_handoff_fails_as_provider_error(
-    database_url: str, clock: MutableClock
-) -> None:
-    models = ModelSpy([answer_turn()])
-    async with handoff_app(database_url, clock, models=models) as app:  # the default toolbox
-        handoff = await ask(app)
-        await app.state.handoff_worker.run(handoff.id)
-        failed = await app.state.handoffs.get(handoff.id)
-    assert (failed.status, failed.failure) == (JobStatus.FAILED, JobFailure.PROVIDER_ERROR)
-    assert models.model.requests == []
-
-
-def test_the_unjoined_toolbox_refuses() -> None:
-    with pytest.raises(NotImplementedError):
-        unjoined_toolbox(None, None, ())  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
