@@ -64,6 +64,15 @@ class StoppedMidway(Exception):
     failure, so it reads "stopped midway: ...", never as a handoff that was not sent."""
 
 
+class RecordedStop(Exception):
+    """A replay that ran out of recorded answers where the recorded handoff was stopped by its
+    cost or time limit, which a replay, costing nothing and taking no time, would not reach."""
+
+    def __init__(self, stop: AgentStop) -> None:
+        super().__init__(stop.value)
+        self.stop = stop
+
+
 class _Watched:
     """The model of one handoff: keeps every request it was sent, every answer, and what the
     answered turns were billed."""
@@ -181,6 +190,9 @@ async def _handoff(
             )
     except StoppedMidway as err:
         failure = str(err)
+    except RecordedStop as err:
+        stop = err.stop
+        failure = f"stopped: {stop.value}"
     except Exception as err:
         failure = f"{type(err).__name__}: {err}"
     finally:

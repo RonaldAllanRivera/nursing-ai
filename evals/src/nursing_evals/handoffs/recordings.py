@@ -3,7 +3,8 @@
 A folder holds core's agent recordings (one file per turn, named by the request's hash, without
 thinking blocks) and a manifest, `slot.json`. Each handoff has its own folder because repeats of a
 case send the same first request. The manifest holds what the request's hash does not cover, the
-tools' texts above all, so a change to any of it "needs a recorded run".
+tools' texts above all, so a change to any of it "needs a recorded run", and how the handoff
+ended, so that a stop a replay can't reach by itself is given again.
 
 New answers are written to a folder beside the handoff's own, `<case>-r<n>.partial-...`, which
 replay never reads. It takes the old folder's place only when the handoff is complete (a draft, a
@@ -11,6 +12,7 @@ billed failure or a limit stop), so a handoff that dies part way destroys nothin
 answer is deleted.
 """
 
+import contextlib
 import json
 import shutil
 import tempfile
@@ -18,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
-from nursing_core.domain.agent import AgentRequest, AgentTurn
+from nursing_core.domain.agent import AgentRequest, AgentStop, AgentTurn
 from nursing_core.domain.errors import BilledError, ReplayMissing
 from nursing_core.ports import AgentModel
 from nursing_core.prompts import prompt_sha256
@@ -35,6 +37,7 @@ from nursing_evals.handoffs.results import (
     HandoffSlot,
     handoff_tools_sha256,
 )
+from nursing_evals.handoffs.runner import RecordedStop
 from nursing_evals.recordings import (
     BILLED_FAILURES,
     RecordingNotSaved,
@@ -44,6 +47,8 @@ from nursing_evals.recordings import (
 
 HANDOFF_RECORDINGS_DIR: Final = Path(__file__).resolve().parents[3] / "handoff_recordings"
 MANIFEST: Final = "slot.json"
+# The stops that depend on money and time, which a replay has neither of.
+_REPLAYED_STOPS: Final = (AgentStop.COST_CAP, AgentStop.DEADLINE)
 
 
 def handoff_arm_key(config: HandoffConfig) -> str:
@@ -60,7 +65,8 @@ def slot_dir(root: Path, config: HandoffConfig, slot: HandoffSlot) -> Path:
 
 def is_complete(record: HandoffRecord) -> bool:
     """Whether the handoff ran to an end that a replay can give again: a draft or a limit stop
-    (both say why the run stopped), or a billed answer that was rejected."""
+    (both say why the run stopped; a cost or time stop is given again from the manifest), or a
+    billed answer that was rejected."""
     rejected = tuple(f"{name}: " for name in BILLED_FAILURES)
     return record.stop is not None or (record.failure or "").startswith(rejected)
 
@@ -129,10 +135,14 @@ class RecordingSlotModel:
         return self._partial
 
     def _drop_if_empty(self) -> None:
-        """A folder that holds no answer is nothing to keep."""
-        if self._partial is not None and all(p.name == MANIFEST for p in self._partial.iterdir()):
-            shutil.rmtree(self._partial, ignore_errors=True)
-            self._partial = None
+        """A folder that holds no answer is nothing to keep. A folder that can't be read is left:
+        an error here must not take the place of the one that carries the answer's cost."""
+        with contextlib.suppress(OSError):
+            if self._partial is not None and all(
+                p.name == MANIFEST for p in self._partial.iterdir()
+            ):
+                shutil.rmtree(self._partial, ignore_errors=True)
+                self._partial = None
 
     def settle(self, record: HandoffRecord) -> None:
         """Puts the new answers in the handoff's place if it is complete; else they stay beside
@@ -143,6 +153,9 @@ class RecordingSlotModel:
             return
         old = partial.with_name(partial.name.replace(".partial-", ".old-"))
         try:
+            if record.stop is not None:
+                manifest = _manifest(self._config, self._slot) | {"stop": record.stop.value}
+                _write_json(partial / MANIFEST, manifest)
             if self._folder.exists():
                 self._folder.replace(old)
             partial.replace(self._folder)
@@ -185,6 +198,7 @@ class ReplaySlotModel:
         self._config = config
         self._slot = slot
         self._folder = slot_dir(root, config, slot)
+        self._served: set[str] = set()  # the recorded turns this handoff was answered from
 
     def _needs(self, why: str) -> ReplayMissing:
         return ReplayMissing(
@@ -199,7 +213,12 @@ class ReplaySlotModel:
         copies = ", ".join(str(path) for path in beside)
         return f"no recording; an unfinished or set-aside copy is in {copies}"
 
-    def _check_manifest(self) -> None:
+    def _ran_out(self) -> bool:
+        """Whether every recorded answer has been given. One left over means a request changed."""
+        recorded = {path.name for path in self._folder.glob("*.json")} - {MANIFEST}
+        return bool(self._served) and self._served == recorded
+
+    def _check_manifest(self) -> dict[str, Any]:
         path = self._folder / MANIFEST
         if not path.is_file():
             raise self._needs(self._missing())
@@ -216,13 +235,17 @@ class ReplaySlotModel:
         ):
             if any(stored.get(name) != now[name] for name in names):
                 raise self._needs(why)
+        return stored
 
     async def turn(self, request: AgentRequest) -> AgentTurn:
-        self._check_manifest()
+        stop = self._check_manifest().get("stop")
         model = self._config.model
         path = self._folder / f"{agent_replay_key(request, model)}.json"
         if not path.is_file():
+            if stop in _REPLAYED_STOPS and self._ran_out():
+                raise RecordedStop(AgentStop(stop))
             raise self._needs("no recorded answer to this request")
+        self._served.add(path.name)
         try:
             stored: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
             failure = stored.get("failure")

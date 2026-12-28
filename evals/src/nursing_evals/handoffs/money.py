@@ -347,8 +347,10 @@ class HandoffBudget:
         self._silent = 0
         try:
             await self._ledger.release(hold_id)
-        except Exception as err:
-            self._kept += amount
+        except BaseException as err:
+            self._kept += amount  # a Ctrl-C leaves the hold standing too
+            if not isinstance(err, Exception):
+                raise
             self._ledger_failed(err)
 
     def spend(self) -> SpendCheck:
