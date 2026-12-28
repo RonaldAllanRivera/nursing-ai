@@ -13,8 +13,6 @@ Message Batches run sends the same bytes and prices each result at the batch rat
 import asyncio
 import json
 import random
-import re
-import unicodedata
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
@@ -32,6 +30,7 @@ from nursing_core.domain.errors import (
     NoteUnsendable,
     ProviderUnavailable,
 )
+from nursing_core.domain.frame_tags import holds_frame_tag
 from nursing_core.domain.glossary import GlossaryContext
 from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, ProviderResult
 from nursing_core.domain.notes import GenerationInfo
@@ -92,16 +91,7 @@ def _user_text(request: DraftRequest) -> str:
 
 
 # The tags that mark the note and the glossary as data in prompt v2.
-# Read after folding full-width characters to plain ones and dropping format characters (a
-# zero-width space), allowing spaces after the bracket and attributes before the closing one.
-_FRAME_TAG = re.compile(r"<\s*/?\s*(?:rough_note|glossary)(?!\w)[^>]*>", re.IGNORECASE)
-
-
-def _frames_the_note(text: str) -> bool:
-    folded = "".join(
-        c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
-    )
-    return _FRAME_TAG.search(folded) is not None
+_FRAME_TAGS = frozenset({"rough_note", "glossary"})
 
 
 def _glossary_text(entries: list[GlossaryContext]) -> str:
@@ -127,7 +117,7 @@ def user_content(request: DraftRequest) -> str | list[dict[str, Any]]:
         if request.glossary or request.glossary_whole:
             raise ValueError("this prompt version takes no glossary")
         return note
-    if _frames_the_note(request.redacted_text):
+    if holds_frame_tag(request.redacted_text, _FRAME_TAGS):
         raise NoteUnsendable("a note for prompt v2 can't contain the tags that frame it")
     blocks: list[dict[str, Any]] = []
     if request.glossary:

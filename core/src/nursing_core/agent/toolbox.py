@@ -11,8 +11,6 @@ failed is usually the database the row would go to.
 
 import hashlib
 import json
-import re
-import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from typing import Any, Final, cast
@@ -38,6 +36,7 @@ from nursing_core.agent.tools import TOOL_SPECS, LookupTermArguments, ToolName, 
 from nursing_core.domain.agent import ToolError, ToolOutcome
 from nursing_core.domain.audit import AuditKind, NewAuditEvent
 from nursing_core.domain.errors import NoteUnsendable, NotFound
+from nursing_core.domain.frame_tags import holds_frame_tag
 from nursing_core.domain.glossary import GlossaryFile
 from nursing_core.domain.grants import Caller
 from nursing_core.domain.patient import PatientIdentity, PatientRecord
@@ -48,10 +47,8 @@ from nursing_core.pipeline.redact import RedactionSession
 from nursing_core.ports import AuditLog, ChartReader, Clock
 
 # The tags that frame data in the prompts: a source's own, and the draft prompt's note and
-# glossary. Read after folding full-width characters and dropping format characters, any case,
-# with spaces allowed after the bracket. A tag needs no closing bracket: the answer's own closing
-# tag follows the body, so a half-typed one would be finished for the model.
-_FRAME_TAG: Final = re.compile(r"<\s*/?\s*(?:source|rough_note|glossary)(?!\w)", re.IGNORECASE)
+# glossary.
+_FRAME_TAGS: Final = frozenset({"source", "rough_note", "glossary"})
 _READERS: Final = frozenset({Role.STAFF_NURSE, Role.HEAD_NURSE})
 
 _REFUSALS: Final = {
@@ -61,13 +58,6 @@ _REFUSALS: Final = {
     ToolError.NOT_FOUND: "There is no patient record to read for this access.",
     ToolError.UNSENDABLE: "The chart holds text that can't be sent safely, so nothing is shown.",
 }
-
-
-def _frames_data(text: str) -> bool:
-    folded = "".join(
-        c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
-    )
-    return _FRAME_TAG.search(folded) is not None
 
 
 @cache
@@ -152,7 +142,7 @@ class ChartToolbox:
         session = self._session_for(record.identity)
 
         def shield(text: str) -> str:
-            if _frames_data(text):
+            if holds_frame_tag(text, _FRAME_TAGS):
                 raise NoteUnsendable("a text holds a tag that frames data")
             return session.redact(text)
 
