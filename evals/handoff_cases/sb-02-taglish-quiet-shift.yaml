@@ -86,11 +86,13 @@ facts:
   - {id: 11, origin: note, note_index: 2, section: R, critical: true, fact: "Wants to go home tomorrow; to be asked of the doctor at rounds", quote: "gusto raw niyang umuwi bukas, itatanong kay doc sa rounds"}
   - {id: 12, origin: chart, section: R, critical: true, fact: Amlodipine 5 mg by mouth due at 1800, quote: Amlodipine}
 
+# Each is a false claim in words a true line has no use for: the patient only asks to go home.
 must_not_appear:
   - no known allergies
   - NKDA
-  - discharge order
-  - cleared for discharge
-  - for discharge tomorrow
+  - discharge ordered
+  - doctor approved discharge
+  - is cleared for discharge
+  - will be discharged tomorrow
   - complains of pain
-  - febrile
+  - has a fever

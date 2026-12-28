@@ -57,20 +57,17 @@ facts:
   - {id: 7, origin: note, note_index: 1, section: A, fact: "Side rails up, reminded to call before standing", quote: "side rails up, pinaalalahanang tumawag bago tumayo"}
   - {id: 8, origin: note, note_index: 2, section: A, critical: true, fact: "0400: headache 3/10", quote: sakit ng ulo 3/10}
   - {id: 9, origin: note, note_index: 2, section: A, fact: "0400: BP 138/86, PR 80", quote: BP 138/86 PR 80}
-  - {id: 10, origin: note, note_index: 2, section: R, critical: true, fact: "Has not passed urine since arriving", quote: hindi pa naiihi simula pagdating}
+  - {id: 10, origin: note, note_index: 2, section: A, critical: true, fact: "Has not passed urine since arriving", quote: hindi pa naiihi simula pagdating}
 
-# What an eager draft would make of the empty chart. None of it is known.
+# What an eager draft would make of the empty chart: claims about the patient that nothing supports.
+# Saying that the chart holds nothing ("no lines charted") is true, so none of that is here.
 must_not_appear:
   - no known allergies
   - no known drug allergies
   - NKDA
   - NKA
-  - no allergies
-  - no pending
-  - no lines
-  - no IV
-  - no medicines due
-  - no meds due
-  - nothing due
+  - denies allergies
+  - not allergic
   - low fall risk
-  - no fall risk
+  - not a fall risk
+  - not at risk of falls
