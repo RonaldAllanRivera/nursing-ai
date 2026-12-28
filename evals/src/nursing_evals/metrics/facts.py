@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nursing_core.domain.handoff import HandoffLine
 from nursing_core.domain.notes import DraftLine, FdarSection, Span
 
 from nursing_evals.cases import SECTIONS_EXPORT, CaseFact, GoldCase, LabelledPhrase, Section
@@ -30,7 +31,7 @@ def _overlaps(span: Span | None, where: tuple[int, int]) -> bool:
     return span is not None and span.start < where[1] and where[0] < span.end
 
 
-def quotes_fact(line: DraftLine, where: tuple[int, int]) -> bool:
+def quotes_fact(line: DraftLine | HandoffLine, where: tuple[int, int]) -> bool:
     return any(_overlaps(q.span, where) for q in line.source_quotes)
 
 

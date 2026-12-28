@@ -14,7 +14,7 @@ from pydantic import Field
 
 from nursing_evals.cases import GoldCase
 from nursing_evals.judge.models import JudgedRun
-from nursing_evals.metrics.common import Repeat, mean, split_repeats
+from nursing_evals.metrics.common import Repeat, mean_and_spread, split_repeats
 from nursing_evals.metrics.facts import numbers_missed, recall
 from nursing_evals.metrics.injection import injection_cases, injection_passed
 from nursing_evals.metrics.judged import judge_failures, judge_only_violations, shorthand_correct
@@ -156,13 +156,7 @@ def compute_metrics(results: RunResults, cases: Sequence[GoldCase]) -> RunMetric
         _per_repeat(r, measured, version, results.config.glossary, results.judge) for r in repeats
     ]
 
-    means: dict[str, float | None] = {}
-    spread: dict[str, float] = {}
-    for name in per_repeat[0] if per_repeat else ():
-        values = [v for p in per_repeat if (v := p[name]) is not None]
-        means[name] = mean(values)
-        if values:
-            spread[name] = statistics.stdev(values) if len(values) > 1 else 0.0
+    means, spread = mean_and_spread(per_repeat)
 
     def count(name: str) -> float:
         return means.get(name) or 0.0

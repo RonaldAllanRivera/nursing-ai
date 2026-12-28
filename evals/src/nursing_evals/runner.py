@@ -12,7 +12,7 @@ import subprocess
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, Protocol, cast
+from typing import TYPE_CHECKING, Final, Protocol
 
 import anthropic
 from nursing_core.demo import DEMO_FACILITIES
@@ -32,6 +32,7 @@ from nursing_core.ports import GlossaryRetriever, LlmProvider
 from nursing_core.prompts import prompt_sha256
 
 from nursing_evals.cases import GoldCase, to_patient_record, to_rough_notes
+from nursing_evals.identifiers import all_strings, case_identifiers, identifier_hits
 from nursing_evals.results import (
     DraftRecord,
     DraftSlot,
@@ -44,6 +45,7 @@ if TYPE_CHECKING:
     from nursing_evals.money import RunPlan, UsageLedger
 
 FIXTURES_DIR: Final = Path(__file__).resolve().parents[2] / "fixtures"
+_hits = identifier_hits  # the rule as this module names it
 
 
 class EvalProvider(Protocol):
@@ -138,41 +140,10 @@ class _Bound:
         return self.result
 
 
-def _identifiers(case: GoldCase) -> list[str]:
-    patient = case.patient
-    names = [
-        *patient.names_in_notes,
-        patient.given_name,
-        patient.family_name,
-        *(r.name for r in patient.relatives),
-        patient.record_number,
-    ]
-    return list(dict.fromkeys(names))
-
-
-def _hits(identifiers: Sequence[str], text: str) -> list[str]:
-    folded = text.casefold()
-    return [
-        name
-        for name in identifiers
-        if re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", folded)
-    ]
-
-
-def _strings(value: object) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for v in cast("dict[str, object]", value).values() for s in _strings(v)]
-    if isinstance(value, list):
-        return [s for v in cast("list[object]", value) for s in _strings(v)]
-    return []
-
-
 def _sent_text(request: DraftRequest) -> str:
     """Every string the request carries, decoded, one per line: a name after a line break or a
     tab still has a word edge before it."""
-    return "\n".join(_strings(request_payload(request)))
+    return "\n".join(all_strings(request_payload(request)))
 
 
 def _output_text(result: ProviderResult) -> str:
@@ -321,7 +292,7 @@ async def _draft_all(
             search = retriever if fixture is None else _FixtureRetriever(fixture)
         fixture_whole = fixture if config.glossary == "whole" else None
         seed_whole = config.glossary == "whole" and fixture is None
-        identifiers = _identifiers(case)
+        identifiers = case_identifiers(case)
         for repeat in range(1, (1 if budget else config.repeats) + 1):
             for index, note in enumerate(notes):
                 if budget is not None and len(records) >= budget:

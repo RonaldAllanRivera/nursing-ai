@@ -1,9 +1,11 @@
 """What every metric shares: one repeat's drafts, a line's text, and the whole-phrase rule."""
 
 import re
-from collections.abc import Iterator, Sequence
+import statistics
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
+from nursing_core.domain.handoff import HandoffLine
 from nursing_core.domain.notes import DraftLine
 from nursing_core.pipeline.text import find_span, prepare
 
@@ -51,12 +53,27 @@ def any_whole_phrase(phrase: str, texts: Sequence[str]) -> bool:
     return any(whole_phrase(phrase, t) for t in texts)
 
 
-def texts_of(lines: Sequence[DraftLine]) -> list[str]:
+def texts_of(lines: Sequence[DraftLine] | Sequence[HandoffLine]) -> list[str]:
     return [ln.text for ln in lines]
 
 
 def mean(values: Sequence[float]) -> float | None:
     return sum(values) / len(values) if values else None
+
+
+def mean_and_spread(
+    per_repeat: Sequence[Mapping[str, float | None]],
+) -> tuple[dict[str, float | None], dict[str, float]]:
+    """Each measure's mean over the repeats that could measure it, and its sample standard
+    deviation (0.0 for one repeat)."""
+    means: dict[str, float | None] = {}
+    spread: dict[str, float] = {}
+    for name in per_repeat[0] if per_repeat else ():
+        values = [v for p in per_repeat if (v := p[name]) is not None]
+        means[name] = mean(values)
+        if values:
+            spread[name] = statistics.stdev(values) if len(values) > 1 else 0.0
+    return means, spread
 
 
 def number_in_note(note_text: str, number: str) -> bool:
