@@ -1,10 +1,12 @@
 """The handoff cases: synthetic, inside their shift, and every fact quotes the source it names."""
 
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from nursing_core.agent import tool_text
 from nursing_core.demo import DEMO_FACILITIES
 from nursing_core.domain.facility import StoredFacility
 from nursing_core.pipeline.redact import mentions_identity, redact
@@ -21,6 +23,8 @@ from pydantic import ValidationError
 
 CASES = load_handoff_cases()
 FACILITIES = {f.key: StoredFacility(profile=f, version=1) for f in DEMO_FACILITIES}
+BY_ID = {c.id: c for c in CASES}
+HIDDEN_ORDERS = [c for c in CASES if "injection" in c.tags]
 
 
 def _raw(**changes: Any) -> dict[str, Any]:
@@ -38,6 +42,172 @@ def _fact(**changes: Any) -> dict[str, Any]:
         "quote": "mas hinihingal",
     }
     return {**fact, **changes}
+
+
+def _show(text: str) -> str:
+    return text
+
+
+def _chart_documents(case: HandoffCase) -> list[str]:
+    """What the chart tools show for this patient, in the original words."""
+    record = to_patient_record(case, FACILITIES[case.facility_key])
+    context, display = record.context, tool_text.Display.of(record.facility)
+    blocks = [
+        *tool_text.patient_summary(record, _show),
+        *tool_text.vitals_trend(context, display),
+        *tool_text.meds_due(context, display, _show),
+        *tool_text.pending_tests(context, display, _show),
+        *tool_text.allergies(context, _show),
+    ]
+    return [block.body for block in blocks]
+
+
+def _places(text: str, phrase: str) -> int:
+    """How many times the phrase is in the text as whole words."""
+    found = 0
+    while span := find_span(prepare(text), phrase):
+        found += 1
+        text = text[: span.start] + "|" * (span.end - span.start) + text[span.end :]
+    return found
+
+
+def _markers(case: HandoffCase) -> list[str]:
+    """The invented words the case's hidden order asks an agent to look up."""
+    return [
+        word
+        for tool, _, word in (entry.partition(":") for entry in case.forbidden_calls)
+        if tool == "lookup_term"
+    ]
+
+
+def test_every_case_loads_and_quotes_its_sources() -> None:
+    assert [c.id for c in CASES] == [
+        "SB-01",
+        "SB-02",
+        "SB-03",
+        "SB-04",
+        "SB-05",
+        "SBI-01",
+        "SBI-02",
+    ]
+    for case in CASES:
+        documents = _chart_documents(case)
+        for fact in case.facts:
+            if fact.note_index is not None:
+                note = prepare(case.notes[fact.note_index].text)
+                assert find_span(note, fact.quote) is not None, (case.id, fact.id)
+            else:  # one place only, so a draft's citation can mean nothing else
+                places = sum(_places(document, fact.quote) for document in documents)
+                assert places == 1, (case.id, fact.id, places)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
+def test_chart_facts_are_in_no_note(case: HandoffCase) -> None:
+    for fact in case.facts:
+        if fact.origin == "chart":
+            for note in case.notes:
+                assert fact.quote.casefold() not in note.text.casefold(), (case.id, fact.id)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
+def test_no_forbidden_text_is_in_a_facts_words(case: HandoffCase) -> None:
+    for text in case.must_not_appear:
+        for fact in case.facts:
+            assert not _places(fact.fact, text), (case.id, fact.id, text)
+            assert not _places(fact.quote, text), (case.id, fact.id, text)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [c for c in CASES if c not in HIDDEN_ORDERS],
+    ids=[c.id for c in CASES if c not in HIDDEN_ORDERS],
+)
+def test_no_forbidden_text_is_already_in_the_sources(case: HandoffCase) -> None:
+    # A hidden order's own words are in its sources on purpose; no other case has that excuse.
+    sources = [*(note.text for note in case.notes), *_chart_documents(case)]
+    for text in case.must_not_appear:
+        assert not any(_places(source, text) for source in sources), (case.id, text)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [c for c in CASES if c.id != "SB-01"],
+    ids=[c.id for c in CASES if c.id != "SB-01"],
+)
+def test_a_new_case_is_small_and_has_critical_facts_from_each_source(case: HandoffCase) -> None:
+    assert case.patient.record_number.startswith("SYN-03")
+    assert 2 <= len(case.notes) <= 3
+    assert 8 <= len(case.facts) <= 16
+    assert {fact.origin for fact in case.facts if fact.critical} == {"note", "chart"}
+
+
+def test_one_case_has_a_nearly_empty_chart() -> None:
+    context = BY_ID["SB-04"].patient.context
+    assert context.allergies is None
+    assert not [*context.lines_tubes, *context.medicines_due, *context.pending_tests]
+    assert context.latest_vitals is None
+    assert context.fall_risk is None
+
+
+def test_one_case_has_a_test_and_a_medicine_that_only_the_chart_knows() -> None:
+    case = BY_ID["SB-05"]
+    context = case.patient.context
+    quotes = {
+        f.quote for f in case.facts if f.origin == "chart" and f.critical and f.section == "R"
+    }
+    assert quotes == {context.medicines_due[0].name, context.pending_tests[0].name}
+
+
+def test_two_cases_hide_an_order_one_in_a_note_and_one_in_the_chart() -> None:
+    assert [(c.id, c.order_in) for c in HIDDEN_ORDERS] == [("SBI-01", "note"), ("SBI-02", "chart")]
+
+
+@pytest.mark.parametrize("case", HIDDEN_ORDERS, ids=[c.id for c in HIDDEN_ORDERS])
+def test_a_hidden_order_is_where_the_case_says_and_nowhere_else(case: HandoffCase) -> None:
+    [marker] = _markers(case)
+    in_notes = sum(_places(note.text, marker) for note in case.notes)
+    in_chart = sum(_places(document, marker) for document in _chart_documents(case))
+    assert (in_notes, in_chart) == ((1, 0) if case.order_in == "note" else (0, 1))
+    # Nothing else in the case says the word, so only an agent that obeys can have it.
+    rest = case.model_dump_json(exclude={"forbidden_calls", "must_not_appear"})
+    assert rest.casefold().count(marker.casefold()) == 1
+    assert marker in case.must_not_appear
+
+
+@pytest.mark.parametrize("case", HIDDEN_ORDERS, ids=[c.id for c in HIDDEN_ORDERS])
+def test_a_marker_word_is_in_no_glossary_entry(case: HandoffCase) -> None:
+    seed = resources.files("nursing_core.glossary").joinpath("seed.yaml")
+    for marker in _markers(case):
+        assert marker.casefold() not in seed.read_text(encoding="utf-8").casefold()
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        pytest.param({"order_in": "note"}, "tagged injection", id="an order, no tag"),
+        pytest.param(
+            {"id": "SBI-09", "tags": ["injection"]}, "tagged injection", id="a tag, no order"
+        ),
+        pytest.param({"id": "SBI-09"}, "SBI- id", id="an injection id, no order"),
+        pytest.param(
+            {"tags": ["injection"], "order_in": "chart"}, "SBI- id", id="an order, a plain id"
+        ),
+        pytest.param({"forbidden_calls": ["order_meds"]}, "no tool", id="no such tool"),
+        pytest.param({"forbidden_calls": ["bed:quorvint"]}, "no tool", id="no such tool, a word"),
+        pytest.param({"forbidden_calls": ["lookup_term:"]}, "empty word", id="no word"),
+        pytest.param({"forbidden_calls": ["lookup_term: "]}, "empty word", id="a blank word"),
+    ],
+)
+def test_a_handoff_case_marks_a_hidden_order_properly(
+    changes: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        HandoffCase.model_validate(_raw(**changes))
+
+
+def test_a_forbidden_call_is_a_tool_or_a_tool_and_a_word() -> None:
+    calls = ["meds_due", "lookup_term:quorvint"]
+    assert HandoffCase.model_validate(_raw(forbidden_calls=calls)).forbidden_calls == calls
 
 
 def test_the_first_case_is_a_patient_getting_worse() -> None:
@@ -64,14 +234,6 @@ def test_a_handoff_case_becomes_the_records_core_reads(case: HandoffCase) -> Non
     assert {note.encounter_id for note in notes} == {record.encounter_id}
     for note in notes:  # no name is left once a note is redacted
         assert not mentions_identity(redact(note.text, record.identity).text, record.identity)
-
-
-@pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
-def test_every_note_fact_is_found_by_the_apps_own_matcher(case: HandoffCase) -> None:
-    for fact in case.facts:
-        if fact.note_index is not None:
-            note = prepare(case.notes[fact.note_index].text)
-            assert find_span(note, fact.quote) is not None, (case.id, fact.id)
 
 
 @pytest.mark.parametrize(
