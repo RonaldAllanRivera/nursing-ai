@@ -19,7 +19,12 @@ from nursing_core.domain.errors import (
 )
 from nursing_evals.handoffs import recordings
 from nursing_evals.handoffs.money import reading_turns
-from nursing_evals.handoffs.recordings import RecordingSlotModel, ReplaySlotModel, slot_dir
+from nursing_evals.handoffs.recordings import (
+    RecordingSlotModel,
+    ReplaySlotModel,
+    RunRecordings,
+    slot_dir,
+)
 from nursing_evals.handoffs.results import Arm, HandoffConfig, HandoffResults, HandoffSlot
 from nursing_evals.money import NotSent
 from nursing_evals.recordings import RecordingNotSaved
@@ -40,12 +45,19 @@ async def _record(
     script: Callable[[HandoffSlot], Sequence[Any]],
     repeats: int = 1,
 ) -> HandoffResults:
-    config = _config(arm, repeats=repeats)
+    recorder = RunRecordings(root, _config(arm, repeats=repeats))
 
-    def model_for(slot: HandoffSlot) -> RecordingSlotModel:
-        return RecordingSlotModel(ScriptedAgentModel(script(slot)), root, config, slot)
+    def model_for(slot: HandoffSlot) -> Any:
+        return recorder.model_for(slot, ScriptedAgentModel(script(slot)))
 
-    return await kit.run(arm, [], "SB-01", repeats=repeats, model_for=model_for)
+    return await kit.run(
+        arm,
+        [],
+        "SB-01",
+        repeats=repeats,
+        model_for=model_for,
+        handoff_saved=recorder.handoff_saved,
+    )
 
 
 async def _replay(
@@ -265,29 +277,6 @@ async def test_a_new_recording_replaces_the_folder_old_turns_included(
 
 
 @pytest.mark.asyncio
-async def test_a_folder_that_cannot_take_its_place_leaves_the_old_one(
-    kit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await _record(kit, tmp_path, "packed", _numbered(kit))
-    folder = slot_dir(tmp_path, _config("packed"), SLOT)
-    before = _files(folder)
-    real = Path.replace
-
-    def refuses(self: Path, target: Path) -> Path:
-        if self.name.endswith(".new"):
-            raise OSError("no")
-        return real(self, target)
-
-    monkeypatch.setattr(Path, "replace", refuses)
-
-    (record,) = (await _record(kit, tmp_path, "packed", _numbered(kit))).records
-
-    assert (record.failure or "").startswith("RecordingNotSaved: ")
-    assert _files(folder) == before
-    assert [p.name for p in folder.parent.iterdir()] == ["SB-01-r1"]
-
-
-@pytest.mark.asyncio
 async def test_an_answer_that_cannot_be_saved_still_carries_its_cost(
     kit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -310,7 +299,7 @@ async def test_an_answer_that_cannot_be_saved_still_carries_its_cost(
     assert caught.value.generation is not None
     assert "/secret/place" not in str(caught.value)
     assert _files(folder) == before
-    assert [p.name for p in folder.parent.iterdir()] == ["SB-01-r1"]
+    assert [p.name for p in folder.parent.iterdir()] == ["SB-01-r1"]  # nothing paid to keep
 
 
 async def _a_request(kit: Any) -> Any:

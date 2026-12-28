@@ -224,7 +224,8 @@ async def test_a_failed_usage_write_stops_an_agent_before_its_next_turn(kit: Any
     (record,) = (await run.go(arm)).records
 
     assert run.sent == 1
-    assert record.failure == "NotSent: stopped: the usage ledger failed (ConnectionError)"
+    assert record.failure == "stopped midway: the usage ledger failed (ConnectionError)"
+    assert record.generation is not None
 
 
 class _NoRelease(FakeUsageRepository):
@@ -300,3 +301,61 @@ async def test_the_account_limit_or_an_unsaved_answer_stops_the_run(
     assert run.sent == 1
     assert results.records[1].failure == f"NotSent: {why}"
     assert run.budget.billed == (Decimal("0.001") if "saved" in why else Decimal(0))
+
+
+_SLOW = ProviderUnavailable("the AI service did not answer in time")
+
+
+def _outcomes(kit: Any, pattern: str) -> Callable[[HandoffSlot], Sequence[Any]]:
+    """One handoff per letter: s is a timeout, o an answer."""
+    return lambda slot: [_SLOW if pattern[slot.repeat - 1] == "s" else kit.answer()]
+
+
+@pytest.mark.asyncio
+async def test_three_handoffs_in_a_row_with_no_known_bill_stop_the_run(kit: Any) -> None:
+    run = _Run(kit, _outcomes(kit, "sssoo"), *["0.001"] * 5)
+
+    results = await run.go()
+
+    why = "stopped: 3 handoffs in a row ended with no known bill"
+    assert [r.failure for r in results.records][3:] == [f"NotSent: {why}"] * 2
+    assert run.sent == 3
+    assert run.budget.spend().stopped == why
+    assert run.budget.held == Decimal("0.15")
+
+
+@pytest.mark.asyncio
+async def test_a_known_bill_starts_the_count_again(kit: Any) -> None:
+    pattern = "ssoss"
+    run = _Run(kit, _outcomes(kit, pattern), *["0.001"] * 5)
+
+    await run.go()
+
+    assert run.sent == 5
+    assert run.budget.spend().stopped is None
+    assert run.budget.held == Decimal("0.20")
+
+
+@pytest.mark.asyncio
+async def test_the_third_unknown_bill_stops_the_run_even_on_the_last_handoff(kit: Any) -> None:
+    run = _Run(kit, _outcomes(kit, "sss"), *["0.001"] * 3)
+
+    await run.go()
+
+    assert run.budget.spend().needs_a_fresh_ok
+
+
+@pytest.mark.asyncio
+async def test_each_handoff_holds_what_the_estimate_says_it_can_cost(kit: Any) -> None:
+    repo = FakeUsageRepository()
+    item = Priced("SB-01-r1", Decimal("0.1"), Decimal("0.67"))
+    got = Estimate(1, item.usd_expected, item.usd_worst, (item,))
+    budget = HandoffBudget(
+        UsageLedger(repo, Decimal(5)), got, lambda _: ScriptedAgentModel([kit.answer()])
+    )
+
+    await kit.run(
+        "packed", [], "SB-01", model_for=budget.model_for, handoff_ended=budget.handoff_ended
+    )
+
+    assert repo.log[0] == "hold 0.67"

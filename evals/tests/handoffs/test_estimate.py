@@ -8,6 +8,11 @@ import pytest
 from nursing_core.agent.fakes import ScriptedAgentModel
 from nursing_core.domain.agent import AgentLimits, AgentRequest, AgentTurn
 from nursing_core.domain.errors import AiBudgetReached
+from nursing_core.providers.anthropic import MAX_OUTPUT_TOKENS
+from nursing_core.providers.pricing import (
+    _PRICES,  # pyright: ignore[reportPrivateUsage]  # to test every priced model
+    cost_usd,
+)
 from nursing_evals.handoffs.money import (
     AGENT_ANSWER_TOKENS,
     PACKED_ANSWER_TOKENS,
@@ -146,3 +151,93 @@ def test_the_reading_is_four_turns_as_the_agent_would_make_them() -> None:
     ]
     assert turns[-1].output is not None
     ScriptedAgentModel(turns)
+
+
+MODELS = sorted(_PRICES)  # pyright: ignore[reportPrivateUsage]  # every priced model
+LIMITS = AgentLimits()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("arm", ARMS)
+async def test_the_worst_case_is_never_below_the_expected(kit: Any, model: str, arm: Arm) -> None:
+    config = _config(arm).model_copy(update={"model": model})
+    for tokens in (None, MAX_OUTPUT_TOKENS):
+        got = await estimate_handoffs(
+            config, list(kit.cases.values()), expected_output_tokens=tokens
+        )
+
+        assert all(item.usd_worst >= item.usd_expected for item in got.items)
+        assert len({item.usd_worst for item in got.items}) == 1
+
+
+def _dearest_turns(kit: Any, arm: Arm, model: str) -> list[AgentTurn]:
+    """The dearest handoff the limits let through: for an agent, turns that bill just short of
+    the cost or token limit, then one answer of the greatest length over a full history."""
+    if arm in ("notes", "packed"):
+        cost = cost_usd(model, 0, MAX_OUTPUT_TOKENS, cache_creation_tokens=LIMITS.max_tokens)
+        return [kit.answer(cost_usd=cost, output_tokens=MAX_OUTPUT_TOKENS)]
+    a_token = cost_usd(model, 0, 1)
+    before = min(LIMITS.max_tokens, int(LIMITS.max_cost_usd / a_token)) - 1
+    first = kit.calls(
+        ("shift_notes", {}),
+        input_tokens=0,
+        output_tokens=before,
+        cost_usd=cost_usd(model, 0, before),
+    )
+    history = LIMITS.max_tokens - before
+    last = cost_usd(model, 0, MAX_OUTPUT_TOKENS, cache_creation_tokens=history)
+    return [first, kit.answer(cost_usd=last, output_tokens=MAX_OUTPUT_TOKENS)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("arm", ARMS)
+async def test_the_worst_case_covers_the_dearest_handoff_the_limits_allow(
+    kit: Any, model: str, arm: Arm
+) -> None:
+    (record,) = (await kit.run(arm, _dearest_turns(kit, arm, model), "SB-01")).records
+    got = await estimate_handoffs(
+        _config(arm, "SB-01").model_copy(update={"model": model}), list(kit.cases.values())
+    )
+
+    assert record.failure is None
+    assert got.items[0].usd_worst >= record.generation.cost_usd
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ARMS)
+async def test_haiku_is_held_at_the_run_limit(kit: Any, arm: Arm) -> None:
+    got = await estimate_handoffs(_config(arm), list(kit.cases.values()))
+
+    assert {item.usd_worst for item in got.items} == {Decimal("0.05")}
+
+
+@pytest.mark.asyncio
+async def test_an_opus_handoff_is_refused_when_only_the_flat_limit_is_left(kit: Any) -> None:
+    config = _config("packed", "SB-01").model_copy(update={"model": "claude-opus-5-5"})
+    got = await estimate_handoffs(config, list(kit.cases.values()))
+
+    with pytest.raises(AiBudgetReached, match="SB-01-r1"):
+        check_plan(got, Decimal("0.05"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("arm", "model", "said"),
+    [
+        ("hand", "claude-opus-5-5", True),
+        ("langgraph", "claude-opus-5-5", True),
+        ("packed", "claude-opus-5-5", False),
+        ("hand", "claude-haiku-5-5", False),
+    ],
+)
+async def test_an_agent_dearer_than_its_cost_limit_is_said(
+    kit: Any, arm: Arm, model: str, said: bool
+) -> None:
+    config = _config(arm).model_copy(update={"model": model})
+    got = await estimate_handoffs(config, list(kit.cases.values()))
+
+    lines = [line for line in describe_handoffs(config, got) if "cost limit" in line]
+
+    assert len(lines) == (1 if said else 0)

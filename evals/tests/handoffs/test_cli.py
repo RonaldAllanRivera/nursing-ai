@@ -1,6 +1,7 @@
 """The `handoffs` command, with every live service replaced: no network, no database, no key."""
 
 import asyncio
+import tempfile
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -14,7 +15,7 @@ import pytest
 from nursing_core.domain.agent import AgentRequest, AgentTurn
 from nursing_core.domain.errors import ProviderUnavailable
 from nursing_evals.__main__ import main
-from nursing_evals.handoffs import cli, runner
+from nursing_evals.handoffs import cli, live, recordings, runner
 from nursing_evals.handoffs.money import reading_turns
 from nursing_evals.handoffs.results import (
     HandoffConfig,
@@ -80,7 +81,7 @@ class _Services:
             return Model()
 
         monkeypatch.setattr(main_module, "_ledger", ledger)
-        monkeypatch.setattr(cli, "_live_model", live_model)
+        monkeypatch.setattr(live, "_live_model", live_model)
 
     def args(self, *extra: str, arm: str = "packed", cases: str = "SB-01") -> list[str]:
         return [
@@ -142,7 +143,7 @@ def test_what_a_live_run_recorded_replays_at_no_cost(
     services: _Services, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert services.live() == 0
-    live = services.saved()
+    paid = services.saved()
     for name in NAMES:
         monkeypatch.delenv(name, raising=False)
 
@@ -151,7 +152,7 @@ def test_what_a_live_run_recorded_replays_at_no_cost(
 
     monkeypatch.setattr(anthropic, "AsyncAnthropic", boom)
     monkeypatch.setattr(main_module, "_ledger", boom)
-    monkeypatch.setattr(cli, "_live_model", boom)
+    monkeypatch.setattr(live, "_live_model", boom)
     services.out = services.out.parent / "replays"
     capsys.readouterr()
 
@@ -160,7 +161,7 @@ def test_what_a_live_run_recorded_replays_at_no_cost(
     replayed = services.saved()
     assert replayed.config.provider == "replay"
     assert replayed.finished_at is not None
-    assert [r.draft for r in replayed.records] == [r.draft for r in live.records]
+    assert [r.draft for r in replayed.records] == [r.draft for r in paid.records]
     assert "cost: $0.0000" in capsys.readouterr().out
 
 
@@ -227,6 +228,8 @@ def test_a_run_that_dies_keeps_the_handoffs_it_paid_for(
     assert "after it began sending" in err
     assert f"2 handoffs are saved in {services.out / saved.run_id}.json" in err
     assert str(services.recordings) in err
+    held = "0.0500" if how == "cancelled" else "0.0000"
+    assert f"${held} stays held until it expires" in err
 
 
 def test_a_failed_save_sends_nothing_more(
@@ -241,7 +244,7 @@ def test_a_failed_save_sends_nothing_more(
             raise OSError("no space left on device")
         return real(results, directory, new=new)
 
-    monkeypatch.setattr(cli, "save_handoff_results", save)
+    monkeypatch.setattr(live, "save_handoff_results", save)
 
     assert services.live() == 2
 
@@ -252,6 +255,7 @@ def test_a_failed_save_sends_nothing_more(
     assert "OSError" in err
     assert "$0.0020 billed" in err
     assert "1 handoff is saved in" in err
+    assert "$0.0000 stays held" in err
     assert str(services.recordings) in err
 
 
@@ -336,9 +340,12 @@ def test_a_run_past_its_estimate_stops_and_needs_a_fresh_ok(
 
 
 def test_an_answer_that_cannot_be_recorded_is_said_and_stops_the_run(
-    services: _Services, capsys: pytest.CaptureFixture[str]
+    services: _Services, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    services.recordings.write_text("not a folder", encoding="utf-8")
+    def full(*args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(recordings, "save_agent_recording", full)
 
     assert services.live() == 3
 
@@ -401,12 +408,110 @@ def test_the_live_model_is_cores_for_the_chosen_model_and_effort(
         built.append((key.get_secret_value(), name, effort))
         return "a model"
 
-    monkeypatch.setattr(cli, "AnthropicAgentModel", model)
+    monkeypatch.setattr(live, "AnthropicAgentModel", model)
     config = HandoffConfig(provider="anthropic", arm="hand", effort="low")
 
-    cli._live_model(KEY, config)  # pyright: ignore[reportPrivateUsage]  # the one real client
+    live._live_model(KEY, config)  # pyright: ignore[reportPrivateUsage]  # the one real client
 
     assert built == [(KEY, "claude-haiku-5-5", "low")]
+
+
+@pytest.mark.parametrize("folder", ["results", "recordings"])
+def test_a_folder_that_cannot_be_written_is_found_before_a_client_is_built(
+    services: _Services, capsys: pytest.CaptureFixture[str], folder: str
+) -> None:
+    blocked = services.out if folder == "results" else services.recordings
+    blocked.write_text("not a folder", encoding="utf-8")
+
+    assert services.live() == 2
+
+    err = capsys.readouterr().err
+    assert f"the {folder} folder can't be written" in err
+    assert services.keys == []
+    assert services.repo.log == []
+
+
+def test_a_folder_that_takes_no_file_is_found_before_a_client_is_built(
+    services: _Services, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refused(*args: object, **kwargs: object) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(tempfile, "NamedTemporaryFile", refused)
+
+    assert services.live() == 2
+
+    assert "folder can't be written" in capsys.readouterr().err
+    assert services.keys == []
+
+
+def test_an_outage_stops_the_run_after_three_handoffs_and_says_what_is_held(
+    services: _Services, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def down(number: int) -> Any:
+        return ProviderUnavailable("the AI service is unavailable")
+
+    services.answer = down
+
+    assert services.live(repeats=5) == 3
+
+    assert len(services.requests) == 3
+    out = capsys.readouterr().out
+    assert "3 handoffs in a row ended with no known bill" in out
+    assert "$0.1500 stays held until it expires" in out
+
+
+@pytest.mark.parametrize("fails", ["closing", "printing"])
+def test_nothing_is_called_unsent_once_sending_began(
+    services: _Services,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fails: str,
+) -> None:
+    if fails == "closing":
+
+        @asynccontextmanager
+        async def ledger(url: str, cap: Decimal) -> AsyncGenerator[UsageLedger]:
+            yield UsageLedger(services.repo, cap, lambda: NOW)
+            raise ConnectionError("password=hunter2")
+
+        monkeypatch.setattr(main_module, "_ledger", ledger)
+    else:
+
+        def broken(*args: object) -> list[str]:
+            raise RuntimeError("no")
+
+        monkeypatch.setattr(live, "summary", broken)
+
+    assert services.live() == 2
+
+    err = capsys.readouterr().err
+    assert "before it sent anything" not in err
+    assert "after it began sending: $0.0030 billed" in err
+    assert "$0.0000 stays held" in err
+    assert "3 handoffs are saved in" in err
+    assert "hunter2" not in err
+
+
+def test_a_cap_left_is_only_for_a_dry_run(
+    services: _Services, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert services.live("--cap-left", "1") == 2
+
+    assert "--cap-left is for a dry run: add --dry-run" in capsys.readouterr().err
+    assert services.repo.log == []
+
+
+def test_the_held_amount_is_the_printed_one(
+    services: _Services, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert services.live("--model", "claude-opus-5-5", repeats=1, approve="5") == 0
+
+    out = capsys.readouterr().out
+    held = services.repo.log[0].removeprefix("hold ")
+    assert Decimal(held) > Decimal("0.05")
+    assert f"held before each handoff: ${Decimal(held):.4f}" in out
+    assert f"worst case: ${Decimal(held):.4f}" in out
 
 
 # the dry run --------------------------------------------------------------------------------------
@@ -427,7 +532,7 @@ def test_a_dry_run_needs_no_key_database_or_client(
 
     monkeypatch.setattr(anthropic, "AsyncAnthropic", boom)
     monkeypatch.setattr(main_module, "_ledger", boom)
-    monkeypatch.setattr(cli, "_live_model", boom)
+    monkeypatch.setattr(live, "_live_model", boom)
 
     assert (
         main(

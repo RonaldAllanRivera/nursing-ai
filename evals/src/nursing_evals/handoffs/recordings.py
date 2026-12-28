@@ -5,8 +5,10 @@ thinking blocks) and a manifest, `slot.json`. Each handoff has its own folder be
 case send the same first request. The manifest holds what the request's hash does not cover, the
 tools' texts above all, so a change to any of it "needs a recorded run".
 
-A re-recorded handoff keeps its old folder until its first new answer arrives, so a handoff that
-is refused or cancelled destroys nothing.
+New answers are written to a folder beside the handoff's own, `<case>-r<n>.partial-...`, which
+replay never reads. It takes the old folder's place only when the handoff is complete (a draft, a
+billed failure or a limit stop), so a handoff that dies part way destroys nothing, and no paid
+answer is deleted.
 """
 
 import json
@@ -26,7 +28,13 @@ from nursing_core.providers.replay_agent import (
     save_agent_recording,
 )
 
-from nursing_evals.handoffs.results import HandoffConfig, HandoffSlot, handoff_tools_sha256
+from nursing_evals.handoffs.results import (
+    HandoffConfig,
+    HandoffRecord,
+    HandoffResults,
+    HandoffSlot,
+    handoff_tools_sha256,
+)
 from nursing_evals.recordings import (
     BILLED_FAILURES,
     RecordingNotSaved,
@@ -42,8 +50,19 @@ def handoff_arm_key(config: HandoffConfig) -> str:
     return f"{config.model}/{config.prompt_version}/{config.arm}"
 
 
+def arm_dir(root: Path, config: HandoffConfig) -> Path:
+    return root / config.model / config.prompt_version / config.arm
+
+
 def slot_dir(root: Path, config: HandoffConfig, slot: HandoffSlot) -> Path:
-    return root / config.model / config.prompt_version / config.arm / slot.custom_id
+    return arm_dir(root, config) / slot.custom_id
+
+
+def is_complete(record: HandoffRecord) -> bool:
+    """Whether the handoff ran to an end that a replay can give again: a draft or a limit stop
+    (both say why the run stopped), or a billed answer that was rejected."""
+    rejected = tuple(f"{name}: " for name in BILLED_FAILURES)
+    return record.stop is not None or (record.failure or "").startswith(rejected)
 
 
 def _manifest(config: HandoffConfig, slot: HandoffSlot) -> dict[str, str]:
@@ -75,7 +94,7 @@ class RecordingSlotModel:
         self._config = config
         self._slot = slot
         self._folder = slot_dir(root, config, slot)
-        self._replaced = False
+        self._partial: Path | None = None  # where the new answers are, until they are placed
 
     async def turn(self, request: AgentRequest) -> AgentTurn:
         model = self._config.model
@@ -95,39 +114,68 @@ class RecordingSlotModel:
 
     def _save(self, generation: Any, write: Callable[[Path], object]) -> None:
         try:
-            if self._replaced:
-                write(self._folder)
-            else:
-                self._replace(write)
+            write(self._partial or self._new_folder())
         except Exception as err:
+            self._drop_if_empty()
             msg = f"the answer could not be saved as a recording ({type(err).__name__})"
             raise RecordingNotSaved(msg, generation=generation) from None
 
-    def _replace(self, write: Callable[[Path], object]) -> None:
-        """The first new answer: a folder with it and its manifest is made beside the old one,
-        and only then takes its place."""
+    def _new_folder(self) -> Path:
         parent = self._folder.parent
         parent.mkdir(parents=True, exist_ok=True)
-        fresh = Path(
-            tempfile.mkdtemp(dir=parent, prefix=f".{self._slot.custom_id}.", suffix=".new")
-        )
+        prefix = f"{self._slot.custom_id}.partial-"
+        self._partial = Path(tempfile.mkdtemp(dir=parent, prefix=prefix))
+        _write_json(self._partial / MANIFEST, _manifest(self._config, self._slot))
+        return self._partial
+
+    def _drop_if_empty(self) -> None:
+        """A folder that holds no answer is nothing to keep."""
+        if self._partial is not None and all(p.name == MANIFEST for p in self._partial.iterdir()):
+            shutil.rmtree(self._partial, ignore_errors=True)
+            self._partial = None
+
+    def settle(self, record: HandoffRecord) -> None:
+        """Puts the new answers in the handoff's place if it is complete; else they stay beside
+        it. The old folder is only moved aside until the new one is in, so whatever interrupts,
+        one of the two is in place or both are on disk."""
+        partial = self._partial
+        if partial is None or not is_complete(record):
+            return
+        old = partial.with_name(partial.name.replace(".partial-", ".old-"))
         try:
-            _write_json(fresh / MANIFEST, _manifest(self._config, self._slot))
-            write(fresh)
-            # The old folder is moved aside, not removed, until the new one is in its place.
-            old = fresh.with_suffix(".old")
             if self._folder.exists():
                 self._folder.replace(old)
-            try:
-                fresh.replace(self._folder)
-            except OSError:
-                if old.exists():
-                    old.replace(self._folder)
-                raise
-            shutil.rmtree(old, ignore_errors=True)
-        finally:
-            shutil.rmtree(fresh, ignore_errors=True)  # gone already, unless a write failed
-        self._replaced = True
+            partial.replace(self._folder)
+        except BaseException as err:
+            if old.exists() and not self._folder.exists():
+                old.replace(self._folder)
+            if isinstance(err, OSError):
+                msg = f"the new recording could not take its place and is in {partial}"
+                raise ValueError(msg) from None
+            raise
+        self._partial = None
+        shutil.rmtree(old, ignore_errors=True)
+
+
+class RunRecordings:
+    """The recorders of one live run. The model wrapper can't see a limit stop, so the run's saved
+    results tell it which handoffs are complete."""
+
+    def __init__(self, root: Path, config: HandoffConfig) -> None:
+        self._root = root
+        self._config = config
+        self._open: dict[str, RecordingSlotModel] = {}
+
+    def model_for(self, slot: HandoffSlot, inner: AgentModel) -> RecordingSlotModel:
+        model = RecordingSlotModel(inner, self._root, self._config, slot)
+        self._open[slot.custom_id] = model
+        return model
+
+    def handoff_saved(self, results: HandoffResults) -> None:
+        record = results.records[-1]
+        model = self._open.pop(record.custom_id, None)
+        if model is not None:
+            model.settle(record)
 
 
 class ReplaySlotModel:
@@ -143,10 +191,18 @@ class ReplaySlotModel:
             f"needs a recorded run: {handoff_arm_key(self._config)}/{self._slot.custom_id} ({why})"
         )
 
+    def _missing(self) -> str:
+        """Why there is nothing to replay; a run that died may have left a copy beside."""
+        beside = sorted(self._folder.parent.glob(f"{self._slot.custom_id}.*"))
+        if self._folder.exists() or not beside:
+            return "no recording"
+        copies = ", ".join(str(path) for path in beside)
+        return f"no recording; an unfinished or set-aside copy is in {copies}"
+
     def _check_manifest(self) -> None:
         path = self._folder / MANIFEST
         if not path.is_file():
-            raise self._needs("no recording")
+            raise self._needs(self._missing())
         try:
             stored: dict[str, Any] = dict(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError):

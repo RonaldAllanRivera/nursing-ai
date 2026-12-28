@@ -20,12 +20,13 @@ from nursing_core.domain.errors import AiBudgetReached, BilledError, DomainError
 from nursing_core.domain.handoff import ModelHandoffDraft
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.ports import AgentModel
+from nursing_core.providers.anthropic import MAX_OUTPUT_TOKENS
 from nursing_core.providers.anthropic_agent import agent_request_params
 from nursing_core.providers.pricing import cost_usd
 
 from nursing_evals.cases import HandoffCase
-from nursing_evals.handoffs.results import HandoffConfig, HandoffSlot
-from nursing_evals.handoffs.runner import run_handoffs
+from nursing_evals.handoffs.results import Arm, HandoffConfig, HandoffSlot
+from nursing_evals.handoffs.runner import StoppedMidway, run_handoffs
 from nursing_evals.money import (
     STOPPED,
     Estimate,
@@ -43,6 +44,8 @@ PACKED_ANSWER_TOKENS: Final = 2200
 AGENT_ANSWER_TOKENS: Final = 3500
 _AGENTS: Final = ("hand", "langgraph")
 _LOOKED_UP: Final = ("NPO", "PRN")  # any two words of the glossary
+# An outage or a bad key must not leave a hold behind for every handoff of the run.
+_UNKNOWN_BILLS_STOP: Final = 3
 
 
 def _turn(*asked: tuple[ToolName, dict[str, str]]) -> AgentTurn:
@@ -125,15 +128,29 @@ def price_handoff(
     return total
 
 
+def worst_case_usd(arm: Arm, model: str) -> Decimal:
+    """The most one handoff can bill, which is what is held for it. A run's limits are checked
+    before a call only, so an agent can bill up to them and then one more answer of the greatest
+    length, over as long a history as the token limit allows, priced as a cache write (the dearest
+    input). An arm without tools is that one call. Never less than a run's cost limit."""
+    limits = AgentLimits()
+    last = cost_usd(model, 0, MAX_OUTPUT_TOKENS, cache_creation_tokens=limits.max_tokens)
+    before = Decimal(0)
+    if arm in _AGENTS:
+        # Whichever limit bites first: the cost, or the tokens at the price of an answer's.
+        before = min(limits.max_cost_usd, cost_usd(model, 0, limits.max_tokens))
+    return max(limits.max_cost_usd, before + last)
+
+
 async def estimate_handoffs(
     config: HandoffConfig,
     cases: Sequence[HandoffCase],
     *,
     expected_output_tokens: int | None = None,
 ) -> Estimate:
-    """Every handoff of the run, in the order it is sent: its expected cost, and as its worst case
-    the most one run may spend, which is also what is held for it. The requests come from the
-    runner itself with scripted models, so nothing is sent."""
+    """Every handoff of the run, in the order it is sent: its expected cost and its worst case,
+    which is also what is held for it. The requests come from the runner itself with scripted
+    models, so nothing is sent."""
     agents = config.arm in _AGENTS
     default = AGENT_ANSWER_TOKENS if agents else PACKED_ANSWER_TOKENS
     answer_tokens = default if expected_output_tokens is None else expected_output_tokens
@@ -154,6 +171,7 @@ async def estimate_handoffs(
         git_commit=lambda: "estimate",
     )
     turns = len(reading_turns()) if agents else 1
+    worst = worst_case_usd(config.arm, config.model)
     written: set[str] = set()
     items: list[Priced] = []
     for slot, model in models:
@@ -161,7 +179,7 @@ async def estimate_handoffs(
             msg = f"{slot.custom_id}: the requests to price could not be built"
             raise ValueError(msg)
         expected = price_handoff(config, model.requests, answer_tokens, written)
-        items.append(Priced(slot.custom_id, expected, AgentLimits().max_cost_usd))
+        items.append(Priced(slot.custom_id, expected, worst))
     return Estimate(
         calls=sum(len(model.requests) for _, model in models),
         usd_expected=sum((i.usd_expected for i in items), Decimal(0)),
@@ -188,15 +206,23 @@ def check_plan(got: Estimate, cap_left: Decimal) -> None:
 
 def describe_handoffs(config: HandoffConfig, got: Estimate) -> list[str]:
     """The estimate as lines to print."""
-    return [
+    lines = [
         f"arm: {config.arm} ({config.model}, effort {config.effort})",
         f"handoffs: {len(got.items)}",
         f"calls: {got.calls}",
         f"expected answer: {got.expected_output_tokens} tokens a handoff",
         f"expected: ${got.usd_expected:.4f}",
         f"worst case: ${got.usd_worst:.4f}",
-        f"held before each handoff: ${AgentLimits().max_cost_usd:.4f}",
+        f"held before each handoff: ${max(i.usd_worst for i in got.items):.4f}",
     ]
+    each = got.usd_expected / len(got.items)
+    limit = AgentLimits().max_cost_usd
+    if config.arm in _AGENTS and each > limit:
+        lines.append(
+            f"note: a handoff is expected to cost ${each:.4f}, above a run's ${limit:.4f} cost "
+            "limit: most would be bought only to be stopped by it"
+        )
+    return lines
 
 
 class CallFailed(Exception):
@@ -206,12 +232,13 @@ class CallFailed(Exception):
 class HandoffBudget:
     """The money side of one live run.
 
-    Before a handoff's first call the most one run may spend is held against the cap. Every
+    Before a handoff's first call its worst case is held against the cap. Every
     answered or billed turn is written to the usage table as it arrives. The hold is released when
     the handoff ends, unless a turn ended with no known bill (a timeout, an outage, a
     cancellation) or a bill could not be written: it may have cost money that no row holds, so the
     hold stays until it expires, as in the app. Nothing more is sent once the run has billed more
-    than one and a half times its whole estimate, or once the money or an answer can't be kept.
+    than one and a half times its whole estimate, once the money or an answer can't be kept, or
+    once three handoffs in a row have ended with no known bill.
     """
 
     def __init__(
@@ -224,7 +251,10 @@ class HandoffBudget:
         self._items = got.items
         self._expected = got.usd_expected
         self._model_of = model_of
-        self._hold: UUID | None = None
+        self._worst = {item.custom_id: item.usd_worst for item in got.items}
+        self._hold: tuple[UUID, Decimal] | None = None
+        self._kept = Decimal(0)  # what holds that were not released add up to
+        self._silent = 0  # handoffs in a row that ended with no known bill
         self._unknown = 0  # turns of the handoff whose bill no usage row holds
         self.sent: set[str] = set()  # the handoffs a call was made for
         self.billed = Decimal(0)
@@ -242,6 +272,11 @@ class HandoffBudget:
         if self.stopped is not None:
             raise NotSent(self.stopped)
 
+    @property
+    def held(self) -> Decimal:
+        """What still counts against the cap for this run."""
+        return self._kept + (self._hold[1] if self._hold is not None else Decimal(0))
+
     def model_for(self, slot: HandoffSlot) -> AgentModel:
         self._refuse_if_stopped()
         if passed_the_estimate(self.billed, self._expected):
@@ -250,9 +285,12 @@ class HandoffBudget:
         return _Held(self, self._model_of(slot), slot)
 
     async def turn(self, inner: AgentModel, slot: HandoffSlot, request: AgentRequest) -> AgentTurn:
+        if self.stopped is not None and slot.custom_id in self.sent:
+            why = self.stopped.removeprefix("stopped: ")
+            raise StoppedMidway(f"stopped midway: {why}")
         self._refuse_if_stopped()
         if self._hold is None:
-            await self._place_hold()
+            await self._place_hold(self._worst[slot.custom_id])
         self.sent.add(slot.custom_id)
         self._unknown += 1
         try:
@@ -274,9 +312,9 @@ class HandoffBudget:
         await self._record(turn.generation)
         return turn
 
-    async def _place_hold(self) -> None:
+    async def _place_hold(self, amount: Decimal) -> None:
         try:
-            self._hold = await self._ledger.hold(AgentLimits().max_cost_usd)
+            self._hold = (await self._ledger.hold(amount), amount)
         except AiBudgetReached as err:
             self._stop(str(err))
         except Exception as err:
@@ -298,12 +336,19 @@ class HandoffBudget:
         unknown, self._unknown = self._unknown, 0
         if hold is None:
             return
+        hold_id, amount = hold
         if unknown:
             self.kept_holds += 1
+            self._kept += amount
+            self._silent += 1
+            if self._silent >= _UNKNOWN_BILLS_STOP:
+                self._stop(f"{self._silent} handoffs in a row ended with no known bill")
             return
+        self._silent = 0
         try:
-            await self._ledger.release(hold)
+            await self._ledger.release(hold_id)
         except Exception as err:
+            self._kept += amount
             self._ledger_failed(err)
 
     def spend(self) -> SpendCheck:

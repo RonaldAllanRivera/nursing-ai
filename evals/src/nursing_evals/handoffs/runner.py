@@ -59,6 +59,11 @@ from nursing_evals.runner import (
 PACKED_TOOLS: Final = tuple(name for name in AGENT_TOOLS if name is not ToolName.LOOKUP_TERM)
 
 
+class StoppedMidway(Exception):
+    """A handoff that was already being paid for when the run stopped. Its words are the whole
+    failure, so it reads "stopped midway: ...", never as a handoff that was not sent."""
+
+
 class _Watched:
     """The model of one handoff: keeps every request it was sent, every answer, and what the
     answered turns were billed."""
@@ -174,6 +179,8 @@ async def _handoff(
             draft = check_handoff(
                 run.output, SourcePack(run.docs), session, facility.units, facility.locale
             )
+    except StoppedMidway as err:
+        failure = str(err)
     except Exception as err:
         failure = f"{type(err).__name__}: {err}"
     finally:
