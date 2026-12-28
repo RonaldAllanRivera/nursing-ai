@@ -5,10 +5,11 @@ from uuid import UUID
 import structlog
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from nursing_core.domain.jobs import JobKind
 
 from nursing_api.ops import TASKS, Ops
 from nursing_api.problems import not_built
-from nursing_api.worker import DraftWorker
+from nursing_api.worker import DraftWorker, HandoffWorker
 
 log = structlog.get_logger("nursing_api.events")
 
@@ -17,22 +18,25 @@ log = structlog.get_logger("nursing_api.events")
 router = APIRouter(include_in_schema=False)
 
 
-def _job_ids(payload: object) -> list[UUID]:
-    """The job ids in an SQS batch. A record that isn't `{"job_id": <uuid>}` is logged (its class
-    only, never its body) and left out: SQS must not deliver it again."""
+def _jobs(payload: object) -> list[tuple[UUID, JobKind]]:
+    """The jobs in an SQS batch. A record is `{"job_id": <uuid>, "kind": "note" | "handoff"}`; one
+    with no kind was sent before handoffs existed, so it is a note job. A record that is anything
+    else (an unknown kind too) is logged (its class only, never its body) and left out: SQS must
+    not deliver it again."""
     batch: Any = payload
-    ids: list[UUID] = []
+    jobs: list[tuple[UUID, JobKind]] = []
     try:
         records: list[Any] = list(batch["Records"])
     except (KeyError, TypeError, ValueError) as error:
         log.warning("queue batch dropped", error_class=type(error).__name__)
-        return ids
+        return jobs
     for record in records:
         try:
-            ids.append(UUID(json.loads(record["body"])["job_id"]))
+            body: Any = json.loads(record["body"])
+            jobs.append((UUID(body["job_id"]), JobKind(body.get("kind", JobKind.NOTE.value))))
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             log.warning("queue record dropped", error_class=type(error).__name__)
-    return ids
+    return jobs
 
 
 async def _ops_answer(request: Request) -> Response:
@@ -63,10 +67,15 @@ async def _worker_answer(request: Request) -> Response:
         log.warning("queue batch dropped", error_class=type(error).__name__)
         return Response(status_code=200)
     worker: DraftWorker = request.app.state.worker
-    for job_id in _job_ids(payload):
+    handoff_worker: HandoffWorker = request.app.state.handoff_worker
+    for job_id, kind in _jobs(payload):
         # `run` fails a job it can't finish. What escapes (the database still asleep after the
         # worker's attempts) answers 5xx, so SQS delivers the message again later.
-        await worker.run(job_id)
+        match kind:
+            case JobKind.NOTE:
+                await worker.run(job_id)
+            case JobKind.HANDOFF:
+                await handoff_worker.run(job_id)
     return Response(status_code=200)
 
 

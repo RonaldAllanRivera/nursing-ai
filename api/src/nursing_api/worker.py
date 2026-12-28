@@ -4,14 +4,18 @@ Nothing here logs note text, names or error messages: only the job id and the er
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Protocol
+from typing import Final, Protocol
 from uuid import UUID, uuid4
 
 import structlog
+from nursing_core.agent.loop import agent_opening, run_agent
+from nursing_core.agent.tools import AGENT_TOOLS, ToolName
 from nursing_core.demo import DEMO_SETUP
+from nursing_core.domain.agent import AgentLimits, AgentRun, AgentStop
+from nursing_core.domain.audit import AuditSource
 from nursing_core.domain.errors import (
     AiBudgetReached,
     DatabaseWaking,
@@ -21,19 +25,27 @@ from nursing_core.domain.errors import (
     NotFound,
     ReplayMissing,
 )
+from nursing_core.domain.grants import Caller
+from nursing_core.domain.handoff import HandoffMode
 from nursing_core.domain.jobs import JobFailure, JobKind
-from nursing_core.domain.notes import Note, NoteStatus, RoughNote
+from nursing_core.domain.notes import GenerationInfo, Note, NoteStatus, RoughNote
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.glossary.local_embedder import local_embedder_if_present
 from nursing_core.glossary.retrieval import MIN_FUSED, HybridRetriever
+from nursing_core.glossary.seed import load_glossary
 from nursing_core.pipeline.fdar import run_fdar_pipeline
-from nursing_core.ports import Clock, GlossaryRetriever, LlmProvider
-from nursing_core.prompts import GLOSSARY_PROMPTS
+from nursing_core.pipeline.handoff import check_handoff, run_packed
+from nursing_core.pipeline.redact import RedactionSession
+from nursing_core.pipeline.sources import SourcePack
+from nursing_core.ports import AgentModel, Clock, GlossaryRetriever, LlmProvider, Toolbox
+from nursing_core.prompts import GLOSSARY_PROMPTS, HANDOFF_PROMPT_VERSION
 from nursing_core.storage.glossary import PgGlossaryRepository
+from nursing_core.storage.handoffs import PgHandoffRepository
 from nursing_core.storage.repositories import (
     PgNoteRepository,
     PgPatientRepository,
     PgUsageRepository,
+    PgUserRepository,
 )
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -56,6 +68,20 @@ FAILURES: dict[type[Exception], JobFailure] = {
     ReplayMissing: JobFailure.REPLAY_MISSING,
     NoteUnsendable: JobFailure.NOTE_UNSENDABLE,
 }
+
+
+async def claim_with_retries[Claimed](
+    claim: Callable[[UUID], Awaitable[Claimed]], job_id: UUID
+) -> Claimed:
+    """Claims a job, trying again while the database wakes (`DatabaseWaking`), as draft jobs and
+    handoffs both do. The last attempt lets the error go, so the queue delivers the message
+    again."""
+    for attempt in range(1, CLAIM_ATTEMPTS):
+        try:
+            return await claim(job_id)
+        except DatabaseWaking:
+            log.warning("database waking", job_id=str(job_id), attempts=attempt)
+    return await claim(job_id)
 
 
 def failure_for(error: Exception) -> JobFailure:
@@ -169,12 +195,7 @@ class DraftWorker:
                 self._report_spend(recorder.cost_usd if recorder is not None else Decimal(0))
 
     async def _claim(self, job_id: UUID) -> RoughNote | None:
-        for attempt in range(1, CLAIM_ATTEMPTS):
-            try:
-                return await self._notes.claim_job(job_id)
-            except DatabaseWaking:
-                log.warning("database waking", job_id=str(job_id), attempts=attempt)
-        return await self._notes.claim_job(job_id)  # the last attempt: let the error go
+        return await claim_with_retries(self._notes.claim_job, job_id)
 
     async def _draft(
         self, rough: RoughNote, patient: PatientRecord, provider: LlmProvider, *, persona: bool
@@ -235,16 +256,203 @@ class DraftWorker:
             raise
 
 
-class InProcessQueue:
-    """Runs jobs as tracked asyncio tasks. Implements core's `DraftJobQueue`."""
+ToolboxFactory = Callable[[Caller, RedactionSession, Sequence[ToolName]], Toolbox]
+
+
+def unjoined_toolbox(
+    caller: Caller, session: RedactionSession, names: Sequence[ToolName]
+) -> Toolbox:
+    """Until the chart tools are joined to the worker (the integrator's step), a handoff can't read
+    the chart: raise NotImplementedError, so the job fails as `provider_error`."""
+    del caller, session, names
+    raise NotImplementedError("the chart tools are not joined to the worker yet")
+
+
+# Packed mode reads the chart with every tool but the glossary lookup: the glossary is sent whole.
+PACKED_TOOLS: Final = tuple(name for name in AGENT_TOOLS if name is not ToolName.LOOKUP_TERM)
+
+# Ruling R3: a demo persona's handoff always runs packed, whatever HANDOFF_MODE says.
+DEMO_HANDOFF_MODE: Final = HandoffMode.PACKED
+
+
+class HandoffRecorder(AgentModel, Protocol):
+    """An agent model that keeps the spend of its turns (`AgentUsageRecorder` is the real one)."""
+
+    @property
+    def cost_usd(self) -> Decimal: ...
+
+    @property
+    def generation(self) -> GenerationInfo | None: ...
+
+
+class HandoffModels(Protocol):
+    """Gives the model for one handoff; `HandoffProviders` is the real one."""
+
+    def for_handoff(self, patient: PatientRecord, *, persona: bool) -> HandoffRecorder: ...
+
+
+class HandoffWorker:
+    """Runs one handoff job: claim it, read the chart, ask the model, check the draft, save it.
+
+    `report_spend` (the worker role's metric) is called once after every handoff that ran, with
+    what its turns cost: nothing for a replay or for a handoff that failed before a call. The
+    packaged glossary is read once here, never per job. Nothing is logged but the handoff's id (as
+    `job_id`, the log's allowed key), the error's class and the stop reason (as `reason`): never a
+    note, a name, the model's words or a message.
+    """
 
     def __init__(
         self,
-        run: Callable[[UUID], Awaitable[None]],
-        notes: PgNoteRepository,
+        handoffs: PgHandoffRepository,
+        patients: PgPatientRepository,
+        users: PgUserRepository,
+        clock: Clock,
+        models: HandoffModels,
+        toolbox_for: ToolboxFactory,
+        report_spend: Callable[[Decimal], None] | None = None,
+        *,
+        limits: AgentLimits = AgentLimits(),  # noqa: B008 - frozen, so safe to share
     ) -> None:
-        self._run = run
+        self._handoffs = handoffs
+        self._patients = patients
+        self._users = users
+        self._clock = clock
+        self._models = models
+        self._toolbox_for = toolbox_for
+        self._report_spend = report_spend
+        self._limits = limits
+        self._glossary = load_glossary()
+
+    async def run(self, handoff_id: UUID) -> None:
+        handoff = await claim_with_retries(self._handoffs.claim, handoff_id)
+        if handoff is None:
+            return  # another worker has it, or it is already done
+        recorder: HandoffRecorder | None = None
+        try:
+            try:
+                patient = await self._patients.get_patient_by_encounter(handoff.encounter_id)
+                requester = await self._users.get_user(handoff.requested_by)
+                caller = Caller(
+                    user_id=requester.id,
+                    role=requester.role,
+                    facility_key=requester.facility_key,
+                    persona=requester.persona,
+                    encounter_id=handoff.encounter_id,
+                    shift=handoff.shift,
+                    source=AuditSource.AGENT,
+                )
+                session = RedactionSession(patient.identity)  # one for the whole run
+                recorder = self._models.for_handoff(patient, persona=requester.persona)
+                toolbox = self._toolbox_for(caller, session, AGENT_TOOLS)
+                run = await self._read(handoff.mode, recorder, toolbox, patient)
+            except Exception as error:
+                await self._fail_with(handoff_id, error, recorder)
+                return
+            if run.stop is not AgentStop.DONE or run.output is None:
+                # Never a partial draft: a run that hit a limit has none to show.
+                log.warning(
+                    "handoff stopped at a limit", job_id=str(handoff_id), reason=run.stop.value
+                )
+                await self._fail(handoff_id, JobFailure.INVALID_OUTPUT, run.generation)
+                return
+            try:
+                draft = check_handoff(
+                    run.output,
+                    SourcePack(run.docs),
+                    session,
+                    patient.facility.units,
+                    patient.facility.locale,
+                )
+            except Exception as error:
+                await self._fail_with(handoff_id, error, recorder)
+                return
+            try:
+                await self._handoffs.complete(
+                    handoff_id,
+                    draft,
+                    run.generation,
+                    steps=run.steps,
+                    tool_calls=len(run.tool_calls),
+                )
+            except NotFound:
+                return  # the handoff was failed or finished by someone else: nothing to do
+            except Exception as error:
+                log.error(
+                    "handoff not saved",
+                    job_id=str(handoff_id),
+                    error_class=type(error).__name__,
+                )
+                await self._fail(handoff_id, JobFailure.PROVIDER_ERROR, run.generation)
+        finally:
+            if self._report_spend is not None:
+                self._report_spend(recorder.cost_usd if recorder is not None else Decimal(0))
+
+    async def _read(
+        self, mode: HandoffMode, model: AgentModel, toolbox: Toolbox, patient: PatientRecord
+    ) -> AgentRun:
+        """The row's own mode decides, as it was chosen when the handoff was asked for."""
+        if mode is HandoffMode.PACKED:
+            return await run_packed(
+                model,
+                toolbox,
+                PACKED_TOOLS,
+                glossary=self._glossary,
+                locale=patient.facility.locale,
+                prompt_version=HANDOFF_PROMPT_VERSION,
+                limits=self._limits,
+                clock=self._clock,
+            )
+        return await run_agent(
+            model,
+            toolbox,
+            agent_opening(),
+            prompt_version=HANDOFF_PROMPT_VERSION,
+            limits=self._limits,
+            clock=self._clock,
+        )
+
+    async def _fail_with(
+        self, handoff_id: UUID, error: Exception, recorder: HandoffRecorder | None
+    ) -> None:
+        """Fails the handoff for an error, keeping what the model's turns so far were billed."""
+        log.warning("handoff failed", job_id=str(handoff_id), error_class=type(error).__name__)
+        await self._fail(
+            handoff_id,
+            failure_for(error),
+            recorder.generation if recorder is not None else None,
+        )
+
+    async def _fail(
+        self, handoff_id: UUID, failure: JobFailure, generation: GenerationInfo | None = None
+    ) -> None:
+        try:
+            await self._handoffs.fail(handoff_id, failure, generation)
+        except NotFound:
+            return  # the handoff is no longer open
+        except Exception as error:
+            # No outcome is recorded, so the handoff stays running. Raise, so the queue delivers
+            # the message again, as for a draft job.
+            log.error(
+                "handoff could not be marked failed",
+                job_id=str(handoff_id),
+                error_class=type(error).__name__,
+            )
+            raise
+
+
+class InProcessQueue:
+    """Runs jobs as tracked asyncio tasks, each kind by its own `run`. Implements core's
+    `DraftJobQueue`."""
+
+    def __init__(
+        self,
+        runs: Mapping[JobKind, Callable[[UUID], Awaitable[None]]],
+        notes: PgNoteRepository,
+        handoffs: PgHandoffRepository,
+    ) -> None:
+        self._runs = runs
         self._notes = notes
+        self._handoffs = handoffs
         self._tasks: set[asyncio.Task[None]] = set()
         self._slots = asyncio.Semaphore(MAX_CONCURRENT_JOBS)
 
@@ -254,22 +462,21 @@ class InProcessQueue:
         return len(self._tasks)
 
     async def enqueue(self, job_id: UUID, kind: JobKind = JobKind.NOTE) -> None:
-        if kind is not JobKind.NOTE:
-            raise NotImplementedError("the worker can't draft a handoff yet")
-        task = asyncio.create_task(self._guarded(job_id))
+        task = asyncio.create_task(self._guarded(job_id, kind))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _guarded(self, job_id: UUID) -> None:
+    async def _guarded(self, job_id: UUID, kind: JobKind) -> None:
         # A task's exception must never go unretrieved (asyncio would log its message).
         try:
             async with self._slots:
-                await self._run(job_id)
+                await self._runs[kind](job_id)
         except Exception as error:
             log.error("draft job crashed", job_id=str(job_id), error_class=type(error).__name__)
 
     async def start(self, wait_seconds: float) -> None:
-        """After a restart: fail the jobs a crash left running, and run the queued ones again.
+        """After a restart: fail the jobs and handoffs a crash left running, and run the queued
+        ones again.
 
         Waits for the database no longer than `wait_seconds`; if it can't be reached the recovery
         is skipped (and logged) so the app still starts and `/health` can say what is wrong.
@@ -277,12 +484,16 @@ class InProcessQueue:
         try:
             async with asyncio.timeout(wait_seconds):
                 await self._notes.fail_running_jobs(JobFailure.PROVIDER_ERROR)
-                queued = await self._notes.queued_job_ids()
+                await self._handoffs.fail_running(JobFailure.PROVIDER_ERROR)
+                queued_notes = await self._notes.queued_job_ids()
+                queued_handoffs = await self._handoffs.queued_ids()
         except Exception as error:
             log.error("job recovery skipped", error_class=type(error).__name__)
             return
-        for job_id in queued:
-            await self.enqueue(job_id)
+        for job_id in queued_notes:
+            await self.enqueue(job_id, JobKind.NOTE)
+        for handoff_id in queued_handoffs:
+            await self.enqueue(handoff_id, JobKind.HANDOFF)
 
     async def drain(self) -> None:
         """Wait until every job, including ones queued meanwhile, has finished."""

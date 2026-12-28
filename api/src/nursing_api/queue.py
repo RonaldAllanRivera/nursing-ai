@@ -1,10 +1,11 @@
 """Where draft jobs go: one port, and the factory that picks the queue for this deployment."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 from nursing_core.domain.jobs import JobKind
+from nursing_core.storage.handoffs import PgHandoffRepository
 from nursing_core.storage.repositories import PgNoteRepository
 
 from nursing_api.aws.sqs import SqsDraftJobQueue
@@ -40,12 +41,15 @@ class IdleQueue:
 
 
 def build_queue(
-    settings: Settings, run: Callable[[UUID], Awaitable[None]], notes: PgNoteRepository
+    settings: Settings,
+    runs: Mapping[JobKind, Callable[[UUID], Awaitable[None]]],
+    notes: PgNoteRepository,
+    handoffs: PgHandoffRepository,
 ) -> ManagedQueue:
     """SQS when `DRAFT_QUEUE_URL` is set; else the in-process queue for the API; else (the
     worker and ops roles) one that never enqueues."""
     if settings.draft_queue_url:
         return SqsDraftJobQueue(settings.draft_queue_url)
     if settings.app_role == "api":
-        return InProcessQueue(run, notes)
+        return InProcessQueue(runs, notes, handoffs)
     return IdleQueue()

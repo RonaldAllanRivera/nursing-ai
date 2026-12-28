@@ -6,8 +6,10 @@ from uuid import UUID
 from fastapi import FastAPI
 from nursing_core.clock import SystemClock
 from nursing_core.db import create_engine
+from nursing_core.domain.jobs import JobKind
 from nursing_core.ports import Clock
 from nursing_core.storage.audit import PgAuditLog
+from nursing_core.storage.handoffs import PgHandoffRepository
 from nursing_core.storage.repositories import (
     PgFacilityRepository,
     PgNoteRepository,
@@ -25,7 +27,13 @@ from nursing_api.health import router as health_router
 from nursing_api.logging import RequestLogMiddleware, configure_logging
 from nursing_api.ops import Ops
 from nursing_api.problems import install_problems
-from nursing_api.providers import ProviderFor, check_live_settings, provider_factory
+from nursing_api.providers import (
+    AgentModelFor,
+    ProviderFor,
+    check_live_settings,
+    handoff_model_factory,
+    provider_factory,
+)
 from nursing_api.queue import build_queue
 from nursing_api.routes import (
     auth,
@@ -42,7 +50,13 @@ from nursing_api.routes import (
     users,
 )
 from nursing_api.settings import Settings
-from nursing_api.worker import DraftWorker, glossary_setup
+from nursing_api.worker import (
+    DraftWorker,
+    HandoffWorker,
+    ToolboxFactory,
+    glossary_setup,
+    unjoined_toolbox,
+)
 
 
 async def _never_drafts(job_id: UUID) -> None:
@@ -56,9 +70,12 @@ def create_app(
     clock: Clock | None = None,
     provider_for: ProviderFor | None = None,
     google: GoogleOidc | None = None,
+    agent_model_for: AgentModelFor | None = None,
+    toolbox_for: ToolboxFactory | None = None,
 ) -> FastAPI:
     """Builds the app. Tests pass their own settings, a clock they can move, a function from a
-    patient to an AI provider and a Google client (so nothing reaches the network).
+    patient to an AI provider (and one to an agent model for handoffs), the chart tools a handoff
+    reads with and a Google client (so nothing reaches the network).
 
     Without settings it reads them from the environment and SSM.
 
@@ -97,7 +114,11 @@ def create_app(
         app.state.facilities = PgFacilityRepository(engine, the_clock)
         app.state.patients = PgPatientRepository(engine, the_clock)
         app.state.notes = PgNoteRepository(engine, the_clock)
-        run: Callable[[UUID], Awaitable[None]] = _never_drafts
+        app.state.handoffs = PgHandoffRepository(engine, the_clock)
+        runs: dict[JobKind, Callable[[UUID], Awaitable[None]]] = {
+            JobKind.NOTE: _never_drafts,
+            JobKind.HANDOFF: _never_drafts,
+        }
         if drafts:
             worker = DraftWorker(
                 app.state.notes,
@@ -110,9 +131,20 @@ def create_app(
                 glossary=glossary_setup(resolved, engine),
             )
             app.state.worker = worker
-            run = worker.run
+            runs[JobKind.NOTE] = worker.run
+            handoff_worker = HandoffWorker(
+                app.state.handoffs,
+                app.state.patients,
+                app.state.users,
+                the_clock,
+                handoff_model_factory(resolved, app.state.usage, the_clock, agent_model_for),
+                toolbox_for or unjoined_toolbox,
+                emit_ai_spend if resolved.app_role == "worker" else None,
+            )
+            app.state.handoff_worker = handoff_worker
+            runs[JobKind.HANDOFF] = handoff_worker.run
         app.state.ops = Ops(resolved, engine, the_clock)
-        queue = build_queue(resolved, run, app.state.notes)
+        queue = build_queue(resolved, runs, app.state.notes, app.state.handoffs)
         app.state.queue = queue
         try:
             await queue.start(resolved.db_ping_timeout_s)

@@ -1,6 +1,7 @@
 """POST /events: the worker's SQS records. A bad record is dropped; a failed job is still 200."""
 
 import json
+import logging
 from datetime import timedelta
 from typing import Any, Literal
 from unittest.mock import AsyncMock
@@ -40,6 +41,10 @@ async def add_job(app: FastAPI, key: str = "key-1") -> UUID:
     )
     _, job = await app.state.notes.add_rough_note(rough, key, "a" * 64)
     return job.id
+
+
+def kinded(job_id: UUID, kind: str) -> str:
+    return json.dumps({"job_id": str(job_id), "kind": kind})
 
 
 async def count(app: FastAPI, table: Any) -> int:
@@ -86,6 +91,53 @@ async def test_malformed_record_is_dropped_not_retried(
             response = await client.post("/events", json=batch)
         assert response.status_code == 200
         assert (await app.state.notes.get_job(job_id)).status is JobStatus.SUCCEEDED
+
+
+@pytest.mark.asyncio
+async def test_an_old_queue_message_is_a_note_job(database_url: str, clock: MutableClock) -> None:
+    # A message sent before handoffs existed has no kind: it must run the note worker.
+    async with running_app(database_url, clock, app_role="worker") as app:
+        app.state.worker.run = AsyncMock()
+        app.state.handoff_worker.run = AsyncMock()
+        job_id = uuid4()
+        async with client_for(app) as client:
+            response = await client.post("/events", json=records(message(job_id)))
+    assert response.status_code == 200
+    app.state.worker.run.assert_awaited_once_with(job_id)
+    app.state.handoff_worker.run.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_each_kind_goes_to_its_own_worker(database_url: str, clock: MutableClock) -> None:
+    async with running_app(database_url, clock, app_role="worker") as app:
+        app.state.worker.run = AsyncMock()
+        app.state.handoff_worker.run = AsyncMock()
+        note_id, handoff_id = uuid4(), uuid4()
+        batch = records(kinded(note_id, "note"), kinded(handoff_id, "handoff"))
+        async with client_for(app) as client:
+            response = await client.post("/events", json=batch)
+    assert response.status_code == 200
+    app.state.worker.run.assert_awaited_once_with(note_id)
+    app.state.handoff_worker.run.assert_awaited_once_with(handoff_id)
+
+
+@pytest.mark.asyncio
+async def test_a_record_of_an_unknown_kind_is_dropped_and_logged_by_class(
+    database_url: str, clock: MutableClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    async with running_app(database_url, clock, app_role="worker") as app:
+        app.state.worker.run = AsyncMock()
+        app.state.handoff_worker.run = AsyncMock()
+        kept = uuid4()
+        batch = records(kinded(uuid4(), "zebracanary-kind"), kinded(kept, "note"))
+        async with client_for(app) as client:
+            response = await client.post("/events", json=batch)
+    assert response.status_code == 200
+    app.state.worker.run.assert_awaited_once_with(kept)
+    app.state.handoff_worker.run.assert_not_awaited()
+    assert "queue record dropped" in caplog.text
+    assert "zebracanary-kind" not in caplog.text
 
 
 @pytest.mark.asyncio
