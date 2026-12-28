@@ -32,25 +32,14 @@ from nursing_core.domain.handoff import (
 )
 from nursing_core.domain.notes import LineStatus, SourceQuote
 from nursing_core.domain.units import UnitDefaults
-
-# The note drafts' own glossary builders: sharing them keeps the bytes (and the cache prefix) the
-# same. The integrator is asked to make these names public.
-from nursing_core.pipeline.fdar import (
-    _context,  # pyright: ignore[reportPrivateUsage]
-    _packaged_glossary,  # pyright: ignore[reportPrivateUsage]
-)
+from nursing_core.pipeline.fdar import glossary_contexts, packaged_glossary
 from nursing_core.pipeline.glossary_flags import scan_quotes, typed_note
 from nursing_core.pipeline.redact import RedactionSession
 from nursing_core.pipeline.sources import SourcePack
 from nursing_core.pipeline.text import prepare
 from nursing_core.pipeline.verify import assess_text
 from nursing_core.ports import AgentModel, Clock, Toolbox
-
-# The note drafts send the glossary as these same bytes; the integrator is asked to make this
-# name public so no lane imports a private one.
-from nursing_core.providers.anthropic import (
-    _glossary_text,  # pyright: ignore[reportPrivateUsage]
-)
+from nursing_core.providers.anthropic import glossary_text
 
 _ASK = "\n\nWrite the handoff draft from these sources."
 _NAME_TOKENS = ("[PATIENT_", "[NICKNAME_", "[RELATIVE_")
@@ -79,7 +68,7 @@ def check_handoff(
     source = prepare(pack.source_text)  # prepared once for the whole handoff
     typed = typed_note(pack.source_text)
     names = _names(session)
-    glossary = _packaged_glossary()
+    glossary = packaged_glossary()
     sections = (
         (SbarSection.SITUATION, output.situation),
         (SbarSection.BACKGROUND, output.background),
@@ -126,10 +115,9 @@ def check_handoff(
 
 def _glossary_block(glossary: GlossaryFile, locale: Locale) -> dict[str, object]:
     """The whole glossary for the locale, as the note drafts send it, marked to be cached."""
-    contexts = [_context(entry, locale) for entry in glossary.terms if entry.meanings_for(locale)]
     return {
         "type": "text",
-        "text": _glossary_text(contexts),
+        "text": glossary_text(glossary_contexts(glossary, locale)),
         "cache_control": {"type": "ephemeral"},
     }
 

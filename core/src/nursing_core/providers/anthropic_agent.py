@@ -1,9 +1,9 @@
 """The live agent model: one Messages call per turn, asking Claude for a tool or for the handoff.
 
 It follows `providers/anthropic.py` and shares its parts: the one retry loop (`send_with_retries`)
-and the one reader of an answer (`read_message`). What differs is the body, which carries the
-chart tools and the handoff schema on every turn, and the answer, which is a list of tool calls
-or the draft. An error never holds the model's words, a note's words or the key.
+and the one reader of an answer and its cost (`billed_answer`). What differs is the body, which
+carries the chart tools and the handoff schema on every turn, and the answer, which is a list of
+tool calls or the draft. An error never holds the model's words, a note's words or the key.
 """
 
 import asyncio
@@ -18,7 +18,7 @@ from pydantic import SecretStr, ValidationError
 
 from nursing_core.agent.tools import TOOL_SPECS, ToolName
 from nursing_core.domain.agent import AgentRequest, AgentTurn, ToolCall
-from nursing_core.domain.errors import InvalidModelOutput, ModelRefused, ProviderUnavailable
+from nursing_core.domain.errors import InvalidModelOutput
 from nursing_core.domain.handoff import ModelHandoffDraft
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.prompts import load_prompt
@@ -26,7 +26,8 @@ from nursing_core.providers.anthropic import (
     DEADLINE_S,
     MAX_OUTPUT_TOKENS,
     Effort,
-    read_message,
+    billed_answer,
+    new_client,
     send_with_retries,
 )
 from nursing_core.providers.pricing import cost_usd
@@ -121,37 +122,14 @@ def turn_from_message(
     """The turn and what it cost, from one answer to `agent_request_params(request, ...)`; raises
     what `AnthropicAgentModel.turn` raises for a refusal, a cut-off answer or one that is neither
     tool calls nor a handoff."""
-    # Same as `result_from_message` in anthropic.py (to the refusal and cut-off checks below);
-    # the integrator will join them onto one shared function.
-    read = read_message(message)
-    if read is None:
-        # Raised outside any except, so the unreadable answer isn't kept as the context.
-        raise ProviderUnavailable("the AI service call failed") from None
-    generation = GenerationInfo(
-        provider="anthropic",
-        model=read.model,
+    read, generation = billed_answer(
+        message,
         prompt_version=request.prompt_version,
-        input_tokens=read.input_tokens + read.cache_creation + read.cache_read,
-        output_tokens=read.output_tokens,
-        cost_usd=cost_usd(
-            model,
-            read.input_tokens,
-            read.output_tokens,
-            read.cache_creation,
-            read.cache_read,
-            batch=False,
-        ),
-        latency_ms=latency_ms,
+        model=model,
         effort=effort,
+        latency_ms=latency_ms,
         batch=False,
-        cache_read_tokens=read.cache_read,
-        cache_creation_tokens=read.cache_creation,
     )
-    # From here the answer was billed, so each failure carries its cost.
-    if read.stop_reason == "refusal":
-        raise ModelRefused("the model declined this request", generation=generation)
-    if read.stop_reason == "max_tokens":
-        raise InvalidModelOutput("the model's answer was cut off", generation=generation)
     calls = _tool_calls(message, generation)
     blocks = [block.to_dict(mode="json") for block in message.content]
     if calls:
@@ -179,7 +157,6 @@ class AnthropicAgentModel:
     ) -> None:
         """`timeout` is one call's limit in seconds and `deadline_s` ends the turn, retries
         included, as in `AnthropicProvider`."""
-        # Same as AnthropicProvider.__init__; the integrator moves both onto one shared factory.
         cost_usd(model, 0, 0)  # an unknown model fails here, not on the first turn
         self.model = model
         self._sleep = sleep
@@ -187,18 +164,7 @@ class AnthropicAgentModel:
         self._deadline = deadline_s
         self._clock = clock
         self._call_limit = deadline_s if timeout is None else min(timeout, deadline_s)
-        limits: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
-        if http_client is None:
-            self._client = anthropic.AsyncAnthropic(
-                api_key=api_key.get_secret_value(), max_retries=0, **limits
-            )
-        else:
-            self._client = anthropic.AsyncAnthropic(
-                api_key=api_key.get_secret_value(),
-                max_retries=0,
-                http_client=http_client,
-                **limits,
-            )
+        self._client = new_client(api_key, http_client, timeout)
 
     async def turn(self, request: AgentRequest) -> AgentTurn:
         started = self._clock()

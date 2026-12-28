@@ -94,7 +94,7 @@ def _user_text(request: DraftRequest) -> str:
 _FRAME_TAGS = frozenset({"rough_note", "glossary"})
 
 
-def _glossary_text(entries: list[GlossaryContext]) -> str:
+def glossary_text(entries: list[GlossaryContext]) -> str:
     """One JSON line per entry, sorted, so the same entries are always the same bytes (a stable
     prefix is what lets a cached glossary be read again)."""
     lines = sorted(
@@ -121,7 +121,7 @@ def user_content(request: DraftRequest) -> str | list[dict[str, Any]]:
         raise NoteUnsendable("a note for prompt v2 can't contain the tags that frame it")
     blocks: list[dict[str, Any]] = []
     if request.glossary:
-        block: dict[str, Any] = {"type": "text", "text": _glossary_text(request.glossary)}
+        block: dict[str, Any] = {"type": "text", "text": glossary_text(request.glossary)}
         if request.glossary_whole:
             block["cache_control"] = {"type": "ephemeral"}
         blocks.append(block)
@@ -208,6 +208,17 @@ def read_message(response: anthropic.types.Message) -> MessageValues | None:
     )
 
 
+def new_client(
+    api_key: SecretStr, http_client: httpx2.AsyncClient | None, timeout: float | None
+) -> anthropic.AsyncAnthropic:
+    """The SDK's client for `send_with_retries`, which does every retry itself. Without a
+    `timeout` the SDK's own stays."""
+    limits: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
+    if http_client is not None:
+        limits["http_client"] = http_client
+    return anthropic.AsyncAnthropic(api_key=api_key.get_secret_value(), max_retries=0, **limits)
+
+
 class AnthropicProvider:
     def __init__(
         self,
@@ -230,18 +241,7 @@ class AnthropicProvider:
         self._deadline = deadline_s
         self._clock = clock
         self._call_limit = deadline_s if timeout is None else min(timeout, deadline_s)
-        limits: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
-        if http_client is None:
-            self._client = anthropic.AsyncAnthropic(
-                api_key=api_key.get_secret_value(), max_retries=0, **limits
-            )
-        else:
-            self._client = anthropic.AsyncAnthropic(
-                api_key=api_key.get_secret_value(),
-                max_retries=0,
-                http_client=http_client,
-                **limits,
-            )
+        self._client = new_client(api_key, http_client, timeout)
 
     async def draft_fdar(self, request: DraftRequest) -> ProviderResult:
         started = self._clock()
@@ -330,17 +330,18 @@ async def send_with_retries(
         attempt += 1
 
 
-def result_from_message(
-    request: DraftRequest,
+def billed_answer(
     message: anthropic.types.Message,
     *,
+    prompt_version: str,
     model: str,
     effort: Effort,
     latency_ms: int,
     batch: bool,
-) -> ProviderResult:
-    """The draft and what it cost, from one answer to `request_params(request, model=model, ...)`;
-    raises what `draft_fdar` raises for a refusal, a cut-off answer or one that isn't a draft."""
+) -> tuple[MessageValues, GenerationInfo]:
+    """An answer's fields and what it cost, for a note draft and a handoff's turn alike. Raises
+    ProviderUnavailable for one that can't be read, and ModelRefused or InvalidModelOutput, with
+    the cost, for a refusal or a cut-off answer."""
     read = read_message(message)
     if read is None:
         # Raised outside any except, so the unreadable answer isn't kept as the context.
@@ -348,7 +349,7 @@ def result_from_message(
     generation = GenerationInfo(
         provider="anthropic",
         model=read.model,
-        prompt_version=request.prompt_version,
+        prompt_version=prompt_version,
         input_tokens=read.input_tokens + read.cache_creation + read.cache_read,
         output_tokens=read.output_tokens,
         cost_usd=cost_usd(
@@ -370,6 +371,28 @@ def result_from_message(
         raise ModelRefused("the model declined this request", generation=generation)
     if read.stop_reason == "max_tokens":
         raise InvalidModelOutput("the model's answer was cut off", generation=generation)
+    return read, generation
+
+
+def result_from_message(
+    request: DraftRequest,
+    message: anthropic.types.Message,
+    *,
+    model: str,
+    effort: Effort,
+    latency_ms: int,
+    batch: bool,
+) -> ProviderResult:
+    """The draft and what it cost, from one answer to `request_params(request, model=model, ...)`;
+    raises what `draft_fdar` raises for a refusal, a cut-off answer or one that isn't a draft."""
+    read, generation = billed_answer(
+        message,
+        prompt_version=request.prompt_version,
+        model=model,
+        effort=effort,
+        latency_ms=latency_ms,
+        batch=batch,
+    )
     try:
         output = ModelFdarDraft.model_validate_json(read.text)
     except ValidationError:

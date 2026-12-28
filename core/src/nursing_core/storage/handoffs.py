@@ -2,14 +2,14 @@
 
 Every method is one transaction. Domain errors carry fixed messages: a database error's text
 echoes row values, so none is ever passed on. The job rules (the lease, the attempts, the re-send
-window) are the draft jobs' own: their constants and the due test are imported, not copied.
+window) are the draft jobs' own: the claim and the due test are imported, not copied.
 """
 
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
@@ -21,14 +21,7 @@ from nursing_core.ports import Clock
 from nursing_core.storage import tables
 from nursing_core.storage.audit import append_event
 from nursing_core.storage.daily_cap import check_cap, lock_author
-
-# The integrator will make these two public: they take any job table, so the handoffs share them.
-from nursing_core.storage.notes import (
-    JOB_LEASE,
-    MAX_JOB_ATTEMPTS,
-    _due,  # pyright: ignore[reportPrivateUsage]
-    _last_sent,  # pyright: ignore[reportPrivateUsage]
-)
+from nursing_core.storage.notes import claim_row, due, last_sent
 from nursing_core.storage.rows import handoff_from_row, shift_columns
 
 _HANDOFF = tables.handoff
@@ -135,43 +128,8 @@ class PgHandoffRepository:
         """
         now = self._clock.now()
         async with self._engine.begin() as conn:
-            claimed = (
-                await conn.execute(
-                    update(_HANDOFF)
-                    .where(
-                        _HANDOFF.c.id == handoff_id,
-                        or_(
-                            _HANDOFF.c.status == JobStatus.QUEUED.value,
-                            and_(
-                                _HANDOFF.c.status == JobStatus.RUNNING.value,
-                                or_(
-                                    _HANDOFF.c.claimed_at.is_(None),
-                                    _HANDOFF.c.claimed_at < now - JOB_LEASE,
-                                ),
-                            ),
-                        ),
-                    )
-                    .values(
-                        status=JobStatus.RUNNING.value,
-                        claimed_at=now,
-                        attempts=_HANDOFF.c.attempts + 1,
-                        updated_at=now,
-                    )
-                    .returning(*_HANDOFF.c)
-                )
-            ).one_or_none()
+            claimed = await claim_row(conn, _HANDOFF, handoff_id, now)
             if claimed is None:
-                return None
-            if claimed.attempts > MAX_JOB_ATTEMPTS:
-                await conn.execute(
-                    update(_HANDOFF)
-                    .where(_HANDOFF.c.id == handoff_id)
-                    .values(
-                        status=JobStatus.FAILED.value,
-                        failure=JobFailure.PROVIDER_ERROR.value,
-                        updated_at=now,
-                    )
-                )
                 return None
             return handoff_from_row(claimed)
 
@@ -265,14 +223,14 @@ class PgHandoffRepository:
         picked = _HANDOFF.alias("picked")
         longest_waiting = (
             select(picked.c.id)
-            .where(picked.c.id.in_(handoff_ids), _due(picked, now))
-            .order_by(_last_sent(picked), picked.c.id)
+            .where(picked.c.id.in_(handoff_ids), due(picked, now))
+            .order_by(last_sent(picked), picked.c.id)
             .limit(limit)
         )
         async with self._engine.begin() as conn:
             result = await conn.execute(
                 update(_HANDOFF)
-                .where(_HANDOFF.c.id.in_(longest_waiting), _due(_HANDOFF, now))
+                .where(_HANDOFF.c.id.in_(longest_waiting), due(_HANDOFF, now))
                 .values(sent_at=now)
                 .returning(_HANDOFF.c.id)
             )

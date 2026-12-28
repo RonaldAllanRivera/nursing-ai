@@ -36,7 +36,7 @@ class PipelineResult(DomainModel):
 
 
 @cache
-def _packaged_glossary() -> GlossaryFile:
+def packaged_glossary() -> GlossaryFile:
     """The seed, read once per process: the annotation and the whole-glossary arm both use it."""
     return load_glossary()
 
@@ -47,6 +47,12 @@ def _context(entry: GlossaryEntry, locale: Locale) -> GlossaryContext:
         meanings=tuple(m.text for m in entry.meanings_for(locale)),
         ambiguous=entry.is_ambiguous_for(locale),
     )
+
+
+def glossary_contexts(glossary: GlossaryFile, locale: Locale) -> list[GlossaryContext]:
+    """The whole glossary as the model is shown it: every entry with a meaning in the locale. Note
+    drafts and handoffs both send these, so their bytes, and the cached prefix, are the same."""
+    return [_context(entry, locale) for entry in glossary.terms if entry.meanings_for(locale)]
 
 
 async def _glossary_for_request(
@@ -63,7 +69,7 @@ async def _glossary_for_request(
         matches = await retriever.retrieve(redacted_text, locale)
         return [_context(m.entry, locale) for m in matches if m.legs & {"exact", "trigram"}]
     if glossary_whole:
-        return [_context(e, locale) for e in _packaged_glossary().terms if e.meanings_for(locale)]
+        return glossary_contexts(packaged_glossary(), locale)
     return []
 
 
@@ -116,7 +122,7 @@ async def run_fdar_pipeline(
         )
         checked_line = check_line(line_id, section, restored, source, patient.facility.units)
         return annotate_glossary(
-            checked_line, note.text, _packaged_glossary(), locale, names=names, typed=typed
+            checked_line, note.text, packaged_glossary(), locale, names=names, typed=typed
         )
 
     def section_lines(

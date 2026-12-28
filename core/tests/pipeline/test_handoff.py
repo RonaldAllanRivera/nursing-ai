@@ -35,7 +35,7 @@ from nursing_core.pipeline.handoff import check_handoff, run_packed
 from nursing_core.pipeline.redact import RedactionSession
 from nursing_core.pipeline.sources import SourcePack
 from nursing_core.providers.anthropic import (
-    _glossary_text,  # pyright: ignore[reportPrivateUsage]
+    glossary_text,
 )
 
 UNITS = UnitDefaults(temperature=Ucum.CEL, weight=Ucum.KG, volume=Ucum.ML)
@@ -419,7 +419,7 @@ async def test_the_glossary_block_comes_first_with_a_cache_mark() -> None:
     )
     assert first == {
         "type": "text",
-        "text": _glossary_text(note_drafts),
+        "text": glossary_text(note_drafts),
         "cache_control": {"type": "ephemeral"},
     }
     assert "cache_control" not in second

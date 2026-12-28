@@ -216,7 +216,7 @@ async def test_whole_arm_request_is_the_one_the_pipeline_builds(
     # that the runner sends what the pipeline built and adds no glossary of its own.
     seed = load_glossary()
     smaller = seed.model_copy(update={"terms": seed.terms[:3]})
-    monkeypatch.setattr(core_fdar, "_packaged_glossary", lambda: smaller)
+    monkeypatch.setattr(core_fdar, "packaged_glossary", lambda: smaller)
     case = gold_cases["GC-01"]
     config = RunConfig(provider="fake", prompt_version="fdar-v2", glossary="whole")
     await _go(config, [case], capture)

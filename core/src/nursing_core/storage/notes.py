@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import NoReturn
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, FromClause, and_, func, insert, or_, select, update
+from sqlalchemy import ColumnElement, FromClause, Table, and_, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -79,24 +79,58 @@ async def _new_job(conn: AsyncConnection, rough_note_id: UUID, now: datetime) ->
     return _job(row)
 
 
-def _last_sent(jobs: FromClause) -> ColumnElement[datetime]:
+def last_sent(jobs: FromClause) -> ColumnElement[datetime]:
     """When a job's message last went out: its last re-send, else its creation."""
     return func.coalesce(jobs.c.sent_at, jobs.c.created_at)
 
 
-def _due(jobs: FromClause, now: datetime) -> ColumnElement[bool]:
-    """A job whose message should go again: `queued`, or `running` with its lease over, and last
-    sent longer than `RESEND_AFTER` ago."""
-    return and_(
-        _last_sent(jobs) < now - RESEND_AFTER,
-        or_(
-            jobs.c.status == JobStatus.QUEUED.value,
-            and_(
-                jobs.c.status == JobStatus.RUNNING.value,
-                or_(jobs.c.claimed_at.is_(None), jobs.c.claimed_at < now - JOB_LEASE),
-            ),
+def claimable(jobs: FromClause, now: datetime) -> ColumnElement[bool]:
+    """A job a worker may take: `queued`, or `running` with its lease over."""
+    return or_(
+        jobs.c.status == JobStatus.QUEUED.value,
+        and_(
+            jobs.c.status == JobStatus.RUNNING.value,
+            or_(jobs.c.claimed_at.is_(None), jobs.c.claimed_at < now - JOB_LEASE),
         ),
     )
+
+
+def due(jobs: FromClause, now: datetime) -> ColumnElement[bool]:
+    """A job whose message should go again: one a worker may take, last sent longer than
+    `RESEND_AFTER` ago."""
+    return and_(last_sent(jobs) < now - RESEND_AFTER, claimable(jobs, now))
+
+
+async def claim_row(
+    conn: AsyncConnection, jobs: Table, job_id: UUID, now: datetime
+) -> AnyRow | None:
+    """Claims a job in any job table and adds an attempt; None when no worker may take it. The
+    claim that would be the fourth fails the job (`provider_error`) and is None too."""
+    claimed = (
+        await conn.execute(
+            update(jobs)
+            .where(jobs.c.id == job_id, claimable(jobs, now))
+            .values(
+                status=JobStatus.RUNNING.value,
+                claimed_at=now,
+                attempts=jobs.c.attempts + 1,
+                updated_at=now,
+            )
+            .returning(*jobs.c)
+        )
+    ).one_or_none()
+    if claimed is None or claimed.attempts <= MAX_JOB_ATTEMPTS:
+        return claimed
+    await conn.execute(
+        update(jobs)
+        .where(jobs.c.id == job_id)
+        .values(
+            status=JobStatus.FAILED.value,
+            failure=JobFailure.PROVIDER_ERROR.value,
+            updated_at=now,
+        )
+    )
+    return None
 
 
 def _rough_note(row: AnyRow) -> RoughNote:
@@ -325,14 +359,14 @@ class PgNoteRepository:
         picked = _JOB.alias("picked")
         longest_waiting = (
             select(picked.c.id)
-            .where(picked.c.id.in_(job_ids), _due(picked, now))
-            .order_by(_last_sent(picked), picked.c.id)
+            .where(picked.c.id.in_(job_ids), due(picked, now))
+            .order_by(last_sent(picked), picked.c.id)
             .limit(limit)
         )
         async with self._engine.begin() as conn:
             result = await conn.execute(
                 update(_JOB)
-                .where(_JOB.c.id.in_(longest_waiting), _due(_JOB, now))
+                .where(_JOB.c.id.in_(longest_waiting), due(_JOB, now))
                 .values(sent_at=now)
                 .returning(_JOB.c.id)
             )
@@ -345,43 +379,8 @@ class PgNoteRepository:
         """
         now = self._clock.now()
         async with self._engine.begin() as conn:
-            claimed = (
-                await conn.execute(
-                    update(_JOB)
-                    .where(
-                        _JOB.c.id == job_id,
-                        or_(
-                            _JOB.c.status == JobStatus.QUEUED.value,
-                            and_(
-                                _JOB.c.status == JobStatus.RUNNING.value,
-                                or_(
-                                    _JOB.c.claimed_at.is_(None),
-                                    _JOB.c.claimed_at < now - JOB_LEASE,
-                                ),
-                            ),
-                        ),
-                    )
-                    .values(
-                        status=JobStatus.RUNNING.value,
-                        claimed_at=now,
-                        attempts=_JOB.c.attempts + 1,
-                        updated_at=now,
-                    )
-                    .returning(_JOB.c.rough_note_id, _JOB.c.attempts)
-                )
-            ).one_or_none()
+            claimed = await claim_row(conn, _JOB, job_id, now)
             if claimed is None:
-                return None
-            if claimed.attempts > MAX_JOB_ATTEMPTS:
-                await conn.execute(
-                    update(_JOB)
-                    .where(_JOB.c.id == job_id)
-                    .values(
-                        status=JobStatus.FAILED.value,
-                        failure=JobFailure.PROVIDER_ERROR.value,
-                        updated_at=now,
-                    )
-                )
                 return None
             row = (
                 await conn.execute(select(_ROUGH).where(_ROUGH.c.id == claimed.rough_note_id))
