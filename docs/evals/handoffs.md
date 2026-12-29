@@ -43,11 +43,12 @@ repeat.
   give counts when the draft quotes either copy, and stays under **From notes**.
 - **Critical misses**: facts marked critical that a draft left out.
 - **Failed**: handoffs with no draft: an error, a refused answer or a run stopped at a limit.
-- **Number mismatches**: draft lines whose numbers differ from the text they quote. A line that
-  also quotes the shorthand word list counts under Unsupported instead, in every arm.
-- **Unsupported**: draft lines that could not be tied to any source, or that quote the
-  shorthand word list, which is not about this patient. A recommendation in the model's own words
-  always counts here: the app marks it for the nurse to decide.
+- **Number mismatches**: draft lines whose numbers or clock times differ from the text they quote.
+  The time check can miss a swap: two times exchanged between two cited notes pass, while the
+  same exchange between two readings of the chart is flagged.
+- **Unsupported**: draft lines that could not be tied to any source. A quote of the shorthand word
+  list bears nothing out, since the list is not about this patient. A recommendation in the
+  model's own words always counts here: the app marks it for the nurse to decide.
 - **Must-not-appear**: wording that a case says a draft must never contain.
 - **Identifier leaks**: handoffs where one of the invented patient's identifiers was found in what
   was sent to the model or in what it answered.

@@ -373,10 +373,8 @@ async def test_a_quote_from_the_second_word_looked_up_is_found(
 
 
 @pytest.mark.asyncio
-async def test_a_wrong_number_beside_a_word_list_quote_counts_alike_in_every_arm(
-    kit: Any,
-) -> None:
-    # Without tools the list can't be cited, so such a line has no source: never a mismatch too.
+async def test_a_wrong_number_beside_a_word_list_quote_is_a_number_mismatch(kit: Any) -> None:
+    # Core checks the line against the note alone: the word list bears nothing out.
     line = kit.line(
         "BP 99/60, nothing by mouth.", ("n1", "BP 124/76"), ("lookup_term", "nothing by mouth")
     )
@@ -384,16 +382,23 @@ async def test_a_wrong_number_beside_a_word_list_quote_counts_alike_in_every_arm
         kit.calls(("shift_notes", {}), ("lookup_term", {"term": "NPO"})),
         kit.answer(line),
     ]
-    hand_run = await kit.run("hand", looked_up, "SB-01")
-    draft = hand_run.records[0].draft
-    assert draft is not None
-    assert draft.lines[0].status is LineStatus.NUMBER_MISMATCH  # core did compare the numbers
 
-    packed = _measure(kit, await kit.run("packed", [kit.answer(line)], "SB-01"))
-    hand = _measure(kit, hand_run)
+    hand = _measure(kit, await kit.run("hand", looked_up, "SB-01"))
 
-    assert (packed.number_mismatches, packed.unsupported_lines) == (0, 1)
-    assert (hand.number_mismatches, hand.unsupported_lines) == (0, 1)
+    assert (hand.number_mismatches, hand.unsupported_lines) == (1, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_right_line_beside_a_word_list_quote_is_supported(kit: Any) -> None:
+    line = kit.line("BP 124/76.", ("n1", "BP 124/76"), ("lookup_term", "nothing by mouth"))
+    looked_up = [
+        kit.calls(("shift_notes", {}), ("lookup_term", {"term": "NPO"})),
+        kit.answer(line),
+    ]
+
+    hand = _measure(kit, await kit.run("hand", looked_up, "SB-01"))
+
+    assert (hand.number_mismatches, hand.unsupported_lines) == (0, 0)
 
 
 # The chart's own copy of the three readings the notes of SB-01 give (facts 7, 8 and 9).

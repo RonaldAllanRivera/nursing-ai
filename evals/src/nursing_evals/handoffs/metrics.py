@@ -93,24 +93,9 @@ def _lines(record: HandoffRecord | None) -> list[HandoffLine]:
 
 
 def _statuses(record: HandoffRecord | None) -> list[LineStatus]:
-    """Each line's status, with any line that quotes the word list as one without a source: the
-    arms without tools can't cite that list, so any other status would treat the agents
-    differently."""
-    if record is None or record.draft is None:
-        return []
-    words = [s for s in record.draft.sources if _is_word_list(s.id)]
-
-    def quotes_the_list(line: HandoffLine) -> bool:
-        return any(
-            q.span is not None and s.start <= q.span.start and q.span.end <= s.end
-            for q in line.source_quotes
-            for s in words
-        )
-
-    return [
-        LineStatus.NO_SOURCE if quotes_the_list(line) else line.status
-        for line in record.draft.lines
-    ]
+    """Each line's status as core gave it. Core bears nothing out with the word list, which the
+    arms without tools can't cite, so the arms are held to the same check."""
+    return [line.status for line in _lines(record)]
 
 
 def _flat(text: str) -> str:

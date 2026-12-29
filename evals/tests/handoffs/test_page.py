@@ -224,7 +224,8 @@ def test_the_page_says_what_a_partial_run_an_unsupported_line_and_the_times_leav
     words = " ".join(render_page(page_data([], [])).split())
 
     assert "or were broken off by an outage" in words
-    assert "or that quote the shorthand word list" in words
+    assert "A quote of the shorthand word list bears nothing out" in words
+    assert "two times exchanged between two cited notes pass" in words
     assert "Repeats of one case run back to back and send an identical request" in words
     assert "The seconds are the model's own time only" in words
 
