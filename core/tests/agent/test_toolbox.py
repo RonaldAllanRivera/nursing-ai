@@ -22,9 +22,16 @@ from nursing_core.domain.audit import AuditEvent, AuditKind, AuditSource, NewAud
 from nursing_core.domain.errors import NotFound
 from nursing_core.domain.glossary import GlossaryEntry, GlossaryFile, GlossaryType
 from nursing_core.domain.grants import Caller
-from nursing_core.domain.handoff import Handoff, HandoffDraft, HandoffMode
+from nursing_core.domain.handoff import (
+    Handoff,
+    HandoffDraft,
+    HandoffMode,
+    ModelHandoffDraft,
+    ModelHandoffLine,
+    ModelSourceQuote,
+)
 from nursing_core.domain.jobs import JobStatus
-from nursing_core.domain.notes import RoughNote
+from nursing_core.domain.notes import LineStatus, RoughNote
 from nursing_core.domain.patient import (
     FallRisk,
     LineOrTube,
@@ -38,11 +45,14 @@ from nursing_core.domain.patient import (
 )
 from nursing_core.domain.shifts import ShiftRef
 from nursing_core.domain.users import Role
+from nursing_core.pipeline.handoff import check_handoff
 from nursing_core.pipeline.redact import RedactionSession
+from nursing_core.pipeline.sources import SourcePack
 from nursing_core.ports import Toolbox
 from nursing_core.storage.audit import MemoryAuditLog
 
 CASE = load_demo_cases()[0]
+FACILITY = next(f for f in DEMO_FACILITIES if f.key == CASE.facility_key)
 NOW = datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
 JUDGEMENT = re.compile(
     r"\b(?:ab)?normal\b|\b(?:rising|falling|worsening|improving|worse|better|urgent|critical"
@@ -796,3 +806,85 @@ async def test_a_session_may_be_shared_so_a_name_keeps_its_token_across_calls() 
 def test_toolbox_satisfies_the_port() -> None:
     box: Toolbox = Door().box
     assert box.specs
+
+
+async def _meds_due_document(*medicines: tuple[str, str, str]) -> tuple[str, SourcePack]:
+    """The real tool text for these medicines, and the pack a handoff is checked against."""
+    base = FakeReader().record
+    due = [
+        MedicineDue(name=name, dose=dose, route=route, due_at=NOW, aliases=[])
+        for name, dose, route in medicines
+    ]
+    context = base.context.model_copy(update={"medicines_due": due})
+    reader = FakeReader(record=base.model_copy(update={"context": context}))
+    outcome = await Door(reader=reader).call("meds_due")
+    return outcome.docs[0].text, SourcePack(outcome.docs)
+
+
+def _checked(pack: SourcePack, text: str, quote: str) -> LineStatus:
+    cited = [ModelSourceQuote(source_id="meds_due", quote=quote)]
+    draft = ModelHandoffDraft(
+        situation=[],
+        background=[],
+        assessment=[ModelHandoffLine(text=text, sources=cited, own_wording=False)],
+        recommendation=[],
+    )
+    session = RedactionSession(CASE.patient)
+    checked = check_handoff(draft, pack, session, FACILITY.units, FACILITY.locale)
+    return checked.lines[0].status
+
+
+TWO_MEDICINES = (("Enoxaparin", "40 mg", "SUBQ"), ("Paracetamol", "1000 mg", "PO"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Enoxaparin 40 mg SUBQ due.",
+        "Paracetamol 1000 mg PO due.",
+        "Enoxaparin 40 mg SUBQ and paracetamol 1000 mg PO due.",
+    ],
+)
+async def test_a_correct_medicine_due_line_passes_on_the_real_tool_text(line: str) -> None:
+    body, pack = await _meds_due_document(*TWO_MEDICINES)
+    assert _checked(pack, line, body) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Enoxaparin 1000 mg SUBQ due.",
+        "Paracetamol 40 mg PO due.",
+        "Enoxaparin 1000 mg SUBQ and paracetamol 40 mg PO due.",
+    ],
+)
+async def test_two_medicines_due_cannot_swap_doses(line: str) -> None:
+    body, pack = await _meds_due_document(*TWO_MEDICINES)
+    assert _checked(pack, line, body) is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("medicine", "written"),
+    [
+        (("Enoxaparin", "40 mg", "SUBQ"), "- Enoxaparin 40 mg SUBQ, due "),
+        (("Enoxaparin", "", "SUBQ"), "- Enoxaparin SUBQ, due "),
+        (("Enoxaparin", "40 mg", ""), "- Enoxaparin 40 mg, due "),
+    ],
+)
+async def test_a_medicine_due_is_one_clause_from_name_to_route(
+    medicine: tuple[str, str, str], written: str
+) -> None:
+    body, _ = await _meds_due_document(medicine)
+    assert body.startswith(written)
+
+
+@pytest.mark.asyncio
+async def test_an_argument_with_a_lone_surrogate_is_refused_and_still_audited() -> None:
+    door = Door()
+    outcome = await door.call("lookup_term", {"term": "\ud800"})
+    assert outcome.error is ToolError.BAD_ARGUMENTS
+    (row,) = door.audit.events
+    assert row.details["outcome"] == ToolError.BAD_ARGUMENTS.value

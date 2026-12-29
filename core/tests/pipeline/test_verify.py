@@ -3320,7 +3320,7 @@ def test_food_and_fluids_are_not_medicines(
         ("metoprolol held, HR 52", "Metoprolol held temporarily, HR 52."),
         ("ceftriaxone 1 g IV given", "Total of 1 g ceftriaxone given."),
         ("insulin 2 units SC", "Additional 2 units insulin given."),
-        ("ceftriaxone 1 g IV given", "Ceftriaxone therapy held."),
+        ("ceftriaxone 1 g IV held", "Ceftriaxone therapy held."),
         ("metformin 500 mg PO", "Metformin dose held."),
         ("salbutamol neb given", "Salbutamol nebulization given."),
         ("PRN analgesic given", "Pain medication given."),
@@ -4018,7 +4018,7 @@ def test_the_medicine_written_after_a_dose_that_follows_another_number_is_compar
             LineStatus.NUMBER_MISMATCH,
         ),
         (
-            "ceftriaxone held, cefuroxime 750 mg IV given",
+            "ceftriaxone for UTI, cefuroxime 750 mg IV given",
             "Ceftriaxone 750 mg IV given.",
             None,
             LineStatus.NUMBER_MISMATCH,
@@ -4234,3 +4234,181 @@ def test_sodium_chloride_is_never_sourced_to_potassium_chloride(text: str) -> No
     assert _check(note, text, [note]).status is LineStatus.NO_SOURCE
     note = "sodium chloride 20 mEq PO given"
     assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND
+
+
+def _said(note: str, text: str, quote: str | None = None) -> LineStatus:
+    return _check(note, text, [note if quote is None else quote]).status
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("paracetamol 500 mg held for vomiting", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg refused", "Paracetamol 500 mg PO given."),
+        ("paracetamol not given", "Paracetamol given."),
+        ("paracetamol 500 mg was not yet given", "Paracetamol 500 mg given."),
+        ("No paracetamol given this shift", "Paracetamol given."),
+        ("di pa given ang paracetamol", "Paracetamol given."),
+        ("metoprolol withheld for HR 52", "Metoprolol given."),
+        ("Metformin held, insulin given", "Insulin held."),
+        ("Metformin held, insulin given", "Metformin given."),
+        ("paracetamol given", "Paracetamol held."),
+        ("paracetamol given", "Paracetamol refused."),
+        ("paracetamol given", "Paracetamol not given."),
+        ("paracetamol refused", "Paracetamol held."),
+        ("paracetamol held", "Paracetamol refused."),
+        ("MS 2 mg IV held", "Morphine 2 mg IV given."),
+    ],
+)
+def test_a_medicine_said_to_have_another_status_than_the_note_says_is_flagged(
+    note: str, text: str
+) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("paracetamol 500 mg given", "Paracetamol 500 mg given."),
+        ("gave paracetamol 500 mg", "Paracetamol 500 mg administered."),
+        ("paracetamol 500 mg held for vomiting", "Paracetamol 500 mg held."),
+        ("paracetamol 500 mg held for vomiting", "Paracetamol 500 mg not given."),
+        ("paracetamol refused", "Paracetamol not given."),
+        ("paracetamol not given", "Paracetamol held."),
+        ("paracetamol not given", "Paracetamol was not given."),
+        ("metoprolol withheld for HR 52", "Metoprolol held."),
+        ("Metformin held, insulin given", "Metformin held and insulin given."),
+        ("paracetamol held at 0800, paracetamol given at 1200", "Paracetamol given."),
+        ("pain not relieved, paracetamol given", "Paracetamol given."),
+        ("Not NPO, paracetamol given", "Paracetamol given."),
+        ("refused breakfast, paracetamol given", "Paracetamol given."),
+        # No giving verb, or a verb the code can't read: as before.
+        ("paracetamol 500 mg PO", "Paracetamol 500 mg given."),
+        ("pinainom ng paracetamol 500 mg", "Paracetamol 500 mg given."),
+        ("ayaw uminom ng paracetamol", "Paracetamol refused."),
+        ("ceftriaxone 1 g to be given at 2200", "Ceftriaxone 1 g given."),
+        ("ceftriaxone 1 g to be given at 2200", "Ceftriaxone 1 g to be given."),
+    ],
+)
+def test_a_line_with_the_notes_status_or_none_to_compare_passes(note: str, text: str) -> None:
+    assert _said(note, text) is not LineStatus.NO_SOURCE
+
+
+def test_a_status_is_read_in_the_note_even_when_the_quote_starts_after_the_not() -> None:
+    assert _said("paracetamol not given", "Paracetamol given.", "given") is LineStatus.NO_SOURCE
+
+
+def test_a_quote_that_stops_before_the_verb_says_nothing_about_the_said() -> None:
+    note = "paracetamol 500 mg held"
+    assert _said(note, "Paracetamol 500 mg given.", "paracetamol 500 mg") is (
+        LineStatus.SOURCE_FOUND
+    )
+
+
+def test_an_edited_line_with_the_wrong_status_is_flagged() -> None:
+    note = "paracetamol held"
+    line = _check(note, "Paracetamol held.", [note])
+    assert recheck_line(line, "Paracetamol given.", prepare(note), PH).status is (
+        LineStatus.NO_SOURCE
+    )
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        ("paracetamol 500 mg IV wasn't given", "Paracetamol given.", LineStatus.NO_SOURCE),
+        ("metoprolol held given low BP", "Metoprolol given.", LineStatus.NO_SOURCE),
+        ("metoprolol held given low BP", "Metoprolol held.", LineStatus.SOURCE_FOUND),
+        (
+            "Refused paracetamol earlier, given at 1200",
+            "Paracetamol given.",
+            LineStatus.SOURCE_FOUND,
+        ),
+    ],
+)
+def test_the_status_of_a_medicine_is_read_from_its_own_verb(
+    note: str, text: str, status: LineStatus
+) -> None:
+    assert _said(note, text) is status
+
+
+@pytest.fixture
+def kcl_is_potassium(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The link a glossary entry for "KCl" makes, so these tests don't depend on the word list
+    holding one."""
+    linked = dict(drug_words_module._linked())  # pyright: ignore[reportPrivateUsage]
+    for one, other in (("kcl", "potassium"), ("potassium", "kcl")):
+        linked[one] = linked.get(one, frozenset()) | {other}
+    monkeypatch.setattr(drug_words_module, "_linked", lambda: linked)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("potassium chloride 20 mEq IV given", "Potassium phosphate 20 mEq IV given."),
+        ("KCl 20 mEq IV given", "Potassium phosphate 20 mEq IV given."),
+        ("potassium phosphate 20 mmol IV given", "KCl 20 mmol IV given."),
+        ("calcium gluconate 1 g IV given", "Calcium chloride 1 g IV given."),
+        ("sodium bicarbonate 50 mEq IV given", "Sodium chloride 50 mEq IV given."),
+        ("sodium chloride 50 mEq IV given", "Sodium bicarbonate 50 mEq IV given."),
+    ],
+)
+@pytest.mark.usefixtures("kcl_is_potassium")
+def test_one_salt_of_a_medicine_never_sources_another(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("KCl 20 mEq IV given", "Potassium chloride 20 mEq IV given."),
+        ("potassium chloride 20 mEq IV given", "KCl 20 mEq IV given."),
+        ("morphine sulfate 2 mg IV given", "Morphine sulphate 2 mg IV given."),
+        ("tramadol hydrochloride 50 mg IV given", "Tramadol HCl 50 mg IV given."),
+        # A side that writes no salt: as before.
+        ("morphine 2 mg IV given", "Morphine sulfate 2 mg IV given."),
+        ("morphine sulfate 2 mg IV given", "Morphine 2 mg IV given."),
+        # One of the salts the note writes for that medicine.
+        (
+            "potassium chloride 20 mEq IV given, potassium phosphate 15 mmol IV given",
+            "Potassium phosphate 15 mmol IV given.",
+        ),
+        # Another medicine's salt, and a salt that is a lab result beside no medicine word.
+        ("morphine sulfate 2 mg, hydroxyzine HCl 25 mg", "Morphine sulfate 2 mg."),
+    ],
+)
+@pytest.mark.usefixtures("kcl_is_potassium")
+def test_the_same_salt_or_none_is_no_finding(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        # The dose is written under the medicine's other name, a reading under the line's own.
+        ("morphine level 3.1, MS 2 mg IV given", "Morphine 2 mg IV given.", None),
+        ("morphine 1 mg IV, MS 2 mg IV given", "Morphine 2 mg IV given.", None),
+        ("morphine level 3.1, MS 2 mg IV given", "Morphine 4 mg IV given.", "4"),
+        ("morphine level 3.1, MS 2 mg IV given", "Morphine 3.1 mg IV given.", "3.1"),
+    ],
+)
+def test_a_dose_may_be_written_under_the_medicines_other_name(
+    note: str, text: str, status: str | None
+) -> None:
+    line = _check(note, text, [note])
+    wrong = [mismatch.draft_text for mismatch in line.number_mismatches]
+    assert wrong == ([] if status is None else [status])
+    if status is None:
+        assert line.status is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.usefixtures("kcl_is_potassium")
+def test_a_potassium_level_does_not_flag_the_kcl_dose_beside_it() -> None:
+    note = "potassium 3.1, KCl 20 mEq given"
+    assert _said(note, "Potassium 3.1, potassium chloride 20 mEq given.") is (
+        LineStatus.SOURCE_FOUND
+    )
+
+
+def test_a_bed_number_is_no_not() -> None:
+    assert _said("Bed no 4 paracetamol given", "Paracetamol given.") is LineStatus.SOURCE_FOUND

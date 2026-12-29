@@ -369,7 +369,7 @@ async def test_a_quote_from_the_second_word_looked_up_is_found(
     assert draft is not None
     assert [s.id for s in draft.sources] == ["lookup_term", "lookup_term-2"]
     assert draft.lines[0].source_quotes[0].span is not None
-    assert draft.lines[0].status is not LineStatus.NO_SOURCE
+    assert draft.lines[0].status is LineStatus.NO_SOURCE  # the word list bears nothing out
 
 
 @pytest.mark.asyncio

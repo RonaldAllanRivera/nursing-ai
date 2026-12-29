@@ -493,3 +493,207 @@ async def test_one_name_keeps_one_token_across_a_run() -> None:
         "Daughter Lourdes Villareal at the bedside",
         "Lourdes Villareal asked about the plan",
     ]
+
+
+@pytest.mark.parametrize("lookup_id", ["lookup_term", "lookup_term-2"])
+def test_a_word_list_entry_never_sources_a_line_about_the_patient(lookup_id: str) -> None:
+    entry = SourceDoc(
+        id=lookup_id, kind="chart", title="Word list entry", text="Entry: NPO\nMeaning: nothing"
+    )
+    docs = [_note("n1", "Awake and calm."), entry]
+    draft = _check(_draft(s=[_line("Patient is NPO", (lookup_id, "Entry: NPO"))]), docs)
+    line = draft.lines[0]
+    assert line.status is LineStatus.NO_SOURCE
+    assert line.source_quotes[0].span is not None  # still shown where it was read
+
+
+@pytest.mark.parametrize("section", ["s", "b", "a"])
+def test_the_models_own_words_with_no_source_are_not_a_summary(section: str) -> None:
+    line = _line("Allergic to penicillin", own_wording=True)
+    draft = _check(_draft(**{section: [line]}), [_note("n1", "Awake and calm.")])
+    assert draft.lines[0].status is LineStatus.NO_SOURCE
+    assert draft.lines[0].number_mismatches == []
+
+
+@pytest.mark.asyncio
+async def test_a_chart_part_that_cant_be_sent_is_said_to_be_missing() -> None:
+    answers = _all_answers()
+    refusal = "The chart holds text that can't be sent safely, so nothing is shown."
+    answers[ToolName.ALLERGIES] = ToolOutcome(refusal, error=ToolError.UNSENDABLE)
+    model = ScriptedAgentModel([_answer_turn()])
+    run = await _run(model, FakeToolbox(answers))
+    text = model.requests[0].messages[0].blocks[0]["text"]
+    assert f"\n\n{refusal}\n\n" in text
+    assert "allergies" not in [d.id for d in run.docs]
+
+
+# ---- clock times and dates ------------------------------------------------------------------
+
+EVENING = "Pale, mas hinihingal. BP 106/64. Paracetamol 500 mg given. UO 200 mL."
+
+
+def _titled(doc_id: str, title: str, text: str) -> SourceDoc:
+    return SourceDoc(id=doc_id, kind="note", title=title, text=text)
+
+
+def _said(line: str, *docs: SourceDoc) -> LineStatus:
+    quotes = [(doc.id, doc.text) for doc in docs]
+    return _check(_draft(a=[_line(line, *quotes)]), list(docs)).lines[0].status
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "At 18:00 BP 106/64.",
+        "At 1800, BP 106/64.",
+        "BP 106/64 at 6:00 PM.",
+        "BP 106/64 at 6 PM.",
+        "1800H: BP 106/64.",
+        "BP 106/64 on 18 Nov 2026 at 18:00.",
+        "BP 106/64 on Nov 18.",
+    ],
+)
+def test_a_line_may_give_the_time_in_its_notes_title(line: str) -> None:
+    note = _titled("n1", "Rough note at 18 Nov 2026 18:00", EVENING)
+    assert _said(line, note) is LineStatus.SOURCE_FOUND
+
+
+def test_a_twelve_hour_title_gives_the_time_too() -> None:
+    note = _titled("n1", "Rough note at 18 Nov 2026 6:00 PM", EVENING)
+    assert _said("At 18:00 BP 106/64.", note) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "At 17:00 BP 106/64.",
+        "At 1700 BP 106/64.",
+        "BP 106/64 at 6:00 AM.",
+        "BP 106/64 at 6 AM.",
+        "BP 106/64 on 19 Nov 2026.",
+        "BP 106/64 on 18 Nov 2025.",
+        # An ordinary number that equals the time is still a dose or a reading.
+        "Paracetamol 1800 mg given.",
+        "UO 1800 mL.",
+        "UO 1800.",
+        "BP 106/64, HR 18.",
+    ],
+)
+def test_the_title_excuses_no_wrong_time_and_no_other_number(line: str) -> None:
+    note = _titled("n1", "Rough note at 18 Nov 2026 18:00", EVENING)
+    assert _said(line, note) is LineStatus.NUMBER_MISMATCH
+
+
+def test_the_title_of_a_note_that_is_not_cited_gives_no_time() -> None:
+    cited = _titled("n1", "Rough note at 18 Nov 2026 14:00", "BP 106/64.")
+    other = _titled("n2", "Rough note at 18 Nov 2026 18:00", "Asleep.")
+    draft = _check(_draft(a=[_line("At 18:00 BP 106/64.", ("n1", "BP 106/64"))]), [cited, other])
+    assert draft.lines[0].status is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize("written", ["0100", "1:00 AM", "01:00"])
+def test_a_time_the_note_writes_may_be_written_another_way(written: str) -> None:
+    note = _note("n1", f"Seen at {written}, asleep.")
+    assert _said("Asleep at 01:00.", note) is LineStatus.SOURCE_FOUND
+    assert _said("Asleep at 0100.", note) is LineStatus.SOURCE_FOUND
+    assert _said("Asleep at 02:00.", note) is LineStatus.NUMBER_MISMATCH
+
+
+READINGS = (
+    "18 Nov 2026 01:00: temperature 38.7 °C, pulse 118 /min, respiratory rate 25 /min,"
+    " blood pressure 94/58 mmHg, SpO2 91 %\n"
+    "18 Nov 2026 05:00: temperature 38.9 °C, pulse 128 /min, respiratory rate 28 /min,"
+    " blood pressure 84/50 mmHg, SpO2 86 %"
+)
+
+
+def _vitals() -> SourceDoc:
+    return SourceDoc(id="vitals_trend", kind="chart", title="Vital signs", text=READINGS)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BP 94/58 at 01:00, 84/50 at 05:00.",
+        "BP 94/58 mmHg at 01:00, then 84/50 mmHg at 05:00.",
+        "At 01:00 BP 94/58, HR 118; at 05:00 BP 84/50, HR 128.",
+        "At 0100: BP 94/58, HR 118, RR 25.",
+        "BP 94/58, HR 118, RR 25, T 38.7, SpO2 91% at 1:00 AM.",
+        "HR 118 bpm at 01:00, 128 bpm at 05:00.",
+        "HR 118 then 128.",
+        "SpO2 fell from 91% to 86% between 01:00 and 05:00.",
+        "SpO2 fell from 91% at 01:00 to 86%.",
+        "BP 94/58 at 01:00, HR 118, then at 05:00 BP 84/50.",
+    ],
+)
+def test_readings_with_their_own_times_pass(line: str) -> None:
+    assert _said(line, _vitals()) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong", "right"),
+    [
+        ("BP 84/50 at 01:00.", "01:00", "05:00"),
+        ("HR 128 at 0100.", "0100", "05:00"),
+        ("At 05:00: BP 94/58.", "05:00", "01:00"),
+        ("BP 94/58 at 01:00, 84/50 at 01:00.", "01:00", "05:00"),
+        ("BP 94/58, HR 128 at 01:00.", "01:00", "05:00"),
+    ],
+)
+def test_a_reading_moved_to_another_readings_time_is_flagged(
+    line: str, wrong: str, right: str
+) -> None:
+    checked = _check(_draft(a=[_line(line, ("vitals_trend", READINGS))]), [_vitals()]).lines[0]
+    assert checked.status is LineStatus.NUMBER_MISMATCH
+    (mismatch,) = checked.number_mismatches
+    assert (mismatch.draft_text, mismatch.note_text) == (wrong, right)
+
+
+def test_a_chart_rows_time_is_accepted_with_only_part_of_the_row_quoted() -> None:
+    quoted = _line("BP 84/50 at 05:00.", ("vitals_trend", "blood pressure 84/50 mmHg"))
+    assert _check(_draft(a=[quoted]), [_vitals()]).lines[0].status is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "At 05:00 BP 84/50, down from 94/58.",
+        "At 05:00: HR 128, previously 118.",
+        "At 05:00 BP 84/50 from 94/58.",
+        "At 05:00 BP 84/50, was 94/58 at 01:00.",
+    ],
+)
+def test_an_earlier_reading_named_for_comparison_takes_no_time(line: str) -> None:
+    assert _said(line, _vitals()) is LineStatus.SOURCE_FOUND
+
+
+def test_a_medicine_due_cannot_take_another_medicines_time() -> None:
+    body = (
+        "- Enoxaparin 40 mg SUBQ, due 18 Nov 2026 9:00 AM\n"
+        "- Paracetamol 1000 mg PO, due 18 Nov 2026 6:00 AM"
+    )
+    meds = SourceDoc(id="meds_due", kind="chart", title="Medicines due", text=body)
+    assert _said("Enoxaparin 40 mg SUBQ due at 9:00 AM.", meds) is LineStatus.SOURCE_FOUND
+    assert _said("Enoxaparin 40 mg SUBQ due at 6:00 AM.", meds) is LineStatus.NUMBER_MISMATCH
+
+
+def _word_list_and_note() -> list[SourceDoc]:
+    entry = SourceDoc(
+        id="lookup_term",
+        kind="chart",
+        title="Word list entry",
+        text="Entry: NPO\nMeaning: nothing by mouth; 8 hours",
+    )
+    return [_note("n1", "NPO from midnight, BP 90/60."), entry]
+
+
+def test_a_word_list_quote_bears_out_nothing_beside_a_real_one() -> None:
+    quotes = (("n1", "NPO from midnight"), ("lookup_term", "nothing by mouth; 8 hours"))
+    checked = _check(_draft(s=[_line("NPO for 8 hours", *quotes)]), _word_list_and_note()).lines[0]
+    assert checked.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_line_the_note_bears_out_is_not_lost_to_a_word_list_quote_beside_it() -> None:
+    quotes = (("n1", "NPO from midnight"), ("lookup_term", "nothing by mouth"))
+    checked = _check(_draft(s=[_line("NPO from midnight", *quotes)]), _word_list_and_note())
+    assert checked.lines[0].status is LineStatus.SOURCE_FOUND

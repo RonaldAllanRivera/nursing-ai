@@ -98,7 +98,7 @@ async def run_agent(
     that can't be sent are the exception: a draft is never written without them.
     """
     if any(spec.name is ToolName.LATEST_HANDOFF_DRAFT for spec in toolbox.specs):
-        raise ValueError("the agent never reads an AI draft")  # P4-18
+        raise ValueError("the agent never reads an AI draft")
     tools = tuple(spec.name for spec in toolbox.specs)
     started = clock.now()
     messages: tuple[AgentMessage, ...] = (opening,)

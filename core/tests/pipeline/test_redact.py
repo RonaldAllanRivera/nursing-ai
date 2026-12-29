@@ -808,3 +808,28 @@ def test_the_shape_never_hides_a_reading_or_a_dose(record_number: str) -> None:
 def test_a_record_number_without_a_telling_shape_still_replaces_itself() -> None:
     ident = _identity(record_number="0012345")
     assert redact("no. 0012345, not 0054321", ident).text == "no. [RECORD_NO_1], not 0054321"
+
+
+@pytest.mark.parametrize(
+    "typed", ["SYN PH 0007", "SYNPH0007", "SYN PH-0007", "SYN-PH 0007", "syn ph 0007"]
+)
+def test_another_record_number_typed_without_its_dashes_is_replaced(typed: str) -> None:
+    session = RedactionSession(_identity())
+    redacted = session.redact(f"pt {typed} in bed 3")
+    assert redacted == "pt [RECORD_NO_1] in bed 3"
+    assert session.restore(redacted) == f"pt {typed} in bed 3"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "had IV 1000 mL",
+        "BID PO 0800",
+        "had IV1000 mL",
+        "SYN-PH-00071",
+        "SYN PH 00071",
+        "SYN  PH 0007",
+    ],
+)
+def test_words_and_numbers_that_are_no_record_number_are_left_as_typed(text: str) -> None:
+    assert RedactionSession(_identity()).redact(text) == text

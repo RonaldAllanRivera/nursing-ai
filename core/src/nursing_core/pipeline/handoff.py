@@ -62,8 +62,11 @@ def check_handoff(
 ) -> HandoffDraft:
     """The model's draft with every line checked against the source it cites.
 
-    A recommendation in the model's own words is `no_source` ("Not in your note"): the nurse
-    decides what to recommend, so it never counts as found or as a summary.
+    A line with no quote at all is `no_source` ("Not in your note"), in the model's own words too:
+    there is nothing it sums up. So is a recommendation in the model's own words: the nurse
+    decides what to recommend, so it never counts as found or as a summary. A quote of the word
+    list (`lookup_term`) bears nothing out, as it says what a word means and nothing about the
+    patient: a line with no other quote is `no_source`.
     """
     source = prepare(pack.source_text)  # prepared once for the whole handoff
     typed = typed_note(pack.source_text)
@@ -78,14 +81,21 @@ def check_handoff(
 
     def checked(section: SbarSection, number: int, line: ModelHandoffLine) -> HandoffLine:
         quotes: list[SourceQuote] = []
+        bearing: list[SourceQuote] = []  # the quotes the line is checked against
         for cited in line.sources:
             quote = session.restore(cited.quote)
-            quotes.append(SourceQuote(text=quote, span=pack.locate(cited.source_id, quote)))
+            found = SourceQuote(text=quote, span=pack.locate(cited.source_id, quote))
+            quotes.append(found)
+            # A word list entry says what a word means, never anything about the patient.
+            if found.span is None or not cited.source_id.startswith(ToolName.LOOKUP_TERM):
+                bearing.append(found)
         text = session.restore(line.text)
-        if section is SbarSection.RECOMMENDATION and line.own_wording:
+        if not bearing or (section is SbarSection.RECOMMENDATION and line.own_wording):
             status, mismatches = LineStatus.NO_SOURCE, []
         else:
-            status, mismatches = assess_text(text, quotes, line.own_wording, source, units)
+            status, mismatches = assess_text(
+                text, bearing, line.own_wording, source, units, pack.sources
+            )
         _, ambiguous = scan_quotes(
             quotes, pack.source_text, glossary, locale, names=names, typed=typed
         )
@@ -136,7 +146,8 @@ async def run_packed(
     """Code calls every named tool once, in order, then asks the model once for the draft.
 
     The shift's notes are the one source a draft can't go without: an answer for them that
-    failed stops the run. A chart tool that failed is left out and the run goes on. `locale`
+    failed stops the run. A chart tool that failed is left out and the run goes on; one whose
+    text can't be sent leaves its refusal sentence in its place. `locale`
     picks each glossary entry's meanings, so a glossary needs one.
     """
     if glossary is not None and locale is None:
@@ -153,6 +164,10 @@ async def run_packed(
                 if outcome.error is ToolError.UNSENDABLE:
                     raise NoteUnsendable("the shift's notes can't be sent")
                 raise ValueError("the shift's notes could not be read")
+            if outcome.error is ToolError.UNSENDABLE:
+                # The refusal sentence stands where the block would, so the draft can say a part
+                # of the chart is missing. It is no source.
+                texts.append(outcome.text)
             continue
         texts.append(outcome.text)
         collect_docs(docs, outcome.docs)

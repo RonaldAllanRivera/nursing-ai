@@ -252,10 +252,17 @@ def _identity_hits(text: str, identity: PatientIdentity) -> list[_Hit]:
 _DASHES = r"[-\u2010-\u2015]"
 
 
+# A dash of a record number typed as a space, or left out.
+_LOOSE_DASH = rf"(?:{_DASHES}| )?"
+
+
 def _record_number_shape(record_number: str) -> re.Pattern[str] | None:
     """Any number written like this patient's own ("SYN-PH-0012" has the shape of every
     "ABC-DE-1234"), so another patient's record number typed into a note is replaced too. The
     facility's own format is the model: none is written here.
+
+    A space or nothing may stand for a dash only beside the same letters as this patient's
+    ("SYN PH 0007", "SYNPH0007"): with any letters, "had IV 1000" would be a record number.
 
     None when the shape doesn't tell a record number from a reading or a dose: it needs a letter,
     four digits and eight letters and digits in all. A number of digits alone replaces only
@@ -266,15 +273,21 @@ def _record_number_shape(record_number: str) -> re.Pattern[str] | None:
     digits = sum(c.isdigit() for c in folded)
     if letters < 1 or digits < 4 or letters + digits < 8:
         return None
-    parts: list[str] = []
+    dashed: list[str] = []
+    loose: list[str] = []
     for char in folded:
         if char.isdigit():
-            parts.append(r"\d")
+            dashed.append(r"\d")
+            loose.append(r"\d")
         elif char.isalpha():
-            parts.append(r"[^\W\d_]")
+            dashed.append(r"[^\W\d_]")
+            loose.append(char)
         else:
-            parts.append(_DASHES if re.fullmatch(_DASHES, char) else re.escape(char))
-    return re.compile(r"(?<![^\W_])" + "".join(parts) + r"(?![^\W_])")
+            dash = re.fullmatch(_DASHES, char) is not None
+            dashed.append(_DASHES if dash else re.escape(char))
+            loose.append(_LOOSE_DASH if dash else re.escape(char))
+    either = "(?:" + "".join(dashed) + "|" + "".join(loose) + ")"
+    return re.compile(r"(?<![^\W_])" + either + r"(?![^\W_])")
 
 
 def _record_number_hits(text: str, identity: PatientIdentity) -> list[_Hit]:

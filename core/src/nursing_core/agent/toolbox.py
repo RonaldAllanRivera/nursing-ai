@@ -126,6 +126,10 @@ class ChartToolbox:
         if spec is None:
             return _refusal(ToolError.UNKNOWN_TOOL)
         try:
+            _as_json(arguments).encode("utf-8")  # a lone surrogate is no text
+        except UnicodeEncodeError:
+            return _refusal(ToolError.BAD_ARGUMENTS)
+        try:
             checked = spec.arguments.model_validate(arguments)
         except ValidationError:
             return _refusal(ToolError.BAD_ARGUMENTS)
@@ -190,8 +194,12 @@ class ChartToolbox:
                 return lambda show: term(found, show, source_id)
 
 
-def _arguments_hash(arguments: Mapping[str, Any]) -> str:
-    encoded = json.dumps(
+def _as_json(arguments: Mapping[str, Any]) -> str:
+    return json.dumps(
         dict(arguments), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
     )
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _arguments_hash(arguments: Mapping[str, Any]) -> str:
+    # "surrogatepass": a call with a lone surrogate is refused, and still gets its audit row.
+    return hashlib.sha256(_as_json(arguments).encode("utf-8", "surrogatepass")).hexdigest()
