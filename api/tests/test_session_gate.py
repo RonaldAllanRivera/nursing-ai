@@ -16,6 +16,7 @@ from .helpers import ADMIN, PH_STAFF, US_STAFF, MutableClock, client_for, keep_o
 SESSION = "/api/v1/session"
 PATIENTS = "/api/v1/patients"
 POLL = f"/api/v1/draft-jobs/{uuid4()}"
+HANDOFF_POLL = f"/api/v1/handoffs/{uuid4()}"
 SHIFT_BODY = {"starts_at": "2026-11-12T06:00:00Z"}
 
 
@@ -77,6 +78,28 @@ async def test_polling_a_draft_job_does_not_keep_the_session_awake(
     assert (await client.get(POLL)).status_code == 404  # open: the job simply is not there
     clock.advance(timedelta(minutes=1))
     assert (await client.get(POLL)).status_code == 423  # five minutes since the last real use
+
+
+@pytest.mark.asyncio
+async def test_polling_a_handoff_does_not_keep_the_session_awake(
+    client: httpx.AsyncClient, clock: MutableClock
+) -> None:
+    await sign_in(client, PH_STAFF)
+    clock.advance(timedelta(minutes=4))
+    assert (await client.get(HANDOFF_POLL)).status_code == 404  # open: it is simply not there
+    clock.advance(timedelta(minutes=1))
+    assert (await client.get(HANDOFF_POLL)).status_code == 423
+
+
+@pytest.mark.asyncio
+async def test_opening_the_latest_handoff_counts_as_the_nurse_being_there(
+    client: httpx.AsyncClient, clock: MutableClock
+) -> None:
+    await sign_in(client, PH_STAFF)
+    clock.advance(timedelta(minutes=4))
+    assert (await client.get(f"{PATIENTS}/{uuid4()}/handoffs/latest")).status_code == 404
+    clock.advance(timedelta(minutes=4))
+    assert (await client.get(PATIENTS)).status_code == 200
 
 
 @pytest.mark.asyncio

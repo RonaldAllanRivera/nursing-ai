@@ -37,10 +37,16 @@ from nursing_api.settings import Settings
 log = structlog.get_logger("nursing_api.deps")
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-# The web polls this route while a draft is written; a poll is not the nurse being at the screen,
-# so it never counts as activity. The session dependency spots it by its route template, so the
-# poll's own route needs no flag and stays unaware of activity tracking.
-DRAFT_JOB_POLL = ("GET", "/api/v1/draft-jobs/{job_id}")
+# The web polls these routes while a draft is written; a poll is not the nurse being at the screen,
+# so it never counts as activity. The session dependency spots them by their route templates, so
+# the routes need no flag and stay unaware of activity tracking. The newest handoff of a patient
+# (`.../handoffs/latest`) is not one: a person opens it.
+POLLS = frozenset(
+    {
+        ("GET", "/api/v1/draft-jobs/{job_id}"),
+        ("GET", "/api/v1/handoffs/{handoff_id}"),
+    }
+)
 
 
 def get_clock(request: Request) -> Clock:
@@ -117,9 +123,9 @@ def gate_of(
     )
 
 
-def _is_draft_job_poll(request: Request) -> bool:
+def _is_poll(request: Request) -> bool:
     route = request.scope.get("route")
-    return (request.method, getattr(route, "path", None)) == DRAFT_JOB_POLL
+    return (request.method, getattr(route, "path", None)) in POLLS
 
 
 async def current_session(
@@ -133,7 +139,7 @@ async def current_session(
 
     Refuses in this order: 401 (no cookie, an unknown or expired session, a revoked user), then
     403 `csrf_failed` for a POST, PUT, PATCH or DELETE without this session's token. An open
-    session is marked active, except by the draft-job poll.
+    session is marked active, except by a poll (`POLLS`).
     """
     if token is None:
         raise NotSignedIn
@@ -153,7 +159,7 @@ async def current_session(
             raise CsrfFailed
     settings: Settings = request.app.state.settings
     gate = gate_of(user, session, now, settings)
-    if gate is SessionGate.OPEN and not _is_draft_job_poll(request):
+    if gate is SessionGate.OPEN and not _is_poll(request):
         await sessions.touch(token, now)
     return SignedIn(user=user, session=session, gate=gate, token=token)
 
