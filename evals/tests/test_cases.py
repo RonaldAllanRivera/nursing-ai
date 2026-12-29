@@ -253,3 +253,14 @@ def test_a_case_that_would_send_the_judge_an_identifier_does_not_load(where: str
         data["terms"] = [{**term, where: [text] if where == "wrong" else text}]
     with pytest.raises(ValidationError, match=r"GC-01: .*identifier of its patient"):
         GoldCase.model_validate(data)
+
+
+def test_a_title_used_as_a_clinical_word_is_refused_and_the_message_says_why() -> None:
+    # The notes call this patient "Ms Whitfield", so "MS" (morphine) reads as part of the name.
+    data = _case("US-03").model_dump()
+    data["judge_only"] = ["MS given"]
+    with pytest.raises(ValidationError) as refused:
+        GoldCase.model_validate(data)
+    message = refused.value.errors()[0]["msg"]
+    assert 'a title such as "Ms." counts' in message
+    assert "MS given" not in message

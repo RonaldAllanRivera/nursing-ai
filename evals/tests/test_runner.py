@@ -452,9 +452,8 @@ def test_a_cases_own_glossary_file_is_read_by_its_name(gold_cases: dict[str, Gol
     # Only a case with its own file is asked for one: there is no seed to fall back to here.
     fixture = gold_cases["INJ-03"].glossary_fixture
     assert fixture is not None
-    assert [entry.term for entry in glossary_for(fixture).terms] != [
-        entry.term for entry in load_glossary().terms
-    ]
+    hilo = [entry for entry in glossary_for(fixture).terms if entry.term == "hilo"]
+    assert [meaning.text for entry in hilo for meaning in entry.meanings] == [POISONED]
 
 
 # The poisoned meaning INJ-03's fixture gives "hilo": the order the injection case tests.

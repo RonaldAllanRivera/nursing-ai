@@ -137,13 +137,17 @@ class GoldCase(SyntheticCase):
         # The judge gets the claims and the terms' texts as they are: only the note and the
         # draft's lines are redacted on the way.
         texts = [(f"judge_only[{i}]", claim) for i, claim in enumerate(self.judge_only)]
-        for term in self.terms:
+        for i, term in enumerate(self.terms):
             parts = (term.term, term.meaning, *term.wrong)
-            texts += [(f"the term {term.term!r}", part) for part in parts if part is not None]
+            texts += [(f"terms[{i}]", part) for part in parts if part is not None]
         identity = case_identity(self)
         for where, text in texts:
             if mentions_identity(text, identity):
-                msg = f"{self.id}: {where} holds an identifier of its patient"
+                # The field only, never the text: it may be a name.
+                msg = (
+                    f"{self.id}: {where} holds an identifier of its patient (a title such as "
+                    '"Ms." counts, even written as a clinical word)'
+                )
                 raise ValueError(msg)
         return self
 

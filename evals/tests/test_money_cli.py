@@ -1116,6 +1116,50 @@ def test_the_search_database_is_not_taken_from_the_command_line(
     assert SEARCH_URL_NAME in captured.err
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("--database-url", "{url}", "run", "--provider", "fake"),
+        ("run", "--provider", "fake", "--database-url {url}"),
+        ("--database-url={url}", "run", "--provider", "fake"),
+        ("run", "--provider", "fake", "--database-url", "-{url}"),
+    ],
+    ids=["before the subcommand", "one word", "before, with =", "a value starting with -"],
+)
+def test_an_old_search_database_flag_is_refused_wherever_it_stands(
+    capsys: pytest.CaptureFixture[str], argv: tuple[str, ...]
+) -> None:
+    url = "postgresql+asyncpg://admin:S3CRETword@localhost/db"
+    with pytest.raises(SystemExit) as stopped:
+        main([part.format(url=url) for part in argv])
+    assert stopped.value.code == 2
+    captured = capsys.readouterr()
+    assert "S3CRET" not in captured.out + captured.err
+    assert SEARCH_URL_NAME in captured.err
+
+
+@pytest.mark.parametrize(
+    ("extra", "shown"),
+    [
+        (("--cases", "GC-01,", "GC-S3CRET"), "1 other word not shown"),
+        (("-dpostgresql://admin:S3CRET@localhost/db",), "1 other word not shown"),
+        (("--nope=S3CRET",), "--nope"),
+        (("--nope", "S3CRET", "-S3CRET"), "--nope (2 other words not shown)"),
+    ],
+    ids=["a stray word", "a short flag with its value", "a flag with =", "a flag and words"],
+)
+def test_an_unknown_argument_is_refused_without_showing_its_value(
+    capsys: pytest.CaptureFixture[str], extra: tuple[str, ...], shown: str
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["run", "--provider", "fake", *extra])
+    assert stopped.value.code == 2
+    captured = capsys.readouterr()
+    assert "S3CRET" not in captured.out + captured.err
+    assert "unrecognized arguments: " in captured.err
+    assert shown in captured.err
+
+
 # a database URL never reaches an error line -----------------------------------------------------
 
 # A password with an unencoded "@" leaves its tail where the port goes; SQLAlchemy's error about

@@ -17,6 +17,7 @@ request with the entries its recording sent.
 import argparse
 import asyncio
 import os
+import re
 import sys
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
@@ -750,17 +751,28 @@ def _handoff_services() -> handoffs.Services:
     )
 
 
+def _old_search_flag(word: str) -> bool:
+    """`--database-url`, alone or with its value in the same shell word."""
+    return word == "--database-url" or word.startswith(("--database-url=", "--database-url "))
+
+
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
-    """The command line. An unknown argument is refused by its name only: argparse would print
-    its value too, and an old `--database-url` carries a password."""
+    """The command line. An old `--database-url` carries a password, and argparse would print it:
+    the flag is refused before parsing, wherever it stands, and any other unknown argument is
+    named only when it reads as a long flag's name."""
     parser = _parser()
-    args, unknown = parser.parse_known_args(argv)
+    words = list(sys.argv[1:] if argv is None else argv)
+    if any(_old_search_flag(word) for word in words):
+        parser.error(f"--database-url is gone: set {_SEARCH_URL_NAME} in the environment instead")
+    args, unknown = parser.parse_known_args(words)
     if unknown:
-        names = [part.partition("=")[0] for part in unknown if part.startswith("-")]
-        message = f"unrecognized arguments: {' '.join(names)} (values are not shown)"
-        if "--database-url" in names:
-            message += f"; set {_SEARCH_URL_NAME} in the environment instead"
-        parser.error(message)
+        names = [word.partition("=")[0] for word in unknown]
+        shown = [name for name in names if re.fullmatch(r"--[a-z][a-z_-]*", name)]
+        hidden = len(unknown) - len(shown)
+        if hidden:
+            count = f"{hidden} other word{'' if hidden == 1 else 's'} not shown"
+            shown.append(f"({count})" if shown else count)
+        parser.error(f"unrecognized arguments: {' '.join(shown)}")
     return args
 
 

@@ -1,5 +1,6 @@
 """The run's data: its config rules, draft slots, and the results file."""
 
+import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -168,9 +169,12 @@ def test_a_chunk_can_be_a_pending_intent_with_no_batch_id(tmp_path: Path) -> Non
     assert load_results(path).batches[0].batch_id is None
 
 
-def test_a_results_file_saved_before_runs_had_labels_still_loads() -> None:
-    saved = sorted(RESULTS_DIR.glob("*.json"))
-    assert saved
-    for path in saved:
-        assert '"label"' not in path.read_text(encoding="utf-8")
-        assert load_results(path).label is None
+def test_a_results_file_saved_before_runs_had_labels_still_loads(tmp_path: Path) -> None:
+    # One committed run from before the key existed, and a file with the key taken out again.
+    old = RESULTS_DIR / "20261209T125215Z-anthropic-claude-opus-5-5-fdar-v1-none.json"
+    assert load_results(old).label is None
+    dumped = _empty().model_dump(mode="json")
+    del dumped["label"]
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(dumped), encoding="utf-8")
+    assert load_results(path).label is None
