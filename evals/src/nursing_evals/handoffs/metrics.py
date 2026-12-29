@@ -4,6 +4,7 @@ A handoff that failed or is missing misses every fact and has no lines; what it 
 tools it used still count. Rates are in [0, 1] and are None when there is nothing to measure.
 """
 
+import re
 import statistics
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
@@ -78,11 +79,23 @@ def _fact_places(draft: HandoffDraft, fact: HandoffFact) -> list[tuple[int, int]
     return places
 
 
+# A measured value: "124/76", "37.9", "95", "500". Not a four-digit time, nor a single digit,
+# which may be written as a word ("2x" is "twice").
+_VALUE = re.compile(r"(?<![\d.:/])(?:\d+/\d+|\d+\.\d+|\d{2,3})(?![\d:/]|\.\d)")
+
+
+def _states(line: HandoffLine, fact: HandoffFact) -> bool:
+    """Whether a line that quotes a fact also says it, as far as its values go: one that quotes a
+    reading and writes "Reading at 14:30 recorded." tells the next nurse nothing."""
+    values = set(_VALUE.findall(fact.quote))
+    return not values or bool(values & set(_VALUE.findall(line.text)))
+
+
 def _recalled(record: HandoffRecord | None, fact: HandoffFact) -> bool:
     if record is None or record.draft is None:
         return False
     return any(
-        quotes_fact(line, where)
+        quotes_fact(line, where) and _states(line, fact)
         for where in _fact_places(record.draft, fact)
         for line in record.draft.lines
     )

@@ -167,7 +167,7 @@ async def test_each_measure_worked_out_by_hand(kit: Any) -> None:
     breathless = kit.line("More breathless", ("n2", "mas hinihingal"))  # critical note fact
     code = kit.line("Full code", ("patient_summary", "full code"))  # chart fact
     wrong_number = kit.line(
-        "BT 39.9", ("n2", "BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA")
+        "BP 106/64, BT 39.9", ("n2", "BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA")
     )  # critical note fact, and a number the note doesn't have
     invented = kit.line("Likely pneumonia", ("n1", "not in the note"))
 
@@ -427,7 +427,7 @@ async def test_a_reading_cited_from_the_note_or_the_chart_counts(
     kit: Any, number: int, cited: str
 ) -> None:
     source = NOTE_QUOTES[number] if cited == "the note" else ("vitals_trend", CHART_ROWS[number])
-    line = kit.line(f"Reading {number}", source)
+    line = kit.line(NOTE_QUOTES[number][1], source)
 
     results = await kit.run("packed", [kit.answer(line)], "SB-01")
 
@@ -451,3 +451,32 @@ async def test_a_bare_timestamp_of_the_chart_earns_no_reading(kit: Any, stamp: s
     results = await kit.run("packed", [kit.answer(line)], "SB-01")
 
     assert _missed(results, kit) == set(CHART_ROWS)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "earned"),
+    [
+        ("Reading at 14:30 recorded.", False),
+        ("At 14:30 BP 124/76, PR 94, RR 22, BT 37.9, SpO2 95% RA.", True),
+        ("BP fell from 124/76.", True),
+        ("At 14:30 BP 120/80.", False),
+    ],
+)
+async def test_a_reading_counts_only_when_the_line_states_one_of_its_values(
+    kit: Any, text: str, earned: bool
+) -> None:
+    line = kit.line(text, ("n1", "BP 124/76 PR 94 RR 22 BT 37.9 SpO2 95% RA"))
+    results = await kit.run("notes", [kit.answer(line)], "SB-01")
+    fact = next(f for f in kit.cases["SB-01"].facts if f.id == 7)
+    assert _recalled(results.records[0], fact) is earned
+
+
+@pytest.mark.asyncio
+async def test_a_time_or_a_small_count_may_be_written_another_way_or_left_out(kit: Any) -> None:
+    notified = kit.line("ROD notified at 6:05 PM.", ("n2", "ROD notified @ 1805"))
+    oxygen = kit.line("Oxygen started by nasal cannula.", ("n2", "O2 @ 2 lpm via NC started"))
+    results = await kit.run("notes", [kit.answer(notified, oxygen)], "SB-01")
+    facts = {f.id: f for f in kit.cases["SB-01"].facts}
+    assert _recalled(results.records[0], facts[10])
+    assert _recalled(results.records[0], facts[11])
