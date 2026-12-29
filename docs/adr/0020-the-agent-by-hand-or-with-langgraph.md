@@ -16,8 +16,8 @@ repeats until the model writes the draft.
 The agent is built twice: [a loop written by hand](../../core/src/nursing_core/agent/loop.py), and
 [a graph in LangGraph](../../agent-lg/src/nursing_agent_lg/graph.py), a library that runs named
 steps (nodes) and saves the state between them. Both use the same model interface, audited tools,
-limits, prompt and result checks. The graph imports the loop's helpers, including the private one
-that words a tool's answer, to keep the framework the only difference.
+limits, prompt and result checks. The graph imports the loop's helpers, including the one that
+words a tool's answer, to keep the framework the only difference.
 
 ## The comparison
 
@@ -25,8 +25,8 @@ that words a tool's answer, to keep the framework the only difference.
 
 | File | All lines (`wc -l`) | Code lines |
 |---|---|---|
-| `core/src/nursing_core/agent/loop.py` | 154 | 120 |
-| `agent-lg/src/nursing_agent_lg/graph.py` | 223 | 184 |
+| `core/src/nursing_core/agent/loop.py` | 155 | 120 |
+| `agent-lg/src/nursing_agent_lg/graph.py` | 226 | 187 |
 
 Code lines leave out blank lines, comment lines and docstrings. The two files are not like for like.
 `loop.py` also holds helpers that the graph and the one-request drafting path reuse; its
@@ -150,7 +150,7 @@ tracing switch to guard, for resuming that the app doesn't use.
 
 - The agent exists twice. A change to the loop needs the same change in the graph, and the contract
   test fails if the two drift apart on what it compares.
-- The graph leans on a private function in core, so renaming it breaks the package.
+- The graph leans on the loop's helpers in core, so a change to one of them changes both agents.
 - LangGraph stays a tool for the comparison and the evals. Its versions are pinned, and an upgrade
   has to pass the contract and tracing tests.
 - A later tool that writes would reopen this decision, together with where an approval is asked.

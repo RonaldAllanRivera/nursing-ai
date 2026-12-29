@@ -26,10 +26,10 @@ from langgraph.graph import (  # pyright: ignore[reportMissingTypeStubs]  # type
     StateGraph,
 )
 from nursing_core.agent.loop import (
-    _result_block,  # pyright: ignore[reportPrivateUsage]  # one wording for both agents' replies
     add_generations,
     collect_docs,
     limit_reached,
+    result_block,
 )
 from nursing_core.agent.tools import ToolName
 from nursing_core.domain.agent import (
@@ -128,7 +128,7 @@ def _build(
             if call.name == ToolName.SHIFT_NOTES and outcome.error is ToolError.UNSENDABLE:
                 raise NoteUnsendable("the shift's notes can't be sent")
             collect_docs(docs, outcome.docs)
-            results.append(_result_block(call, outcome))
+            results.append(result_block(call, outcome))
         replies = (
             AgentMessage(role="assistant", blocks=turn["blocks"]),
             AgentMessage(role="user", blocks=results),

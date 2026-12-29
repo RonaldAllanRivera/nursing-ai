@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 import pytest
-from nursing_core.agent.tools import AGENT_TOOLS, TOOL_SPECS, ToolName, ToolSpec
+from nursing_core.agent.tools import AGENT_TOOLS, PACKED_TOOLS, TOOL_SPECS, ToolName, ToolSpec
 from nursing_core.glossary.seed import wording_problems
 from pydantic import ValidationError
 
@@ -74,3 +74,8 @@ def test_tool_descriptions_give_no_advice(spec: ToolSpec) -> None:
 def test_the_agent_is_never_offered_a_handoff_draft() -> None:
     # A handoff is never written from an earlier AI draft.
     assert set(ToolName) - set(AGENT_TOOLS) == {ToolName.LATEST_HANDOFF_DRAFT}
+
+
+def test_a_packed_request_reads_all_the_agent_may_but_the_word_list() -> None:
+    # The glossary is sent whole there, so nothing is looked up.
+    assert set(AGENT_TOOLS) - set(PACKED_TOOLS) == {ToolName.LOOKUP_TERM}

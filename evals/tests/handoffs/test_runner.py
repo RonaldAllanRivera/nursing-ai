@@ -6,9 +6,8 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from nursing_api.worker import PACKED_TOOLS as APP_PACKED_TOOLS
 from nursing_core.agent.fakes import ScriptedAgentModel
-from nursing_core.agent.tools import AGENT_TOOLS, ToolName
+from nursing_core.agent.tools import AGENT_TOOLS, PACKED_TOOLS
 from nursing_core.domain.agent import AgentStop
 from nursing_core.domain.audit import AuditEvent, AuditSource, NewAuditEvent
 from nursing_core.domain.errors import InvalidModelOutput, NotFound, ProviderUnavailable
@@ -38,7 +37,7 @@ async def test_every_arm_drafts_every_case(kit: Any, arm: Arm) -> None:
     assert all(r.draft is not None and r.stop is AgentStop.DONE for r in results.records)
     called = {
         "notes": ["shift_notes"],
-        "packed": [t.value for t in AGENT_TOOLS if t is not ToolName.LOOKUP_TERM],
+        "packed": [t.value for t in PACKED_TOOLS],
         "hand": ["shift_notes", "allergies"],
         "langgraph": ["shift_notes", "allergies"],
     }[arm]
@@ -68,10 +67,6 @@ async def test_both_agents_are_offered_every_agent_tool(kit: Any, arm: Arm) -> N
     await kit.run(arm, [kit.answer()], "SB-01")
 
     assert kit.models[0].requests[0].tools == AGENT_TOOLS
-
-
-def test_the_packed_arm_reads_with_the_tools_the_app_packs() -> None:
-    assert runner.PACKED_TOOLS == APP_PACKED_TOOLS
 
 
 def test_langsmith_tracing_is_off_once_the_runner_is_imported() -> None:

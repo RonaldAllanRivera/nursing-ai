@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import structlog
 from nursing_core.agent.loop import agent_opening, run_agent
 from nursing_core.agent.toolbox import ChartToolbox
-from nursing_core.agent.tools import AGENT_TOOLS, ToolName
+from nursing_core.agent.tools import AGENT_TOOLS, PACKED_TOOLS, ToolName
 from nursing_core.demo import DEMO_SETUP
 from nursing_core.domain.agent import AgentLimits, AgentRun, AgentStop
 from nursing_core.domain.audit import AuditSource
@@ -282,9 +282,6 @@ def chart_toolboxes(engine: AsyncEngine, audit: AuditLog, clock: Clock) -> Toolb
 
     return toolbox_for
 
-
-# Packed mode reads the chart with every tool but the glossary lookup: the glossary is sent whole.
-PACKED_TOOLS: Final = tuple(name for name in AGENT_TOOLS if name is not ToolName.LOOKUP_TERM)
 
 # Ruling R3: a demo persona's handoff always runs packed, whatever HANDOFF_MODE says.
 DEMO_HANDOFF_MODE: Final = HandoffMode.PACKED

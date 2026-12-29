@@ -72,7 +72,8 @@ def collect_docs(docs: dict[str, SourceDoc], found: Iterable[SourceDoc]) -> None
         docs.setdefault(doc.id, doc)
 
 
-def _result_block(call: ToolCall, outcome: ToolOutcome) -> dict[str, object]:
+def result_block(call: ToolCall, outcome: ToolOutcome) -> dict[str, object]:
+    """What the model reads for one call: the tool's answer, marked when it is a refusal."""
     return {
         "type": "tool_result",
         "tool_use_id": call.id,
@@ -146,7 +147,7 @@ async def run_agent(
             if call.name == ToolName.SHIFT_NOTES and outcome.error is ToolError.UNSENDABLE:
                 raise NoteUnsendable("the shift's notes can't be sent")
             collect_docs(docs, outcome.docs)
-            results.append(_result_block(call, outcome))
+            results.append(result_block(call, outcome))
         messages = (
             *messages,
             AgentMessage(role="assistant", blocks=turn.blocks),

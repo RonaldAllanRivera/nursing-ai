@@ -8,7 +8,7 @@ the draft.
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
-from typing import Any, Final
+from typing import Any
 
 import anthropic
 from nursing_agent_lg.graph import run_agent as run_langgraph
@@ -17,7 +17,7 @@ from nursing_core.agent.toolbox import (
     ChartToolbox,
     _arguments_hash,  # pyright: ignore[reportPrivateUsage]  # one hash, so the check can't drift
 )
-from nursing_core.agent.tools import AGENT_TOOLS, ToolName, ToolSpec
+from nursing_core.agent.tools import AGENT_TOOLS, PACKED_TOOLS, ToolName, ToolSpec
 from nursing_core.clock import SystemClock
 from nursing_core.domain.agent import (
     AgentLimits,
@@ -54,9 +54,6 @@ from nursing_evals.identifiers import all_strings, case_identifiers, identifier_
 from nursing_evals.runner import (
     _git_commit,  # pyright: ignore[reportPrivateUsage]  # the same commit as a note run records
 )
-
-# What the app's worker packs: every agent tool but the word lookup, as the glossary goes whole.
-PACKED_TOOLS: Final = tuple(name for name in AGENT_TOOLS if name is not ToolName.LOOKUP_TERM)
 
 
 class StoppedMidway(Exception):

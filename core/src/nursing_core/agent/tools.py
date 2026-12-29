@@ -119,3 +119,9 @@ TOOL_SPECS: Final[Mapping[ToolName, ToolSpec]] = {spec.name: spec for spec in _S
 AGENT_TOOLS: Final[tuple[ToolName, ...]] = tuple(
     name for name in ToolName if name is not ToolName.LATEST_HANDOFF_DRAFT
 )
+
+# What code reads for the model when it is asked only once: every agent tool but the word lookup,
+# as the glossary is sent whole.
+PACKED_TOOLS: Final[tuple[ToolName, ...]] = tuple(
+    name for name in AGENT_TOOLS if name is not ToolName.LOOKUP_TERM
+)
