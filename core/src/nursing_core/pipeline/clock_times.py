@@ -10,7 +10,7 @@ is a day and a month name, "18 Nov" or "Nov 18", with or without a year.
 A line's reading and its time belong together by where they stand, and only loosely: the nearest
 stretch of times before the reading and the nearest after it may each be its own
 (`times_of_reading`). Times joined by "and", "to", a comma or a dash are one stretch, and a reading
-may be at any of them.
+may be at any of them. A time right after "since" dates the start of a trend and is no reading's.
 """
 
 import re
@@ -162,6 +162,7 @@ _STRETCH = re.compile(
     r"[ \t]*(?:,[ \t]*(?:and[ \t]+)?|(?:and|&|to|->|-|\u2013|\u2014|\u2192|/)[ \t]*)",
     re.IGNORECASE,
 )
+_SINCE = re.compile(r"(?<![^\W_])since[ \t]+$", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)|\n")
 # What may stand between a number and the time written straight after it: its unit, then "at",
 # "@", "by" or a bracket.
@@ -174,6 +175,15 @@ _DEED = re.compile(
     r"|seen|ordered)(?![^\W_])",
     re.IGNORECASE,
 )
+
+
+def sentence_of(text: str, at: Span) -> Span:
+    """The sentence, or the line, that `at` stands in."""
+    ends = [end.end() for end in _SENTENCE_END.finditer(text)]
+    return Span(
+        start=max((end for end in ends if end <= at.start), default=0),
+        end=min((end for end in ends if end >= at.end), default=len(text)),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +210,8 @@ def times_of_reading(
             stretches[-1].append(time)
         else:
             stretches.append([time])
+    # "Since 06:00" says when a trend began, not when its nearest reading was taken.
+    stretches = [s for s in stretches if not _SINCE.search(text[: s[0].span.start])]
     reading = numbers[index]
 
     def could_be_its_own(low: int, high: int) -> bool:

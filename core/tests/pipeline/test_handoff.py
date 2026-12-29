@@ -828,3 +828,44 @@ def test_a_time_in_one_notes_quote_leaves_another_notes_title_alone() -> None:
     assert _said("BP 98/58 at 20:30, ROD notified at 18:05.", timed, plain) is (
         LineStatus.SOURCE_FOUND
     )
+
+
+_TIMED = "BP 106/64 PR 108 SpO2 92% RA. ROD notified @ 1805. paracetamol 500mg PO given 1810."
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BP 106/64 at 18:00.",
+        "SpO2 92% RA at 1800.",
+        "At 6 PM BP 106/64, PR 108.",
+        "BP 106/64 at 18:00, ROD notified at 1805.",
+    ],
+)
+def test_the_title_still_dates_a_reading_written_with_no_time(line: str) -> None:
+    doc = _titled("n2", "Rough note at 18 Nov 2026 18:00", _TIMED)
+    assert _said(line, doc) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BP 106/64, ROD notified at 1800.",
+        "Paracetamol 500 mg PO given at 1800.",
+        "BP 106/64 at 18:00, paracetamol 500 mg PO given at 18:00.",
+    ],
+)
+def test_a_bare_reading_dates_no_event_of_the_note(line: str) -> None:
+    doc = _titled("n2", "Rough note at 18 Nov 2026 18:00", _TIMED)
+    assert _said(line, doc) is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "HR 84 → 94 → 108 → 112 since 6:00 AM.",
+        "BP down from 132/80, now 98/58, since 0600.",
+    ],
+)
+def test_the_start_of_a_trend_is_no_readings_time(line: str) -> None:
+    assert _trend(line, 0, 1, 2, 3) is LineStatus.SOURCE_FOUND

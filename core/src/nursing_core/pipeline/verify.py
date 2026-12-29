@@ -290,8 +290,10 @@ give a time or date that the quoted text writes in any spelling, that the title 
 gives, or that a quoted chart row does; four digits count as a time only where they can't be a
 dose or a reading (`clock_times`). A title's time is not excused when the quotes of that note
 write a time of their own and the line gives none of them: "given at 18:00." is flagged for
-"given 1810" in a note of 18:00. A reading a chart row holds must be at that row's time: "BP
-84/50 at 01:00." is flagged when the chart has 84/50 at 05:00 and another reading at 01:00.
+"given 1810" in a note of 18:00. It still stands beside a reading the note writes in a sentence
+with no time: "BP 106/64 at 18:00." passes for "BP 106/64. ROD notified @ 1805.". A reading a
+chart row holds must be at that row's time: "BP 84/50 at 01:00." is flagged when the chart has
+84/50 at 05:00 and another reading at 01:00.
 
 Known limits of the times:
 - A reading moved to another time inside a nurse's own note ("BP 84/50 at 0100" for "0100 BP
@@ -361,6 +363,7 @@ from nursing_core.pipeline.clock_times import (
     LineNumber,
     calendar_dates,
     clock_times,
+    sentence_of,
     times_of_reading,
 )
 from nursing_core.pipeline.drug_words import (
@@ -743,18 +746,16 @@ def _same_date(written: CalendarDate, given: CalendarDate) -> bool:
     return (written.day, written.month) == (given.day, given.month) and len(years) < 2
 
 
-def _moved_readings(
-    text: str, line_times: list[ClockTime], source: str, rows: list[_Row], noted: set[NumberValue]
-) -> list[NumberMismatch]:
-    """A finding for each time of the line that is another reading's: the chart rows holding the
-    number are at other times, no time it may be written at (`times_of_reading`) is theirs, and a
-    row of the same source is at one of those. A number the quoted notes write too (`noted`) is
-    left alone: the line may give the nurse's reading."""
+def _line_numbers(
+    text: str, line_times: list[ClockTime], rows: list[_Row]
+) -> tuple[list[LineNumber], list[tuple[NumberValue, list[_Row]]]]:
+    """The numbers of a line that are no time or date, and for each its value and the chart rows
+    that hold it."""
     reads = _reads(text, numbers_in(text))
     labels = _labels(text, reads, dose_readings(text, _LABELS))
     taken = [t.span for t in line_times] + [d.span for d in calendar_dates(text)]
     numbers: list[LineNumber] = []
-    readings: list[tuple[int, list[_Row]]] = []
+    held: list[tuple[NumberValue, list[_Row]]] = []
     for read in reads:
         if any(_overlaps(read.span, other) for other in taken):
             continue
@@ -775,10 +776,24 @@ def _moved_readings(
             kinds.add(measure)
         if not kinds and read.unit is not None:
             kinds.add("dose")  # or a volume, a rate: no measured reading
-        cited = [row for row in holding if row.cited]
-        if cited and value not in noted:
-            readings.append((len(numbers), cited))
         numbers.append(LineNumber(read.span, frozenset(kinds)))
+        held.append((value, holding))
+    return numbers, held
+
+
+def _moved_readings(
+    text: str, line_times: list[ClockTime], source: str, rows: list[_Row], noted: set[NumberValue]
+) -> list[NumberMismatch]:
+    """A finding for each time of the line that is another reading's: the chart rows holding the
+    number are at other times, no time it may be written at (`times_of_reading`) is theirs, and a
+    row of the same source is at one of those. A number the quoted notes write too (`noted`) is
+    left alone: the line may give the nurse's reading."""
+    numbers, held = _line_numbers(text, line_times, rows)
+    readings = [
+        (index, [row for row in holding if row.cited])
+        for index, (value, holding) in enumerate(held)
+        if value not in noted and any(row.cited for row in holding)
+    ]
     out: dict[int, NumberMismatch] = {}
     for index, holding in readings:
         written_at = times_of_reading(text, numbers, index, line_times)
@@ -808,6 +823,20 @@ def _moved_readings(
     return list(out.values())
 
 
+def _untimed_values(
+    source: str, note: SourceSpan, found: list[Span], times: list[ClockTime]
+) -> set[NumberValue]:
+    """The numbers a quoted part of a note writes in a sentence that writes no time."""
+    out: set[NumberValue] = set()
+    for written, at in numbers_in(source):
+        if not (note.start <= at.start < note.end and any(_overlaps(q, at) for q in found)):
+            continue
+        sentence = sentence_of(source, at)
+        if not any(_overlaps(sentence, t.span) for t in times):
+            out.add(number_value(written))
+    return out
+
+
 def _with_times(
     text: str,
     mismatches: list[NumberMismatch],
@@ -831,13 +860,27 @@ def _with_times(
     given: list[int] = []
     dates = [d for d in calendar_dates(source) if any(_overlaps(q, d.span) for q in found)]
     written = {t.minutes for t in line_times}
+    dated: list[Span] = []  # times of the line that a title gives to one reading only
+    numbers, held = _line_numbers(text, line_times, rows)
     for note in (s for s in cited if s.kind == "note"):
         # The title says when the note was written, not when what it tells of happened: when the
-        # note's own quotes write times and the line gives none of them, it excuses no time.
+        # note's own quotes write times and the line gives none of them, the title's time stands
+        # only beside a reading the note writes in a sentence with no time.
         own = {t.minutes for t in quoted_times if note.start <= t.span.start < note.end}
-        if not own or own & written:
-            given += [t.minutes for t in clock_times(note.title)]
+        titled = [t.minutes for t in clock_times(note.title)]
         dates += calendar_dates(note.title)
+        if not own or own & written:
+            given += titled
+            continue
+        bare = _untimed_values(source, note, found, quoted_times)
+        dated += [
+            time.span
+            for index, (value, _) in enumerate(held)
+            if value in bare
+            for at in times_of_reading(text, numbers, index, line_times)
+            for time in at
+            if time.minutes in titled
+        ]
     for row in (row for row in rows if row.cited):
         given += [t.minutes for t in row.times]
         dates += calendar_dates(source[row.span.start : row.span.end])
@@ -849,7 +892,7 @@ def _with_times(
         for t in line_times
         if text[t.span.start : t.span.end].casefold() not in typed and t.minutes in typed.values()
     ]
-    excused = respelled + [t.span for t in line_times if t.minutes in given]
+    excused = respelled + dated + [t.span for t in line_times if t.minutes in given]
     excused += [d.span for d in line_dates if any(_same_date(d, other) for other in dates)]
     kept = [m for m in mismatches if not any(_overlaps(m.draft_span, e) for e in excused)]
     noted = {
