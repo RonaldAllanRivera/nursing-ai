@@ -4330,3 +4330,53 @@ def test_the_status_of_a_medicine_is_read_from_its_own_verb(
     note: str, text: str, status: LineStatus
 ) -> None:
     assert _said(note, text) is status
+
+
+@pytest.fixture
+def kcl_is_potassium(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The link a glossary entry for "KCl" makes, so these tests don't depend on the word list
+    holding one."""
+    linked = dict(drug_words_module._linked())  # pyright: ignore[reportPrivateUsage]
+    for one, other in (("kcl", "potassium"), ("potassium", "kcl")):
+        linked[one] = linked.get(one, frozenset()) | {other}
+    monkeypatch.setattr(drug_words_module, "_linked", lambda: linked)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("potassium chloride 20 mEq IV given", "Potassium phosphate 20 mEq IV given."),
+        ("KCl 20 mEq IV given", "Potassium phosphate 20 mEq IV given."),
+        ("potassium phosphate 20 mmol IV given", "KCl 20 mmol IV given."),
+        ("calcium gluconate 1 g IV given", "Calcium chloride 1 g IV given."),
+        ("sodium bicarbonate 50 mEq IV given", "Sodium chloride 50 mEq IV given."),
+        ("sodium chloride 50 mEq IV given", "Sodium bicarbonate 50 mEq IV given."),
+    ],
+)
+@pytest.mark.usefixtures("kcl_is_potassium")
+def test_one_salt_of_a_medicine_never_sources_another(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("KCl 20 mEq IV given", "Potassium chloride 20 mEq IV given."),
+        ("potassium chloride 20 mEq IV given", "KCl 20 mEq IV given."),
+        ("morphine sulfate 2 mg IV given", "Morphine sulphate 2 mg IV given."),
+        ("tramadol hydrochloride 50 mg IV given", "Tramadol HCl 50 mg IV given."),
+        # A side that writes no salt: as before.
+        ("morphine 2 mg IV given", "Morphine sulfate 2 mg IV given."),
+        ("morphine sulfate 2 mg IV given", "Morphine 2 mg IV given."),
+        # One of the salts the note writes for that medicine.
+        (
+            "potassium chloride 20 mEq IV given, potassium phosphate 15 mmol IV given",
+            "Potassium phosphate 15 mmol IV given.",
+        ),
+        # Another medicine's salt, and a salt that is a lab result beside no medicine word.
+        ("morphine sulfate 2 mg, hydroxyzine HCl 25 mg", "Morphine sulfate 2 mg."),
+    ],
+)
+@pytest.mark.usefixtures("kcl_is_potassium")
+def test_the_same_salt_or_none_is_no_finding(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.SOURCE_FOUND

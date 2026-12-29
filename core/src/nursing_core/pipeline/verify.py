@@ -267,6 +267,10 @@ the quoted verbs say something else of it: "Paracetamol given." for "paracetamol
 and "refused" are each borne out by "not given", and "not given" by all three. A quote with no
 such verb, or with one the code can't read, changes nothing.
 
+A salt written beside a medicine word is compared too, "KCl" counting as potassium chloride:
+"Potassium phosphate" is "Not in your note" for "potassium chloride" or "KCl". A side that writes
+no salt changes nothing.
+
 A summary line and the nurse's own edit are checked the same way; a summary line with no quotes
 names nothing. When both medicines are named, the numbers decide: "Paracetamol 400 mg." for
 "paracetamol 500 mg, ibuprofen 400 mg" is a number mismatch.
@@ -333,6 +337,7 @@ from nursing_core.pipeline.drug_words import (
     dose_readings,
     ends_between_medicines,
     names,
+    salts_written,
     unnamed_drug_word,
     verb_statuses,
 )
@@ -633,6 +638,21 @@ def _wrong_status(text: str, source: str, found: list[Span]) -> bool:
     return False
 
 
+def _wrong_salt(text: str, source: str, found: list[Span]) -> bool:
+    """Whether the line writes a salt beside a medicine word and the quotes write only other
+    salts beside it. A side with no salt changes nothing."""
+    written = salts_written(text)
+    if not written:
+        return False
+    quoted = salts_written(source, [(span.start, span.end) for span in found])
+    for medicine, _ in written:
+        of_it = {salt for word, salt in quoted if names(medicine, [word])}
+        # Every salt the line writes for it: "potassium chloride and potassium phosphate".
+        if of_it and {salt for word, salt in written if word == medicine} - of_it:
+            return True
+    return False
+
+
 def assess_text(
     text: str,
     quotes: list[SourceQuote],
@@ -649,7 +669,7 @@ def assess_text(
     quote_texts = [source.raw[span.start : span.end] for span in found]
     if unnamed_drug_word(text, quote_texts, _LABELS) is not None:
         return LineStatus.NO_SOURCE, []
-    if _wrong_status(text, source.raw, found):
+    if _wrong_status(text, source.raw, found) or _wrong_salt(text, source.raw, found):
         return LineStatus.NO_SOURCE, []
     note_stops = clause_ends(source.raw)
     note_doses = dose_readings(source.raw, _LABELS, note_stops)

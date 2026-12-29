@@ -571,6 +571,47 @@ def dose_after(
     return None
 
 
+# The salts that make two products of one name, each by one spelling.
+_SALTS = {
+    **{
+        salt: salt
+        for salt in _words(
+            "acetate bicarbonate chloride citrate gluconate hydrochloride phosphate succinate "
+            "sulfate tartrate"
+        )
+    },
+    "sulphate": "sulfate",
+    "hcl": "hydrochloride",
+}
+# A short form that writes its salt: the medicine word it stands for, and the salt.
+_WRITTEN_SHORT = {"kcl": ("potassium", "chloride"), "nacl": ("sodium", "chloride")}
+_ONLY_SPACES = re.compile(r"[ \t-]+")
+
+
+def salts_written(
+    text: str, within: Collection[tuple[int, int]] | None = None
+) -> list[tuple[str, str]]:
+    """Each (medicine word, salt) a text writes side by side ("potassium chloride", "KCl"). With
+    `within`, only those whose medicine word starts inside one of those stretches."""
+    out: list[tuple[str, str]] = []
+    tokens = _tokens(text)
+    for index, token in enumerate(tokens):
+        if within is not None and not any(start <= token.start < end for start, end in within):
+            continue
+        short = _WRITTEN_SHORT.get(token.form)
+        if short is not None:
+            out.append(short)
+            continue
+        if not token.is_word or token.form in STOP_WORDS or token.form in _SALTS:
+            continue
+        following = tokens[index + 1] if index + 1 < len(tokens) else None
+        if following is None or following.form not in _SALTS:
+            continue
+        if _ONLY_SPACES.fullmatch(text, token.end, following.start):
+            out.append((token.form, _SALTS[following.form]))
+    return out
+
+
 GIVEN, HELD, REFUSED, NOT_GIVEN = "given", "held", "refused", "not given"
 _STATUS_OF = {
     "given": GIVEN,
