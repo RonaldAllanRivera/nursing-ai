@@ -27,8 +27,10 @@ nicknames, the relatives the record lists, and identifiers such as the record nu
 address, phone numbers and emails. They become tokens such as `[PATIENT_1]`, and the same name has
 the same token in every answer of one conversation (one grant). **A name that someone typed into a note and
 that the record doesn't hold** (another patient, a doctor, a visitor) **is not replaced** and comes
-back as typed. An identifier typed into a note that is not this patient's (for example another
-patient's record number) also passes as typed. When a text can't be made safe to send, the server answers that the chart holds text
+back as typed. Another patient's record number is replaced when it is written like this patient's own
+(the same pattern of letters, digits and dashes) and that pattern can't be mistaken for a reading: at
+least one letter, four digits and eight characters. Where record numbers are digits only, another
+patient's number passes as typed. When a text can't be made safe to send, the server answers that the chart holds text
 that can't be sent safely, and shows nothing of it.
 
 Every call made with a live grant writes one row to the audit log, whatever the tool answered. A

@@ -249,6 +249,45 @@ def _identity_hits(text: str, identity: PatientIdentity) -> list[_Hit]:
     return hits
 
 
+_DASHES = r"[-\u2010-\u2015]"
+
+
+def _record_number_shape(record_number: str) -> re.Pattern[str] | None:
+    """Any number written like this patient's own ("SYN-PH-0012" has the shape of every
+    "ABC-DE-1234"), so another patient's record number typed into a note is replaced too. The
+    facility's own format is the model: none is written here.
+
+    None when the shape doesn't tell a record number from a reading or a dose: it needs a letter,
+    four digits and eight letters and digits in all. A number of digits alone replaces only
+    itself.
+    """
+    folded = _fold(record_number.strip()).text
+    letters = sum(c.isalpha() for c in folded)
+    digits = sum(c.isdigit() for c in folded)
+    if letters < 1 or digits < 4 or letters + digits < 8:
+        return None
+    parts: list[str] = []
+    for char in folded:
+        if char.isdigit():
+            parts.append(r"\d")
+        elif char.isalpha():
+            parts.append(r"[^\W\d_]")
+        else:
+            parts.append(_DASHES if re.fullmatch(_DASHES, char) else re.escape(char))
+    return re.compile(r"(?<![^\W_])" + "".join(parts) + r"(?![^\W_])")
+
+
+def _record_number_hits(text: str, identity: PatientIdentity) -> list[_Hit]:
+    shape = _record_number_shape(identity.record_number)
+    if shape is None:
+        return []
+    folded = _fold(text)
+    return [
+        _Hit(*_raw_span(folded, m.start(), m.end()), "RECORD_NO")
+        for m in shape.finditer(folded.text)
+    ]
+
+
 def mentions_identity(text: str, identity: PatientIdentity) -> bool:
     """True when the text holds any identity string the record knows."""
     return bool(_identity_hits(text, identity))
@@ -430,7 +469,11 @@ def _substitute(text: str, hits: list[_Hit], ages: list[tuple[int, int]], book: 
 
 def _find_hits(text: str, identity: PatientIdentity, *, skip_tokens: bool) -> list[_Hit]:
     """Identifiers and patterns, merged; on a repeat pass, never anything overlapping a token."""
-    hits = [*_identity_hits(text, identity), *_pattern_hits(text)]
+    hits = [
+        *_identity_hits(text, identity),
+        *_record_number_hits(text, identity),
+        *_pattern_hits(text),
+    ]
     if skip_tokens:
         tokens = [m.span() for m in _TOKEN_SHAPE.finditer(text)]
         hits = [h for h in hits if not any(h.start < e and s < h.end for s, e in tokens)]

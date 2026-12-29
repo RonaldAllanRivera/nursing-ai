@@ -749,3 +749,62 @@ def test_a_run_leaks_no_name_and_restores_every_text(texts: list[str]) -> None:
     assert not any(mentions_identity(text, TEODORA) for text in sent)
     # After the whole run, so a token handed out later never changes an earlier text's names.
     assert [session.restore(text) for text in sent] == texts
+
+
+# --- Another patient's record number ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "SYN-PH-0012",
+        "SYN-US-0004",  # another facility's letters, the same shape
+        "syn-ph-0012",
+        "SYN\u2011PH\u20110012",  # non-breaking hyphens
+        "SYN-PH\u200b-0012",  # an invisible character inside
+    ],
+)
+def test_another_patients_record_number_is_replaced_and_restored(typed: str) -> None:
+    session = RedactionSession(_identity())
+    note = f"Chart of {typed} mixed up with SYN-PH-0099, returned."
+    sent = session.redact(note)
+    assert sent == "Chart of [RECORD_NO_1] mixed up with [RECORD_NO_2], returned."
+    assert session.restore(sent) == note
+
+
+@pytest.mark.parametrize(
+    ("record_number", "other"),
+    [("MRN-00123", "MRN-00456"), ("H1234567", "H7654321"), ("26-A-00123", "25-B-99999")],
+)
+def test_the_shape_comes_from_the_records_own_number(record_number: str, other: str) -> None:
+    ident = _identity(record_number=record_number)
+    assert redact(f"see {other} too", ident).text == "see [RECORD_NO_1] too"
+    # Glued to more letters or digits it is something else.
+    assert redact(f"see {other}9 too", ident).text == f"see {other}9 too"
+    assert redact(f"see X{other} too", ident).text == f"see X{other} too"
+
+
+CLINICAL = (
+    "BP 120/80, HR 88, K 4.1, WBC 12500, MS 2mg IVTT, D5W 1000, Temp 37.8, SpO2-98, "
+    "BP-1200, CBG 142 mg/dL, 0.9% NaCl 500 mL at 0900-1100, POD-2, G2P1"
+)
+
+
+@pytest.mark.parametrize(
+    "record_number",
+    [
+        "SYN-PH-0099",
+        "MRN-00123",
+        "0012345",  # digits alone: the same shape as a lab value or a phone number
+        "26-0012",
+        "PH-0012",  # too short to be told from "BP-1200"
+        "B12",
+    ],
+)
+def test_the_shape_never_hides_a_reading_or_a_dose(record_number: str) -> None:
+    assert redact(CLINICAL, _identity(record_number=record_number)).text == CLINICAL
+
+
+def test_a_record_number_without_a_telling_shape_still_replaces_itself() -> None:
+    ident = _identity(record_number="0012345")
+    assert redact("no. 0012345, not 0054321", ident).text == "no. [RECORD_NO_1], not 0054321"
