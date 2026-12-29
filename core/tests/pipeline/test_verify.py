@@ -4380,3 +4380,31 @@ def test_one_salt_of_a_medicine_never_sources_another(note: str, text: str) -> N
 @pytest.mark.usefixtures("kcl_is_potassium")
 def test_the_same_salt_or_none_is_no_finding(note: str, text: str) -> None:
     assert _said(note, text) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        # The dose is written under the medicine's other name, a reading under the line's own.
+        ("morphine level 3.1, MS 2 mg IV given", "Morphine 2 mg IV given.", None),
+        ("morphine 1 mg IV, MS 2 mg IV given", "Morphine 2 mg IV given.", None),
+        ("morphine level 3.1, MS 2 mg IV given", "Morphine 4 mg IV given.", "4"),
+        ("morphine level 3.1, MS 2 mg IV given", "Morphine 3.1 mg IV given.", "3.1"),
+    ],
+)
+def test_a_dose_may_be_written_under_the_medicines_other_name(
+    note: str, text: str, status: str | None
+) -> None:
+    line = _check(note, text, [note])
+    wrong = [mismatch.draft_text for mismatch in line.number_mismatches]
+    assert wrong == ([] if status is None else [status])
+    if status is None:
+        assert line.status is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.usefixtures("kcl_is_potassium")
+def test_a_potassium_level_does_not_flag_the_kcl_dose_beside_it() -> None:
+    note = "potassium 3.1, KCl 20 mEq given"
+    assert _said(note, "Potassium 3.1, potassium chloride 20 mEq given.") is (
+        LineStatus.SOURCE_FOUND
+    )

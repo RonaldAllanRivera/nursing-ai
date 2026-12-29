@@ -129,7 +129,8 @@ mg." is flagged for "paracetamol 500 mg, ibuprofen 400 mg", and "HR 100" is no p
 finding). A medicine the quotes name another way owns the numbers under that name, as a measure
 spelled another way does: "Morphine 500 mg IV." is flagged for "MS 2 mg IV, paracetamol 500 mg PO"
 and "Morphine 2 mg IV." passes (a glossary link or a close misspelling, as for any medicine
-below).
+below). For a dose, the numbers under that name count beside the ones under the line's own name,
+so "Morphine 2 mg IV." passes for "morphine level 3.1, MS 2 mg IV".
 
 A dose that follows another number, with a medicine word right after its unit, belongs to that
 word, not to the word read back past the other number: "Paracetamol 500 mg p.o. 400 mg ibuprofen."
@@ -1217,6 +1218,7 @@ def _mismatches(
     line_medicines = _medicines(line_doses)
     note_medicines = _medicines(note.doses)
     labels = _labels(text, reads, line_doses)
+    dosed = {reading.start for reading in line_doses}
     # The line's frequencies: a number with no unit inside one is its count ("2 times a day").
     counted = [f.span for f in in_the_line]
     for read in reads:
@@ -1231,13 +1233,20 @@ def _mismatches(
         # swap. The units are compared with the numbers of the label as spelled, as before.
         measure = None if label is None else _MEASURES.get(label, label)
         labelled = [n for n in note_numbers if label is not None and n.label == label]
-        if not labelled and label in line_medicines:
-            # A medicine the quotes give another name for ("MS" for "morphine", a glossary link
-            # or a close misspelling) owns the numbers written under that name.
-            labelled = [
-                n for n in note_numbers if n.label in note_medicines and names(label, [n.label])
-            ]
         measured = [n for n in note_numbers if measure is not None and n.measure == measure]
+        # A medicine the quotes give another name for ("MS" for "morphine", a glossary link or a
+        # close misspelling) owns the numbers written under that name. For a dose they are pooled
+        # with those under the line's own name: "potassium 3.1, KCl 20 mEq".
+        dose = span.start in dosed
+        if label in line_medicines and (dose or not labelled):
+            other = [
+                n
+                for n in note_numbers
+                if n.label != label and n.label in note_medicines and names(label, [n.label])
+            ]
+            if other:
+                labelled = sorted(labelled + other, key=lambda n: n.unit is None)
+                measured += other
         pool = labelled or note_numbers
         if not labelled and label in line_medicines:
             # The quotes hold no number under this medicine, so a number written under another
