@@ -1,8 +1,10 @@
 """Clock times and dates as a line or a source writes them, and which time a line's reading is at.
 
 A time is "18:00", "6:00 PM", "6 PM", or four digits that can't be taken for a dose or a reading:
-they start with "0", are followed by "H" or "hrs", stand after "at", "@", "since", "until", "due",
-"as of" or "time", or open a line before ":" or ",". "1800 mL" and "UO 1800" are no time. A date
+they start with "0", are followed by "H" or "hrs", stand after a word that says so ("at", "@",
+"since", "by", "given", "simula"), open a sentence or a stretch ("1800 BP 106/64", "From 1430 to
+2030"), stand alone in brackets, or come next in a list after a time. "1800 mL", "UO 1800" and "UO
+up from 1500 to 1800" are no time. A date
 is a day and a month name, "18 Nov" or "Nov 18", with or without a year.
 
 A line's reading and its time belong together by where they stand, and only loosely: the nearest
@@ -42,7 +44,34 @@ _FOUR_DIGITS = re.compile(
     r"(?P<hours>[ \t]?(?:[hH]|[hH][rR][sS]?)(?![^\W_]))?(?![\w%]|[:./-]\d)"
 )
 # What says that four digits are a time.
-_SAYS_TIME = re.compile(r"(?:(?<![^\W_])(?:at|since|until|due|as of|time)[ \t]*:?|@)[ \t]*$", re.I)
+_SAYS_TIME = re.compile(
+    r"(?:(?<![^\W_])(?:at|since|until|till|due|as of|time|given|notified|latest|vitals|simula"
+    r"|noong)[ \t]*:?|@)"
+    r"[ \t]*$",
+    re.IGNORECASE,
+)
+# "By 2030", but never how much something changed ("UO up by 1800").
+_BY = re.compile(r"(?<![^\W_])by[ \t]+$", re.IGNORECASE)
+_CHANGED = re.compile(
+    r"(?<![^\W_])(?:up|down|rose|risen|fell|fallen|increased|decreased|dropped)[ \t]+by[ \t]+$",
+    re.IGNORECASE,
+)
+# "From 1430" and "between 1430" open a stretch of time only where they open the sentence: "UO up
+# from 1500 to 1800" is a reading.
+_OPENS_A_STRETCH = re.compile(r"(?:\A|[\n.;(:])[ \t]*(?:from|between)[ \t]+$", re.IGNORECASE)
+# A time that opens a line or a sentence, before punctuation or a reading ("1800 BP 106/64").
+_OPENS = re.compile(r"(?:\A|[\n.;])[ \t]*$")
+_OPENED = re.compile(
+    r"[ \t]*[:,\-\u2013]|[ \t]+(?:BP|HR|PR|RR|BT|T|Temp|SpO2|O2 sat|note)(?![^\W_])"
+)
+# "(1430)", but not after a quantity ("UO (1800)").
+_QUANTITY_BRACKET = re.compile(
+    r"(?<![^\W_])(?:UO|intake|output|CBG|HGT|RBS|FBS|wt|weight|feeding|IVF)[ \t]*\([ \t]*$",
+    re.IGNORECASE,
+)
+# Another time of the same list: "at 1430, 1800 and 2030".
+_AFTER_A_TIME = re.compile(r"[ \t]*(?:,|and|&|to|-|\u2013)[ \t]*(?:and[ \t]+)?", re.IGNORECASE)
+_ENDS_AN_ITEM = re.compile(r"[ \t]*(?:\Z|[.,;)\n\-\u2013]|(?:and|to|&)(?![^\W_]))", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,23 +108,38 @@ def clock_times(text: str) -> list[ClockTime]:
         if minutes is not None:
             found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes))
     for match in _FOUR_DIGITS.finditer(text):
-        start = match.start()
-        opens_a_line = text[max(0, start - 1) : start] in ("", "\n") and text[
-            match.end() : match.end() + 1
-        ] in (":", ",")
-        if not (
-            match["hour"].startswith("0")
-            or match["hours"]
-            or opens_a_line
-            or _SAYS_TIME.search(text, max(0, start - 8), start)
-        ):
-            continue
-        number = Span(start=start, end=match.end("minute"))
+        number = Span(start=match.start(), end=match.end("minute"))
         if match["hours"] is None and written_unit(text, number) is not None:
             continue  # "0500 mL" is a volume
+        if not _is_a_time(text, match, found):
+            continue
         minutes = int(match["hour"]) * 60 + int(match["minute"])
-        found.append(ClockTime(Span(start=start, end=match.end()), minutes))
+        found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes))
     return sorted(found, key=lambda time: time.span.start)
+
+
+def _is_a_time(text: str, match: re.Match[str], found: list[ClockTime]) -> bool:
+    """Whether four digits are read as a time, not a dose or a reading. `found` holds the times
+    read so far, the four-digit ones before this match among them."""
+    start, end = match.start(), match.end()
+    if match["hour"].startswith("0") or match["hours"]:
+        return True
+    before = text[max(0, start - 24) : start]
+    if _SAYS_TIME.search(before) or (_BY.search(before) and not _CHANGED.search(before)):
+        return True
+    # "\A" must mean the start of the text, not of the slice.
+    if _OPENS_A_STRETCH.search(text[:start]) or (
+        _OPENS.search(text[:start]) and _OPENED.match(text, end)
+    ):
+        return True
+    if before.rstrip(" \t").endswith("(") and text[end:].lstrip(" \t").startswith(")"):
+        return not _QUANTITY_BRACKET.search(before)
+    listed = [t for t in found if _AFTER_A_TIME.fullmatch(text, t.span.end, start)]
+    # The second time of "From 1430 to 2030" may go on into the sentence.
+    return bool(listed) and (
+        _ENDS_AN_ITEM.match(text, end) is not None
+        or any(_OPENS_A_STRETCH.search(text[: t.span.start]) for t in listed)
+    )
 
 
 def calendar_dates(text: str) -> list[CalendarDate]:

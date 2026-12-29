@@ -781,3 +781,16 @@ def test_a_value_under_neither_spelling_of_its_measure_is_flagged() -> None:
 )
 def test_a_chart_value_may_be_named_as_the_note_names_its_measure(line: str, note: str) -> None:
     assert _trend(line, 0, note) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("note", "line"),
+    [
+        ("paracetamol 500mg PO given 1810.", "Paracetamol 500 mg PO given at 18:10."),
+        ("acetaminophen 650 mg PO given 2015.", "Acetaminophen 650 mg PO given at 8:15 PM."),
+        ("acetaminophen 650 mg PO given 2015.", "Acetaminophen 650 mg PO given at 20:15."),
+        ("wala nang LBM simula 1800.", "No LBM since 18:00."),
+    ],
+)
+def test_a_time_the_note_writes_bare_after_a_word_may_be_respelled(note: str, line: str) -> None:
+    assert _said(line, _note("n1", note)) is LineStatus.SOURCE_FOUND
