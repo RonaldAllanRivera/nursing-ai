@@ -403,7 +403,9 @@ def test_a_note_facts_reading_that_the_chart_also_holds_is_named(case: HandoffCa
         needed = pressure or (written if len(written) > 1 else [])
         for row in rows:
             if needed and all(value in row for value in needed):
-                assert fact.chart_quote == row, (case.id, fact.id, row)
+                # The readings only: a row's timestamp alone is no reading.
+                readings = row.partition(": ")[2]
+                assert fact.chart_quote == readings, (case.id, fact.id, row)
 
 
 def test_a_case_file_is_named_after_its_case(tmp_path: Path) -> None:
