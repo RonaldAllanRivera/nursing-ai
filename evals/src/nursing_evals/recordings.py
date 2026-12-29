@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 RECORDINGS_DIR: Final = Path(__file__).resolve().parents[2] / "recordings"
 # The billed failures a slot can end in; each is recorded, so the slot replays as the same error.
-_BILLED_FAILURES: Final[dict[str, type[BilledError]]] = {
+BILLED_FAILURES: Final[dict[str, type[BilledError]]] = {
     "ModelRefused": ModelRefused,
     "InvalidModelOutput": InvalidModelOutput,
 }
@@ -85,13 +85,27 @@ def save_failure_recording(
     root: Path, config: RunConfig, slot: DraftSlot, request: DraftRequest, error: BilledError
 ) -> Path:
     """A slot whose answer was billed and then rejected: the error is what replay gives back."""
+    return _write_recording(root, config, slot, request, {"failure": failure_document(error)})
+
+
+def failure_document(error: BilledError) -> dict[str, Any]:
+    """What a recording keeps of a billed answer that was rejected."""
     generation = error.generation
-    failure = {
+    return {
         "type": type(error).__name__,
         "message": str(error),
         "generation": None if generation is None else generation.model_dump(mode="json"),
     }
-    return _write_recording(root, config, slot, request, {"failure": failure})
+
+
+def recorded_failure(failure: dict[str, Any]) -> Exception:
+    """The error a recorded failure replays as, at no cost."""
+    error_class = BILLED_FAILURES.get(failure["type"])
+    if error_class is None:
+        return ValueError(f"the recording holds a failure of an unknown kind: {failure['type']}")
+    stored = failure["generation"]
+    generation = None if stored is None else free_generation(GenerationInfo.model_validate(stored))
+    return error_class(failure["message"], generation=generation)
 
 
 def _recorded_terms(path: Path) -> tuple[tuple[str, Locale], tuple[str, ...]] | None:
@@ -131,7 +145,7 @@ class RecordedRetriever:
         ]
 
 
-def _free(generation: GenerationInfo) -> GenerationInfo:
+def free_generation(generation: GenerationInfo) -> GenerationInfo:
     return generation.model_copy(
         update={"provider": "replay", "cost_usd": Decimal(0), "latency_ms": 0}
     )
@@ -163,19 +177,9 @@ class EvalReplayProvider:
         if stored["request"] != request_payload(request):
             raise self._needs(slot, "the request has changed")
         if "failure" in stored:
-            raise self._recorded_failure(stored["failure"])
+            raise recorded_failure(stored["failure"])
         answer = ProviderResult.model_validate(stored["result"])
-        return ProviderResult(output=answer.output, generation=_free(answer.generation))
-
-    def _recorded_failure(self, failure: dict[str, Any]) -> Exception:
-        error_class = _BILLED_FAILURES.get(failure["type"])
-        if error_class is None:
-            return ValueError(
-                f"the recording holds a failure of an unknown kind: {failure['type']}"
-            )
-        stored = failure["generation"]
-        generation = None if stored is None else _free(GenerationInfo.model_validate(stored))
-        return error_class(failure["message"], generation=generation)
+        return ProviderResult(output=answer.output, generation=free_generation(answer.generation))
 
 
 class RecordingProvider:
@@ -190,7 +194,7 @@ class RecordingProvider:
         try:
             result = await self.inner.draft(slot, request)
         except BilledError as err:
-            if type(err).__name__ in _BILLED_FAILURES:
+            if type(err).__name__ in BILLED_FAILURES:
                 try:
                     save_failure_recording(self.root, self.config, slot, request, err)
                 except Exception:

@@ -1,5 +1,6 @@
 """The command line: `python -m nursing_evals run ...`, `resume <id>`, `gate`, `baseline` and
-`report`.
+`report`; for handoff drafts `handoffs`, `handoffs-report` and `handoffs-baseline`, and `gate`
+checks those too.
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and recorded
 in the app's usage table. `--dry-run` prints the estimate and the chunk plan and builds no client.
@@ -7,19 +8,21 @@ A live run that billed past one and a half times its estimate, or stopped early,
 on needs a fresh OK.
 
 The retrieved glossary arm searches the glossary as the app does, in a migrated pgvector database
-(`--database-url`) with the local embedding model (`--embedding-cache-dir`; nothing is
-downloaded), after importing the packaged seed into it. A live run, its dry run and its resume all
-search; a replay builds each request with the entries its recording sent.
+(named by the environment's `EVAL_GLOSSARY_DATABASE_URL` only, as a command line shows in `ps`)
+with the local embedding model (`--embedding-cache-dir`; nothing is downloaded), after importing
+the packaged seed into it. A live run, its dry run and its resume all search; a replay builds each
+request with the entries its recording sent.
 """
 
 import argparse
 import asyncio
 import os
+import re
 import sys
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import anthropic
@@ -45,13 +48,19 @@ from nursing_evals.gate import (
     load_baseline,
     run_gate,
 )
+from nursing_evals.handoffs import cli as handoffs
+from nursing_evals.handoffs.gate import HANDOFF_BASELINE_PATH, run_handoff_gate
+from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR
 from nursing_evals.metrics import compute_metrics
 from nursing_evals.money import (
+    CAP_NAME,
+    NEEDS_A_FRESH_OK,
     Estimate,
     LiveRefused,
     RunPlan,
     SpendCheck,
     UsageLedger,
+    approve_amount,
     batch_spend,
     chunk_plan,
     describe,
@@ -60,6 +69,7 @@ from nursing_evals.money import (
     guard_live,
     judge_plan,
     judge_spend,
+    planning_cap,
     sync_spend,
 )
 from nursing_evals.recordings import (
@@ -83,16 +93,15 @@ from nursing_evals.runner import EvalProvider, HoldNotReleased, plain, run
 from nursing_evals.sections.claude import claude_scores, read_run
 
 _LIVE_NAMES = ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY")
+# The retrieved arm's search database. Never DATABASE_URL, the usage ledger's: the search
+# replaces the glossary table of the database it is given.
+_SEARCH_URL_NAME = "EVAL_GLOSSARY_DATABASE_URL"
 # The embedding model's folder on a developer's machine, as the retrieval eval and the core tests
 # read it (fastembed's cache layout).
 DEFAULT_EMBEDDING_CACHE_DIR = Path("~/.cache/nursing-ai-models/intfloat--multilingual-e5-small")
 _BATCH_OR_TIMING = (
     "batch and timing runs are live: use --provider anthropic, where the money guards apply"
 )
-# The exit code of a live run that billed past its estimate or stopped early: going on needs a
-# fresh OK of a new estimate.
-NEEDS_A_FRESH_OK = 3
-_CAP_NAME = "AI_MONTHLY_CAP_USD"
 # Errors whose own words are ours to print; any other error is named by its type only, as a
 # provider's or a database's message is not ours to print.
 _OUR_WORDS = (AiBudgetReached, LiveRefused, ValueError, FileExistsError, HoldNotReleased)
@@ -106,12 +115,6 @@ def _decimal(text: str) -> Decimal:
 
 
 def _glossary_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--database-url",
-        help="the retrieved glossary arm's search database, migrated, with pgvector: its "
-        "glossary table is replaced with this checkout's seed. That arm needs it and never "
-        "falls back to $DATABASE_URL, the usage ledger's database",
-    )
     parser.add_argument(
         "--embedding-cache-dir",
         type=Path,
@@ -139,6 +142,7 @@ def _parser() -> argparse.ArgumentParser:
         help="draft only N notes, synchronously, to time them (its own arm, never with --batch)",
     )
     cmd.add_argument("--cases", default="", help="comma-separated case ids, such as GC-01,GC-04")
+    cmd.add_argument("--label", help="a name for the run, kept in its results")
     cmd.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     cmd.add_argument("--out", type=Path, default=RESULTS_DIR)
     cmd.add_argument(
@@ -167,6 +171,8 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("--baseline", type=Path, default=BASELINE_PATH)
     check.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     check.add_argument("--allow-empty", action="store_true")
+    check.add_argument("--handoff-baseline", type=Path, default=HANDOFF_BASELINE_PATH)
+    check.add_argument("--handoff-recordings", type=Path, default=HANDOFF_RECORDINGS_DIR)
     make = commands.add_parser("report", help="write the comparison report for saved runs")
     make.add_argument("results", nargs="+", type=Path)
     make.add_argument("--out", type=Path, required=True)
@@ -187,6 +193,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     base.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     base.add_argument("--out", type=Path, default=BASELINE_PATH)
+    handoffs.add_arguments(
+        commands.add_parser("handoffs", help="draft every handoff case with one arm"),
+        amount=_decimal,
+    )
+    handoffs.add_report_arguments(
+        commands.add_parser("handoffs-report", help="write the handoff comparison page")
+    )
+    handoffs.add_baseline_arguments(
+        commands.add_parser(
+            "handoffs-baseline", help="build the gate's handoff baseline from the recordings"
+        )
+    )
     return parser
 
 
@@ -195,13 +213,15 @@ def _gate(args: argparse.Namespace) -> int:
         baseline = load_baseline(args.baseline)
     except (OSError, ValueError) as err:
         return _fail(f"the baseline can't be read: {err}")
-    result = run_gate(baseline, args.recordings, allow_empty=args.allow_empty)
-    for warning in result.warnings:
+    notes = run_gate(baseline, args.recordings, allow_empty=args.allow_empty)
+    drafts = run_handoff_gate(args.handoff_baseline, args.handoff_recordings)
+    for warning in (*notes.warnings, *drafts.warnings):
         print(f"warning: {warning}")
-    for reason in result.reasons:
+    for reason in (*notes.reasons, *drafts.reasons):
         print(f"FAIL: {reason}")
-    print("gate passed" if result.passed else "gate failed")
-    return 0 if result.passed else 1
+    passed = notes.passed and drafts.passed
+    print("gate passed" if passed else "gate failed")
+    return 0 if passed else 1
 
 
 def _baseline(args: argparse.Namespace) -> int:
@@ -291,7 +311,7 @@ class _DatabaseUnusable(Exception):
 
 
 _LEDGER_DATABASE = "the usage ledger's database (DATABASE_URL) can't be used"
-_SEARCH_DATABASE = "the glossary search's database (--database-url) can't be used"
+_SEARCH_DATABASE = f"the glossary search's database ({_SEARCH_URL_NAME}) can't be used"
 
 
 def _engine(database_url: str, what: str, *, null_pool: bool = False) -> AsyncEngine:
@@ -357,12 +377,12 @@ def _search_settings(args: argparse.Namespace, config: RunConfig) -> _SearchSett
     """The search database's url and the embedding model for a retrieved arm; None for an arm
     that searches nothing; or one `error:` line naming what is missing. No value is printed.
 
-    The database is only ever the one `--database-url` names, never `DATABASE_URL`: the search
-    replaces its glossary table with this checkout's seed, and `DATABASE_URL` is the usage
-    ledger's database."""
+    The database is only ever the one `EVAL_GLOSSARY_DATABASE_URL` names, never `DATABASE_URL`:
+    the search replaces its glossary table with this checkout's seed, and `DATABASE_URL` is the
+    usage ledger's database."""
     if config.glossary != "retrieved":
         return None
-    database_url: str | None = args.database_url
+    database_url = os.environ.get(_SEARCH_URL_NAME)
     folder = args.embedding_cache_dir or Path(
         os.environ.get("EMBEDDING_CACHE_DIR") or DEFAULT_EMBEDDING_CACHE_DIR
     )
@@ -371,8 +391,8 @@ def _search_settings(args: argparse.Namespace, config: RunConfig) -> _SearchSett
     missing: list[str] = []
     if not database_url:
         missing.append(
-            "--database-url, naming the database whose glossary table it replaces with this "
-            "checkout's seed (it never uses DATABASE_URL)"
+            f"{_SEARCH_URL_NAME} set in the environment, naming the database whose glossary "
+            "table it replaces with this checkout's seed (it never uses DATABASE_URL)"
         )
     if embedder is None:
         missing.append(
@@ -402,11 +422,11 @@ def _env_cap() -> Decimal | str:
     """The monthly cap from the environment, or what is wrong with it: it must be a finite amount
     above 0 (NaN, Infinity, 0 or a negative would switch the cap off or refuse everything)."""
     try:
-        cap = Decimal(os.environ[_CAP_NAME])
+        cap = Decimal(os.environ[CAP_NAME])
     except InvalidOperation:
         cap = None
     if cap is None or not cap.is_finite() or cap <= 0:
-        return f"{_CAP_NAME} must be a finite amount above 0"
+        return f"{CAP_NAME} must be a finite amount above 0"
     return cap
 
 
@@ -561,6 +581,7 @@ async def _send(
             recordings_dir=args.recordings,
             chunks=[list(c.custom_ids) for c in plan.chunks],
             expected_output_tokens=plan.estimate.expected_output_tokens,
+            label=args.label,
         )
         path = args.out / f"{results.run_id}.json"
         # The stop rule only looks before a chunk: the drafts' end is checked here, and an
@@ -583,7 +604,13 @@ async def _send(
     )
     try:
         results = await run(
-            config, cases, provider=provider, retriever=retriever, ledger=ledger, plan=plan
+            config,
+            cases,
+            provider=provider,
+            retriever=retriever,
+            ledger=ledger,
+            plan=plan,
+            label=args.label,
         )
     except HoldNotReleased as err:
         save_results(err.results, args.out, new=True)  # every billed answer is kept on disk
@@ -619,10 +646,8 @@ def _live_run(args: argparse.Namespace, config: RunConfig) -> int:
 
 
 def _to_approve(got: Estimate) -> str:
-    """The exact amount `--approve-usd` must cover, rounded up to a hundredth of a cent so the
-    printed amount always passes."""
-    total = expected_total(got).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
     parts = "drafts plus judge" if got.judge is not None else "drafts"
+    total = approve_amount(expected_total(got))
     return f"to approve this run: --approve-usd {total} (the expected cost, {parts})"
 
 
@@ -645,17 +670,10 @@ def _dry_run(args: argparse.Namespace, config: RunConfig) -> int:
     search = _search_settings(args, config)
     if isinstance(search, str):
         return _fail(search)
-    cap_left = args.cap_left
-    basis = f"planned against --cap-left ${cap_left}"
-    if cap_left is None and os.environ.get(_CAP_NAME):
-        cap = _env_cap()
-        if isinstance(cap, str):
-            return _fail(cap)
-        cap_left = cap
-        basis = (
-            f"planned against the whole monthly cap (${cap}), not what this month has left: "
-            "pass --cap-left to plan against that"
-        )
+    planned = planning_cap(args.cap_left, _env_cap)
+    if isinstance(planned, str):
+        return _fail(planned)
+    cap_left, basis = planned
     try:
         got = asyncio.run(_estimate(args, config, search))
     except _DatabaseUnusable as err:
@@ -721,8 +739,46 @@ def _resume(args: argparse.Namespace) -> int:
     return _ended(results, path, [batch_spend(results), judge_spend(results)])
 
 
+def _handoff_services() -> handoffs.Services:
+    """What the handoff command shares with a note run."""
+    return handoffs.Services(
+        live_settings=_live_settings,
+        ledger=_ledger,
+        env_cap=_env_cap,
+        bad_amount=_bad_amount,
+        fail=_fail,
+        database_error=_DatabaseUnusable,
+    )
+
+
+def _old_search_flag(word: str) -> bool:
+    """`--database-url`, alone or with its value in the same shell word."""
+    return word == "--database-url" or word.startswith(("--database-url=", "--database-url "))
+
+
+def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    """The command line. An old `--database-url` carries a password, and argparse would print it:
+    the flag is refused before parsing, wherever it stands, and any other unknown argument after
+    the subcommand is named only when it reads as a long flag's name."""
+    parser = _parser()
+    words = list(sys.argv[1:] if argv is None else argv)
+    if any(_old_search_flag(word) for word in words):
+        parser.error(f"--database-url is gone: set {_SEARCH_URL_NAME} in the environment instead")
+    args, unknown = parser.parse_known_args(words)
+    if unknown:
+        names = [word.partition("=")[0] for word in unknown]
+        shown = [name for name in names if re.fullmatch(r"--[a-z][a-z_-]*", name)]
+        hidden = len(unknown) - len(shown)
+        if hidden:
+            words_hidden = f"word{'' if hidden == 1 else 's'} not shown"
+            count = f"({hidden} other {words_hidden})" if shown else f"{hidden} {words_hidden}"
+            shown.append(count)
+        parser.error(f"unrecognized arguments: {' '.join(shown)}")
+    return args
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    args = _parse(argv)
     if args.command == "resume":
         return _resume(args)
     if args.command == "gate":
@@ -731,6 +787,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _report(args)
     if args.command == "baseline":
         return _baseline(args)
+    if args.command == "handoffs":
+        return handoffs.run(args, _handoff_services())
+    if args.command == "handoffs-report":
+        return handoffs.report(args, _fail)
+    if args.command == "handoffs-baseline":
+        return handoffs.baseline(args, _fail)
     bad = _bad_amount(args)
     if bad is not None:
         return _fail(bad)
@@ -772,7 +834,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     retriever = (
         RecordedRetriever(args.recordings, config) if config.glossary == "retrieved" else None
     )
-    results = asyncio.run(run(config, load_cases(), provider=provider, retriever=retriever))
+    results = asyncio.run(
+        run(config, load_cases(), provider=provider, retriever=retriever, label=args.label)
+    )
     path = save_results(results, args.out)
     print(*_summary(results, path), sep="\n")
     return 0

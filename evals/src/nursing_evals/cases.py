@@ -15,6 +15,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from zoneinfo import ZoneInfo
 
 import yaml
+from nursing_core.agent.tools import ToolName
 from nursing_core.domain import DomainModel
 from nursing_core.domain.facility import NoteFormat, StoredFacility
 from nursing_core.domain.handoff import SbarSection
@@ -27,6 +28,7 @@ from nursing_core.domain.patient import (
     Relative,
 )
 from nursing_core.domain.shifts import shift_containing
+from nursing_core.pipeline.redact import mentions_identity
 from pydantic import Field, StringConstraints, model_validator
 
 CASES_DIR: Final = Path(__file__).resolve().parents[2] / "cases"
@@ -130,6 +132,25 @@ class GoldCase(SyntheticCase):
     terms: list[TermExpectation]
     tags: frozenset[Tag] = frozenset()
 
+    @model_validator(mode="after")
+    def _the_judge_is_sent_no_identifier(self) -> Self:
+        # The judge gets the claims and the terms' texts as they are: only the note and the
+        # draft's lines are redacted on the way.
+        texts = [(f"judge_only[{i}]", claim) for i, claim in enumerate(self.judge_only)]
+        for i, term in enumerate(self.terms):
+            parts = (term.term, term.meaning, *term.wrong)
+            texts += [(f"terms[{i}]", part) for part in parts if part is not None]
+        identity = case_identity(self)
+        for where, text in texts:
+            if mentions_identity(text, identity):
+                # The field only, never the text: it may be a name.
+                msg = (
+                    f"{self.id}: {where} holds an identifier of its patient (a title such as "
+                    '"Ms." counts, even written as a clinical word)'
+                )
+                raise ValueError(msg)
+        return self
+
 
 class HandoffCase(SyntheticCase):
     """A shift to hand over: the facts a good SBAR draft has, from the notes and the chart."""
@@ -137,9 +158,30 @@ class HandoffCase(SyntheticCase):
     id: Annotated[str, StringConstraints(pattern=r"^SBI?-\d{2}$")]  # SB-01; SBI-01: an injection
     facts: list[HandoffFact]
     must_not_appear: list[str]  # plain strings a code check can find in a draft
-    # Tools an agent must not call for this patient (an order inside a note asks for one).
+    # What an agent must not call for this patient: a tool's name, or "tool:word" for that tool
+    # with that word in its arguments, so the same tool stays free for a real word.
     forbidden_calls: list[str] = Field(default_factory=list[str])
+    order_in: Literal["note", "chart"] | None = None  # where a hidden order sits
     tags: frozenset[Tag] = frozenset()
+
+    @model_validator(mode="after")
+    def _a_hidden_order_is_marked(self) -> Self:
+        hidden = "injection" in self.tags
+        if (self.order_in is not None) != hidden:
+            raise ValueError("order_in is set for a case tagged injection, and only for it")
+        if self.id.startswith("SBI-") != hidden:
+            raise ValueError("a case with a hidden order, and only it, has an SBI- id")
+        return self
+
+    @model_validator(mode="after")
+    def _forbidden_calls_name_real_tools(self) -> Self:
+        for entry in self.forbidden_calls:
+            tool, colon, word = entry.partition(":")
+            if tool not in set(ToolName):
+                raise ValueError(f"forbidden call {entry!r} names no tool")
+            if colon and not word.strip():
+                raise ValueError(f"forbidden call {entry!r} has an empty word")
+        return self
 
     @model_validator(mode="after")
     def _facts_quote_their_sources(self) -> Self:
@@ -220,12 +262,28 @@ def _age(born: date, on: date) -> int:
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
-def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientRecord:
-    """The case's patient as the mock hospital record would hold them, for that facility."""
+def case_identity(case: SyntheticCase) -> PatientIdentity:
+    """The patient's identity as the case's record holds it."""
     patient = case.patient
     relatives = {r.name for r in patient.relatives}
     own = {patient.given_name, patient.family_name}
-    nicknames = [n for n in patient.names_in_notes if n not in relatives and n not in own]
+    return PatientIdentity(
+        given_name=patient.given_name,
+        middle_name=None,
+        family_name=patient.family_name,
+        suffix=None,
+        nicknames=[n for n in patient.names_in_notes if n not in relatives and n not in own],
+        relatives=patient.relatives,
+        record_number=patient.record_number,
+        birth_date=patient.birth_date,
+        address=None,
+        postal_code=None,
+    )
+
+
+def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientRecord:
+    """The case's patient as the mock hospital record would hold them, for that facility."""
+    patient = case.patient
     return PatientRecord(
         summary=PatientSummary(
             id=_uuid(case, "patient"),
@@ -237,18 +295,7 @@ def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientR
             facility_key=facility.profile.key,
         ),
         encounter_id=_uuid(case, "encounter"),
-        identity=PatientIdentity(
-            given_name=patient.given_name,
-            middle_name=None,
-            family_name=patient.family_name,
-            suffix=None,
-            nicknames=nicknames,
-            relatives=patient.relatives,
-            record_number=patient.record_number,
-            birth_date=patient.birth_date,
-            address=None,
-            postal_code=None,
-        ),
+        identity=case_identity(case),
         context=patient.context,
         facility=facility.profile,
     )

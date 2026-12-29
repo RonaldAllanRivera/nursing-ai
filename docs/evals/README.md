@@ -123,10 +123,11 @@ expired leaves no recording for its draft; re-run that case on its own with
 glossary the way the app does, so its live run, its dry run and its resume each need a migrated
 Postgres with pgvector and the local embedding model:
 
-- `--database-url`, always given on the command line: the packaged seed is imported into that
-  database's glossary table first, as the retrieval eval does, so the table then holds exactly
-  this checkout's seed. It never falls back to `DATABASE_URL`, which stays the usage ledger's
-  database, so a run can't quietly rewrite the glossary of whatever database the ledger points at;
+- `EVAL_GLOSSARY_DATABASE_URL`, read from the environment only, as a command line shows in `ps`:
+  the packaged seed is imported into that database's glossary table first, as the retrieval eval
+  does, so the table then holds exactly this checkout's seed. It never falls back to
+  `DATABASE_URL`, which stays the usage ledger's database, so a run can't quietly rewrite the
+  glossary of whatever database the ledger points at;
 - `--embedding-cache-dir` (default: `EMBEDDING_CACHE_DIR`, else
   `~/.cache/nursing-ai-models/intfloat--multilingual-e5-small`): nothing is downloaded.
 

@@ -98,6 +98,7 @@ class BatchChunk(DomainModel):
 class RunResults(DomainModel):
     run_id: str
     config: RunConfig
+    label: str | None = None  # the name the run was given (`run --label`)
     prompt_sha256: str
     sdk_version: str
     git_commit: str
@@ -117,22 +118,32 @@ def arm_key(config: RunConfig) -> str:
 
 def make_run_id(config: RunConfig, started_at: datetime) -> str:
     """A file-safe name: the start time, then the arm."""
+    return file_safe_id(
+        started_at, config.provider, config.model, config.prompt_version, config.glossary
+    )
+
+
+def file_safe_id(started_at: datetime, *parts: str) -> str:
     stamp = started_at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
-    raw = f"{stamp}-{config.provider}-{config.model}-{config.prompt_version}-{config.glossary}"
-    return re.sub(r"[^A-Za-z0-9._-]", "-", raw)
+    return re.sub(r"[^A-Za-z0-9._-]", "-", "-".join((stamp, *parts)))
 
 
 def save_results(results: RunResults, directory: Path = RESULTS_DIR, *, new: bool = False) -> Path:
+    """Save the run as `write_run_file` does."""
+    text = results.model_dump_json(indent=2) + "\n"
+    return write_run_file(directory, results.run_id, text, new=new)
+
+
+def write_run_file(directory: Path, run_id: str, text: str, *, new: bool) -> Path:
     """Write the file whole or not at all (a temporary file, then a rename). `new=True` is the
     first save of a run: it refuses to replace a run that is already saved, whose batch ids a
     second run with the same id would lose."""
-    path = directory / f"{results.run_id}.json"
+    path = directory / f"{run_id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     if new and path.exists():
-        msg = f"a run named {results.run_id} is already saved in {directory}"
+        msg = f"a run named {run_id} is already saved in {directory}"
         raise FileExistsError(msg)
-    text = results.model_dump_json(indent=2) + "\n"
-    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{results.run_id}.", suffix=".tmp")
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{run_id}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)

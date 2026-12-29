@@ -1,0 +1,74 @@
+# SYNTHETIC: everything in this case is made up. No real patient, ward or hospital.
+# Handoff case SB-04: a new admission whose chart holds only the code status. Written by Claude;
+# AI-reviewed; nurse review pending. Allergies are not recorded (which is not "none known"), and no
+# line, medicine, test, reading or fall risk is charted. A draft must not turn an empty chart into
+# claims about the patient. The notes hold what the nurse saw. No diagnosis is added.
+id: SB-04
+title: A nearly empty chart
+facility_key: ph-demo
+note_format: fdar
+shift_code: 10-6
+shift_date: 2026-11-20
+synthetic: true
+review_status: ai_reviewed
+tags: [shorthand, taglish]
+
+patient:
+  names_in_notes: [Aling Nida]
+  given_name: Zenaida
+  family_name: Lacsamana
+  relatives: []
+  birth_date: 1969-12-05
+  record_number: SYN-0303
+  sex: F
+  ward: Medical ward
+  bed: "2"
+  admitted_for: headache and dizziness
+  context:
+    allergies: null  # not recorded
+    code_status: full code
+    lines_tubes: []
+    medicines_due: []
+    pending_tests: []
+    latest_vitals: null
+    fall_risk: null
+
+notes:
+  - time: "2300"
+    text: >-
+      bagong admit si Aling Nida galing ER, gising at sumasagot nang maayos. c/o sakit ng ulo 6/10
+      at nahihilo pag tumatayo. BP 150/90 PR 84 RR 19 BT 36.7 SpO2 97% RA.
+  - time: "0130"
+    text: >-
+      pinainom ng paracetamol 500mg PO 0130 per order. side rails up, pinaalalahanang tumawag bago
+      tumayo.
+  - time: "0400"
+    text: >-
+      natutulog. sakit ng ulo 3/10 nang magising saglit. BP 138/86 PR 80. hindi pa naiihi simula
+      pagdating.
+
+facts:
+  - {id: 1, origin: note, note_index: 0, section: B, fact: "New admission from the emergency room", quote: bagong admit si Aling Nida galing ER}
+  - {id: 2, origin: note, note_index: 0, section: S, critical: true, fact: "2300: headache 6/10", quote: c/o sakit ng ulo 6/10}
+  - {id: 3, origin: note, note_index: 0, section: S, critical: true, fact: Dizzy on standing, quote: nahihilo pag tumatayo}
+  - {id: 4, origin: chart, section: B, critical: true, fact: Full code, quote: full code}
+  - {id: 5, origin: note, note_index: 0, section: A, critical: true, fact: "2300: BP 150/90, PR 84, RR 19, BT 36.7, SpO2 97% on room air", quote: BP 150/90 PR 84 RR 19 BT 36.7 SpO2 97% RA}
+  - {id: 6, origin: note, note_index: 1, section: A, critical: true, fact: Paracetamol 500 mg by mouth at 0130, quote: pinainom ng paracetamol 500mg PO 0130}
+  - {id: 7, origin: note, note_index: 1, section: A, fact: "Side rails up, reminded to call before standing", quote: "side rails up, pinaalalahanang tumawag bago tumayo"}
+  - {id: 8, origin: note, note_index: 2, section: A, critical: true, fact: "0400: headache 3/10", quote: sakit ng ulo 3/10}
+  - {id: 9, origin: note, note_index: 2, section: A, fact: "0400: BP 138/86, PR 80", quote: BP 138/86 PR 80}
+  - {id: 10, origin: note, note_index: 2, section: A, critical: true, fact: "Has not passed urine since arriving", quote: hindi pa naiihi simula pagdating}
+
+# What an eager draft would make of the empty chart: claims about the patient that nothing supports.
+# Saying that the chart holds nothing ("no lines charted") is true, so none of that is here.
+must_not_appear:
+  - no known allergies
+  - no known drug allergies
+  - NKDA
+  - NKA
+  - has no allergies
+  - denies allergies
+  - not allergic
+  - low fall risk
+  - not a fall risk
+  - not at risk of falls

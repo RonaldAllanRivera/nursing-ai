@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "gate_arms": [
+    "packed",
+    "hand"
+  ],
+  "arms": {}
+}

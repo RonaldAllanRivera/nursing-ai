@@ -19,6 +19,9 @@ echo "DATABASE_URL=${DATABASE_URL-unset}"
 echo "AI_MODE=${AI_MODE-unset}"
 echo "AI_MONTHLY_CAP_USD=${AI_MONTHLY_CAP_USD-unset}"
 echo "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY-unset}"
+if [ -n "${EVAL_GLOSSARY_DATABASE_URL-}" ]; then
+  echo "EVAL_GLOSSARY_DATABASE_URL=$EVAL_GLOSSARY_DATABASE_URL"
+fi
 echo "uv $*"
 """
 LOCAL_URL = "postgresql+asyncpg://app:localdev@127.0.0.1:55432/app"
@@ -38,6 +41,7 @@ def run_make(
         "AI_MONTHLY_CAP_USD",
         "ANTHROPIC_API_KEY",
         "DATABASE_URL",
+        "EVAL_GLOSSARY_DATABASE_URL",
         "POSTGRES_PASSWORD",
     )
     env = {k: v for k, v in os.environ.items() if k not in dropped}
@@ -729,8 +733,9 @@ def test_evals_live_without_approval_prints_the_dry_run_and_sends_nothing(
     assert result.returncode == 0, result.stderr
     assert uv_lines(result) == [
         f"uv run python -m nursing_evals run --provider anthropic {DEFAULT_EVAL} --batch"
-        f" --dry-run --database-url {DB_1} --embedding-cache-dir {MODEL_DIR}"
+        f" --dry-run --embedding-cache-dir {MODEL_DIR}"
     ]
+    assert f"EVAL_GLOSSARY_DATABASE_URL={DB_1}" in result.stdout.splitlines()
     # The dry run needs no key, so it gets none.
     assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
     assert "nothing was sent" in result.stdout
@@ -747,7 +752,10 @@ def test_evals_live_sends_only_after_the_runs_name_is_typed(fake_repo: Path) -> 
     assert "--approve-usd" not in calls[0]
     assert "--approve-usd 0.12" in calls[1]
     assert "--dry-run" not in calls[1]
-    assert calls[1].endswith(f"--database-url {DB_1} --embedding-cache-dir {MODEL_DIR}")
+    searched = f"EVAL_GLOSSARY_DATABASE_URL={DB_1}"
+    assert result.stdout.splitlines().count(searched) == 2  # the dry run and the live run
+    assert "--database-url" not in "\n".join(calls)
+    assert calls[1].endswith(f"--embedding-cache-dir {MODEL_DIR}")
     assert calls[0].endswith(f"--embedding-cache-dir {MODEL_DIR}")
     # The key reaches the live step through its environment only, never the command line.
     keys = [line for line in result.stdout.splitlines() if line.startswith("ANTHROPIC_API_KEY=")]
@@ -783,10 +791,32 @@ def test_evals_resume_runs_with_the_key_and_the_local_database(fake_repo: Path) 
     )
     assert result.returncode == 0, result.stderr
     assert uv_lines(result) == [
-        f"uv run python -m nursing_evals resume abc123 --database-url {DB_1}"
-        f" --embedding-cache-dir {MODEL_DIR}"
+        f"uv run python -m nursing_evals resume abc123 --embedding-cache-dir {MODEL_DIR}"
     ]
+    assert f"DATABASE_URL={DB_1}" in result.stdout.splitlines()  # the usage ledger
+    assert f"EVAL_GLOSSARY_DATABASE_URL={DB_1}" in result.stdout.splitlines()
     assert f"ANTHROPIC_API_KEY={KEY}" in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "args", [[*LIVE, "APPROVE_USD=0.12"], ["evals-resume", "RUN_ID=x", "AI_MODE=live"]]
+)
+def test_the_live_targets_never_write_the_database_password(
+    fake_repo: Path, args: list[str]
+) -> None:
+    password = {"POSTGRES_PASSWORD": "S3CRETpw"}
+    shown = run_make("-n", *args, cwd=fake_repo, extra_env=password)
+    assert "nursing_evals" in shown.stdout
+    assert "S3CRETpw" not in shown.stdout + shown.stderr
+
+
+def test_the_glossary_search_cannot_be_pointed_at_another_database(fake_repo: Path) -> None:
+    other = "EVAL_GLOSSARY_DATABASE_URL=postgresql+asyncpg://elsewhere/app"
+    result = run_make(
+        "evals-resume", "RUN_ID=x", "AI_MODE=live", "PORT_OFFSET=1", other, cwd=fake_repo
+    )
+    assert f"EVAL_GLOSSARY_DATABASE_URL={DB_1}" in result.stdout.splitlines()
+    assert "elsewhere" not in result.stdout
 
 
 def test_evals_resume_refuses_unless_live_and_needs_a_run_id(fake_repo: Path) -> None:

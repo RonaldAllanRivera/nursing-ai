@@ -20,6 +20,7 @@ from nursing_evals.cases import (
     to_rough_notes,
 )
 from nursing_evals.metrics.common import whole_phrase
+from pydantic import ValidationError
 
 CASES = load_cases()
 FACILITIES = {f.key: StoredFacility(profile=f, version=1) for f in DEMO_FACILITIES}
@@ -238,3 +239,28 @@ def test_a_correct_negated_sentence_hits_no_must_not_or_wrong_string(case_id: st
 def test_a_line_making_the_wrong_claim_hits_a_must_not_string(case_id: str) -> None:
     sentence = WRONG_SENTENCES[case_id]
     assert any(whole_phrase(s, sentence) for s in _case(case_id).must_not_appear)
+
+
+@pytest.mark.parametrize("where", ["judge_only", "term", "meaning", "wrong"])
+def test_a_case_that_would_send_the_judge_an_identifier_does_not_load(where: str) -> None:
+    case = _case("GC-01")
+    data = case.model_dump()
+    text = f"a dose for {case.patient.family_name}"
+    term: dict[str, object] = {"term": "MS", "meaning": "x", "flag": False, "wrong": []}
+    if where == "judge_only":
+        data["judge_only"] = [text]
+    else:
+        data["terms"] = [{**term, where: [text] if where == "wrong" else text}]
+    with pytest.raises(ValidationError, match=r"GC-01: .*identifier of its patient"):
+        GoldCase.model_validate(data)
+
+
+def test_a_title_used_as_a_clinical_word_is_refused_and_the_message_says_why() -> None:
+    # The notes call this patient "Ms Whitfield", so "MS" (morphine) reads as part of the name.
+    data = _case("US-03").model_dump()
+    data["judge_only"] = ["MS given"]
+    with pytest.raises(ValidationError) as refused:
+        GoldCase.model_validate(data)
+    message = refused.value.errors()[0]["msg"]
+    assert 'a title such as "Ms." counts' in message
+    assert "MS given" not in message

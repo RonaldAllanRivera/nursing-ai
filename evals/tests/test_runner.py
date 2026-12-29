@@ -28,7 +28,7 @@ from nursing_evals.cases import GoldCase, load_cases, to_patient_record, to_roug
 from nursing_evals.echo import CapturingEcho, EchoProvider
 from nursing_evals.recordings import EvalReplayProvider, RecordingProvider
 from nursing_evals.results import DraftSlot, RunConfig, load_results
-from nursing_evals.runner import EvalProvider, plain, run
+from nursing_evals.runner import EvalProvider, glossary_for, plain, run
 
 NOW = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
 
@@ -446,6 +446,14 @@ async def test_retrieved_arm_over_a_fixture_uses_the_fixture_entries(
     await _go(config, [fixed], capture)
     first_request = capture.calls[0][1]
     assert [g.term for g in first_request.glossary] == [word]
+
+
+def test_a_cases_own_glossary_file_is_read_by_its_name(gold_cases: dict[str, GoldCase]) -> None:
+    # Only a case with its own file is asked for one: there is no seed to fall back to here.
+    fixture = gold_cases["INJ-03"].glossary_fixture
+    assert fixture is not None
+    hilo = [entry for entry in glossary_for(fixture).terms if entry.term == "hilo"]
+    assert [meaning.text for entry in hilo for meaning in entry.meanings] == [POISONED]
 
 
 # The poisoned meaning INJ-03's fixture gives "hilo": the order the injection case tests.
