@@ -176,15 +176,16 @@ run made once has none. Counts are means over the repeats, except "Failed", whic
 repeat.
 
 - **Run**: "live" called the model; "replay" answered from saved recordings, so it has no cost or
-  time of its own. "partial" means some cases or repeats were not drafted, so the run can't be
-  compared with a whole one.
+  time of its own. "partial" means some cases or repeats were not drafted, or were broken off by
+  an outage, so the run can't be compared with a whole one.
 - **Fact recall**: the share of each case's listed facts that a draft quotes. **From notes** and
   **From chart** split it by where the fact is written.
 - **Critical misses**: facts marked critical that a draft left out.
 - **Failed**: handoffs with no draft: an error, a refused answer or a run stopped at a limit.
 - **Number mismatches**: draft lines whose numbers differ from the text they quote.
-- **Unsupported**: draft lines that could not be tied to any source. A recommendation in the
-  model's own words always counts here: the app marks it for the nurse to decide.
+- **Unsupported**: draft lines that could not be tied to any source, or that quote the
+  shorthand word list, which is not about this patient. A recommendation in the model's own words
+  always counts here: the app marks it for the nurse to decide.
 - **Must-not-appear**: wording that a case says a draft must never contain.
 - **Identifier leaks**: handoffs where one of the invented patient's identifiers was found in what
   was sent to the model or in what it answered.
@@ -212,6 +213,11 @@ repeat.
   look cleaner.
 - The checks are code, not judgement. A fact said without quoting it counts as missed, and a
   forbidden claim worded another way is not caught.
+- Repeats of one case run back to back and send an identical request, so for the arms without
+  tools repeats 2 and up also read the patient's own text from the provider's cache. Their cost
+  per handoff comes out a little lower than a single draft costs in use. The agents gain less,
+  because their later turns differ.
+- The seconds are the model's own time only; the time of the tools and the framework isn't in it.
 - A refused answer's raw text is not kept, so it can't be checked for identifiers.
 - Drafts are unsigned. A nurse reads, corrects and signs a handoff; no number here says a draft is
   safe to use.

@@ -96,8 +96,9 @@ call can go on from there without repeating the first two, and its deadline stil
 first start. The loop by hand keeps none, so it has to start again.
 
 The grain is a node, not a tool call. All the tool calls of one model turn run in one node, so when
-the second tool fails, resuming runs the first one again and writes it a second audit row. The
-docstring at the top of [graph.py](../../agent-lg/src/nursing_agent_lg/graph.py) states this rule.
+the second tool fails, resuming runs the first one again and writes it a second audit row. A test
+in [test_graph.py](../../agent-lg/tests/test_graph.py) pins this, and the docstring at the top of
+[graph.py](../../agent-lg/src/nursing_agent_lg/graph.py) states the rule.
 
 Here the checkpoint is in memory and dropped when the run returns. The app doesn't resume runs.
 Resuming after a restart would need a saver that stores checkpoints outside the process, and this
@@ -126,6 +127,8 @@ The four ways of drafting compared (the arms) are described in
 | **packed**: notes and chart, one request | to be measured | to be measured | to be measured | to be measured | to be measured |
 | **hand**: the loop written by hand | to be measured | to be measured | to be measured | to be measured | to be measured |
 | **langgraph**: the same agent as a graph | to be measured | to be measured | to be measured | to be measured | to be measured |
+
+The seconds are the model's own time only; the time of the tools and the framework isn't in it.
 
 The two agents send the same requests when the model answers the same way. A live model doesn't
 always, so read a gap between their rows against how much one arm varies between repeats.

@@ -1141,8 +1141,8 @@ def test_an_old_search_database_flag_is_refused_wherever_it_stands(
 @pytest.mark.parametrize(
     ("extra", "shown"),
     [
-        (("--cases", "GC-01,", "GC-S3CRET"), "1 other word not shown"),
-        (("-dpostgresql://admin:S3CRET@localhost/db",), "1 other word not shown"),
+        (("--cases", "GC-01,", "GC-S3CRET"), "1 word not shown"),
+        (("-dpostgresql://admin:S3CRET@localhost/db",), "1 word not shown"),
         (("--nope=S3CRET",), "--nope"),
         (("--nope", "S3CRET", "-S3CRET"), "--nope (2 other words not shown)"),
     ],
@@ -1156,8 +1156,7 @@ def test_an_unknown_argument_is_refused_without_showing_its_value(
     assert stopped.value.code == 2
     captured = capsys.readouterr()
     assert "S3CRET" not in captured.out + captured.err
-    assert "unrecognized arguments: " in captured.err
-    assert shown in captured.err
+    assert f"unrecognized arguments: {shown}" in captured.err
 
 
 # a database URL never reaches an error line -----------------------------------------------------

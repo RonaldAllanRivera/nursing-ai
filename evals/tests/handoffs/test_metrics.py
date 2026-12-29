@@ -289,3 +289,61 @@ async def test_a_chart_fact_is_not_recalled_from_the_word_list(kit: Any) -> None
     assert draft is not None
     assert draft.lines[0].source_quotes[0].span is not None
     assert _measure(kit, results).chart_fact_recall == 0
+
+
+@pytest.mark.asyncio
+async def test_a_line_that_quotes_the_word_list_is_unsupported_in_every_arm(kit: Any) -> None:
+    line = kit.line("Nothing by mouth.", ("lookup_term", "nothing by mouth"))
+    looked_up = [kit.calls(("lookup_term", {"term": "NPO"})), kit.answer(line)]
+
+    packed = _measure(kit, await kit.run("packed", [kit.answer(line)], "SB-01"))
+    hand_run = await kit.run("hand", looked_up, "SB-01")
+
+    draft = hand_run.records[0].draft
+    assert draft is not None
+    assert draft.lines[0].source_quotes[0].span is not None  # core did find the quote
+    assert packed.unsupported_lines == 1
+    assert _measure(kit, hand_run).unsupported_lines == 1
+
+
+@pytest.mark.asyncio
+async def test_a_line_with_no_source_that_quotes_the_word_list_counts_once(kit: Any) -> None:
+    line = kit.line(
+        "Nothing by mouth.", ("lookup_term", "nothing by mouth"), ("n1", "not in the note")
+    )
+    script = [kit.calls(("lookup_term", {"term": "NPO"})), kit.answer(line)]
+
+    assert _measure(kit, await kit.run("hand", script, "SB-01")).unsupported_lines == 1
+
+
+@pytest.mark.asyncio
+async def test_a_chart_quote_still_counts_as_supported(kit: Any) -> None:
+    line = kit.line("Allergic to sulfa drugs", ("allergies", "sulfa drugs (hives)"))
+    script = [
+        kit.calls(("lookup_term", {"term": "NPO"}), ("allergies", {})),
+        kit.answer(line),
+    ]
+
+    assert _measure(kit, await kit.run("hand", script, "SB-01")).unsupported_lines == 0
+
+
+@pytest.mark.asyncio
+async def test_a_numbered_word_list_source_is_still_the_word_list(kit: Any) -> None:
+    case = kit.cases["SB-01"]
+    code = next(f for f in case.facts if f.quote == "full code")
+    said = code.model_copy(update={"quote": "nothing by mouth"})
+    kit.cases["SB-01"] = case.model_copy(update={"facts": [said]})
+    line = kit.line("Nothing by mouth", ("lookup_term", "nothing by mouth"))
+    script = [kit.calls(("lookup_term", {"term": "NPO"})), kit.answer(line)]
+    results = await kit.run("hand", script, "SB-01")
+    record = results.records[0]
+    assert record.draft is not None
+    sources = [
+        s.model_copy(update={"id": "lookup_term-2"}) if s.id == "lookup_term" else s
+        for s in record.draft.sources
+    ]
+    draft = record.draft.model_copy(update={"sources": sources})
+    renamed = results.model_copy(update={"records": [record.model_copy(update={"draft": draft})]})
+
+    for metrics in (_measure(kit, results), _measure(kit, renamed)):
+        assert (metrics.unsupported_lines, metrics.chart_fact_recall) == (1, 0)

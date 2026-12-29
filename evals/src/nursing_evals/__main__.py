@@ -758,8 +758,8 @@ def _old_search_flag(word: str) -> bool:
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     """The command line. An old `--database-url` carries a password, and argparse would print it:
-    the flag is refused before parsing, wherever it stands, and any other unknown argument is
-    named only when it reads as a long flag's name."""
+    the flag is refused before parsing, wherever it stands, and any other unknown argument after
+    the subcommand is named only when it reads as a long flag's name."""
     parser = _parser()
     words = list(sys.argv[1:] if argv is None else argv)
     if any(_old_search_flag(word) for word in words):
@@ -770,8 +770,9 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
         shown = [name for name in names if re.fullmatch(r"--[a-z][a-z_-]*", name)]
         hidden = len(unknown) - len(shown)
         if hidden:
-            count = f"{hidden} other word{'' if hidden == 1 else 's'} not shown"
-            shown.append(f"({count})" if shown else count)
+            words_hidden = f"word{'' if hidden == 1 else 's'} not shown"
+            count = f"({hidden} other {words_hidden})" if shown else f"{hidden} {words_hidden}"
+            shown.append(count)
         parser.error(f"unrecognized arguments: {' '.join(shown)}")
     return args
 

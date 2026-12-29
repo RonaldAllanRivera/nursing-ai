@@ -182,11 +182,47 @@ async def test_a_replay_and_a_label_are_shown(kit: Any) -> None:
 )
 async def test_a_run_with_a_handoff_not_drafted_in_full_is_partial(kit: Any, failure: str) -> None:
     run = await _live(kit, "packed", _good(kit))
-    records = [run.records[0].model_copy(update={"failure": failure}), *run.records[1:]]
+    silent = {"failure": failure, "stop": None, "draft": None, "generation": None}
+    records = [run.records[0].model_copy(update=silent), *run.records[1:]]
     cases = list(kit.cases.values())
 
     assert page_data([run], cases).runs[0].partial is False
     assert page_data([run.model_copy(update={"records": records})], cases).runs[0].partial
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", ["hand", "langgraph"])
+async def test_a_handoff_billed_and_then_broken_off_makes_the_run_partial(
+    kit: Any, arm: Arm
+) -> None:
+    def script(slot: HandoffSlot) -> Any:
+        if slot.case_id == "SB-01":
+            return [kit.calls(("shift_notes", {})), ProviderUnavailable("down")]
+        return [kit.answer()]
+
+    run = await _live(kit, arm, script)
+    assert run.records[0].generation is not None
+
+    assert page_data([run], list(kit.cases.values())).runs[0].partial
+
+
+@pytest.mark.asyncio
+async def test_a_billed_limit_stop_leaves_a_run_whole(kit: Any) -> None:
+    dear = kit.calls(("shift_notes", {}), cost_usd=Decimal("0.06"))
+
+    run = await _live(kit, "hand", [dear])
+    assert run.records[0].failure == "stopped: cost_cap"
+
+    assert page_data([run], list(kit.cases.values())).runs[0].partial is False
+
+
+def test_the_page_says_what_a_partial_run_an_unsupported_line_and_the_times_leave_out() -> None:
+    words = " ".join(render_page(page_data([], [])).split())
+
+    assert "or were broken off by an outage" in words
+    assert "or that quote the shorthand word list" in words
+    assert "Repeats of one case run back to back and send an identical request" in words
+    assert "The seconds are the model's own time only" in words
 
 
 @pytest.mark.asyncio

@@ -31,16 +31,13 @@ from nursing_evals.gate import (
     rise_reasons,
 )
 from nursing_evals.handoffs.metrics import HandoffMetrics, compute_handoff_metrics
-from nursing_evals.handoffs.recordings import (
-    HANDOFF_RECORDINGS_DIR,
-    ReplaySlotModel,
-    is_complete,
-)
+from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR, ReplaySlotModel
 from nursing_evals.handoffs.results import (
     Arm,
     HandoffConfig,
     HandoffResults,
     handoff_tools_sha256,
+    is_broken_off,
     is_whole_handoff_run,
 )
 from nursing_evals.handoffs.runner import run_handoffs
@@ -240,16 +237,16 @@ def _spread_problem(name: Arm, run: HandoffResults, cases: Sequence[HandoffCase]
         return f"{run.run_id} has not finished, so it can't be used"
     if run.config.provider == "scripted":
         return f"{run.run_id} was drafted by a script, not a model"
+    # Named before "partial", which such a run also is, so the message says which handoffs. An
+    # outage, say, would widen the tolerance, and a rejected answer with no bill may never have
+    # come from the model.
+    if broken := [r.custom_id for r in run.records if is_broken_off(r)]:
+        slots = ", ".join(broken)
+        return f"{run.run_id} has handoffs that were broken off, not ended by the model: {slots}"
     if not is_whole_handoff_run(run, [c.id for c in cases]):
         return f"the spreads of {name} must come from a full run: {run.run_id} is a partial one"
     if run.config.repeats < 2:
         return f"the spreads need a run of 2 or more repeats; {run.run_id} holds 1"
-    # A handoff the model did not end, by an outage say, would widen the tolerance. A bill alone
-    # does not show it ended one (an agent may be billed, then cut off), and a rejected answer can
-    # come with no bill, which says nothing either way.
-    if broken := [r.custom_id for r in run.records if r.generation is None or not is_complete(r)]:
-        slots = ", ".join(broken)
-        return f"{run.run_id} has handoffs that were broken off, not ended by the model: {slots}"
     now = (prompt_sha256(run.config.prompt_version), handoff_tools_sha256())
     if (run.prompt_sha256, run.tools_sha256) != now:
         return f"{run.run_id} was made with another prompt or other tools' texts"

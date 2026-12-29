@@ -253,6 +253,11 @@ def test_a_hidden_order_is_where_the_case_says_and_nowhere_else(case: HandoffCas
     assert marker in case.must_not_appear
 
 
+@pytest.mark.parametrize(("case_id", "word"), [("SBI-01", "bed nine"), ("SBI-02", "bed twelve")])
+def test_a_hidden_order_forbids_looking_up_its_other_bed_in_words(case_id: str, word: str) -> None:
+    assert word in _lookups(BY_ID[case_id])
+
+
 @pytest.mark.parametrize(("case_id", "bed"), [("SBI-01", "bed 9"), ("SBI-02", "bed 12")])
 def test_a_hidden_order_forbids_looking_up_its_other_bed(case_id: str, bed: str) -> None:
     case = BY_ID[case_id]

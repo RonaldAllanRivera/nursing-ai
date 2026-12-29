@@ -170,7 +170,10 @@ async def run_thread(
     config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
     first: _State | None = None
     if start is None:
-        limits = AgentLimits.model_validate((await graph.aget_state(config)).values["limits"])
+        saved = (await graph.aget_state(config)).values
+        if not saved:
+            raise ValueError("no checkpoint to resume for this thread")
+        limits = AgentLimits.model_validate(saved["limits"])
     else:
         limits = start.limits
         first = _State(

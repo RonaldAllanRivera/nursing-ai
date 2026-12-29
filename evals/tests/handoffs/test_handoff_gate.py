@@ -438,8 +438,8 @@ def _problems(runs: dict[Arm, HandoffResults], root: Path) -> str:
         ("unfinished", "has not finished"),
         ("another arm", "is a run of packed"),
         ("partial", "partial"),
-        ("unsent", "partial"),
-        ("unsaved", "partial"),
+        ("unsent", "not ended by the model: SBI-02-r2"),
+        ("unsaved", "not ended by the model: SBI-02-r2"),
         ("no bill", "not ended by the model: SB-01-r1, SB-01-r2"),
         ("one repeat", "2 or more repeats"),
         ("scripted", "by a script"),
@@ -458,10 +458,12 @@ def test_a_baseline_is_refused(made: _Made, kit: Any, change: str, word: str) ->
     elif change == "partial":
         runs["hand"] = asyncio.run(_repeated(kit, "hand", 2, "SB-01"))
     elif change == "unsent":
-        unsent = hand.records[-1].model_copy(update={"failure": "NotSent: stopped: x"})
+        silent = {"failure": "NotSent: stopped: x", "stop": None, "draft": None, "generation": None}
+        unsent = hand.records[-1].model_copy(update=silent)
         runs["hand"] = hand.model_copy(update={"records": [*hand.records[:-1], unsent]})
     elif change == "unsaved":
-        unsaved = hand.records[-1].model_copy(update={"failure": "RecordingNotSaved: x"})
+        cut = {"failure": "RecordingNotSaved: x", "stop": None, "draft": None}
+        unsaved = hand.records[-1].model_copy(update=cut)
         runs["hand"] = hand.model_copy(update={"records": [*hand.records[:-1], unsaved]})
     elif change == "no bill":
         silent = {"failure": "ProviderUnavailable: down", "generation": None, "draft": None}

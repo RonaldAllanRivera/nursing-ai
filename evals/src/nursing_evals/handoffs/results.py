@@ -17,6 +17,7 @@ from nursing_core.providers.anthropic import Effort
 from nursing_core.providers.anthropic_agent import handoff_output_schema, tool_definitions
 from pydantic import AwareDatetime, Field, model_validator
 
+from nursing_evals.recordings import BILLED_FAILURES
 from nursing_evals.results import file_safe_id, write_run_file
 
 HANDOFF_RESULTS_DIR: Final = Path(__file__).resolve().parents[3] / "handoff_results"
@@ -108,22 +109,29 @@ def load_handoff_results(path: Path) -> HandoffResults:
     return HandoffResults.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-# A record that starts like this is a handoff that was not drafted in full: the run is partial.
-_NOT_DRAFTED: Final = (
-    "NotSent: ",
-    "stopped midway: ",
-    "ReplayMissing: ",
-    "RecordingNotSaved: ",
-)
+def is_complete(record: HandoffRecord) -> bool:
+    """Whether the handoff ran to an end that a replay can give again: a draft or a limit stop
+    (both say why the run stopped; a cost or time stop is given again from the manifest), or a
+    billed answer that was rejected."""
+    rejected = tuple(f"{name}: " for name in BILLED_FAILURES)
+    return record.stop is not None or (record.failure or "").startswith(rejected)
+
+
+def is_broken_off(record: HandoffRecord) -> bool:
+    """Whether the model did not end the handoff: an outage, say, or a run that stopped. A bill
+    alone does not show it ended one (an agent may be billed, then cut off), and a rejected answer
+    with no bill may never have come from the model."""
+    return record.generation is None or not is_complete(record)
 
 
 def is_whole_handoff_run(results: HandoffResults, case_ids: Sequence[str]) -> bool:
-    """Whether the run finished, was asked for every case (`case_ids`) and drafted each of them in
-    every repeat. Only a whole run is compared as such, or sets a baseline's spreads."""
+    """Whether the run finished, was asked for every case (`case_ids`) and the model ended each of
+    their handoffs in every repeat. Only a whole run is compared as such, or sets a baseline's
+    spreads."""
     wanted = {(c, r) for c in case_ids for r in range(1, results.config.repeats + 1)}
     return (
         not results.config.case_ids
         and results.finished_at is not None
         and {(r.case_id, r.repeat) for r in results.records} == wanted
-        and not any((r.failure or "").startswith(_NOT_DRAFTED) for r in results.records)
+        and not any(is_broken_off(r) for r in results.records)
     )

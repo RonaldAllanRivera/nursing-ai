@@ -37,6 +37,7 @@ from nursing_evals.handoffs.results import (
     HandoffResults,
     HandoffSlot,
     handoff_tools_sha256,
+    is_complete,
 )
 from nursing_evals.handoffs.runner import RecordedStop
 from nursing_evals.recordings import (
@@ -62,14 +63,6 @@ def arm_dir(root: Path, config: HandoffConfig) -> Path:
 
 def slot_dir(root: Path, config: HandoffConfig, slot: HandoffSlot) -> Path:
     return arm_dir(root, config) / slot.custom_id
-
-
-def is_complete(record: HandoffRecord) -> bool:
-    """Whether the handoff ran to an end that a replay can give again: a draft or a limit stop
-    (both say why the run stopped; a cost or time stop is given again from the manifest), or a
-    billed answer that was rejected."""
-    rejected = tuple(f"{name}: " for name in BILLED_FAILURES)
-    return record.stop is not None or (record.failure or "").startswith(rejected)
 
 
 def _manifest(config: HandoffConfig, slot: HandoffSlot) -> dict[str, str]:

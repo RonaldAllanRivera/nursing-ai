@@ -268,6 +268,10 @@ async def test_both_agents_make_the_same_calls_rows_and_draft() -> None:
         seen.append((model.requests, door.toolbox.calls, door.audit.events, run, draft))
     by_hand, by_graph = seen
     assert by_graph[0] == by_hand[0]  # the requests the model got
+    # Equal models can still differ in what is sent: the order of a dict's keys, say.
+    assert [r.model_dump_json().encode() for r in by_graph[0]] == [
+        r.model_dump_json().encode() for r in by_hand[0]
+    ]
     assert by_graph[1] == by_hand[1]  # the tool calls
     assert by_graph[2] == by_hand[2]  # the audit rows, whole
     assert by_graph[3] == by_hand[3]  # the run
@@ -283,6 +287,24 @@ async def test_both_agents_make_the_same_calls_rows_and_draft() -> None:
     assert requests[-1].messages[1].blocks[0]["signature"] == "sig-abc=="
     assert [doc.id for doc in run.docs][:2] == ["n1", "vitals_trend"]
     assert draft.lines
+
+
+@pytest.mark.asyncio
+async def test_both_agents_meet_a_deadline_at_the_same_point() -> None:
+    # Every look at the clock moves it, so a deadline met mid-run also shows that both look as
+    # often.
+    seen: list[tuple[Any, ...]] = []
+    for agent in (run_by_hand, run_langgraph):
+        door = _door()
+        model = ScriptedAgentModel(_script())
+        run = await _run(
+            agent, model, door.toolbox, limits=AgentLimits(deadline_s=250), clock=_JumpingClock()
+        )
+        seen.append((run.stop, run.steps, model.requests, door.audit.events))
+    by_hand, by_graph = seen
+    assert by_graph == by_hand
+    stop, steps, requests, rows = by_graph
+    assert (stop, steps, len(requests), len(rows)) == (AgentStop.DEADLINE, 2, 2, 3)
 
 
 @both_agents
@@ -474,6 +496,21 @@ async def test_resuming_from_a_checkpoint_repeats_no_tool_call(
 
 
 @pytest.mark.asyncio
+async def test_resuming_an_unknown_thread_says_so_in_plain_words() -> None:
+    door = _door()
+    with pytest.raises(ValueError, match="no checkpoint to resume"):
+        await run_thread(
+            ScriptedAgentModel([]),
+            door.toolbox,
+            None,
+            clock=door.clock,
+            checkpointer=memory_checkpointer(),
+            thread_id="never-started",
+        )
+    assert door.toolbox.calls == []
+
+
+@pytest.mark.asyncio
 async def test_a_resumed_runs_deadline_counts_from_its_first_start() -> None:
     door = _door()
     model = _failing_on_the_second_turn()
@@ -481,6 +518,51 @@ async def test_a_resumed_runs_deadline_counts_from_its_first_start() -> None:
     assert (run.stop, run.steps) == (AgentStop.DEADLINE, 1)
     assert run.generation.cost_usd == Decimal("0.001")
     assert len(model.requests) == 2
+
+
+class _FailsOnce(_Toolbox):
+    """Raises the first time the named tool is called, before it reads anything."""
+
+    def __init__(self, door: _Door, name: str) -> None:
+        super().__init__(door.toolbox._inner, door.clock, 0)  # pyright: ignore[reportPrivateUsage]  # the same real toolbox
+        self._name: str | None = name
+
+    async def call(self, name: str, arguments: Mapping[str, Any]) -> ToolOutcome:
+        if name == self._name:
+            self._name = None
+            raise OSError("database down")
+        return await super().call(name, arguments)
+
+
+@pytest.mark.asyncio
+async def test_resuming_a_turn_that_failed_part_way_runs_its_first_tool_again() -> None:
+    door = _door()
+    door.toolbox = _FailsOnce(door, "vitals_trend")
+    saver = memory_checkpointer()
+    model = ScriptedAgentModel(_script())
+    with pytest.raises(OSError, match="database down"):
+        await run_thread(
+            model,
+            door.toolbox,
+            Start(agent_opening(), PROMPT, AgentLimits()),
+            clock=door.clock,
+            checkpointer=saver,
+            thread_id="shift-1",
+        )
+    run = await run_thread(
+        model, door.toolbox, None, clock=door.clock, checkpointer=saver, thread_id="shift-1"
+    )
+
+    assert run.stop is AgentStop.DONE
+    # One row for each call the toolbox answered: the first tool of that turn has two.
+    assert [row.details["tool"] for row in door.audit.events] == [
+        "shift_notes",
+        "shift_notes",
+        "vitals_trend",
+        "lookup_term",
+        "allergies",
+    ]
+    assert [call.name for call in run.tool_calls][:2] == ["shift_notes", "vitals_trend"]
 
 
 def test_the_checkpoint_serializer_revives_no_other_type() -> None:
