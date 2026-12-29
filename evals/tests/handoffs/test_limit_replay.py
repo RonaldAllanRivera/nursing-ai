@@ -90,7 +90,7 @@ async def _replay(kit: Any, root: Path, arm: Arm) -> HandoffResults:
     return await kit.run(arm, [], "SB-01", model_for=model_for)
 
 
-def _manifest(root: Path, arm: Arm) -> dict[str, str]:
+def _manifest(root: Path, arm: Arm) -> dict[str, Any]:
     path = slot_dir(root, _config(arm), SLOT) / MANIFEST
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -236,3 +236,51 @@ async def test_a_folder_that_cannot_be_tidied_does_not_hide_the_answers_cost(
         await model.turn(_a_request())
 
     assert caught.value.generation == turn.generation
+
+
+def _in_order(root: Path, arm: Arm) -> list[Path]:
+    """The turn files, first to last: each request holds more messages than the one before."""
+    return sorted(
+        _turn_files(root, arm),
+        key=lambda p: len(json.loads(p.read_text())["request"]["messages"]),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lost", [0, -1], ids=["first", "last"])
+@pytest.mark.parametrize("arm", AGENTS)
+async def test_a_lost_turn_of_a_stopped_handoff_needs_a_recorded_run(
+    kit: Any, tmp_path: Path, arm: Arm, lost: int
+) -> None:
+    await _record(kit, tmp_path, arm, AgentStop.COST_CAP)
+    _in_order(tmp_path, arm)[lost].unlink()
+
+    (record,) = (await _replay(kit, tmp_path, arm)).records
+
+    assert record.stop is None
+    assert (record.failure or "").startswith("ReplayMissing: needs a recorded run")
+
+
+@pytest.mark.asyncio
+async def test_the_manifest_counts_the_recorded_turns(kit: Any, tmp_path: Path) -> None:
+    await _record(kit, tmp_path, "hand", AgentStop.COST_CAP)
+
+    assert _manifest(tmp_path, "hand")["turns"] == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("turns", [None, 1, 3, "2", True])
+async def test_a_missing_or_wrong_turn_count_needs_a_recorded_run(
+    kit: Any, tmp_path: Path, turns: object
+) -> None:
+    await _record(kit, tmp_path, "hand", AgentStop.COST_CAP)
+    document: dict[str, Any] = dict(_manifest(tmp_path, "hand"))
+    document.pop("turns", None)
+    if turns is not None:
+        document["turns"] = turns
+    path = slot_dir(tmp_path, _config("hand"), SLOT) / MANIFEST
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    (record,) = (await _replay(kit, tmp_path, "hand")).records
+
+    assert (record.failure or "").startswith("ReplayMissing: needs a recorded run")

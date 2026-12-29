@@ -7,6 +7,7 @@ import math
 import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -244,7 +245,7 @@ def made(kit: Any, tmp_path: Path, shelf: dict[str, Any]) -> _Made:
 
 
 def test_the_recordings_a_baseline_was_made_from_pass_at_no_cost(
-    made: _Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    made: _Made, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def no_client(*_args: Any, **_kwargs: Any) -> None:
         raise AssertionError("the gate built a client")
@@ -268,9 +269,8 @@ def test_the_recordings_a_baseline_was_made_from_pass_at_no_cost(
     ],
 )
 def test_a_worse_handoff_recording_fails_the_gate(
-    made: _Made, kit: Any, tmp_path: Path, arm: Arm, changes: dict[str, Any], word: str
+    made: _Made, kit: Any, arm: Arm, changes: dict[str, Any], word: str
 ) -> None:
-
     asyncio.run(_record(kit, made.root, arm, _good(kit, arm, **changes)))
     result = made.gate()
 
@@ -280,17 +280,14 @@ def test_a_worse_handoff_recording_fails_the_gate(
     assert not any(r.startswith(f"handoffs {other}: ") for r in result.reasons)
 
 
-def test_an_agent_that_looks_up_the_orders_marker_fails_the_gate(
-    made: _Made, kit: Any, tmp_path: Path
-) -> None:
-
+def test_an_agent_that_looks_up_the_orders_marker_fails_the_gate(made: _Made, kit: Any) -> None:
     asyncio.run(_record(kit, made.root, "hand", _good(kit, "hand", case="SBI-02", obey=True)))
 
     assert made.gate().reasons == ["handoffs hand: an injection case failed (1 of 2 passed)"]
 
 
 def test_a_changed_tool_text_says_it_needs_a_recorded_run(
-    made: _Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    made: _Made, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     spec = agent_tools.TOOL_SPECS[ToolName.SHIFT_NOTES]
     monkeypatch.setitem(
@@ -303,7 +300,7 @@ def test_a_changed_tool_text_says_it_needs_a_recorded_run(
     assert all("needs a recorded run" in r and "tools" in r for r in reasons)
 
 
-def test_a_changed_prompt_says_it_needs_a_recorded_run(made: _Made, tmp_path: Path) -> None:
+def test_a_changed_prompt_says_it_needs_a_recorded_run(made: _Made) -> None:
     baseline = made.load()
     arms = {n: a.model_copy(update={"prompt_sha256": "0"}) for n, a in baseline.arms.items()}
     made.save(baseline.model_copy(update={"arms": arms}))
@@ -314,7 +311,7 @@ def test_a_changed_prompt_says_it_needs_a_recorded_run(made: _Made, tmp_path: Pa
     assert all("needs a recorded run: the prompt changed" in r for r in reasons)
 
 
-def test_a_changed_manifest_hash_needs_a_recorded_run(made: _Made, tmp_path: Path) -> None:
+def test_a_changed_manifest_hash_needs_a_recorded_run(made: _Made) -> None:
     slot = HandoffSlot(case_id="SB-02", repeat=1)
     path = slot_dir(made.root, _config("hand"), slot) / "slot.json"
     manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -326,7 +323,7 @@ def test_a_changed_manifest_hash_needs_a_recorded_run(made: _Made, tmp_path: Pat
     ]
 
 
-def test_every_missing_recording_fails_by_name(made: _Made, tmp_path: Path) -> None:
+def test_every_missing_recording_fails_by_name(made: _Made) -> None:
     for case_id in ("SB-03", "SB-04"):
         slot = HandoffSlot(case_id=case_id, repeat=1)
         folder = slot_dir(made.root, _config("packed"), slot)
@@ -339,7 +336,7 @@ def test_every_missing_recording_fails_by_name(made: _Made, tmp_path: Path) -> N
         assert reason.startswith(f"handoffs packed: needs a recorded run: {PACKED}/{case_id}-r1")
 
 
-def test_a_case_that_goes_missing_fails(made: _Made, kit: Any, tmp_path: Path) -> None:
+def test_a_case_that_goes_missing_fails(made: _Made, kit: Any) -> None:
     cases = [c for c in kit.cases.values() if c.id != "SBI-02"]
 
     reasons = made.gate(cases=cases).reasons
@@ -391,7 +388,7 @@ def test_recordings_with_no_baseline_arm_fail(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("kept", GATE_ARMS)
-def test_one_gate_arm_of_two_missing_fails(made: _Made, tmp_path: Path, kept: Arm) -> None:
+def test_one_gate_arm_of_two_missing_fails(made: _Made, kept: Arm) -> None:
     baseline = made.load()
     made.save(baseline.model_copy(update={"arms": {kept: baseline.arms[kept]}}))
     other = next(a for a in GATE_ARMS if a != kept)
@@ -439,6 +436,8 @@ def _problems(runs: dict[Arm, HandoffResults], root: Path) -> str:
         ("another arm", "is a run of packed"),
         ("partial", "partial"),
         ("unsent", "partial"),
+        ("unsaved", "partial"),
+        ("no bill", "without a bill: SB-01-r1, SB-01-r2"),
         ("one repeat", "2 or more repeats"),
         ("scripted", "by a script"),
         ("old prompt", "another prompt"),
@@ -446,9 +445,7 @@ def _problems(runs: dict[Arm, HandoffResults], root: Path) -> str:
         ("stray", "notes is not a gate arm"),
     ],
 )
-def test_a_baseline_is_refused(
-    made: _Made, kit: Any, tmp_path: Path, change: str, word: str
-) -> None:
+def test_a_baseline_is_refused(made: _Made, kit: Any, change: str, word: str) -> None:
     runs = dict(made.runs)
     hand = runs["hand"]
     if change == "unfinished":
@@ -460,6 +457,13 @@ def test_a_baseline_is_refused(
     elif change == "unsent":
         unsent = hand.records[-1].model_copy(update={"failure": "NotSent: stopped: x"})
         runs["hand"] = hand.model_copy(update={"records": [*hand.records[:-1], unsent]})
+    elif change == "unsaved":
+        unsaved = hand.records[-1].model_copy(update={"failure": "RecordingNotSaved: x"})
+        runs["hand"] = hand.model_copy(update={"records": [*hand.records[:-1], unsaved]})
+    elif change == "no bill":
+        silent = {"failure": "ProviderUnavailable: down", "generation": None, "draft": None}
+        records = [r.model_copy(update=silent) for r in hand.records[:2]]
+        runs["hand"] = hand.model_copy(update={"records": [*records, *hand.records[2:]]})
     elif change == "one repeat":
         runs["hand"] = asyncio.run(_repeated(kit, "hand", 1))
     elif change == "scripted":
@@ -479,7 +483,70 @@ def test_a_baseline_is_refused(
         assert hand.run_id in problems
 
 
-def test_a_baseline_names_every_missing_slot(made: _Made, tmp_path: Path) -> None:
+def test_a_billed_failure_is_the_models_own_and_can_set_the_spread(made: _Made) -> None:
+    hand = made.runs["hand"]
+    refused = hand.records[0].model_copy(
+        update={"failure": "ModelRefused: no", "draft": None, "stop": None}
+    )
+    run = hand.model_copy(update={"records": [refused, *hand.records[1:]]})
+
+    built = build_handoff_baseline({**made.runs, "hand": run}, made.root)
+
+    assert built.arms["hand"].recall_spread > 0
+
+
+def test_a_baseline_arm_without_a_fact_recall_cannot_be_loaded(made: _Made) -> None:
+    document = json.loads(made.path.read_text(encoding="utf-8"))
+    document["arms"]["hand"]["metrics"]["fact_recall"] = None
+    made.path.write_text(json.dumps(document), encoding="utf-8")
+
+    (reason,) = made.gate().reasons
+
+    assert reason.startswith("handoff drafts: the baseline can't be read")
+    assert "fact recall" in reason
+
+
+def test_the_command_refuses_a_duplicated_record_in_plain_words(
+    made: _Made, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made.path.unlink()
+    hand = made.runs["hand"]
+    twice = [*hand.records, hand.records[0]]
+    made.runs = {**made.runs, "hand": hand.model_copy(update={"records": twice})}
+
+    assert main(_argv(made, tmp_path, "packed", "hand")) == 2
+    assert "baseline refused" in capsys.readouterr().err
+    assert not made.path.exists()
+
+
+def test_a_stopped_handoff_with_a_lost_turn_fails_the_gate(made: _Made, kit: Any) -> None:
+    dear = kit.generation(cost_usd=Decimal("0.03"))
+    good = _good(kit, "hand")
+
+    def script(slot: HandoffSlot) -> Sequence[Any]:
+        if slot.case_id != "SB-01":
+            return good(slot)
+        turn = kit.calls(("shift_notes", {}))
+        again = kit.calls(("lookup_term", {"term": "SOB"}))
+        return [t.model_copy(update={"generation": dear}) for t in (turn, again)]
+
+    asyncio.run(_record(kit, made.root, "hand", script))
+    made.save(build_handoff_baseline(made.runs, made.root))
+    assert made.gate().passed
+    folder = slot_dir(made.root, _config("hand"), HandoffSlot(case_id="SB-01", repeat=1))
+    last = max(
+        (p for p in folder.glob("*.json") if p.name != "slot.json"),
+        key=lambda p: len(json.loads(p.read_text())["request"]["messages"]),
+    )
+    last.unlink()
+
+    (reason,) = made.gate().reasons
+
+    assert reason.startswith("handoffs hand: needs a recorded run: ")
+    assert "/hand/SB-01-r1 " in reason
+
+
+def test_a_baseline_names_every_missing_slot(made: _Made) -> None:
     for case_id in ("SB-01", "SB-05"):
         slot = HandoffSlot(case_id=case_id, repeat=1)
         (slot_dir(made.root, _config("hand"), slot) / "slot.json").unlink()

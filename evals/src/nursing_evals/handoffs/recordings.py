@@ -3,8 +3,9 @@
 A folder holds core's agent recordings (one file per turn, named by the request's hash, without
 thinking blocks) and a manifest, `slot.json`. Each handoff has its own folder because repeats of a
 case send the same first request. The manifest holds what the request's hash does not cover, the
-tools' texts above all, so a change to any of it "needs a recorded run", and how the handoff
-ended, so that a stop a replay can't reach by itself is given again.
+tools' texts above all, so a change to any of it "needs a recorded run"; how many turns were
+recorded, so that a lost file can't go unseen; and how the handoff ended, so that a stop a replay
+can't reach by itself is given again.
 
 New answers are written to a folder beside the handoff's own, `<case>-r<n>.partial-...`, which
 replay never reads. It takes the old folder's place only when the handoff is complete (a draft, a
@@ -83,6 +84,10 @@ def _manifest(config: HandoffConfig, slot: HandoffSlot) -> dict[str, str]:
     }
 
 
+def _turn_files(folder: Path) -> set[str]:
+    return {path.name for path in folder.glob("*.json")} - {MANIFEST}
+
+
 def _write_json(path: Path, document: dict[str, Any]) -> None:
     text = json.dumps(document, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     path.write_text(text, encoding="utf-8")
@@ -101,6 +106,7 @@ class RecordingSlotModel:
         self._slot = slot
         self._folder = slot_dir(root, config, slot)
         self._partial: Path | None = None  # where the new answers are, until they are placed
+        self._saved: set[str] = set()  # the turn files written there
 
     async def turn(self, request: AgentRequest) -> AgentTurn:
         model = self._config.model
@@ -110,21 +116,25 @@ class RecordingSlotModel:
             if type(err).__name__ in BILLED_FAILURES:
                 name = f"{agent_replay_key(request, model)}.json"
                 document = {"failure": failure_document(err)}
-                self._save(err.generation, lambda folder: _write_json(folder / name, document))
+                self._save(
+                    err.generation, name, lambda folder: _write_json(folder / name, document)
+                )
             raise
         self._save(
             turn.generation,
+            f"{agent_replay_key(request, model)}.json",
             lambda folder: save_agent_recording(request, turn, folder, model),
         )
         return turn
 
-    def _save(self, generation: Any, write: Callable[[Path], object]) -> None:
+    def _save(self, generation: Any, name: str, write: Callable[[Path], object]) -> None:
         try:
             write(self._partial or self._new_folder())
         except Exception as err:
             self._drop_if_empty()
             msg = f"the answer could not be saved as a recording ({type(err).__name__})"
             raise RecordingNotSaved(msg, generation=generation) from None
+        self._saved.add(name)
 
     def _new_folder(self) -> Path:
         parent = self._folder.parent
@@ -153,9 +163,11 @@ class RecordingSlotModel:
             return
         old = partial.with_name(partial.name.replace(".partial-", ".old-"))
         try:
+            manifest: dict[str, Any] = dict(_manifest(self._config, self._slot))
+            manifest["turns"] = len(self._saved)
             if record.stop is not None:
-                manifest = _manifest(self._config, self._slot) | {"stop": record.stop.value}
-                _write_json(partial / MANIFEST, manifest)
+                manifest["stop"] = record.stop.value
+            _write_json(partial / MANIFEST, manifest)
             if self._folder.exists():
                 self._folder.replace(old)
             partial.replace(self._folder)
@@ -215,8 +227,7 @@ class ReplaySlotModel:
 
     def _ran_out(self) -> bool:
         """Whether every recorded answer has been given. One left over means a request changed."""
-        recorded = {path.name for path in self._folder.glob("*.json")} - {MANIFEST}
-        return bool(self._served) and self._served == recorded
+        return bool(self._served) and self._served == _turn_files(self._folder)
 
     def _check_manifest(self) -> dict[str, Any]:
         path = self._folder / MANIFEST
@@ -235,6 +246,9 @@ class ReplaySlotModel:
         ):
             if any(stored.get(name) != now[name] for name in names):
                 raise self._needs(why)
+        turns = stored.get("turns")
+        if type(turns) is not int or turns != len(_turn_files(self._folder)):
+            raise self._needs("the recorded turns are not all there")
         return stored
 
     async def turn(self, request: AgentRequest) -> AgentTurn:

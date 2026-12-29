@@ -130,6 +130,7 @@ async def test_the_manifest_says_what_the_folder_was_recorded_from(
         "prompt_sha256": results.prompt_sha256,
         "tools_sha256": results.tools_sha256,
         "stop": "done",
+        "turns": 1,
     }
 
 

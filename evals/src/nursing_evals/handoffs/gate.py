@@ -79,6 +79,12 @@ class HandoffBaselineArm(DomainModel):
     recall_spread: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
     number_spreads: dict[NumberMetric, CountSpread]
 
+    @model_validator(mode="after")
+    def _a_measured_recall(self) -> Self:
+        if self.metrics.fact_recall is None:  # the recall rule would be off without a word
+            raise ValueError("a baseline arm must hold a measured fact recall")
+        return self
+
 
 class HandoffBaseline(DomainModel):
     version: Literal[1]
@@ -234,6 +240,10 @@ def _spread_problem(name: Arm, run: HandoffResults, cases: Sequence[HandoffCase]
         return f"the spreads of {name} must come from a full run: {run.run_id} is a partial one"
     if run.config.repeats < 2:
         return f"the spreads need a run of 2 or more repeats; {run.run_id} holds 1"
+    # No bill means no answer from the model: an outage's spread would widen the tolerance.
+    if silent := [r.custom_id for r in run.records if r.generation is None]:
+        slots = ", ".join(silent)
+        return f"{run.run_id} has handoffs that ended without a bill: {slots}"
     now = (prompt_sha256(run.config.prompt_version), handoff_tools_sha256())
     if (run.prompt_sha256, run.tools_sha256) != now:
         return f"{run.run_id} was made with another prompt or other tools' texts"

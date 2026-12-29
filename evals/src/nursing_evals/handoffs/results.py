@@ -109,7 +109,12 @@ def load_handoff_results(path: Path) -> HandoffResults:
 
 
 # A record that starts like this is a handoff that was not drafted in full: the run is partial.
-_NOT_DRAFTED: Final = ("NotSent: ", "stopped midway: ", "ReplayMissing: ")
+_NOT_DRAFTED: Final = (
+    "NotSent: ",
+    "stopped midway: ",
+    "ReplayMissing: ",
+    "RecordingNotSaved: ",
+)
 
 
 def is_whole_handoff_run(results: HandoffResults, case_ids: Sequence[str]) -> bool:

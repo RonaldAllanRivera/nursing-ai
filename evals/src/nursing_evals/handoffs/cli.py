@@ -228,6 +228,8 @@ def baseline(args: argparse.Namespace, fail: Callable[[str], int]) -> int:
         built = build_handoff_baseline(spread_runs, args.recordings)
     except BaselineRefused as err:
         return fail("\n  ".join(["baseline refused:", *err.problems]))
+    except ValueError as err:  # a results file that was edited by hand, say
+        return fail(f"baseline refused: {err}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(built.model_dump_json(indent=2) + "\n", encoding="utf-8")
     for name, arm_ in built.arms.items():

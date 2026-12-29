@@ -167,12 +167,18 @@ async def test_a_replay_and_a_label_are_shown(kit: Any) -> None:
 
     assert row["Arm"] == "packed (a / b c)"
     assert row["Run"] == "replay"
+    assert row["Cost per handoff"] == "—"  # a replay has no cost to measure
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "failure",
-    ["NotSent: stopped: x", "stopped midway: x", "ReplayMissing: needs a recorded run: x"],
+    [
+        "NotSent: stopped: x",
+        "stopped midway: x",
+        "ReplayMissing: needs a recorded run: x",
+        "RecordingNotSaved: the answer could not be saved",
+    ],
 )
 async def test_a_run_with_a_handoff_not_drafted_in_full_is_partial(kit: Any, failure: str) -> None:
     run = await _live(kit, "packed", _good(kit))
