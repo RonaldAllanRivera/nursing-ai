@@ -262,6 +262,26 @@ async def test_a_lost_turn_of_a_stopped_handoff_needs_a_recorded_run(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("arm", AGENTS)
+async def test_a_lost_middle_turn_needs_a_recorded_run(kit: Any, tmp_path: Path, arm: Arm) -> None:
+    cost = kit.generation(cost_usd=Decimal("0.02"))  # the third turn passes the cost limit
+    turns = [t.model_copy(update={"generation": cost}) for t in reading_turns()[:3]]
+    recorder = RunRecordings(tmp_path, _config(arm))
+
+    def model_for(slot: HandoffSlot) -> RecordingSlotModel:
+        return recorder.model_for(slot, ScriptedAgentModel(turns))
+
+    await kit.run(arm, [], "SB-01", model_for=model_for, handoff_saved=recorder.handoff_saved)
+    assert len(_turn_files(tmp_path, arm)) == 3
+    _in_order(tmp_path, arm)[1].unlink()
+
+    (record,) = (await _replay(kit, tmp_path, arm)).records
+
+    assert record.stop is None
+    assert (record.failure or "").startswith("ReplayMissing: needs a recorded run")
+
+
+@pytest.mark.asyncio
 async def test_the_manifest_counts_the_recorded_turns(kit: Any, tmp_path: Path) -> None:
     await _record(kit, tmp_path, "hand", AgentStop.COST_CAP)
 

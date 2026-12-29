@@ -31,7 +31,11 @@ from nursing_evals.gate import (
     rise_reasons,
 )
 from nursing_evals.handoffs.metrics import HandoffMetrics, compute_handoff_metrics
-from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR, ReplaySlotModel
+from nursing_evals.handoffs.recordings import (
+    HANDOFF_RECORDINGS_DIR,
+    ReplaySlotModel,
+    is_complete,
+)
 from nursing_evals.handoffs.results import (
     Arm,
     HandoffConfig,
@@ -240,10 +244,12 @@ def _spread_problem(name: Arm, run: HandoffResults, cases: Sequence[HandoffCase]
         return f"the spreads of {name} must come from a full run: {run.run_id} is a partial one"
     if run.config.repeats < 2:
         return f"the spreads need a run of 2 or more repeats; {run.run_id} holds 1"
-    # No bill means no answer from the model: an outage's spread would widen the tolerance.
-    if silent := [r.custom_id for r in run.records if r.generation is None]:
-        slots = ", ".join(silent)
-        return f"{run.run_id} has handoffs that ended without a bill: {slots}"
+    # A handoff the model did not end, by an outage say, would widen the tolerance. A bill alone
+    # does not show it ended one (an agent may be billed, then cut off), and a rejected answer can
+    # come with no bill, which says nothing either way.
+    if broken := [r.custom_id for r in run.records if r.generation is None or not is_complete(r)]:
+        slots = ", ".join(broken)
+        return f"{run.run_id} has handoffs that were broken off, not ended by the model: {slots}"
     now = (prompt_sha256(run.config.prompt_version), handoff_tools_sha256())
     if (run.prompt_sha256, run.tools_sha256) != now:
         return f"{run.run_id} was made with another prompt or other tools' texts"

@@ -16,6 +16,7 @@ import pytest
 from nursing_core.agent import tools as agent_tools
 from nursing_core.agent.fakes import ScriptedAgentModel
 from nursing_core.agent.tools import ToolName
+from nursing_core.domain.errors import ProviderUnavailable
 from nursing_evals.__main__ import main
 from nursing_evals.cases import HandoffCase
 from nursing_evals.gate import BaselineRefused, GateResult
@@ -195,8 +196,10 @@ async def _record(kit: Any, root: Path, arm: Arm, script: Any) -> None:
     await kit.run(arm, [], model_for=model_for, handoff_saved=recorder.handoff_saved)
 
 
-async def _repeated(kit: Any, arm: Arm, repeats: int = 2, *case_ids: str) -> HandoffResults:
-    results = await kit.run(arm, _good(kit, arm), *case_ids, repeats=repeats)
+async def _repeated(
+    kit: Any, arm: Arm, repeats: int = 2, *case_ids: str, script: Any = None
+) -> HandoffResults:
+    results = await kit.run(arm, script or _good(kit, arm), *case_ids, repeats=repeats)
     config = results.config.model_copy(update={"provider": "anthropic"})
     return results.model_copy(update={"config": config})
 
@@ -437,7 +440,7 @@ def _problems(runs: dict[Arm, HandoffResults], root: Path) -> str:
         ("partial", "partial"),
         ("unsent", "partial"),
         ("unsaved", "partial"),
-        ("no bill", "without a bill: SB-01-r1, SB-01-r2"),
+        ("no bill", "not ended by the model: SB-01-r1, SB-01-r2"),
         ("one repeat", "2 or more repeats"),
         ("scripted", "by a script"),
         ("old prompt", "another prompt"),
@@ -493,6 +496,34 @@ def test_a_billed_failure_is_the_models_own_and_can_set_the_spread(made: _Made) 
     built = build_handoff_baseline({**made.runs, "hand": run}, made.root)
 
     assert built.arms["hand"].recall_spread > 0
+
+
+def _but_sb01(kit: Any, turns: Sequence[Any]) -> Any:
+    """The good `hand` script, but for SB-01."""
+    good = _good(kit, "hand")
+
+    def script(slot: HandoffSlot) -> Sequence[Any]:
+        return turns if slot.case_id == "SB-01" else good(slot)
+
+    return script
+
+
+def test_a_handoff_billed_and_then_broken_off_cannot_set_the_spread(made: _Made, kit: Any) -> None:
+    turns = [kit.calls(("shift_notes", {})), ProviderUnavailable("down")]
+    run = asyncio.run(_repeated(kit, "hand", script=_but_sb01(kit, turns)))
+    assert all(r.generation is not None for r in run.records)
+
+    problems = _problems({**made.runs, "hand": run}, made.root)
+
+    assert "not ended by the model: SB-01-r1, SB-01-r2" in problems
+
+
+def test_a_billed_limit_stop_can_set_the_spread(made: _Made, kit: Any) -> None:
+    dear = kit.calls(("shift_notes", {}), cost_usd=Decimal("0.06"))
+    run = asyncio.run(_repeated(kit, "hand", script=_but_sb01(kit, [dear])))
+    assert run.records[0].failure == "stopped: cost_cap"
+
+    assert "hand" in build_handoff_baseline({**made.runs, "hand": run}, made.root).arms
 
 
 def test_a_baseline_arm_without_a_fact_recall_cannot_be_loaded(made: _Made) -> None:
