@@ -18,7 +18,9 @@ class SourceDoc(DomainModel):
     """One note, or one part of the chart, in its original words. A handoff's quotes are checked
     against these; they never leave the app."""
 
-    id: str  # what the model cites: "n1" for a note, a tool's name for a part of the chart
+    # What the model cites: "n1" for a note, a tool's name for a part of the chart, and for the
+    # word list "lookup_term", then "lookup_term-2" and so on, one for each lookup.
+    id: str
     kind: Literal["note", "chart"]
     title: str
     text: str = Field(repr=False)

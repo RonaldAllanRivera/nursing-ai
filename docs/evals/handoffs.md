@@ -42,7 +42,8 @@ repeat.
   **From chart** split it by where the fact is written.
 - **Critical misses**: facts marked critical that a draft left out.
 - **Failed**: handoffs with no draft: an error, a refused answer or a run stopped at a limit.
-- **Number mismatches**: draft lines whose numbers differ from the text they quote.
+- **Number mismatches**: draft lines whose numbers differ from the text they quote. A line that
+  also quotes the shorthand word list counts under Unsupported instead, in every arm.
 - **Unsupported**: draft lines that could not be tied to any source, or that quote the
   shorthand word list, which is not about this patient. A recommendation in the model's own words
   always counts here: the app marks it for the nurse to decide.

@@ -202,10 +202,10 @@ def test_a_handoff_says_it_is_an_unsigned_ai_draft_and_labels_lines_without_a_qu
 
 def test_a_matched_term_lists_its_meanings_and_says_when_there_are_several() -> None:
     one = TermLookup(term="hilo", meanings=("dizzy",), ambiguous=False, close=())
-    assert tool_text.term(one, keep)[0].body == "Entry: hilo\nMeaning: dizzy"
+    assert tool_text.term(one, keep, "lookup_term")[0].body == "Entry: hilo\nMeaning: dizzy"
     many = TermLookup(term="RA", meanings=("room air", "right arm"), ambiguous=True, close=())
-    block = tool_text.term(many, keep)[0]
-    assert block.id == "lookup_term"
+    block = tool_text.term(many, keep, "lookup_term-2")[0]
+    assert block.id == "lookup_term-2"
     assert block.body.splitlines() == [
         "Entry: RA",
         "It has 2 meanings here, and the word alone doesn't say which one the note means.",
@@ -216,11 +216,11 @@ def test_a_matched_term_lists_its_meanings_and_says_when_there_are_several() -> 
 
 def test_no_match_says_so_and_lists_close_spellings_without_the_search_term() -> None:
     none = TermLookup(term=None, meanings=(), ambiguous=False, close=("hilo", "hila"))
-    block = tool_text.term(none, keep)[0]
+    block = tool_text.term(none, keep, "lookup_term")[0]
     assert block.title == "Word list, no match"
     assert block.body == "No entry matches that word.\nClose spellings: hilo, hila"
     nothing = TermLookup(term=None, meanings=(), ambiguous=False, close=())
-    assert tool_text.term(nothing, keep)[0].body == (
+    assert tool_text.term(nothing, keep, "lookup_term")[0].body == (
         "No entry matches that word.\nNo close spellings."
     )
 

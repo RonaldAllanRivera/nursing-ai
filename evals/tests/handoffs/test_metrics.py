@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from nursing_core.agent.fakes import ScriptedAgentModel
 from nursing_core.domain.errors import ProviderUnavailable
+from nursing_core.domain.notes import LineStatus
 from nursing_evals.handoffs.metrics import compute_handoff_metrics
 from nursing_evals.handoffs.results import Arm, HandoffResults, HandoffSlot
 
@@ -347,3 +348,46 @@ async def test_a_numbered_word_list_source_is_still_the_word_list(kit: Any) -> N
 
     for metrics in (_measure(kit, results), _measure(kit, renamed)):
         assert (metrics.unsupported_lines, metrics.chart_fact_recall) == (1, 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arm", AGENT_ARMS)
+@pytest.mark.parametrize("one_turn", [True, False])
+async def test_a_quote_from_the_second_word_looked_up_is_found(
+    kit: Any, arm: Arm, one_turn: bool
+) -> None:
+    first, second = ("lookup_term", {"term": "SOB"}), ("lookup_term", {"term": "NPO"})
+    asked = [kit.calls(first, second)] if one_turn else [kit.calls(first), kit.calls(second)]
+    line = kit.line("Nothing by mouth.", ("lookup_term-2", "nothing by mouth"))
+
+    results = await kit.run(arm, [*asked, kit.answer(line)], "SB-01")
+
+    draft = results.records[0].draft
+    assert draft is not None
+    assert [s.id for s in draft.sources] == ["lookup_term", "lookup_term-2"]
+    assert draft.lines[0].source_quotes[0].span is not None
+    assert draft.lines[0].status is not LineStatus.NO_SOURCE
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_number_beside_a_word_list_quote_counts_alike_in_every_arm(
+    kit: Any,
+) -> None:
+    # Without tools the list can't be cited, so such a line has no source: never a mismatch too.
+    line = kit.line(
+        "BP 99/60, nothing by mouth.", ("n1", "BP 124/76"), ("lookup_term", "nothing by mouth")
+    )
+    looked_up = [
+        kit.calls(("shift_notes", {}), ("lookup_term", {"term": "NPO"})),
+        kit.answer(line),
+    ]
+    hand_run = await kit.run("hand", looked_up, "SB-01")
+    draft = hand_run.records[0].draft
+    assert draft is not None
+    assert draft.lines[0].status is LineStatus.NUMBER_MISMATCH  # core did compare the numbers
+
+    packed = _measure(kit, await kit.run("packed", [kit.answer(line)], "SB-01"))
+    hand = _measure(kit, hand_run)
+
+    assert (packed.number_mismatches, packed.unsupported_lines) == (0, 1)
+    assert (hand.number_mismatches, hand.unsupported_lines) == (0, 1)

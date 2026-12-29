@@ -210,15 +210,18 @@ def handoff_draft(handoff: Handoff | None, display: Display, show: Show) -> list
     return _chart("latest_handoff_draft", title, lines)
 
 
-def term(found: TermLookup, show: Show) -> list[Block]:
-    """The entry, never the word that was asked: an answer can't repeat what a nurse typed."""
+def term(found: TermLookup, show: Show, source_id: str) -> list[Block]:
+    """The entry, never the word that was asked: an answer can't repeat what a nurse typed.
+
+    Each lookup shows another text, so its caller gives each an id of its own.
+    """
     if found.term is None:
         close = ", ".join(show(spelling) for spelling in found.close)
         lines = [
             "No entry matches that word.",
             f"Close spellings: {close}" if close else "No close spellings.",
         ]
-        return _chart("lookup_term", "Word list, no match", lines)
+        return _chart(source_id, "Word list, no match", lines)
     lines = [f"Entry: {show(found.term)}"]
     if found.ambiguous:
         lines.append(
@@ -228,7 +231,7 @@ def term(found: TermLookup, show: Show) -> list[Block]:
         lines += [f"Meaning {n}: {show(m)}" for n, m in enumerate(found.meanings, start=1)]
     else:
         lines += [f"Meaning: {show(m)}" for m in found.meanings]
-    return _chart("lookup_term", "Word list entry", lines)
+    return _chart(source_id, "Word list entry", lines)
 
 
 def render(blocks: Sequence[Block]) -> str:

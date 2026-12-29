@@ -96,6 +96,7 @@ class ChartToolbox:
         self._clock = clock  # the audit log stamps its own rows: kept for the contract
         self._glossary = glossary
         self._specs = tuple(TOOL_SPECS[name] for name in names)
+        self._lookups = 0  # words looked up so far: each answer is a source of its own
 
     @property
     def specs(self) -> tuple[ToolSpec, ...]:
@@ -183,7 +184,10 @@ class ChartToolbox:
                 glossary = _packaged_glossary() if self._glossary is None else self._glossary
                 wanted = cast(LookupTermArguments, arguments).term
                 found = look_up(wanted, record.facility.locale, glossary)
-                return lambda show: term(found, show)
+                self._lookups += 1
+                again = "" if self._lookups == 1 else f"-{self._lookups}"
+                source_id = f"{ToolName.LOOKUP_TERM}{again}"
+                return lambda show: term(found, show, source_id)
 
 
 def _arguments_hash(arguments: Mapping[str, Any]) -> str:

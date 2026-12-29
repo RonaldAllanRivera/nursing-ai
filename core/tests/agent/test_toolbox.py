@@ -547,6 +547,24 @@ async def test_a_word_with_no_entry_lists_close_spellings_and_never_the_word_ask
 
 
 @pytest.mark.asyncio
+async def test_each_lookup_is_its_own_source() -> None:
+    # One id for them all, and a quote from the second word is looked for in the first one's text.
+    door = Door()
+    answers = [await door.call("lookup_term", {"term": t}) for t in ("hilo", "RR", "zzquux")]
+    ids = [doc.id for answer in answers for doc in answer.docs]
+    assert ids == ["lookup_term", "lookup_term-2", "lookup_term-3"]
+    for answer, id_ in zip(answers, ids, strict=True):
+        assert answer.text.startswith(f'<source id="{id_}" title=')
+
+
+@pytest.mark.asyncio
+async def test_reading_the_chart_twice_is_still_one_source() -> None:
+    door = Door()
+    answers = [await door.call("allergies") for _ in range(2)]
+    assert [doc.id for answer in answers for doc in answer.docs] == ["allergies"] * 2
+
+
+@pytest.mark.asyncio
 async def test_a_glossary_may_be_given_to_the_toolbox() -> None:
     glossary = GlossaryFile(
         version="t", review_status="ai_reviewed", terms=(_entry("zork", ["a test word"]),)

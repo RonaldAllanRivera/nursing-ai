@@ -172,18 +172,22 @@ async def test_a_replay_and_a_label_are_shown(kit: Any) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "failure",
+    ("failure", "billed"),
     [
-        "NotSent: stopped: x",
-        "stopped midway: x",
-        "ReplayMissing: needs a recorded run: x",
-        "RecordingNotSaved: the answer could not be saved",
+        ("NotSent: stopped: x", False),
+        ("stopped midway: x", True),
+        ("ReplayMissing: needs a recorded run: x", False),
+        ("RecordingNotSaved: the answer could not be saved", True),
     ],
 )
-async def test_a_run_with_a_handoff_not_drafted_in_full_is_partial(kit: Any, failure: str) -> None:
+async def test_a_run_with_a_handoff_not_drafted_in_full_is_partial(
+    kit: Any, failure: str, billed: bool
+) -> None:
     run = await _live(kit, "packed", _good(kit))
-    silent = {"failure": failure, "stop": None, "draft": None, "generation": None}
-    records = [run.records[0].model_copy(update=silent), *run.records[1:]]
+    first = run.records[0]
+    bill = first.generation if billed else None
+    broken = {"failure": failure, "stop": None, "draft": None, "generation": bill}
+    records = [first.model_copy(update=broken), *run.records[1:]]
     cases = list(kit.cases.values())
 
     assert page_data([run], cases).runs[0].partial is False
