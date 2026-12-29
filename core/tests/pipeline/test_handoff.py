@@ -493,3 +493,15 @@ async def test_one_name_keeps_one_token_across_a_run() -> None:
         "Daughter Lourdes Villareal at the bedside",
         "Lourdes Villareal asked about the plan",
     ]
+
+
+@pytest.mark.parametrize("lookup_id", ["lookup_term", "lookup_term-2"])
+def test_a_word_list_entry_never_sources_a_line_about_the_patient(lookup_id: str) -> None:
+    entry = SourceDoc(
+        id=lookup_id, kind="chart", title="Word list entry", text="Entry: NPO\nMeaning: nothing"
+    )
+    docs = [_note("n1", "Awake and calm."), entry]
+    draft = _check(_draft(s=[_line("Patient is NPO", (lookup_id, "Entry: NPO"))]), docs)
+    line = draft.lines[0]
+    assert line.status is LineStatus.NO_SOURCE
+    assert [quote.span for quote in line.source_quotes] == [None]

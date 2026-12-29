@@ -80,7 +80,10 @@ def check_handoff(
         quotes: list[SourceQuote] = []
         for cited in line.sources:
             quote = session.restore(cited.quote)
-            quotes.append(SourceQuote(text=quote, span=pack.locate(cited.source_id, quote)))
+            # A word list entry says what a word means, never anything about the patient.
+            lookup = cited.source_id.startswith(ToolName.LOOKUP_TERM)
+            span = None if lookup else pack.locate(cited.source_id, quote)
+            quotes.append(SourceQuote(text=quote, span=span))
         text = session.restore(line.text)
         if section is SbarSection.RECOMMENDATION and line.own_wording:
             status, mismatches = LineStatus.NO_SOURCE, []
