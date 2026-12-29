@@ -98,6 +98,7 @@ class BatchChunk(DomainModel):
 class RunResults(DomainModel):
     run_id: str
     config: RunConfig
+    label: str | None = None  # the name the run was given (`run --label`)
     prompt_sha256: str
     sdk_version: str
     git_commit: str

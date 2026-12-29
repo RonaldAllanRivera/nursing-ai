@@ -8,9 +8,10 @@ A live run that billed past one and a half times its estimate, or stopped early,
 on needs a fresh OK.
 
 The retrieved glossary arm searches the glossary as the app does, in a migrated pgvector database
-(`--database-url`) with the local embedding model (`--embedding-cache-dir`; nothing is
-downloaded), after importing the packaged seed into it. A live run, its dry run and its resume all
-search; a replay builds each request with the entries its recording sent.
+(named by the environment's `EVAL_GLOSSARY_DATABASE_URL` only, as a command line shows in `ps`)
+with the local embedding model (`--embedding-cache-dir`; nothing is downloaded), after importing
+the packaged seed into it. A live run, its dry run and its resume all search; a replay builds each
+request with the entries its recording sent.
 """
 
 import argparse
@@ -91,6 +92,9 @@ from nursing_evals.runner import EvalProvider, HoldNotReleased, plain, run
 from nursing_evals.sections.claude import claude_scores, read_run
 
 _LIVE_NAMES = ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY")
+# The retrieved arm's search database. Never DATABASE_URL, the usage ledger's: the search
+# replaces the glossary table of the database it is given.
+_SEARCH_URL_NAME = "EVAL_GLOSSARY_DATABASE_URL"
 # The embedding model's folder on a developer's machine, as the retrieval eval and the core tests
 # read it (fastembed's cache layout).
 DEFAULT_EMBEDDING_CACHE_DIR = Path("~/.cache/nursing-ai-models/intfloat--multilingual-e5-small")
@@ -110,12 +114,6 @@ def _decimal(text: str) -> Decimal:
 
 
 def _glossary_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--database-url",
-        help="the retrieved glossary arm's search database, migrated, with pgvector: its "
-        "glossary table is replaced with this checkout's seed. That arm needs it and never "
-        "falls back to $DATABASE_URL, the usage ledger's database",
-    )
     parser.add_argument(
         "--embedding-cache-dir",
         type=Path,
@@ -143,6 +141,7 @@ def _parser() -> argparse.ArgumentParser:
         help="draft only N notes, synchronously, to time them (its own arm, never with --batch)",
     )
     cmd.add_argument("--cases", default="", help="comma-separated case ids, such as GC-01,GC-04")
+    cmd.add_argument("--label", help="a name for the run, kept in its results")
     cmd.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     cmd.add_argument("--out", type=Path, default=RESULTS_DIR)
     cmd.add_argument(
@@ -311,7 +310,7 @@ class _DatabaseUnusable(Exception):
 
 
 _LEDGER_DATABASE = "the usage ledger's database (DATABASE_URL) can't be used"
-_SEARCH_DATABASE = "the glossary search's database (--database-url) can't be used"
+_SEARCH_DATABASE = f"the glossary search's database ({_SEARCH_URL_NAME}) can't be used"
 
 
 def _engine(database_url: str, what: str, *, null_pool: bool = False) -> AsyncEngine:
@@ -377,12 +376,12 @@ def _search_settings(args: argparse.Namespace, config: RunConfig) -> _SearchSett
     """The search database's url and the embedding model for a retrieved arm; None for an arm
     that searches nothing; or one `error:` line naming what is missing. No value is printed.
 
-    The database is only ever the one `--database-url` names, never `DATABASE_URL`: the search
-    replaces its glossary table with this checkout's seed, and `DATABASE_URL` is the usage
-    ledger's database."""
+    The database is only ever the one `EVAL_GLOSSARY_DATABASE_URL` names, never `DATABASE_URL`:
+    the search replaces its glossary table with this checkout's seed, and `DATABASE_URL` is the
+    usage ledger's database."""
     if config.glossary != "retrieved":
         return None
-    database_url: str | None = args.database_url
+    database_url = os.environ.get(_SEARCH_URL_NAME)
     folder = args.embedding_cache_dir or Path(
         os.environ.get("EMBEDDING_CACHE_DIR") or DEFAULT_EMBEDDING_CACHE_DIR
     )
@@ -391,8 +390,8 @@ def _search_settings(args: argparse.Namespace, config: RunConfig) -> _SearchSett
     missing: list[str] = []
     if not database_url:
         missing.append(
-            "--database-url, naming the database whose glossary table it replaces with this "
-            "checkout's seed (it never uses DATABASE_URL)"
+            f"{_SEARCH_URL_NAME} set in the environment, naming the database whose glossary "
+            "table it replaces with this checkout's seed (it never uses DATABASE_URL)"
         )
     if embedder is None:
         missing.append(
@@ -581,6 +580,7 @@ async def _send(
             recordings_dir=args.recordings,
             chunks=[list(c.custom_ids) for c in plan.chunks],
             expected_output_tokens=plan.estimate.expected_output_tokens,
+            label=args.label,
         )
         path = args.out / f"{results.run_id}.json"
         # The stop rule only looks before a chunk: the drafts' end is checked here, and an
@@ -603,7 +603,13 @@ async def _send(
     )
     try:
         results = await run(
-            config, cases, provider=provider, retriever=retriever, ledger=ledger, plan=plan
+            config,
+            cases,
+            provider=provider,
+            retriever=retriever,
+            ledger=ledger,
+            plan=plan,
+            label=args.label,
         )
     except HoldNotReleased as err:
         save_results(err.results, args.out, new=True)  # every billed answer is kept on disk
@@ -744,8 +750,22 @@ def _handoff_services() -> handoffs.Services:
     )
 
 
+def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    """The command line. An unknown argument is refused by its name only: argparse would print
+    its value too, and an old `--database-url` carries a password."""
+    parser = _parser()
+    args, unknown = parser.parse_known_args(argv)
+    if unknown:
+        names = [part.partition("=")[0] for part in unknown if part.startswith("-")]
+        message = f"unrecognized arguments: {' '.join(names)} (values are not shown)"
+        if "--database-url" in names:
+            message += f"; set {_SEARCH_URL_NAME} in the environment instead"
+        parser.error(message)
+    return args
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    args = _parse(argv)
     if args.command == "resume":
         return _resume(args)
     if args.command == "gate":
@@ -801,7 +821,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     retriever = (
         RecordedRetriever(args.recordings, config) if config.glossary == "retrieved" else None
     )
-    results = asyncio.run(run(config, load_cases(), provider=provider, retriever=retriever))
+    results = asyncio.run(
+        run(config, load_cases(), provider=provider, retriever=retriever, label=args.label)
+    )
     path = save_results(results, args.out)
     print(*_summary(results, path), sep="\n")
     return 0

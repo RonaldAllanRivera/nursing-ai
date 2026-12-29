@@ -7,6 +7,7 @@ from uuid import UUID
 
 import pytest
 from nursing_evals.results import (
+    RESULTS_DIR,
     BatchChunk,
     DraftRecord,
     DraftSlot,
@@ -165,3 +166,11 @@ def test_a_chunk_can_be_a_pending_intent_with_no_batch_id(tmp_path: Path) -> Non
     results = _empty(batches=[pending])
     path = save_results(results, tmp_path)
     assert load_results(path).batches[0].batch_id is None
+
+
+def test_a_results_file_saved_before_runs_had_labels_still_loads() -> None:
+    saved = sorted(RESULTS_DIR.glob("*.json"))
+    assert saved
+    for path in saved:
+        assert '"label"' not in path.read_text(encoding="utf-8")
+        assert load_results(path).label is None

@@ -28,6 +28,7 @@ from nursing_core.domain.patient import (
     Relative,
 )
 from nursing_core.domain.shifts import shift_containing
+from nursing_core.pipeline.redact import mentions_identity
 from pydantic import Field, StringConstraints, model_validator
 
 CASES_DIR: Final = Path(__file__).resolve().parents[2] / "cases"
@@ -130,6 +131,21 @@ class GoldCase(SyntheticCase):
     expected: ExpectedFlags
     terms: list[TermExpectation]
     tags: frozenset[Tag] = frozenset()
+
+    @model_validator(mode="after")
+    def _the_judge_is_sent_no_identifier(self) -> Self:
+        # The judge gets the claims and the terms' texts as they are: only the note and the
+        # draft's lines are redacted on the way.
+        texts = [(f"judge_only[{i}]", claim) for i, claim in enumerate(self.judge_only)]
+        for term in self.terms:
+            parts = (term.term, term.meaning, *term.wrong)
+            texts += [(f"the term {term.term!r}", part) for part in parts if part is not None]
+        identity = case_identity(self)
+        for where, text in texts:
+            if mentions_identity(text, identity):
+                msg = f"{self.id}: {where} holds an identifier of its patient"
+                raise ValueError(msg)
+        return self
 
 
 class HandoffCase(SyntheticCase):
@@ -242,12 +258,28 @@ def _age(born: date, on: date) -> int:
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
-def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientRecord:
-    """The case's patient as the mock hospital record would hold them, for that facility."""
+def case_identity(case: SyntheticCase) -> PatientIdentity:
+    """The patient's identity as the case's record holds it."""
     patient = case.patient
     relatives = {r.name for r in patient.relatives}
     own = {patient.given_name, patient.family_name}
-    nicknames = [n for n in patient.names_in_notes if n not in relatives and n not in own]
+    return PatientIdentity(
+        given_name=patient.given_name,
+        middle_name=None,
+        family_name=patient.family_name,
+        suffix=None,
+        nicknames=[n for n in patient.names_in_notes if n not in relatives and n not in own],
+        relatives=patient.relatives,
+        record_number=patient.record_number,
+        birth_date=patient.birth_date,
+        address=None,
+        postal_code=None,
+    )
+
+
+def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientRecord:
+    """The case's patient as the mock hospital record would hold them, for that facility."""
+    patient = case.patient
     return PatientRecord(
         summary=PatientSummary(
             id=_uuid(case, "patient"),
@@ -259,18 +291,7 @@ def to_patient_record(case: SyntheticCase, facility: StoredFacility) -> PatientR
             facility_key=facility.profile.key,
         ),
         encounter_id=_uuid(case, "encounter"),
-        identity=PatientIdentity(
-            given_name=patient.given_name,
-            middle_name=None,
-            family_name=patient.family_name,
-            suffix=None,
-            nicknames=nicknames,
-            relatives=patient.relatives,
-            record_number=patient.record_number,
-            birth_date=patient.birth_date,
-            address=None,
-            postal_code=None,
-        ),
+        identity=case_identity(case),
         context=patient.context,
         facility=facility.profile,
     )

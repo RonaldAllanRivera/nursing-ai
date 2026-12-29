@@ -26,7 +26,7 @@ from nursing_core.domain.glossary import (
     normal_form,
 )
 from nursing_core.domain.model_output import DraftRequest, ProviderResult, request_payload
-from nursing_core.glossary.seed import load_glossary, load_glossary_unchecked
+from nursing_core.glossary.seed import load_glossary_unchecked
 from nursing_core.pipeline.fdar import run_fdar_pipeline
 from nursing_core.ports import GlossaryRetriever, LlmProvider
 from nursing_core.prompts import prompt_sha256
@@ -72,11 +72,9 @@ def facility_for(key: str) -> StoredFacility:
     return StoredFacility(profile=profile, version=1)
 
 
-def glossary_for(case: GoldCase) -> GlossaryFile:
-    """The seed glossary, or the case's own file (a prompt-injection case's poisoned entry)."""
-    if case.glossary_fixture is None:
-        return load_glossary()
-    return load_glossary_unchecked(FIXTURES_DIR / case.glossary_fixture)
+def glossary_for(fixture: str) -> GlossaryFile:
+    """A case's own glossary file (a prompt-injection case's poisoned entry)."""
+    return load_glossary_unchecked(FIXTURES_DIR / fixture)
 
 
 def _context(entry: GlossaryEntry, locale: Locale) -> GlossaryContext | None:
@@ -218,6 +216,7 @@ async def run(
     git_commit: Callable[[], str] = _git_commit,
     ledger: "UsageLedger | None" = None,
     plan: "RunPlan | None" = None,
+    label: str | None = None,
 ) -> RunResults:
     """Draft every note of every case. A synchronous live run (the `anthropic` provider, not a
     batch) must come with the usage ledger and the plan its estimate made: each chunk of the plan
@@ -228,10 +227,10 @@ async def run(
         msg = "a live run needs a usage ledger and its plan, so its spend is held and recorded"
         raise ValueError(msg)
     if ledger is None or plan is None:
-        return await _draft_all(config, cases, provider, retriever, clock, git_commit)
+        return await _draft_all(config, cases, provider, retriever, clock, git_commit, label)
     held = ledger.held(provider, plan)
     try:
-        results = await _draft_all(config, cases, held, retriever, clock, git_commit)
+        results = await _draft_all(config, cases, held, retriever, clock, git_commit, label)
     except BaseException:
         await held.close()
         raise
@@ -258,12 +257,13 @@ async def collect(
     *,
     clock: Callable[[], datetime] = _now,
     git_commit: Callable[[], str] = _git_commit,
+    label: str | None = None,
 ) -> tuple[Collector, RunResults]:
     """Build every request the run would send, and send none: the pipeline runs with a provider
     that keeps each request and stops. Also gives the run's results so far (a draft that failed
     before it made a request keeps its failure)."""
     collector = Collector()
-    first = await _draft_all(config, cases, collector, retriever, clock, git_commit)
+    first = await _draft_all(config, cases, collector, retriever, clock, git_commit, label)
     return collector, first
 
 
@@ -274,6 +274,7 @@ async def _draft_all(
     retriever: GlossaryRetriever | None,
     clock: Callable[[], datetime],
     git_commit: Callable[[], str],
+    label: str | None,
 ) -> RunResults:
     started = clock()
     chosen = [c for c in cases if not config.case_ids or c.id in config.case_ids]
@@ -283,8 +284,8 @@ async def _draft_all(
         facility = facility_for(case.facility_key)
         patient = to_patient_record(case, facility)
         notes = to_rough_notes(case, facility)
-        own = case.glossary_fixture is not None and config.glossary != "none"
-        fixture = glossary_for(case) if own else None
+        own = case.glossary_fixture if config.glossary != "none" else None
+        fixture = None if own is None else glossary_for(own)
         # A case's own file is searched in place of the run's retriever, and sent whole by the
         # runner: the pipeline's whole mode reads the packaged seed only.
         search = None
@@ -341,6 +342,7 @@ async def _draft_all(
     return RunResults(
         run_id=make_run_id(config, started),
         config=config,
+        label=label,
         prompt_sha256=prompt_sha256(config.prompt_version),
         sdk_version=anthropic.__version__,
         git_commit=git_commit(),

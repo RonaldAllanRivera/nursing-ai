@@ -594,6 +594,7 @@ async def run_batch(
     poll_interval: float = POLL_INTERVAL_S,
     clock: Callable[[], datetime] = _now,
     git_commit: Callable[[], str] = _git_commit,
+    label: str | None = None,
 ) -> RunResults:
     """Draft every note of every case through one batch per chunk (one chunk of everything by
     default), one chunk after another. With a ledger (a live run needs one) each chunk's worst case
@@ -606,7 +607,9 @@ async def run_batch(
     if config.provider == "anthropic" and ledger is None:
         raise ValueError("a live batch run needs a usage ledger to hold and record its spend")
     need_retriever(config, cases, retriever)
-    collector, first = await collect(config, cases, retriever, clock=clock, git_commit=git_commit)
+    collector, first = await collect(
+        config, cases, retriever, clock=clock, git_commit=git_commit, label=label
+    )
     if collector.repeated:
         msg = f"custom id {collector.repeated[0]!r} is used twice in one batch"
         raise ValueError(msg)

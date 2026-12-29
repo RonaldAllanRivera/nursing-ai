@@ -22,9 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 NAMES = ("AI_MODE", "AI_MONTHLY_CAP_USD", "DATABASE_URL", "ANTHROPIC_API_KEY")
 
 
-def _dry_run(database_url: str) -> list[str]:
+def _dry_run() -> list[str]:
     arm = ["--prompt", "fdar-v2", "--glossary", "retrieved", "--cases", "GC-02"]
-    plan = ["--dry-run", "--cap-left", "5", "--database-url", database_url]
+    plan = ["--dry-run", "--cap-left", "5"]
     return ["run", "--provider", "anthropic", *arm, *plan]
 
 
@@ -83,7 +83,8 @@ async def test_a_retrieved_dry_run_searches_the_imported_seed_and_prints_the_est
 
     monkeypatch.setattr(HybridRetriever, "retrieve", retrieve)
     assert await _glossary_rows(database_url) == 0
-    code = await asyncio.to_thread(cli.main, _dry_run(database_url))
+    monkeypatch.setenv("EVAL_GLOSSARY_DATABASE_URL", database_url)
+    code = await asyncio.to_thread(cli.main, _dry_run())
     out = capsys.readouterr().out
     assert code == 0
     assert "calls: 3" in out
@@ -100,7 +101,8 @@ async def test_a_retrieved_dry_run_on_an_unmigrated_database_names_only_the_erro
     postgres_url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     engines = _Engines(monkeypatch)
-    code = await asyncio.to_thread(cli.main, _dry_run(postgres_url))  # no tables in it
+    monkeypatch.setenv("EVAL_GLOSSARY_DATABASE_URL", postgres_url)
+    code = await asyncio.to_thread(cli.main, _dry_run())  # no tables in it
     captured = capsys.readouterr()
     assert code == 2
     assert captured.err.startswith("error: ")
