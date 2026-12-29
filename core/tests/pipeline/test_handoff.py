@@ -794,3 +794,37 @@ def test_a_chart_value_may_be_named_as_the_note_names_its_measure(line: str, not
 )
 def test_a_time_the_note_writes_bare_after_a_word_may_be_respelled(note: str, line: str) -> None:
     assert _said(line, _note("n1", note)) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("note", "line"),
+    [
+        ("ROD notified @ 1805.", "ROD notified at 1800."),
+        ("ROD notified @ 1805.", "ROD notified at 18:00."),
+        ("paracetamol 500mg PO given 1810", "Paracetamol 500 mg PO given at 1800."),
+        ("paracetamol 500mg PO given 1810", "Paracetamol 500 mg PO given at 18:00."),
+    ],
+)
+def test_the_title_excuses_no_time_the_quote_writes_another_of(note: str, line: str) -> None:
+    doc = _titled("n2", "Rough note at 18 Nov 2026 18:00", note)
+    assert _said(line, doc) is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "At 18:00 BP 106/64, ROD notified at 18:05.",
+        "ROD notified at 1805.",
+    ],
+)
+def test_the_title_still_counts_for_a_line_that_gives_the_quotes_time(line: str) -> None:
+    doc = _titled("n2", "Rough note at 18 Nov 2026 18:00", "BP 106/64. ROD notified @ 1805.")
+    assert _said(line, doc) is LineStatus.SOURCE_FOUND
+
+
+def test_a_time_in_one_notes_quote_leaves_another_notes_title_alone() -> None:
+    timed = _titled("n2", "Rough note at 18 Nov 2026 18:00", "ROD notified @ 1805")
+    plain = _titled("n3", "Rough note at 18 Nov 2026 20:30", "BP 98/58")
+    assert _said("BP 98/58 at 20:30, ROD notified at 18:05.", timed, plain) is (
+        LineStatus.SOURCE_FOUND
+    )

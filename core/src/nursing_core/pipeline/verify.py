@@ -288,7 +288,9 @@ dose and the one before a verb, stop at "of" or a function word.
 A clock time or a date is read as one, so "0100" is "01:00" and "6 PM" is "18:00". The line may
 give a time or date that the quoted text writes in any spelling, that the title of a cited note
 gives, or that a quoted chart row does; four digits count as a time only where they can't be a
-dose or a reading (`clock_times`). A reading a chart row holds must be at that row's time: "BP
+dose or a reading (`clock_times`). A title's time is not excused when the quotes of that note
+write a time of their own and the line gives none of them: "given at 18:00." is flagged for
+"given 1810" in a note of 18:00. A reading a chart row holds must be at that row's time: "BP
 84/50 at 01:00." is flagged when the chart has 84/50 at 05:00 and another reading at 01:00.
 
 Known limits of the times:
@@ -806,7 +808,8 @@ def _with_times(
     """The findings with clock times and dates checked as such.
 
     A time or date of the line is no finding when the quoted text writes it in any spelling, a
-    cited note's title gives it, or a quoted chart row does. Then each reading a chart row holds
+    cited note's title gives it (unless that note's quotes write a time of their own and the line
+    gives none of them), or a quoted chart row does. Then each reading a chart row holds
     must be at that row's time (`_moved_readings`).
     """
     line_times, line_dates = clock_times(text), calendar_dates(text)
@@ -817,8 +820,13 @@ def _with_times(
     quoted_times = [t for t in clock_times(source) if any(_overlaps(q, t.span) for q in found)]
     given: list[int] = []
     dates = [d for d in calendar_dates(source) if any(_overlaps(q, d.span) for q in found)]
+    written = {t.minutes for t in line_times}
     for note in (s for s in cited if s.kind == "note"):
-        given += [t.minutes for t in clock_times(note.title)]
+        # The title says when the note was written, not when what it tells of happened: when the
+        # note's own quotes write times and the line gives none of them, it excuses no time.
+        own = {t.minutes for t in quoted_times if note.start <= t.span.start < note.end}
+        if not own or own & written:
+            given += [t.minutes for t in clock_times(note.title)]
         dates += calendar_dates(note.title)
     for row in (row for row in rows if row.cited):
         given += [t.minutes for t in row.times]
