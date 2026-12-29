@@ -136,7 +136,7 @@ evals: ## Replay one arm from the committed recordings, $0 (EVAL="--model M --pr
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals run --provider replay $(or $(EVAL),$(EVAL_DEFAULT)) --out evals/replays
 
 # No --allow-empty: the baseline has arms, so an empty one must fail (a test checks the two agree).
-evals-gate: ## Replay the gate arms and compare with evals/baseline.json, $0
+evals-gate: ## Replay the gate arms and compare with evals/baseline.json and evals/handoff-baseline.json, $0
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals gate
 
 # The retrieved arm imports this checkout's seed into the local database's glossary table (the

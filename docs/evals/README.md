@@ -3,6 +3,9 @@
 The eval harness drafts every note of every gold case through the app's own pipeline and
 measures what comes out. Everything here can be run for free except a live run against the model.
 
+Handoff drafts have their own cases and measures: [handoffs.md](handoffs.md) compares four ways to
+draft one, with and without tools.
+
 ## What each metric means
 
 Counts are means over the run's repeats. Rates are blank when there was nothing to measure.
@@ -181,6 +184,11 @@ DEMO_PROMPTS: Final[Mapping[str, str]] = {GATE_ARMS[0]: "fdar-v0-worse"}
 
 CI then replays the `fdar-v0-worse` recordings against the `fdar-v1` baseline arm and fails, and
 prints a warning that the arm replays a demo prompt. That PR is closed, never merged.
+
+**Handoff drafts.** The same command also replays the recorded handoffs of two arms, `packed` and
+`hand`, and compares them with `evals/handoff-baseline.json` by the same rules. With no recording
+and no baseline arm there is nothing to check yet, so it passes with a warning. From the first
+recording on, it fails until a baseline is made from it.
 
 ## Making the baseline
 

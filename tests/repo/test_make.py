@@ -576,6 +576,16 @@ def test_replay_results_are_never_committed() -> None:
     assert "evals/replays/" in (ROOT / ".gitignore").read_text().splitlines()
 
 
+@pytest.mark.parametrize(
+    ("name", "ignored"),
+    [("SB-01-r1.partial-ab12", True), ("SB-01-r1.old-ab12", True), ("SB-01-r1", False)],
+)
+def test_only_a_finished_handoff_recording_can_be_committed(name: str, ignored: bool) -> None:
+    path = f"evals/handoff_recordings/arm/{name}/turn-1.json"
+    git = ["git", "check-ignore", "-q", path]
+    assert (subprocess.run(git, cwd=ROOT, check=False).returncode == 0) is ignored  # noqa: S603
+
+
 def test_evals_gate_refuses_an_empty_baseline_and_never_gets_the_key(fake_repo: Path) -> None:
     result = run_make("evals-gate", cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": KEY})
     assert uv_lines(result) == ["uv run python -m nursing_evals gate"]
@@ -696,6 +706,8 @@ def test_help_lists_the_eval_targets_and_what_they_cost() -> None:
     ):
         assert target in rows, target
     assert "docs/evals/report.md" in rows["eval-report"]
+    assert "evals/baseline.json" in rows["evals-gate"]
+    assert "evals/handoff-baseline.json" in rows["evals-gate"]
     assert "costs money" in rows["evals-live"]
     assert "AI_MODE=live" in rows["evals-live"]
     # It only reads and records batches already sent; it never sends one, and sends no judge.

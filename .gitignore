@@ -28,3 +28,6 @@ web/test-results/
 **/.claude/settings.local.json
 **/.claude/worktrees/
 evals/replays/
+# Left beside a handoff's recording by a live run that was cut off; a replay never reads them
+evals/handoff_recordings/**/*.partial-*
+evals/handoff_recordings/**/*.old-*
