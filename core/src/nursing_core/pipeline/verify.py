@@ -262,6 +262,11 @@ round), or by a close misspelling ("metoclopromide" names "metoclopramide"; one 
 it is tagged for: "CR" names "comfort" though that meaning holds in one region only. "SSI" is
 insulin, so "Insulin 10 units." is read as the sliding-scale insulin and is flagged for "SSI 4
 units, glargine 10 units", whose 10 is the glargine's (an ambiguous line is read the cautious way).
+A medicine the line says was given, held, refused or not given is "Not in your note" too when
+the quoted verbs say something else of it: "Paracetamol given." for "paracetamol held". "Held"
+and "refused" are each borne out by "not given", and "not given" by all three. A quote with no
+such verb, or with one the code can't read, changes nothing.
+
 A summary line and the nurse's own edit are checked the same way; a summary line with no quotes
 names nothing. When both medicines are named, the numbers decide: "Paracetamol 400 mg." for
 "paracetamol 500 mg, ibuprofen 400 mg" is a number mismatch.
@@ -317,6 +322,10 @@ from nursing_core.domain.units import (
     UnitDefaults,
 )
 from nursing_core.pipeline.drug_words import (
+    GIVEN,
+    HELD,
+    NOT_GIVEN,
+    REFUSED,
     STOP_WORDS,
     DoseReading,
     clause_ends,
@@ -325,6 +334,7 @@ from nursing_core.pipeline.drug_words import (
     ends_between_medicines,
     names,
     unnamed_drug_word,
+    verb_statuses,
 )
 from nursing_core.pipeline.text import MatchText, find_span
 from nursing_core.pipeline.unit_check import (
@@ -589,6 +599,40 @@ class _Text:
         return cls(text, doses, stops, numbers_in(text), ends)
 
 
+# The note statuses that bear out a line's: "not given" says neither why.
+_BORNE_OUT_BY = {
+    GIVEN: frozenset({GIVEN}),
+    HELD: frozenset({HELD, NOT_GIVEN}),
+    REFUSED: frozenset({REFUSED, NOT_GIVEN}),
+    NOT_GIVEN: frozenset({NOT_GIVEN, HELD, REFUSED}),
+}
+
+
+def _wrong_status(text: str, source: str, found: list[Span]) -> bool:
+    """Whether the line says a medicine was given, held, refused or not given and the quoted
+    verbs say something else of that medicine. When they say nothing of it, nothing is flagged;
+    a quoted verb that names no medicine can bear the line out ("Refused paracetamol, given at
+    1200")."""
+    written = [
+        (said.medicine, said.status)
+        for said in verb_statuses(text, _LABELS)
+        if said.medicine is not None
+    ]
+    if not written:
+        return False
+    quoted = verb_statuses(source, _LABELS, [(span.start, span.end) for span in found])
+    unattached = {said.status for said in quoted if said.medicine is None}
+    for medicine, status in written:
+        of_it = {
+            said.status
+            for said in quoted
+            if said.medicine is not None and names(medicine, [said.medicine])
+        }
+        if of_it and not (of_it | unattached) & _BORNE_OUT_BY[status]:
+            return True
+    return False
+
+
 def assess_text(
     text: str,
     quotes: list[SourceQuote],
@@ -604,6 +648,8 @@ def assess_text(
         return LineStatus.NO_SOURCE, []
     quote_texts = [source.raw[span.start : span.end] for span in found]
     if unnamed_drug_word(text, quote_texts, _LABELS) is not None:
+        return LineStatus.NO_SOURCE, []
+    if _wrong_status(text, source.raw, found):
         return LineStatus.NO_SOURCE, []
     note_stops = clause_ends(source.raw)
     note_doses = dose_readings(source.raw, _LABELS, note_stops)

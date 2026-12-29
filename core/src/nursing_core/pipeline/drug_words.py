@@ -35,6 +35,12 @@ Both reads stay inside their clause: it ends where `unit_check.CLAUSE_END` says,
 or point inside a number ("Given 5,000 units enoxaparin SC." has the word "enoxaparin"). The
 ends are read once per text (`clause_ends`) and passed down.
 
+A verb of giving also says what became of the medicine: given, held, refused or not given
+(`verb_statuses`). "Withheld" reads as held and "declined" as refused there. A "not", "no",
+"never", "hindi", "di" or "n't" before the verb or before its medicine makes "given" read as not
+given, and leaves "held" or "refused" unread; a verb after "to be", "may be" and the like says
+nothing yet. A verb the code can't read (most Taglish ones) says nothing either.
+
 A word is named by the quotes when a word of them has the same normal form, is linked to it by an
 entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
 meanings on the other), or is a close misspelling of it (trigram similarity of at least 0.6, as
@@ -563,6 +569,111 @@ def dose_after(
         if _starts_the_medicine_after(text, position, reading, stops):
             return reading.start
     return None
+
+
+GIVEN, HELD, REFUSED, NOT_GIVEN = "given", "held", "refused", "not given"
+_STATUS_OF = {
+    "given": GIVEN,
+    "gave": GIVEN,
+    "administered": GIVEN,
+    "held": HELD,
+    "withheld": HELD,
+    "refused": REFUSED,
+    "declined": REFUSED,
+}
+_NEGATORS = _words("not no never hindi di")
+# What may stand between a "not" and its verb, or before a verb and its medicine, and is never the
+# medicine itself ("was not yet given", "di pa po given").
+_BEFORE_A_VERB = _words("yet been being be was is are were pa po na so far also still")
+_PARTICLES = _words("ang ng si na po pa")
+# "to be given", "may be held": what is still to come has no status.
+_STILL_TO_COME = _words("to will may might can could should must shall would")
+
+
+@dataclass(frozen=True, slots=True)
+class VerbStatus:
+    """What one verb of giving says, and of which medicine (None when it names none)."""
+
+    start: int
+    medicine: str | None
+    status: str
+
+
+def _status_of_verb(
+    text: str,
+    clause_tokens: list[_Token],
+    verb: _Token,
+    stop: frozenset[str],
+    clause: tuple[int, int],
+) -> VerbStatus | None:
+    """What `verb` says in its clause; None when it says nothing about a medicine's status."""
+    clause_start, clause_end = clause
+    before = [token for token in clause_tokens if token.end <= verb.start]
+    negated, limit = False, verb.start
+    while before:
+        token = before[-1]
+        short_not = token.form == "t" and text[: token.start].endswith(("'", "\u2019"))
+        if not (short_not or token.form in _NEGATORS or token.form in _BEFORE_A_VERB):
+            break
+        if token.form == "be" and any(t.form in _STILL_TO_COME for t in before[-3:-1]):
+            return None
+        negated = negated or short_not or token.form in _NEGATORS
+        limit = token.start
+        before.pop()
+        if short_not and before:
+            limit = before.pop().start  # the "wasn" of "wasn't"
+    # "Held, given low BP": the object of a verb is read no further than the next one.
+    next_verb = min(
+        (t.start for t in clause_tokens if t.start > verb.start and t.form in _STATUS_OF),
+        default=clause_end,
+    )
+    found, medicine = _word_after(
+        clause_tokens,
+        verb.end,
+        next_verb,
+        _READ_PAST_AFTER_VERB | _PARTICLES,
+        stop,
+        past_frequencies=True,
+    )
+    if not found:
+        found, medicine = _word_before(clause_tokens, limit, clause_start, stop)
+        if medicine is not None:
+            # "No paracetamol given": the "no" stands before the medicine.
+            earlier = [t for t in clause_tokens if t.end <= medicine.start]
+            while earlier and (_is_read_past(earlier[-1]) or earlier[-1].form in _BEFORE_A_VERB):
+                earlier.pop()
+            negated = negated or bool(earlier and earlier[-1].form in _NEGATORS)
+    if found and medicine is None:
+        return None  # "Refused breakfast": the verb's object is no medicine
+    status = _STATUS_OF[verb.form]
+    if negated:
+        if status != GIVEN:
+            return None  # "not held" says neither that it was given nor that it wasn't
+        status = NOT_GIVEN
+    return VerbStatus(verb.start, None if medicine is None else medicine.form, status)
+
+
+def verb_statuses(
+    text: str, labels: Collection[str] = (), within: Collection[tuple[int, int]] | None = None
+) -> list[VerbStatus]:
+    """What each verb of giving in a text says (see `VerbStatus`). With `within`, only the verbs
+    that start inside one of those stretches are read; each is still read in its whole clause."""
+    stop = stop_words_with(labels)
+    tokens = _with_per_routes_read_past(_tokens(text))
+    ends = clause_ends(text)
+    out: list[VerbStatus] = []
+    for verb in tokens:
+        if verb.form not in _STATUS_OF:
+            continue
+        if within is not None and not any(start <= verb.start < end for start, end in within):
+            continue
+        clause = _clause(verb.start, len(text), ends)
+        first = bisect_left(tokens, clause[0], key=lambda token: token.start)
+        last = bisect_left(tokens, clause[1], key=lambda token: token.start)
+        read = _status_of_verb(text, tokens[first:last], verb, stop, clause)
+        if read is not None:
+            out.append(read)
+    return out
 
 
 def _trigrams(word: str) -> frozenset[str]:
