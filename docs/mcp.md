@@ -136,6 +136,13 @@ Choose the Streamable HTTP transport, enter `http://127.0.0.1:8765/mcp`, add the
 `Authorization` with the value `Bearer ` followed by the token from the token file, and connect.
 The Inspector can also start the stdio script directly:
 `npx @modelcontextprotocol/inspector /path/to/repo/scripts/mcp-stdio.sh`.
+The Inspector doesn't pass your shell's environment to a stdio server. With a port offset, give it
+after the script path, and the token file too if it isn't the default one:
+
+```bash
+npx @modelcontextprotocol/inspector /path/to/repo/scripts/mcp-stdio.sh \
+  -e PORT_OFFSET=1 -e NURSING_MCP_TOKEN_FILE=/path/to/token
+```
 
 ## Connect Claude Desktop on another computer, over SSH
 
