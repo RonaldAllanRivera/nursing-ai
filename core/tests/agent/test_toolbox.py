@@ -879,3 +879,12 @@ async def test_a_medicine_due_is_one_clause_from_name_to_route(
 ) -> None:
     body, _ = await _meds_due_document(medicine)
     assert body.startswith(written)
+
+
+@pytest.mark.asyncio
+async def test_an_argument_with_a_lone_surrogate_is_refused_and_still_audited() -> None:
+    door = Door()
+    outcome = await door.call("lookup_term", {"term": "\ud800"})
+    assert outcome.error is ToolError.BAD_ARGUMENTS
+    (row,) = door.audit.events
+    assert row.details["outcome"] == ToolError.BAD_ARGUMENTS.value
