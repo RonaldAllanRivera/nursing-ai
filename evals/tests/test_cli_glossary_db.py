@@ -16,6 +16,7 @@ from nursing_core.glossary.retrieval import HybridRetriever
 from nursing_core.glossary.seed import load_glossary
 from nursing_core.ports import EmbeddingProvider
 from nursing_core.storage import tables
+from nursing_core.storage.testdb import fresh_database
 from sqlalchemy import Engine, event, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -101,14 +102,16 @@ async def test_a_retrieved_dry_run_on_an_unmigrated_database_names_only_the_erro
     postgres_url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     engines = _Engines(monkeypatch)
-    monkeypatch.setenv("EVAL_GLOSSARY_DATABASE_URL", postgres_url)
-    code = await asyncio.to_thread(cli.main, _dry_run())  # no tables in it
+    # Its own empty database: another test may have used the server's default one.
+    async with fresh_database(postgres_url, "template1") as empty:
+        monkeypatch.setenv("EVAL_GLOSSARY_DATABASE_URL", empty)
+        code = await asyncio.to_thread(cli.main, _dry_run())  # no tables in it
     captured = capsys.readouterr()
     assert code == 2
     assert captured.err.startswith("error: ")
     assert captured.err.count("\n") == 1
     assert "ProgrammingError" in captured.err
-    assert postgres_url not in captured.err
+    assert empty not in captured.err
     assert "calls:" not in captured.out
     assert len(engines.made) == 1
     assert engines.disposed == engines.made

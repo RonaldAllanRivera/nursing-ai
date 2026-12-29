@@ -2,7 +2,7 @@
 
 `CREATE DATABASE ... TEMPLATE` copies a migrated database in milliseconds, so each test that
 writes gets its own and never has to clean up with TRUNCATE or DELETE (the record's tables
-refuse both). Used by the core and API test suites through their conftest files.
+refuse both). Used by every package's tests through the fixtures of the root conftest.
 """
 
 import uuid
@@ -16,7 +16,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from nursing_core.storage.migrate import upgrade
 
 
-def _url_for(server_url: str, database: str) -> str:
+def url_for(server_url: str, database: str) -> str:
+    """The URL of another database on the same server."""
     return make_url(server_url).set(database=database).render_as_string(hide_password=False)
 
 
@@ -30,15 +31,19 @@ async def _admin(server_url: str, statement: str) -> None:
         await engine.dispose()
 
 
-async def create_template(server_url: str) -> str:
-    """Create a database migrated to head on the server at `server_url`; return its name.
+async def create_template(server_url: str, *, copy_of: str | None = None) -> str:
+    """Create a database on the server at `server_url`, migrated to head or copied from another
+    template; return its name.
 
     Call it once per session. The returned name is only ever used as a template, so nothing
     stays connected to it.
     """
     name = f"template_{uuid.uuid4().hex[:12]}"
-    await _admin(server_url, f'CREATE DATABASE "{name}"')
-    await upgrade(_url_for(server_url, name))
+    if copy_of is None:
+        await _admin(server_url, f'CREATE DATABASE "{name}"')
+        await upgrade(url_for(server_url, name))
+    else:
+        await _admin(server_url, f'CREATE DATABASE "{name}" TEMPLATE "{copy_of}"')
     return name
 
 
@@ -48,6 +53,6 @@ async def fresh_database(server_url: str, template: str) -> AsyncGenerator[str]:
     name = f"test_{uuid.uuid4().hex[:12]}"
     await _admin(server_url, f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
     try:
-        yield _url_for(server_url, name)
+        yield url_for(server_url, name)
     finally:
         await _admin(server_url, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
