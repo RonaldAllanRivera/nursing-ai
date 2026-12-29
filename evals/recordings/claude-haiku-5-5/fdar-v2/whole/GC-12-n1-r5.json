@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000185005",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000229705",
       "effort": "medium",
-      "input_tokens": 6557,
+      "input_tokens": 6747,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 597,
+      "output_tokens": 772,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -797,13 +832,16 @@
               "source_quotes": [
                 "may dugo & yellowish discharge"
               ],
-              "text": "Blood and yellowish discharge present"
+              "text": "Blood (dugo) and yellowish discharge present"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Right foot wound drainage and dressing"
+            "source_quotes": [
+              "R foot dressing soaked",
+              "yellowish discharge"
+            ],
+            "text": "Right foot wound dressing with drainage"
           },
           "response": []
         }

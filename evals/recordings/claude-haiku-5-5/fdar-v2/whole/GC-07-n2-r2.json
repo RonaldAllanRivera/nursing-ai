@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000290355",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000274305",
       "effort": "medium",
-      "input_tokens": 6549,
+      "input_tokens": 6739,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1020,
+      "output_tokens": 952,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -795,9 +830,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "BT 37.8"
+              "BT 37.8",
+              "resting"
             ],
-            "text": "Recorded BT reading"
+            "text": "Vital reading recorded; patient resting"
           },
           "response": []
         },
@@ -806,26 +842,18 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "sent to lab"
+                "CBC extracted, sent to lab"
               ],
-              "text": "Sent to lab"
+              "text": "CBC extracted, sent to lab"
             }
           ],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "CBC extracted"
-              ],
-              "text": "CBC extracted"
-            }
-          ],
+          "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "CBC extracted, sent to lab"
             ],
-            "text": "CBC lab specimen"
+            "text": "Blood test sent to lab"
           },
           "response": []
         }

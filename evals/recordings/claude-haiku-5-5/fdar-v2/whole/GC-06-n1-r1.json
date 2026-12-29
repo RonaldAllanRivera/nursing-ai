@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000329405",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000331605",
       "effort": "medium",
-      "input_tokens": 6575,
+      "input_tokens": 6765,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1171,
+      "output_tokens": 1176,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,14 +825,14 @@
               "source_quotes": [
                 "matamlay"
               ],
-              "text": "Listless (matamlay)"
+              "text": "Listless"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "ayaw kumain"
               ],
-              "text": "Refuses to eat (ayaw kumain)"
+              "text": "Refuses to eat"
             },
             {
               "own_wording": false,
@@ -834,7 +869,7 @@
               "matamlay",
               "ayaw kumain"
             ],
-            "text": "Low energy and poor oral intake"
+            "text": "Low energy and refusal to eat"
           },
           "response": []
         }

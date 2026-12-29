@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000321555",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000440505",
       "effort": "medium",
-      "input_tokens": 6623,
+      "input_tokens": 6813,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1130,
+      "output_tokens": 1602,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,7 +817,7 @@
               "source_quotes": [
                 "c/o sakit ng tiyan 4/10"
               ],
-              "text": "Complains of abdominal pain, 4/10"
+              "text": "Complains of stomach pain, rated 4/10"
             },
             {
               "own_wording": false,
@@ -790,41 +825,6 @@
                 "walang suka"
               ],
               "text": "No vomiting"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 120/80"
-              ],
-              "text": "BP 120/80"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 78"
-              ],
-              "text": "PR 78"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 18"
-              ],
-              "text": "RR 18"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 36.8"
-              ],
-              "text": "BT 36.8"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF PNSS infusing well L hand"
-              ],
-              "text": "IVF PNSS infusing well, L hand"
             }
           ],
           "focus": {
@@ -833,6 +833,46 @@
               "sakit ng tiyan"
             ],
             "text": "Abdominal pain"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/80 PR 78 RR 18 BT 36.8"
+              ],
+              "text": "BP 120/80, PR 78, RR 18, BT 36.8"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 120/80 PR 78 RR 18 BT 36.8"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS infusing well L hand"
+              ],
+              "text": "IV fluid PNSS infusing well, L hand"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS infusing well L hand"
+            ],
+            "text": "IV fluid infusing"
           },
           "response": []
         }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,49 +797,27 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000135555",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000376755",
       "effort": "medium",
-      "input_tokens": 6583,
+      "input_tokens": 6773,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 394,
+      "output_tokens": 1355,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "O2 @ 2 lpm via NC started per order"
-              ],
-              "text": "Oxygen started at 2 lpm via nasal cannula per order"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF rate increased per ROD order"
-              ],
-              "text": "IV fluid rate increased per ROD order"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "blood CS extracted"
-              ],
-              "text": "Blood culture and sensitivity extracted"
-            }
-          ],
+          "action": [],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
                 "seen by ROD"
               ],
-              "text": "Seen by the resident on duty (ROD)"
+              "text": "Seen by ROD."
             }
           ],
           "focus": {
@@ -812,7 +825,47 @@
             "source_quotes": [
               "seen by ROD"
             ],
-            "text": "Oxygen therapy and IV fluid rate changes ordered by the resident on duty"
+            "text": "Physician review"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "O2 @ 2 lpm via NC started per order"
+              ],
+              "text": "Oxygen at 2 lpm via NC started per order."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "O2 @ 2 lpm via NC started per order"
+            ],
+            "text": "Oxygen therapy"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF rate increased per ROD order"
+              ],
+              "text": "IVF rate increased per ROD order."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF rate increased per ROD order"
+            ],
+            "text": "IV fluid rate"
           },
           "response": []
         },
@@ -824,7 +877,7 @@
               "source_quotes": [
                 "UO 15cc since 10am"
               ],
-              "text": "Urine output 15cc since 10am"
+              "text": "UO 15cc since 10am."
             }
           ],
           "focus": {
@@ -832,7 +885,27 @@
             "source_quotes": [
               "UO 15cc since 10am"
             ],
-            "text": "Urine output monitoring"
+            "text": "Urine output"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "blood CS extracted"
+              ],
+              "text": "Blood CS extracted."
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "blood CS extracted"
+            ],
+            "text": "Blood specimen collection"
           },
           "response": []
         }

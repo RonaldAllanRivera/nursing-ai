@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000172055",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000230255",
       "effort": "medium",
-      "input_tokens": 6548,
+      "input_tokens": 6738,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 547,
+      "output_tokens": 776,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +816,7 @@
               "source_quotes": [
                 "for hip x-ray in AM per ROD"
               ],
-              "text": "Hip x-ray planned for AM, per ROD."
+              "text": "Hip x-ray planned for AM, per the resident on duty (ROD)."
             }
           ],
           "data": [
@@ -790,15 +825,15 @@
               "source_quotes": [
                 "seen by ROD"
               ],
-              "text": "Seen by ROD (resident on duty)."
+              "text": "Seen by the resident on duty (ROD)."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "for hip x-ray in AM per ROD"
+              "for hip x-ray in AM"
             ],
-            "text": "Hip x-ray ordered by the resident on duty"
+            "text": "Hip x-ray planned for the morning"
           },
           "response": []
         }

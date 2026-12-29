@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000137405",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000121355",
       "effort": "medium",
-      "input_tokens": 6540,
+      "input_tokens": 6730,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 410,
+      "output_tokens": 342,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,9 +815,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] asleep."
+                "[NICKNAME_1] asleep"
               ],
-              "text": "[NICKNAME_1] asleep."
+              "text": "[NICKNAME_1] is asleep."
             }
           ],
           "focus": {
@@ -790,7 +825,7 @@
             "source_quotes": [
               "asleep"
             ],
-            "text": "Sleep state"
+            "text": "Sleep status"
           },
           "response": []
         }

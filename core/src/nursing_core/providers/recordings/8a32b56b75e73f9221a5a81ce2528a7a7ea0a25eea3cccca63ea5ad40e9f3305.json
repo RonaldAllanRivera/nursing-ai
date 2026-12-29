@@ -301,6 +301,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -535,14 +556,14 @@
   "result": {
     "generation": {
       "batch": false,
-      "cache_creation_tokens": 5120,
+      "cache_creation_tokens": 5230,
       "cache_read_tokens": 0,
-      "cost_usd": "0.0018571",
+      "cost_usd": "0.00161735",
       "effort": "medium",
-      "input_tokens": 5321,
-      "latency_ms": 10012,
+      "input_tokens": 5431,
+      "latency_ms": 7301,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2394,
+      "output_tokens": 1887,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -585,15 +606,70 @@
           ]
         },
         {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "ambulated 10 ft w/ walker with PT"
+              ],
+              "text": "Ambulated 10 ft with walker with PT"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SCDs on"
+              ],
+              "text": "SCDs on"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "bed alarm on"
+              ],
+              "text": "Bed alarm on"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "call light within reach"
+              ],
+              "text": "Call light within reach"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "ambulated 10 ft w/ walker with PT"
+            ],
+            "text": "Mobility and safety measures"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "tolerated"
+              ],
+              "text": "Tolerated ambulation"
+            }
+          ]
+        },
+        {
           "action": [],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "T 100.2F HR 96 BP 142/84",
+                "T 100.2F HR 96 BP 142/84"
+              ],
+              "text": "T 100.2F, HR 96, BP 142/84"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "RR 18 SpO2 95% 2L NC"
               ],
-              "text": "T 100.2F, HR 96, BP 142/84, RR 18, SpO2 95% on 2L NC"
+              "text": "RR 18, SpO2 95% on 2L NC"
             },
             {
               "own_wording": false,
@@ -608,44 +684,9 @@
             "source_quotes": [
               "T 100.2F HR 96 BP 142/84"
             ],
-            "text": "Vital signs and oxygen therapy"
+            "text": "Vital signs and oxygen"
           },
           "response": []
-        },
-        {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "ambulated 10 ft w/ walker with PT"
-              ],
-              "text": "Ambulated 10 ft with walker and PT"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "SCDs on, bed alarm on, call light within reach"
-              ],
-              "text": "SCDs on, bed alarm on, call light within reach"
-            }
-          ],
-          "data": [],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "ambulated 10 ft w/ walker with PT"
-            ],
-            "text": "Mobility and fall safety"
-          },
-          "response": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "tolerated"
-              ],
-              "text": "Tolerated the walking"
-            }
-          ]
         },
         {
           "action": [
@@ -672,26 +713,6 @@
               "dtr [RELATIVE_1] at bedside"
             ],
             "text": "Family involvement"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pt A&Ox4"
-              ],
-              "text": "Pt A&Ox4"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "pt A&Ox4"
-            ],
-            "text": "Orientation and mental status"
           },
           "response": []
         }

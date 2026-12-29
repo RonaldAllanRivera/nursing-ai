@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,20 +797,28 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000585255",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000470705",
       "effort": "medium",
-      "input_tokens": 6627,
+      "input_tokens": 6817,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2184,
+      "output_tokens": 1722,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 1 glass"
+              ],
+              "text": "Given water to drink, 1 glass"
+            }
+          ],
           "data": [
             {
               "own_wording": false,
@@ -797,61 +840,7 @@
             "source_quotes": [
               "nanghihina daw"
             ],
-            "text": "Weakness"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "medyo hinihingal pag naglalakad papuntang CR"
-              ],
-              "text": "Slightly short of breath when walking to CR"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA"
-              ],
-              "text": "BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "TSB done"
-              ],
-              "text": "TSB done"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "medyo hinihingal pag naglalakad papuntang CR"
-            ],
-            "text": "Shortness of breath on walking"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "inuubo w/ yellowish plema"
-              ],
-              "text": "Coughing with yellowish phlegm"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "inuubo w/ yellowish plema"
-            ],
-            "text": "Cough with yellowish phlegm"
+            "text": "Weakness and fatigue"
           },
           "response": []
         },
@@ -860,18 +849,41 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "pinainom ng water 1 glass"
+                "TSB done"
               ],
-              "text": "Given water to drink, 1 glass"
+              "text": "TSB done"
             }
           ],
-          "data": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "medyo hinihingal pag naglalakad papuntang CR"
+              ],
+              "text": "Somewhat short of breath when walking to CR"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "inuubo w/ yellowish plema"
+              ],
+              "text": "Coughing with yellowish plema"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.1 PR 102 RR 24 BP 130/80 SpO2 94% RA"
+              ],
+              "text": "Vitals: BT 38.1, PR 102, RR 24, BP 130/80, SpO2 94% RA"
+            }
+          ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pinainom ng water 1 glass"
+              "hinihingal",
+              "inuubo w/ yellowish plema"
             ],
-            "text": "Oral fluid given"
+            "text": "Shortness of breath and cough"
           },
           "response": []
         }

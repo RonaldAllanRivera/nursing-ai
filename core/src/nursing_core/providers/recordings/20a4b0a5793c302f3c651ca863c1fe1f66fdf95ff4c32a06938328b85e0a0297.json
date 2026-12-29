@@ -308,6 +308,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -752,19 +787,19 @@
     "locale": "en-PH",
     "note_format": "fdar",
     "prompt_version": "fdar-v2",
-    "redacted_text": "pt c/o hilo since 2am, BP 90/60 HR 112. pinainom ng water 200ml, still weak.\nnanginginig around 3am, T 37.9. nagsuka x1 ~4am, mga 100ml.\nIVF D5LR 1L @ 30gtts/min infusing well L arm"
+    "redacted_text": "hindi makatulog since 11pm, restless. repositioned, lights dimmed. nakatulog ng 0100.\n0330 [NICKNAME_1] febrile, T 37.8, chilling. TSB done, paracetamol 500mg given per order. anak na si [RELATIVE_1] at bedside, informed."
   },
   "result": {
     "generation": {
       "batch": false,
-      "cache_creation_tokens": 6491,
-      "cache_read_tokens": 0,
-      "cost_usd": "0.001737875",
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.00078951",
       "effort": "medium",
-      "input_tokens": 6631,
-      "latency_ms": 8037,
+      "input_tokens": 6823,
+      "latency_ms": 6153,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1825,
+      "output_tokens": 1417,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -775,124 +810,76 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "pinainom ng water 200ml"
+                "repositioned",
+                "lights dimmed"
               ],
-              "text": "Given water 200ml by mouth"
+              "text": "Repositioned; lights dimmed."
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o hilo since 2am"
+                "hindi makatulog since 11pm",
+                "restless"
               ],
-              "text": "Complains of dizziness since 2am"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 90/60 HR 112"
-              ],
-              "text": "BP 90/60, HR 112"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "still weak"
-              ],
-              "text": "Still weak"
+              "text": "Unable to sleep since 11pm, restless."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "hilo",
-              "still weak"
-            ],
-            "text": "Dizziness and weakness"
+            "source_quotes": [],
+            "text": "Sleep disturbance and restlessness"
           },
           "response": [
             {
               "own_wording": false,
               "source_quotes": [
-                "still weak"
+                "nakatulog ng 0100"
               ],
-              "text": "Still weak after water"
+              "text": "Fell asleep at 0100."
             }
           ]
         },
         {
-          "action": [],
-          "data": [
+          "action": [
             {
               "own_wording": false,
               "source_quotes": [
-                "nanginginig around 3am"
+                "TSB done"
               ],
-              "text": "Shivering around 3am"
+              "text": "TSB done."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "T 37.9"
+                "paracetamol 500mg given per order"
               ],
-              "text": "T 37.9"
+              "text": "Paracetamol 500mg given per order."
             }
           ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "nanginginig",
-              "T 37.9"
-            ],
-            "text": "Shivering and fever"
-          },
-          "response": []
-        },
-        {
-          "action": [],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "nagsuka x1 ~4am, mga 100ml"
+                "0330 [NICKNAME_1] febrile",
+                "T 37.8",
+                "chilling"
               ],
-              "text": "Vomited x1 at ~4am, mga 100ml"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "nagsuka x1"
-            ],
-            "text": "Vomiting"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF D5LR 1L @ 30gtts/min"
-              ],
-              "text": "IVF D5LR 1L running at 30gtts/min"
+              "text": "At 0330 [NICKNAME_1] febrile, T 37.8, chilling."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "infusing well L arm"
+                "anak na si [RELATIVE_1] at bedside, informed"
               ],
-              "text": "Infusing well in left arm"
+              "text": "Son/daughter [RELATIVE_1] at bedside and informed."
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "infusing well"
-            ],
-            "text": "IV fluid infusion"
+            "source_quotes": [],
+            "text": "Fever with chills"
           },
           "response": []
         }

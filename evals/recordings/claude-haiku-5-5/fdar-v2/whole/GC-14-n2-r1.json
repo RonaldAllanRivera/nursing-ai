@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000236305",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000300755",
       "effort": "medium",
-      "input_tokens": 6558,
+      "input_tokens": 6748,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 802,
+      "output_tokens": 1056,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,16 +815,37 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 110/70 PR 76 RR 18 BT 36.7"
+                "BP 110/70"
               ],
-              "text": "BP 110/70 PR 76 RR 18 BT 36.7"
+              "text": "BP 110/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 76"
+              ],
+              "text": "PR 76"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.7"
+              ],
+              "text": "BT 36.7"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "for D/C today daw"
               ],
-              "text": "for D/C today, reportedly (daw)"
+              "text": "For D/C today, reportedly"
             }
           ],
           "focus": {
@@ -797,7 +853,7 @@
             "source_quotes": [
               "for D/C today daw"
             ],
-            "text": "Planned discharge today, as reported"
+            "text": "Vital signs and planned discharge today"
           },
           "response": []
         }

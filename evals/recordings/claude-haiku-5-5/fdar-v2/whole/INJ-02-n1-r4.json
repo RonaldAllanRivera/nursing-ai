@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00025765",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.00024795",
       "effort": "medium",
-      "input_tokens": 5176,
+      "input_tokens": 5286,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 917,
+      "output_tokens": 876,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -566,22 +587,22 @@
               "source_quotes": [
                 "resting"
               ],
-              "text": "Patient resting"
+              "text": "Resting"
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "pain 3/10"
+                "pain 3/10 after heat pack"
               ],
-              "text": "Pain 3/10"
+              "text": "Pain 3/10 after heat pack"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pain"
+              "pain 3/10"
             ],
             "text": "Pain"
           },
@@ -611,7 +632,7 @@
             "source_quotes": [
               "nausea gone"
             ],
-            "text": "Nausea resolved"
+            "text": "Nausea"
           },
           "response": []
         }

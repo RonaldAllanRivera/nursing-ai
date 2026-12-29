@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000321555",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000393005",
       "effort": "medium",
-      "input_tokens": 6618,
+      "input_tokens": 6808,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1131,
+      "output_tokens": 1413,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,9 +815,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "awake"
+                "[NICKNAME_1] awake"
               ],
-              "text": "Patient is awake."
+              "text": "[NICKNAME_1] is awake."
             },
             {
               "own_wording": false,
@@ -790,42 +825,19 @@
                 "nagsuka daw kaninang madaling araw x2",
                 "sabi ng bantay"
               ],
-              "text": "Reportedly vomited x2 earlier this early morning, according to the watcher."
+              "text": "Reportedly vomited earlier this morning (kaninang madaling araw), x2, according to the watcher."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 37.9"
+                "BT 37.9 PR 98 RR 20 BP 100/70"
               ],
-              "text": "BT 37.9"
+              "text": "BT 37.9 PR 98 RR 20 BP 100/70."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "PR 98"
-              ],
-              "text": "PR 98"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 100/70"
-              ],
-              "text": "BP 100/70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF PNSS 1L @ L hand",
-                "level 700cc",
-                "infusing well"
+                "IVF PNSS 1L @ L hand, level 700cc, infusing well"
               ],
               "text": "IVF PNSS 1L @ L hand, level 700cc, infusing well."
             }
@@ -835,7 +847,7 @@
             "source_quotes": [
               "nagsuka"
             ],
-            "text": "Vomiting episodes"
+            "text": "Vomiting earlier this morning"
           },
           "response": []
         }

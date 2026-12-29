@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000267705",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000316655",
       "effort": "medium",
-      "input_tokens": 6556,
+      "input_tokens": 6746,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 928,
+      "output_tokens": 1120,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -779,7 +814,7 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "warm compress"
+                "after warm compress"
               ],
               "text": "Warm compress applied"
             },
@@ -788,7 +823,7 @@
               "source_quotes": [
                 "resting"
               ],
-              "text": "Resting"
+              "text": "Patient resting"
             }
           ],
           "data": [
@@ -797,14 +832,7 @@
               "source_quotes": [
                 "sakit ng tiyan 2/10"
               ],
-              "text": "Abdominal pain rated 2/10"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 120/70"
-              ],
-              "text": "BP 120/70"
+              "text": "Stomach pain rated 2/10"
             }
           ],
           "focus": {
@@ -820,9 +848,29 @@
               "source_quotes": [
                 "2/10 after warm compress"
               ],
-              "text": "Pain rated 2/10 after warm compress"
+              "text": "Stomach pain rated 2/10 after warm compress"
             }
           ]
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 120/70"
+              ],
+              "text": "BP 120/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 120/70"
+            ],
+            "text": "Blood pressure"
+          },
+          "response": []
         }
       ]
     }

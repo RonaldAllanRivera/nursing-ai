@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000346705",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000373155",
       "effort": "medium",
-      "input_tokens": 6581,
+      "input_tokens": 6771,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1239,
+      "output_tokens": 1341,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,14 +817,14 @@
               "source_quotes": [
                 "UO 120cc since 1200"
               ],
-              "text": "Urine output: 120cc since 1200"
+              "text": "Urine output 120cc since 1200."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "drain 10cc"
               ],
-              "text": "Drain: 10cc"
+              "text": "Drain output 10cc."
             }
           ],
           "focus": {
@@ -798,7 +833,7 @@
               "UO 120cc since 1200",
               "drain 10cc"
             ],
-            "text": "Urine output and drain output"
+            "text": "Urine and drain output"
           },
           "response": []
         },
@@ -809,7 +844,7 @@
               "source_quotes": [
                 "IVF #4 PNSS 1L hooked @ 30 gtts/min"
               ],
-              "text": "IVF #4 PNSS 1L hooked @ 30 gtts/min"
+              "text": "IV fluid #4, PNSS 1L, hooked at 30 gtts/min."
             }
           ],
           "data": [
@@ -818,16 +853,15 @@
               "source_quotes": [
                 "IVF #3 consumed"
               ],
-              "text": "IVF #3 consumed"
+              "text": "IV fluid #3 consumed."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "IVF #3 consumed",
-              "IVF #4 PNSS 1L hooked @ 30 gtts/min"
+              "IVF #3 consumed"
             ],
-            "text": "IV fluid running"
+            "text": "IV fluid intake"
           },
           "response": []
         }

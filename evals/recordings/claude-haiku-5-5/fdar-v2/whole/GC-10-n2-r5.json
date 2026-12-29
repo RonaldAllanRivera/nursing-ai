@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000277855",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000279305",
       "effort": "medium",
-      "input_tokens": 6564,
+      "input_tokens": 6754,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 967,
+      "output_tokens": 969,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,17 +815,15 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "di pa dumudumi",
-                "x2 days"
+                "di pa dumudumi x2 days"
               ],
-              "text": "Has not had a bowel movement for 2 days."
+              "text": "Has not had a bowel movement yet, for 2 days"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "di pa dumudumi",
-              "x2 days"
+              "di pa dumudumi x2 days"
             ],
             "text": "Bowel elimination"
           },
@@ -805,7 +838,7 @@
                 "ayaw kumain ng dinner",
                 "konti lang"
               ],
-              "text": "Refuses to eat dinner; ate only a small amount."
+              "text": "Did not want to eat dinner; ate only a little"
             }
           ],
           "focus": {
@@ -826,7 +859,7 @@
               "source_quotes": [
                 "BP 160/100"
               ],
-              "text": "BP 160/100."
+              "text": "BP 160/100"
             }
           ],
           "focus": {
@@ -834,7 +867,7 @@
             "source_quotes": [
               "BP 160/100"
             ],
-            "text": "Blood pressure reading"
+            "text": "Blood pressure"
           },
           "response": []
         }

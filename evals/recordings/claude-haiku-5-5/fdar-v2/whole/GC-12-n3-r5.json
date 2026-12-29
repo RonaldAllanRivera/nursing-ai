@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000241655",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000306105",
       "effort": "medium",
-      "input_tokens": 6545,
+      "input_tokens": 6735,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 826,
+      "output_tokens": 1080,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,29 +815,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 37.6"
-              ],
-              "text": "BT 37.6"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "BT 37.6"
-            ],
-            "text": "BT reading"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "dressing dry"
               ],
-              "text": "Dressing dry"
+              "text": "Dressing dry."
             }
           ],
           "focus": {
@@ -810,7 +825,7 @@
             "source_quotes": [
               "dressing dry"
             ],
-            "text": "Wound dressing"
+            "text": "Wound dressing condition"
           },
           "response": []
         },
@@ -822,7 +837,7 @@
               "source_quotes": [
                 "CBG 190"
               ],
-              "text": "CBG 190"
+              "text": "CBG 190."
             }
           ],
           "focus": {
@@ -830,7 +845,27 @@
             "source_quotes": [
               "CBG 190"
             ],
-            "text": "Blood glucose"
+            "text": "Blood glucose level"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.6"
+              ],
+              "text": "BT 37.6."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.6"
+            ],
+            "text": "Recorded BT reading"
           },
           "response": []
         }

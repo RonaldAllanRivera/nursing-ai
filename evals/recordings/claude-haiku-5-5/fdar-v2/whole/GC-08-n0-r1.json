@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000388255",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000367955",
       "effort": "medium",
-      "input_tokens": 6607,
+      "input_tokens": 6797,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1400,
+      "output_tokens": 1315,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,9 +815,36 @@
             {
               "own_wording": false,
               "source_quotes": [
+                "awake, afebrile"
+              ],
+              "text": "[NICKNAME_1] awake, afebrile."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.3 PR 92 RR 20 BP 120/80"
+              ],
+              "text": "BT 38.3 PR 92 RR 20 BP 120/80"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake, afebrile"
+            ],
+            "text": "Consciousness and vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "L leg swelling & redness, same as yesterday daw"
               ],
-              "text": "Left leg swelling and redness, same as yesterday, reportedly"
+              "text": "Left leg swelling and redness, same as yesterday daw."
             }
           ],
           "focus": {
@@ -800,36 +862,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "awake, afebrile"
-              ],
-              "text": "Awake, afebrile"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 38.3 PR 92 RR 20 BP 120/80"
-              ],
-              "text": "BT 38.3 PR 92 RR 20 BP 120/80"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "awake, afebrile"
-            ],
-            "text": "Vital signs and general status"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "IVF D5LR 1L @ R arm infusing well"
               ],
-              "text": "IVF D5LR 1L @ R arm, infusing well"
+              "text": "IVF D5LR 1L @ R arm, infusing well."
             }
           ],
           "focus": {

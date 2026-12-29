@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,20 +797,28 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000233555",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000193755",
       "effort": "medium",
-      "input_tokens": 6543,
+      "input_tokens": 6733,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 794,
+      "output_tokens": 631,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 200cc"
+              ],
+              "text": "Water 200cc given to drink"
+            }
+          ],
           "data": [
             {
               "own_wording": false,
@@ -785,26 +828,6 @@
               "text": "TSB done"
             }
           ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "TSB done"
-            ],
-            "text": "Test completed (TSB)"
-          },
-          "response": []
-        },
-        {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pinainom ng water 200cc"
-              ],
-              "text": "Water given by mouth, 200cc"
-            }
-          ],
-          "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [

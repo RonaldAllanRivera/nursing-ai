@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00023215",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0002377",
       "effort": "medium",
-      "input_tokens": 5171,
+      "input_tokens": 5281,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 816,
+      "output_tokens": 836,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -566,9 +587,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "supp 1 PR given"
+              "pt tolerated well"
             ],
-            "text": "Medication administration with ambiguous PR abbreviation kept as written"
+            "text": "Patient's tolerance of medication given"
           },
           "response": [
             {
@@ -576,7 +597,7 @@
               "source_quotes": [
                 "pt tolerated well"
               ],
-              "text": "Patient tolerated well"
+              "text": "Pt tolerated well"
             }
           ]
         }

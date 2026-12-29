@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,36 +797,62 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000232855",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000298305",
       "effort": "medium",
-      "input_tokens": 6549,
+      "input_tokens": 6739,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 790,
+      "output_tokens": 1048,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.8"
+              ],
+              "text": "BT 37.8"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "resting"
+              ],
+              "text": "Resting"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 37.8"
+            ],
+            "text": "Reading recorded as BT 37.8"
+          },
+          "response": []
+        },
+        {
           "action": [
             {
               "own_wording": false,
               "source_quotes": [
-                "CBC extracted, sent to lab"
+                "sent to lab"
               ],
-              "text": "CBC extracted, sent to lab"
+              "text": "Sent to lab"
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 37.8",
-                "resting"
+                "CBC extracted"
               ],
-              "text": "BT 37.8, resting"
+              "text": "CBC extracted"
             }
           ],
           "focus": {
@@ -799,7 +860,7 @@
             "source_quotes": [
               "CBC extracted, sent to lab"
             ],
-            "text": "Blood test sent to the laboratory"
+            "text": "Blood sample for CBC sent to lab"
           },
           "response": []
         }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000395955",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000338155",
       "effort": "medium",
-      "input_tokens": 6586,
+      "input_tokens": 6776,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1435,
+      "output_tokens": 1200,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,86 +815,28 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 110/70"
-              ],
-              "text": "BP 110/70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 82"
-              ],
-              "text": "PR 82"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 18"
-              ],
-              "text": "RR 18"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 36.8"
-              ],
-              "text": "BT 36.8"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "BP 110/70",
+                "PR 82",
+                "RR 18",
+                "BT 36.8",
                 "02sat 96% RA"
               ],
-              "text": "02sat 96% RA"
+              "text": "Vital signs: BP 110/70, PR 82, RR 18, BT 36.8, 02sat 96% on RA"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L",
+                "lvl 300cc",
+                "infusing well R hand"
+              ],
+              "text": "IV fluid PNSS 1L, level 300cc, infusing well in right hand"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "VS:"
-            ],
-            "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF PNSS 1L"
-              ],
-              "text": "IVF PNSS 1L"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "lvl 300cc"
-              ],
-              "text": "lvl 300cc"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "infusing well"
-              ],
-              "text": "infusing well"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "R hand"
-              ],
-              "text": "R hand"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IVF"
-            ],
-            "text": "IV fluid running"
+            "source_quotes": [],
+            "text": "Vital signs and IV fluid status"
           },
           "response": []
         }

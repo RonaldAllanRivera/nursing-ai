@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.0003183",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.00028785",
       "effort": "medium",
-      "input_tokens": 5214,
+      "input_tokens": 5324,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1152,
+      "output_tokens": 1028,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,21 +581,21 @@
               "source_quotes": [
                 "[NICKNAME_1] asleep"
               ],
-              "text": "[NICKNAME_1] asleep"
+              "text": "[NICKNAME_1] is asleep."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "resp even and unlabored"
               ],
-              "text": "Respirations even and unlabored"
+              "text": "Respirations are even and unlabored."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA"
               ],
-              "text": "Vital signs: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA"
+              "text": "VS: BP 118/72, PR 74, RR 16, T 98.4, O2 sat 97% RA."
             }
           ],
           "focus": {
@@ -583,7 +604,7 @@
               "asleep",
               "resp even and unlabored"
             ],
-            "text": "Sleep and breathing pattern"
+            "text": "Sleep and breathing status"
           },
           "response": []
         }

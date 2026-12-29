@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000338755",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000383705",
       "effort": "medium",
-      "input_tokens": 6612,
+      "input_tokens": 6802,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1201,
+      "output_tokens": 1377,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +816,7 @@
               "source_quotes": [
                 "for nebulization"
               ],
-              "text": "For nebulization"
+              "text": "For nebulization."
             }
           ],
           "data": [
@@ -790,63 +825,63 @@
               "source_quotes": [
                 "received from ER via wheelchair"
               ],
-              "text": "Received from ER via wheelchair"
+              "text": "Received from ER via wheelchair."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "awake"
+                "[NICKNAME_1] awake"
               ],
-              "text": "Awake"
+              "text": "[NICKNAME_1] is awake."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "hinihingal"
               ],
-              "text": "Short of breath (hinihingal)"
+              "text": "Short of breath."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "c/o DOB since kanina pa"
               ],
-              "text": "Complains of DOB since kanina pa"
+              "text": "Complains of DOB since kanina pa."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 28"
               ],
-              "text": "RR 28"
+              "text": "RR 28."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "SpO2 91% RA"
               ],
-              "text": "SpO2 91% RA"
+              "text": "SpO2 91% RA."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 110"
               ],
-              "text": "PR 110"
+              "text": "PR 110."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BP 120/80"
               ],
-              "text": "BP 120/80"
+              "text": "BP 120/80."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "audible wheezing both lungs"
               ],
-              "text": "Audible wheezing both lungs"
+              "text": "Audible wheezing both lungs."
             }
           ],
           "focus": {
@@ -855,7 +890,7 @@
               "hinihingal",
               "audible wheezing both lungs"
             ],
-            "text": "Breathing difficulty with wheezing on arrival from ER"
+            "text": "Shortness of breath with wheezing on arrival from ER"
           },
           "response": []
         }

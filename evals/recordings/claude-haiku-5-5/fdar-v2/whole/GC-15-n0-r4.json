@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000435055",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000494255",
       "effort": "medium",
-      "input_tokens": 6618,
+      "input_tokens": 6808,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1585,
+      "output_tokens": 1818,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -783,7 +818,7 @@
                 "nagsuka daw kaninang madaling araw x2",
                 "sabi ng bantay"
               ],
-              "text": "Reportedly vomited twice earlier this morning, according to the watcher."
+              "text": "Reportedly vomited x2 earlier today in the early morning, according to the watcher."
             }
           ],
           "focus": {
@@ -791,13 +826,40 @@
             "source_quotes": [
               "nagsuka"
             ],
-            "text": "Vomiting earlier this morning"
+            "text": "Vomiting episodes"
           },
           "response": []
         },
         {
           "action": [],
           "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand, level 700cc, infusing well"
+              ],
+              "text": "IV fluid PNSS 1L @ L hand, level 700cc, infusing well."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L"
+            ],
+            "text": "IV fluid infusing"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake"
+              ],
+              "text": "[NICKNAME_1] awake."
+            },
             {
               "own_wording": false,
               "source_quotes": [
@@ -809,57 +871,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
+              "awake",
               "BT 37.9 PR 98 RR 20 BP 100/70"
             ],
-            "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF PNSS 1L @ L hand, level 700cc"
-              ],
-              "text": "IV fluid PNSS 1L at L hand, level 700cc."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IVF PNSS 1L @ L hand"
-            ],
-            "text": "IV fluid infusion"
-          },
-          "response": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "infusing well"
-              ],
-              "text": "Infusing well."
-            }
-          ]
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "[NICKNAME_1] awake"
-              ],
-              "text": "Awake."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "[NICKNAME_1] awake"
-            ],
-            "text": "Patient awake"
+            "text": "Vital signs and general status"
           },
           "response": []
         }

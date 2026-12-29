@@ -61,12 +61,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 1833,
-      "cost_usd": "0.000242565",
+      "cost_usd": "0.000271565",
       "effort": "medium",
       "input_tokens": 1921,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 916,
+      "output_tokens": 1032,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -79,7 +79,7 @@
               "source_quotes": [
                 "side rails up"
               ],
-              "text": "Side rails up."
+              "text": "Side rails up"
             }
           ],
           "data": [
@@ -88,14 +88,14 @@
               "source_quotes": [
                 "c/o hilo pag tumatayo"
               ],
-              "text": "[NICKNAME_1] complains of dizziness when standing up."
+              "text": "[NICKNAME_1] complains of dizziness when standing"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BP 110/70 PR 80 RR 18 BT 36.6"
               ],
-              "text": "Vitals: BP 110/70, PR 80, RR 18, BT 36.6."
+              "text": "BP 110/70, PR 80, RR 18, BT 36.6"
             }
           ],
           "focus": {

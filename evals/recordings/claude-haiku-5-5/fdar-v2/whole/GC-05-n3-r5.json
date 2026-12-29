@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000386205",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000335655",
       "effort": "medium",
-      "input_tokens": 6586,
+      "input_tokens": 6776,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1396,
+      "output_tokens": 1190,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,37 +815,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 110/70"
+                "BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA"
               ],
-              "text": "Blood pressure 110/70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 82"
-              ],
-              "text": "PR 82"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 18"
-              ],
-              "text": "RR 18"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 36.8"
-              ],
-              "text": "BT 36.8"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "02sat 96% RA"
-              ],
-              "text": "02sat 96% RA"
+              "text": "BP 110/70 PR 82 RR 18 BT 36.8 02sat 96% RA"
             }
           ],
           "focus": {
@@ -828,23 +835,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF PNSS 1L"
+                "IVF PNSS 1L lvl 300cc infusing well R hand"
               ],
-              "text": "IVF PNSS 1L"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "lvl 300cc"
-              ],
-              "text": "Level 300cc"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "infusing well R hand"
-              ],
-              "text": "Infusing well, R hand"
+              "text": "IVF PNSS 1L, level 300cc, infusing well, R hand"
             }
           ],
           "focus": {
@@ -852,7 +845,7 @@
             "source_quotes": [
               "IVF PNSS 1L"
             ],
-            "text": "IV fluid infusion"
+            "text": "IV fluid running"
           },
           "response": []
         }

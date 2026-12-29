@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000244205",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000265155",
       "effort": "medium",
-      "input_tokens": 6556,
+      "input_tokens": 6746,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 834,
+      "output_tokens": 914,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,14 +816,14 @@
               "source_quotes": [
                 "warm compress"
               ],
-              "text": "Warm compress"
+              "text": "Warm compress used"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "resting"
               ],
-              "text": "Resting"
+              "text": "Patient resting"
             }
           ],
           "data": [
@@ -804,7 +839,7 @@
               "source_quotes": [
                 "BP 120/70"
               ],
-              "text": "BP 120/70"
+              "text": "Blood pressure 120/70"
             }
           ],
           "focus": {

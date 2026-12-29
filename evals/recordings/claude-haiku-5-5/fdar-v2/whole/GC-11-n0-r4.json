@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,41 +797,42 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000250805",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000233755",
       "effort": "medium",
-      "input_tokens": 6563,
+      "input_tokens": 6753,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 859,
+      "output_tokens": 787,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [],
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "side rails up"
+              ],
+              "text": "Side rails up."
+            }
+          ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] asleep"
+                "asleep"
               ],
               "text": "[NICKNAME_1] is asleep."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "side rails up"
-              ],
-              "text": "Side rails are up."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "bantay is [RELATIVE_1] (apo)"
               ],
-              "text": "The bantay is [RELATIVE_1] (apo)."
+              "text": "Bantay is [RELATIVE_1] (apo)."
             }
           ],
           "focus": {
@@ -805,7 +841,7 @@
               "asleep",
               "side rails up"
             ],
-            "text": "Rest and safety while asleep"
+            "text": "Rest and safety"
           },
           "response": []
         }

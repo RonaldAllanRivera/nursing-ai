@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00030465",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0002517",
       "effort": "medium",
-      "input_tokens": 5196,
+      "input_tokens": 5306,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1101,
+      "output_tokens": 887,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,20 +581,20 @@
               "source_quotes": [
                 "c/o no stool x3 days"
               ],
-              "text": "Reports no stool x3 days"
+              "text": "Complains of no stool x3 days."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "abdomen soft"
               ],
-              "text": "Abdomen soft"
+              "text": "Abdomen soft."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o no stool x3 days"
+              "no stool x3 days"
             ],
             "text": "Bowel elimination"
           },
@@ -587,15 +608,15 @@
               "source_quotes": [
                 "wt 176# on bed scale this AM"
               ],
-              "text": "Weight 176# on bed scale this AM"
+              "text": "Weight 176# on bed scale this AM."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "wt 176# on bed scale this AM"
+              "wt 176#"
             ],
-            "text": "Weight monitoring"
+            "text": "Body weight"
           },
           "response": []
         }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000287655",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000248855",
       "effort": "medium",
-      "input_tokens": 6560,
+      "input_tokens": 6750,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1007,
+      "output_tokens": 848,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,15 +816,7 @@
               "source_quotes": [
                 "Metoclopramide 10mg IVTT given"
               ],
-              "text": "Metoclopramide 10mg given IVTT (intravenous through tubing)."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pinainom ng water 30cc",
-                "sips per order"
-              ],
-              "text": "Water 30cc given by mouth, in sips, per order."
+              "text": "Metoclopramide 10mg given IVTT"
             }
           ],
           "data": [],
@@ -798,7 +825,34 @@
             "source_quotes": [
               "Metoclopramide 10mg IVTT given"
             ],
-            "text": "Medicine given and oral fluid intake"
+            "text": "Medication given intravenously"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 30cc"
+              ],
+              "text": "Water 30cc given by mouth"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sips per order"
+              ],
+              "text": "Sips per order"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinainom ng water 30cc"
+            ],
+            "text": "Oral fluid intake"
           },
           "response": []
         }

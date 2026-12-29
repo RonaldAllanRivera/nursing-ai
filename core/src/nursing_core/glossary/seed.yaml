@@ -1,7 +1,7 @@
 # Glossary seed: ward shorthand and Taglish
 #
 # SYNTHETIC: every example sentence is made up. No real patients.
-# Version 0.4, 2026-12-09 (HR and BS added; # is flagged only without a number after it).
+# Version 0.5, 2026-12-29 (medicine short forms: PCM, Biogesic, KCl, MTX, norepi).
 # Review: independent AI review of 0.3 done (Claude); nurse review pending.
 #
 # What this file is
@@ -38,7 +38,7 @@
 #   "ISMP" notes: ISMP List of Error-Prone Abbreviations, Symbols, and Dose Designations
 #   (public 2015 edition; a 2024 edition exists).
 
-version: "0.4"
+version: "0.5"
 review_status: ai_reviewed
 terms:
 
@@ -398,6 +398,50 @@ terms:
     example: "urine CS sent to lab"
     ambiguous: true
     note: "CS, C/S and C&S are each written for both meanings."
+
+  - id: G113
+    term: "PCM"
+    type: shorthand
+    variants: ["P.C.M."]
+    meanings: [{text: "paracetamol", regions: [en-PH]}]
+    example: "PCM given PO for fever, T rechecked after 1 hr"
+    ambiguous: false
+    note: "US wards write APAP or acetaminophen for the same medicine."
+
+  - id: G114
+    term: "Biogesic"
+    type: shorthand
+    variants: ["BIOGESIC"]
+    meanings: [{text: "paracetamol (a Philippine brand name)", regions: [en-PH]}]
+    example: "Biogesic given PO for headache"
+    ambiguous: false
+
+  - id: G115
+    term: "KCl"
+    type: shorthand
+    variants: []
+    meanings: ["potassium (as potassium chloride)"]
+    example: "KCl incorporated in IVF as ordered"
+    ambiguous: false
+    note: "Not NaCl, which is sodium chloride (salt)."
+
+  - id: G116
+    term: "MTX"
+    type: shorthand
+    variants: []
+    meanings: ["methotrexate"]
+    example: "MTX held per ROD"
+    ambiguous: false
+    note: "ISMP lists MTX as error-prone: it can be mistaken for mitoxantrone."
+
+  - id: G117
+    term: "norepi"
+    type: shorthand
+    variants: ["NOREPI"]
+    meanings: ["norepinephrine"]
+    example: "norepi drip ongoing via central line"
+    ambiguous: false
+    note: "Not epi, which is epinephrine."
 
   # ---------- People and places ----------
 

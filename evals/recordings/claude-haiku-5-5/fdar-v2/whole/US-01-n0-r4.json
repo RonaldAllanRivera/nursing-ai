@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -539,14 +560,14 @@
   "result": {
     "generation": {
       "batch": true,
-      "cache_creation_tokens": 5120,
-      "cache_read_tokens": 0,
-      "cost_usd": "0.0006558",
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.00029695",
       "effort": "medium",
-      "input_tokens": 5221,
+      "input_tokens": 5331,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1323,
+      "output_tokens": 1063,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -561,6 +582,13 @@
                 "c/o SOB w/ exertion"
               ],
               "text": "Complains of shortness of breath with exertion"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "A&Ox4"
+              ],
+              "text": "A&Ox4"
             },
             {
               "own_wording": false,
@@ -601,29 +629,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "SOB w/ exertion"
+              "c/o SOB w/ exertion"
             ],
             "text": "Shortness of breath on exertion"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "A&Ox4"
-              ],
-              "text": "Documented as A&Ox4"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "A&Ox4"
-            ],
-            "text": "Orientation"
           },
           "response": []
         }

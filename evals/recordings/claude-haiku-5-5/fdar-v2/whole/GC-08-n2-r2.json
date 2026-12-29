@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000384805",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000364505",
       "effort": "medium",
-      "input_tokens": 6568,
+      "input_tokens": 6758,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1394,
+      "output_tokens": 1309,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,11 +815,16 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF D5LR @ L arm",
-                "level 500cc",
-                "infusing well"
+                "IVF D5LR @ L arm"
               ],
-              "text": "IVF D5LR running at left arm, level 500cc, infusing well"
+              "text": "IV fluid D5LR at L arm"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "level 500cc"
+              ],
+              "text": "Level 500cc"
             }
           ],
           "focus": {
@@ -792,9 +832,17 @@
             "source_quotes": [
               "IVF D5LR @ L arm"
             ],
-            "text": "IV fluid infusion"
+            "text": "IV fluid infusion in left arm"
           },
-          "response": []
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
         },
         {
           "action": [
@@ -803,7 +851,7 @@
               "source_quotes": [
                 "R leg elevated on pillow"
               ],
-              "text": "Right leg elevated on pillow"
+              "text": "R leg elevated on pillow"
             }
           ],
           "data": [],
@@ -812,7 +860,7 @@
             "source_quotes": [
               "R leg elevated on pillow"
             ],
-            "text": "Leg positioning"
+            "text": "Right leg elevation"
           },
           "response": []
         },
@@ -832,7 +880,7 @@
             "source_quotes": [
               "BT 37.6"
             ],
-            "text": "Vital sign reading"
+            "text": "Reading recorded as BT (meaning not specified in note)"
           },
           "response": []
         }

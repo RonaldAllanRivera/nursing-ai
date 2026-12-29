@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000371205",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000418405",
       "effort": "medium",
-      "input_tokens": 6586,
+      "input_tokens": 6776,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1336,
+      "output_tokens": 1521,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,72 +815,79 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "[NICKNAME_1] awake"
+                "awake"
               ],
-              "text": "[NICKNAME_1] is awake."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "walang lagnat"
-              ],
-              "text": "No fever."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "walang DOB"
-              ],
-              "text": "Walang DOB noted."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "denies chest pain"
-              ],
-              "text": "Denies chest pain."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "headache"
-              ],
-              "text": "Denies headache."
-            },
+              "text": "[NICKNAME_1] is awake"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake"
+            ],
+            "text": "Level of alertness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
             {
               "own_wording": false,
               "source_quotes": [
                 "BP 150/90"
               ],
-              "text": "BP 150/90."
+              "text": "BP 150/90"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 80"
               ],
-              "text": "PR 80."
+              "text": "PR 80"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 18"
               ],
-              "text": "RR 18."
+              "text": "RR 18"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BT 36.7"
               ],
-              "text": "BT 36.7."
+              "text": "BT 36.7"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang lagnat"
+              ],
+              "text": "No fever"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "walang DOB"
+              ],
+              "text": "walang DOB"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "denies chest pain & headache"
+              ],
+              "text": "Denies chest pain and headache"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "denies chest pain & headache",
-              "BP 150/90"
+              "BP 150/90",
+              "walang lagnat",
+              "denies chest pain & headache"
             ],
             "text": "Vital signs and reported symptoms"
           },

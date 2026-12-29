@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,28 +797,20 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000215555",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000202255",
       "effort": "medium",
-      "input_tokens": 6543,
+      "input_tokens": 6733,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 722,
+      "output_tokens": 665,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pinainom ng water 200cc"
-              ],
-              "text": "Given water to drink, 200cc"
-            }
-          ],
+          "action": [],
           "data": [
             {
               "own_wording": false,
@@ -796,7 +823,27 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pinainom ng water"
+              "TSB done"
+            ],
+            "text": "Lab test (TSB) completed"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinainom ng water 200cc"
+              ],
+              "text": "Water given to drink, 200cc"
+            }
+          ],
+          "data": [],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinainom ng water 200cc"
             ],
             "text": "Oral fluid intake"
           },

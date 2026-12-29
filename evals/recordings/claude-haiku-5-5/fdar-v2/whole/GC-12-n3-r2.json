@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000278155",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000259105",
       "effort": "medium",
-      "input_tokens": 6545,
+      "input_tokens": 6735,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 972,
+      "output_tokens": 892,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,7 +825,7 @@
             "source_quotes": [
               "BT 37.6"
             ],
-            "text": "Recorded BT reading"
+            "text": "Vital sign reading"
           },
           "response": []
         },
@@ -810,7 +845,7 @@
             "source_quotes": [
               "dressing dry"
             ],
-            "text": "Dressing condition"
+            "text": "Wound dressing condition"
           },
           "response": []
         },
@@ -830,7 +865,7 @@
             "source_quotes": [
               "CBG 190"
             ],
-            "text": "Capillary blood glucose"
+            "text": "Blood glucose"
           },
           "response": []
         }

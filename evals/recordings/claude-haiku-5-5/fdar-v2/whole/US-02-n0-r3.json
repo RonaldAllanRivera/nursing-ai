@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.0002669",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0002287",
       "effort": "medium",
-      "input_tokens": 5196,
+      "input_tokens": 5306,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 950,
+      "output_tokens": 795,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,14 +581,14 @@
               "source_quotes": [
                 "c/o no stool x3 days"
               ],
-              "text": "Complains of no stool x3 days"
+              "text": "Complains of no stool for x3 days."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "abdomen soft"
               ],
-              "text": "Abdomen soft"
+              "text": "Abdomen soft."
             }
           ],
           "focus": {
@@ -587,7 +608,7 @@
               "source_quotes": [
                 "wt 176# on bed scale this AM"
               ],
-              "text": "Weight 176# on bed scale this AM"
+              "text": "Weight 176# on bed scale this AM."
             }
           ],
           "focus": {

@@ -308,6 +308,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -752,19 +787,19 @@
     "locale": "en-PH",
     "note_format": "fdar",
     "prompt_version": "fdar-v2",
-    "redacted_text": "hindi makatulog since 11pm, restless. repositioned, lights dimmed. nakatulog ng 0100.\n0330 [NICKNAME_1] febrile, T 37.8, chilling. TSB done, paracetamol 500mg given per order. anak na si [RELATIVE_1] at bedside, informed."
+    "redacted_text": "pt c/o hilo since 2am, BP 90/60 HR 112. pinainom ng water 200ml, still weak.\nnanginginig around 3am, T 37.9. nagsuka x1 ~4am, mga 100ml.\nIVF D5LR 1L @ 30gtts/min infusing well L arm"
   },
   "result": {
     "generation": {
       "batch": false,
-      "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.00075511",
+      "cache_creation_tokens": 6681,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.001799125",
       "effort": "medium",
-      "input_tokens": 6633,
-      "latency_ms": 6169,
+      "input_tokens": 6821,
+      "latency_ms": 9803,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1352,
+      "output_tokens": 1900,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -775,75 +810,99 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "repositioned",
-                "lights dimmed"
+                "pinainom ng water 200ml"
               ],
-              "text": "Repositioned; lights dimmed."
+              "text": "Water 200ml given by mouth"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR 1L @ 30gtts/min"
+              ],
+              "text": "IVF D5LR 1L running at 30 gtts/min"
             }
           ],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "hindi makatulog since 11pm",
-                "restless"
+                "c/o hilo since 2am"
               ],
-              "text": "Unable to sleep since 11pm, restless."
+              "text": "Complains of dizziness since 2am"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 90/60"
+              ],
+              "text": "BP 90/60"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "HR 112"
+              ],
+              "text": "HR 112"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "hindi makatulog"
+              "hilo",
+              "still weak"
             ],
-            "text": "Sleep disturbance"
+            "text": "Dizziness and weakness"
           },
           "response": [
             {
               "own_wording": false,
               "source_quotes": [
-                "nakatulog ng 0100"
+                "still weak"
               ],
-              "text": "Fell asleep at 0100."
-            }
-          ]
-        },
-        {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "TSB done",
-                "paracetamol 500mg given per order"
-              ],
-              "text": "TSB done; paracetamol 500mg given per order."
+              "text": "Still weak"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "anak na si [RELATIVE_1] at bedside, informed"
+                "infusing well L arm"
               ],
-              "text": "anak na si [RELATIVE_1] at bedside, informed."
+              "text": "IV infusing well, left arm"
             }
-          ],
+          ]
+        },
+        {
+          "action": [],
           "data": [
             {
               "own_wording": false,
               "source_quotes": [
-                "0330",
-                "febrile",
-                "T 37.8",
-                "chilling"
+                "nanginginig around 3am"
               ],
-              "text": "[NICKNAME_1] febrile at 0330, T 37.8, chilling."
+              "text": "Shaking around 3am"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "T 37.9"
+              ],
+              "text": "T 37.9"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nagsuka x1 ~4am, mga 100ml"
+              ],
+              "text": "Vomited x1 at about 4am, about 100ml"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "febrile"
+              "nanginginig",
+              "T 37.9",
+              "nagsuka x1"
             ],
-            "text": "Fever"
+            "text": "Shaking, fever and vomiting"
           },
           "response": []
         }

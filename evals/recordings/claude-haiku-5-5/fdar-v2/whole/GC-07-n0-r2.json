@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,35 +797,20 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000461855",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000609305",
       "effort": "medium",
-      "input_tokens": 6629,
+      "input_tokens": 6819,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1690,
+      "output_tokens": 2276,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF PNSS 1L @ L hand infusing well"
-              ],
-              "text": "IVF PNSS 1L at L hand, infusing well"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "for CBC w/ platelet"
-              ],
-              "text": "CBC w/ platelet ordered"
-            }
-          ],
+          "action": [],
           "data": [
             {
               "own_wording": false,
@@ -805,38 +825,140 @@
                 "awake & coherent"
               ],
               "text": "Awake and coherent"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "c/o lagnat x3 days"
-              ],
-              "text": "Complains of lagnat x3 days"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "masakit ang ulo"
-              ],
-              "text": "Headache (masakit ang ulo)"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BT 38.6 PR 104 RR 20 BP 110/70"
-              ],
-              "text": "BT 38.6, PR 104, RR 20, BP 110/70"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "lagnat",
-              "masakit ang ulo"
+              "received from ER per stretcher"
             ],
-            "text": "Fever with headache"
+            "text": "Arrival from ER"
           },
           "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for CBC w/ platelet"
+              ],
+              "text": "For CBC w/ platelet"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "c/o lagnat x3 days"
+              ],
+              "text": "Complains of fever x3 days"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.6"
+              ],
+              "text": "BT 38.6"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "lagnat x3 days"
+            ],
+            "text": "Fever for three days"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "masakit ang ulo"
+              ],
+              "text": "Complains of headache"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "masakit ang ulo"
+            ],
+            "text": "Headache"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 38.6"
+              ],
+              "text": "BT 38.6"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 104"
+              ],
+              "text": "PR 104"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70"
+              ],
+              "text": "BP 110/70"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BT 38.6 PR 104 RR 20 BP 110/70"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand"
+              ],
+              "text": "IV fluid PNSS 1L at left hand"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF PNSS 1L @ L hand"
+            ],
+            "text": "IV fluid running"
+          },
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "infusing well"
+              ],
+              "text": "Infusing well"
+            }
+          ]
         }
       ]
     }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000280755",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000296455",
       "effort": "medium",
-      "input_tokens": 6562,
+      "input_tokens": 6752,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 979,
+      "output_tokens": 1038,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,14 +817,14 @@
               "source_quotes": [
                 "asleep"
               ],
-              "text": "Patient asleep"
+              "text": "[NICKNAME_1] asleep"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "bantay @ bedside"
               ],
-              "text": "Bantay @ bedside"
+              "text": "bantay @ bedside"
             },
             {
               "own_wording": false,
@@ -812,7 +847,7 @@
               "asleep",
               "bantay @ bedside"
             ],
-            "text": "Patient sleeping, watcher at bedside"
+            "text": "Patient sleeping with watcher at bedside"
           },
           "response": []
         }

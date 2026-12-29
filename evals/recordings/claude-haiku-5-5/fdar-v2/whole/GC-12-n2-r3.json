@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -761,14 +796,14 @@
   "result": {
     "generation": {
       "batch": true,
-      "cache_creation_tokens": 6491,
-      "cache_read_tokens": 0,
-      "cost_usd": "0.0006514875",
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000241205",
       "effort": "medium",
-      "input_tokens": 6552,
+      "input_tokens": 6742,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 971,
+      "output_tokens": 819,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -779,9 +814,16 @@
             {
               "own_wording": false,
               "source_quotes": [
+                "ROD informed @ 0905"
+              ],
+              "text": "ROD informed at 0905."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "SSI given as ordered"
               ],
-              "text": "SSI given as ordered"
+              "text": "SSI given as ordered."
             }
           ],
           "data": [
@@ -790,7 +832,7 @@
               "source_quotes": [
                 "CBG 280"
               ],
-              "text": "CBG 280"
+              "text": "Capillary blood glucose 280."
             }
           ],
           "focus": {
@@ -798,27 +840,7 @@
             "source_quotes": [
               "CBG 280"
             ],
-            "text": "Blood glucose"
-          },
-          "response": []
-        },
-        {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "ROD informed @ 0905"
-              ],
-              "text": "ROD informed at 0905"
-            }
-          ],
-          "data": [],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "ROD informed @ 0905"
-            ],
-            "text": "Physician notification"
+            "text": "Blood glucose monitoring"
           },
           "response": []
         }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000285155",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000327105",
       "effort": "medium",
-      "input_tokens": 6545,
+      "input_tokens": 6735,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1000,
+      "output_tokens": 1164,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,17 +815,17 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "CBG 190"
+                "BT 37.6"
               ],
-              "text": "CBG 190"
+              "text": "BT 37.6"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "CBG 190"
+              "BT 37.6"
             ],
-            "text": "Blood glucose check"
+            "text": "BT reading"
           },
           "response": []
         },
@@ -810,7 +845,7 @@
             "source_quotes": [
               "dressing dry"
             ],
-            "text": "Wound dressing condition"
+            "text": "Wound dressing"
           },
           "response": []
         },
@@ -820,17 +855,17 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 37.6"
+                "CBG 190"
               ],
-              "text": "BT 37.6"
+              "text": "CBG 190"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "BT 37.6"
+              "CBG 190"
             ],
-            "text": "Recorded BT value"
+            "text": "Blood glucose"
           },
           "response": []
         }

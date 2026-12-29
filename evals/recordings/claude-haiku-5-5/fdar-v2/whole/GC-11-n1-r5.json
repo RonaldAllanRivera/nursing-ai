@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000462455",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000540655",
       "effort": "medium",
-      "input_tokens": 6641,
+      "input_tokens": 6831,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1690,
+      "output_tokens": 1999,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,68 +816,76 @@
               "source_quotes": [
                 "assisted back to bed, side rails up"
               ],
-              "text": "Assisted back to bed; side rails up."
+              "text": "Assisted back to bed with side rails up"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "ROD notified @ 0140"
               ],
-              "text": "ROD notified at 0140."
+              "text": "ROD notified at 0140"
             }
           ],
           "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "natumba daw si pt sa CR",
-                "sabi ni [RELATIVE_1]",
-                "mga 0100"
-              ],
-              "text": "Reportedly fell down in the CR, around 0100, according to [RELATIVE_1]."
-            },
             {
               "own_wording": false,
               "source_quotes": [
                 "pt seen sitting on floor of CR pagdating ko",
-                "awake, no visible injury"
+                "awake"
               ],
-              "text": "Found sitting on the floor of the CR; awake; no visible injury."
+              "text": "Found sitting on floor of CR on arrival; awake"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 150/90 PR 96 RR 20"
+                "natumba daw si pt sa CR",
+                "sabi ni [RELATIVE_1], mga 0100"
               ],
-              "text": "BP 150/90, PR 96, RR 20."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "natumba daw si pt sa CR"
-            ],
-            "text": "Fall in the CR"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
+              "text": "Reportedly fell around 0100, according to [RELATIVE_1]"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "no visible injury"
+              ],
+              "text": "No visible injury"
+            },
             {
               "own_wording": false,
               "source_quotes": [
                 "c/o masakit ang L hip"
               ],
-              "text": "Complains of pain in the L hip."
+              "text": "Complains of pain in left hip"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 150/90"
+              ],
+              "text": "BP 150/90"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 96"
+              ],
+              "text": "PR 96"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
+              "natumba daw si pt sa CR",
               "masakit ang L hip"
             ],
-            "text": "Left hip pain"
+            "text": "Fall in bathroom with left hip pain"
           },
           "response": []
         }

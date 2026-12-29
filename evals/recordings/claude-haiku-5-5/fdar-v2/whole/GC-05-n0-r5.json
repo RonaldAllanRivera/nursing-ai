@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000281005",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000337205",
       "effort": "medium",
-      "input_tokens": 6562,
+      "input_tokens": 6752,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 980,
+      "output_tokens": 1201,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,17 +815,31 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "asleep"
+                "[NICKNAME_1] asleep"
               ],
-              "text": "Patient is asleep"
+              "text": "[NICKNAME_1] asleep"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "bantay @ bedside"
               ],
-              "text": "Watcher at bedside"
-            },
+              "text": "bantay @ bedside"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "asleep",
+              "bantay @ bedside"
+            ],
+            "text": "Rest and sleep, with a companion at the bedside"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
             {
               "own_wording": false,
               "source_quotes": [
@@ -809,10 +858,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "asleep",
-              "bantay @ bedside"
+              "02 sat 95%RA",
+              "RR 20"
             ],
-            "text": "Patient resting at bedside with watcher present"
+            "text": "Breathing and oxygen saturation"
           },
           "response": []
         }

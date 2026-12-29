@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000274505",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000285205",
       "effort": "medium",
-      "input_tokens": 6557,
+      "input_tokens": 6747,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 955,
+      "output_tokens": 994,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -796,7 +831,7 @@
               "source_quotes": [
                 "bantay sa tabi"
               ],
-              "text": "Watcher beside the patient"
+              "text": "Watcher (bantay) beside the patient"
             },
             {
               "own_wording": false,
@@ -810,9 +845,9 @@
             "own_wording": true,
             "source_quotes": [
               "pt resting",
-              "bantay sa tabi"
+              "side rails up"
             ],
-            "text": "Patient resting with watcher at bedside"
+            "text": "Patient rest and bedside safety"
           },
           "response": []
         }

@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00027645",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0002515",
       "effort": "medium",
-      "input_tokens": 5192,
+      "input_tokens": 5302,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 989,
+      "output_tokens": 887,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -558,29 +579,23 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "Ambulated to bathroom w/o assist"
-              ],
-              "text": "Ambulated to bathroom without assist"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "Ambulated to bathroom w/o assist",
                 "gait steady"
               ],
-              "text": "Gait steady"
+              "text": "Ambulated to bathroom without assist; gait steady."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 88 after walking"
               ],
-              "text": "PR 88 after walking"
+              "text": "PR 88 after walking."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "Ambulated to bathroom",
+              "Ambulated to bathroom w/o assist",
               "gait steady"
             ],
             "text": "Mobility and gait"
@@ -595,7 +610,7 @@
               "source_quotes": [
                 "Denies chest pain"
               ],
-              "text": "Denies chest pain"
+              "text": "Patient denies chest pain."
             }
           ],
           "focus": {

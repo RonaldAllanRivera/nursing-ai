@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,18 +797,38 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000273305",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000307755",
       "effort": "medium",
-      "input_tokens": 6568,
+      "input_tokens": 6758,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 948,
+      "output_tokens": 1082,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "di na nagsuka since 0730"
+              ],
+              "text": "No vomiting since 0730."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "di na nagsuka since 0730"
+            ],
+            "text": "Vomiting, resolved"
+          },
+          "response": []
+        },
         {
           "action": [
             {
@@ -781,22 +836,16 @@
               "source_quotes": [
                 "pinainom ng water 100cc"
               ],
-              "text": "Given water 100cc to drink"
+              "text": "Water 100cc given by mouth."
             }
           ],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "di na nagsuka since 0730"
-              ],
-              "text": "Has not vomited since 0730"
-            }
-          ],
+          "data": [],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Vomiting stopped; tolerating oral fluids"
+            "source_quotes": [
+              "pinainom ng water 100cc"
+            ],
+            "text": "Oral fluid intake"
           },
           "response": [
             {
@@ -804,7 +853,7 @@
               "source_quotes": [
                 "tolerated"
               ],
-              "text": "Tolerated"
+              "text": "Tolerated."
             }
           ]
         },
@@ -815,14 +864,16 @@
               "source_quotes": [
                 "CBC extracted, sent to lab"
               ],
-              "text": "CBC extracted and sent to lab"
+              "text": "CBC extracted and sent to lab."
             }
           ],
           "data": [],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "Blood test (CBC) drawn and sent to lab"
+            "source_quotes": [
+              "CBC extracted, sent to lab"
+            ],
+            "text": "Blood test (CBC)"
           },
           "response": []
         }

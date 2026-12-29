@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000420355",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000397305",
       "effort": "medium",
-      "input_tokens": 6614,
+      "input_tokens": 6804,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1527,
+      "output_tokens": 1431,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,23 +815,28 @@
             {
               "own_wording": false,
               "source_quotes": [
+                "gising, coherent"
+              ],
+              "text": "Awake and coherent"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "c/o hilo pag tumatayo"
               ],
-              "text": "Complains of dizziness when getting up"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "c/o hilo pag tumatayo"
-            ],
-            "text": "Dizziness when standing up"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
+              "text": "Complains of dizziness when standing up"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70",
+                "PR 98",
+                "RR 20",
+                "BT 37.8",
+                "SpO2 96% RA"
+              ],
+              "text": "BP 110/70, PR 98, RR 20, BT 37.8, SpO2 96% RA"
+            },
             {
               "own_wording": false,
               "source_quotes": [
@@ -807,58 +847,18 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "UO 60cc since 6am, dark yellow"
+                "UO 60cc since 6am",
+                "dark yellow"
               ],
-              "text": "Urine output 60cc since 6am, dark yellow"
+              "text": "UO 60cc since 6am, dark yellow"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "FBC draining",
-              "UO 60cc since 6am, dark yellow"
+              "hilo pag tumatayo"
             ],
-            "text": "Urine output and drainage"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA"
-              ],
-              "text": "BP 110/70, PR 98, RR 20, BT 37.8, SpO2 96% RA"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "BP 110/70 PR 98 RR 20 BT 37.8 SpO2 96% RA"
-            ],
-            "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "gising, coherent"
-              ],
-              "text": "Awake, coherent"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "gising, coherent"
-            ],
-            "text": "Level of consciousness"
+            "text": "Dizziness when standing up"
           },
           "response": []
         }

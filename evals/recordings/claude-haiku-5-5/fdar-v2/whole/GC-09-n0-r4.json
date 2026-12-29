@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000445705",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000467155",
       "effort": "medium",
-      "input_tokens": 6636,
+      "input_tokens": 6826,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1624,
+      "output_tokens": 1706,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,28 +817,91 @@
               "source_quotes": [
                 "[NICKNAME_1] POD2"
               ],
-              "text": "[NICKNAME_1] POD2"
+              "text": "[NICKNAME_1] is POD2"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 140/90 PR 90 RR 20 BT 37.4 SpO2 97% RA"
+                "BP 140/90"
               ],
-              "text": "Vital signs: BP 140/90, PR 90, RR 20, BT 37.4, SpO2 97% RA"
+              "text": "BP 140/90"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF #3 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+                "PR 90"
               ],
-              "text": "IVF #3 D5LR 1L at @ 30 gtts/min, L forearm, level 600cc"
+              "text": "PR 90"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "FBC: UO 150cc since 6am"
+                "RR 20"
               ],
-              "text": "FBC: UO 150cc since 6am"
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.4"
+              ],
+              "text": "BT 37.4"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "SpO2 97% RA"
+              ],
+              "text": "SpO2 97% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "POD2",
+              "BP 140/90"
+            ],
+            "text": "Post-operative day 2 vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #3 D5LR 1L",
+                "@ 30 gtts/min"
+              ],
+              "text": "IVF #3 D5LR 1L running at @ 30 gtts/min"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "L forearm, level 600cc"
+              ],
+              "text": "Left forearm, level 600cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #3 D5LR 1L"
+            ],
+            "text": "IV fluid running"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "UO 150cc since 6am"
+              ],
+              "text": "UO 150cc since 6am"
             },
             {
               "own_wording": false,
@@ -816,9 +914,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "POD2"
+              "UO 150cc since 6am",
+              "drain 40cc serosanguinous"
             ],
-            "text": "Post-operative day 2 with vital signs, IV fluid and drain output to monitor"
+            "text": "Urine and drain output"
           },
           "response": []
         }

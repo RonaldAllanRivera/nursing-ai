@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000292555",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000295255",
       "effort": "medium",
-      "input_tokens": 6558,
+      "input_tokens": 6748,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1027,
+      "output_tokens": 1034,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,16 +815,10 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "pain 4/10"
-              ],
-              "text": "Pain 4/10"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "pain 4/10",
                 "resting"
               ],
-              "text": "Resting"
+              "text": "Pain 4/10, resting"
             }
           ],
           "focus": {
@@ -807,23 +836,11 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 120/80"
-              ],
-              "text": "BP 120/80"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 84"
-              ],
-              "text": "PR 84"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "BP 120/80",
+                "PR 84",
                 "RR 18"
               ],
-              "text": "RR 18"
+              "text": "BP 120/80, PR 84, RR 18"
             }
           ],
           "focus": {
@@ -851,7 +868,7 @@
             "source_quotes": [
               "side rails up"
             ],
-            "text": "Fall safety"
+            "text": "Safety: side rails"
           },
           "response": []
         }

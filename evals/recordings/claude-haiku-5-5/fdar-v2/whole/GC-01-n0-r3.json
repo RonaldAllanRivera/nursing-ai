@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,18 +797,92 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000342855",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000423805",
       "effort": "medium",
-      "input_tokens": 6609,
+      "input_tokens": 6799,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1218,
+      "output_tokens": 1538,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake"
+              ],
+              "text": "[NICKNAME_1] is awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "says she feels better"
+              ],
+              "text": "[NICKNAME_1] says she feels better."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake",
+              "says she feels better"
+            ],
+            "text": "Level of alertness and how the patient feels"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70",
+                "PR 78",
+                "RR 18",
+                "BT 36.8"
+              ],
+              "text": "BP 110/70, PR 78, RR 18, BT 36.8."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 110/70",
+              "PR 78",
+              "RR 18",
+              "BT 36.8"
+            ],
+            "text": "Vital signs"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "No vomiting or loose stools since last night"
+              ],
+              "text": "No vomiting or loose stools since last night."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "No vomiting or loose stools since last night"
+            ],
+            "text": "Gastrointestinal symptoms"
+          },
+          "response": []
+        },
         {
           "action": [
             {
@@ -788,46 +897,6 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "awake"
-              ],
-              "text": "Awake."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "No vomiting or loose stools since last night"
-              ],
-              "text": "No vomiting or loose stools since last night."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 110/70, PR 78, RR 18, BT 36.8"
-              ],
-              "text": "BP 110/70, PR 78, RR 18, BT 36.8."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [],
-            "text": "Overall condition, vital signs and symptoms"
-          },
-          "response": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "says she feels better"
-              ],
-              "text": "Says she feels better."
-            }
-          ]
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "IV PNSS infusing well at left hand"
               ],
               "text": "IV PNSS infusing well at left hand."
@@ -835,8 +904,11 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [],
-            "text": "IV access and fluid infusion"
+            "source_quotes": [
+              "IV PNSS infusing well at left hand",
+              "Oral meds given as ordered"
+            ],
+            "text": "IV fluid and oral medicines"
           },
           "response": []
         }

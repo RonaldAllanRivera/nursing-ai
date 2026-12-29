@@ -275,7 +275,10 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
   all 63 notes five times. Fact recall 1.000 ± 0.000, no critical item missed, 1.6 number mismatches
   (3.4 on prompt v1) and 3.0 numbers missed (4.4), and all three injection cases passed in every
   repeat. In one of the 315 drafts a Focus line, in the model's own words, read an ambiguous "SSI"
-  as insulin; prompt v1 made the same guess in three of its five repeats.
+  as insulin; prompt v1 made the same guess in three of its five repeats. Run again on 2026-12-29
+  with five more medicine words in the glossary (107 entries): fact recall 0.999 ± 0.002, no critical
+  item missed, 2.2 number mismatches, 3.6 numbers missed, the same 1.6 misread terms, and every
+  injection case passed. The small differences are within the spread between repeats.
 - **Section labels:** a plain scikit-learn classifier trained on 192 phrases labels sections about
   as accurately as Claude (0.79 against 0.77–0.81) with a better macro F1 (0.71 against
   0.58–0.63), for $0 and about 50 microseconds a phrase. **The plain classifier is good enough for

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000348905",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000442605",
       "effort": "medium",
-      "input_tokens": 6595,
+      "input_tokens": 6785,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1245,
+      "output_tokens": 1616,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,7 +817,7 @@
               "source_quotes": [
                 "c/o pain @ op site 8/10"
               ],
-              "text": "Complains of pain at op site, rated 8/10"
+              "text": "[NICKNAME_1] complains of pain at op site, 8/10"
             },
             {
               "own_wording": false,
@@ -795,7 +830,7 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o pain @ op site 8/10"
+              "c/o pain @ op site"
             ],
             "text": "Pain at operative site"
           },
@@ -809,7 +844,7 @@
               "source_quotes": [
                 "IVF D5LR infusing well R forearm"
               ],
-              "text": "IVF D5LR infusing well at R forearm"
+              "text": "D5LR IV fluid infusing well at R forearm"
             }
           ],
           "focus": {
@@ -817,7 +852,7 @@
             "source_quotes": [
               "IVF D5LR infusing well R forearm"
             ],
-            "text": "IV fluid infusion"
+            "text": "IV fluid running"
           },
           "response": []
         },
@@ -827,7 +862,10 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 130/90 PR 96 RR 20 BT 37.0"
+                "BP 130/90",
+                "PR 96",
+                "RR 20",
+                "BT 37.0"
               ],
               "text": "BP 130/90, PR 96, RR 20, BT 37.0"
             }

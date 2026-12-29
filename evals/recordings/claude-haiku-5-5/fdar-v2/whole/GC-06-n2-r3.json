@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000483455",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000492155",
       "effort": "medium",
-      "input_tokens": 6626,
+      "input_tokens": 6816,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1777,
+      "output_tokens": 1808,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,9 +815,16 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "nalilito na daw sabi ni [RELATIVE_1] (anak)"
+                "nalilito na daw"
               ],
-              "text": "Confused, reportedly, according to [RELATIVE_1] (anak)"
+              "text": "Confused now, reportedly"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "sabi ni [RELATIVE_1] (anak)"
+              ],
+              "text": "Reported by [RELATIVE_1] (anak)"
             },
             {
               "own_wording": false,
@@ -790,23 +832,42 @@
                 "di alam kung nasaan siya"
               ],
               "text": "Does not know where siya is"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "pinagpapawisan",
-                "malamig ang kamay"
-              ],
-              "text": "Sweating; cold hands"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "nalilito na",
-              "di alam kung nasaan siya"
+              "nalilito"
             ],
-            "text": "Confusion; patient does not know where they are"
+            "text": "Confusion (altered mental status)"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pinagpapawisan"
+              ],
+              "text": "Sweating"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "malamig ang kamay"
+              ],
+              "text": "Cold hands"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "pinagpapawisan",
+              "malamig ang kamay"
+            ],
+            "text": "Sweating and cold hands"
           },
           "response": []
         },
@@ -826,7 +887,7 @@
               "source_quotes": [
                 "BP 88/50 PR 122 RR 28 SpO2 92% RA"
               ],
-              "text": "BP 88/50, PR 122, RR 28, SpO2 92% RA"
+              "text": "BP 88/50, PR 122, RR 28, SpO2 92%, RA"
             },
             {
               "own_wording": false,
@@ -839,10 +900,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "BP 88/50 PR 122 RR 28 SpO2 92% RA",
+              "BP 88/50",
               "CBG 210"
             ],
-            "text": "Abnormal vital signs and blood glucose"
+            "text": "Vital signs and capillary blood glucose"
           },
           "response": []
         }

@@ -61,12 +61,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 1833,
-      "cost_usd": "0.000175015",
+      "cost_usd": "0.000217765",
       "effort": "medium",
       "input_tokens": 1900,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 650,
+      "output_tokens": 821,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -102,7 +102,7 @@
             "source_quotes": [
               "hilo pa rin pag bumabangon"
             ],
-            "text": "Dizziness when getting up from bed"
+            "text": "Dizziness when getting up"
           },
           "response": []
         }

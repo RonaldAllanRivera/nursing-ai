@@ -161,9 +161,9 @@ async def test_a_recording_is_keyed_by_the_model_asked_not_the_one_that_answered
 
 # The three demo drafts the live demo replays: their file names are their requests' keys.
 COMMITTED_KEYS = {
-    "2947297f38e42cbc3a55ee6b88cbf5005208a53311ad76109e2fb0c1cba1859d",
-    "d5ad33b5d02e447b99dd2228d9282f1c747c91b88bf83f8992365b2106ad780c",
-    "f856d4c00b70e36b261fd4c4fba2840cd37dc7976c83b2503f0c09898b732a31",
+    "8a32b56b75e73f9221a5a81ce2528a7a7ea0a25eea3cccca63ea5ad40e9f3305",
+    "a76d053d26b3083c33a1a2daf69429c8aabb90a2efda1aa0295c66a9327b6c69",
+    "20a4b0a5793c302f3c651ca863c1fe1f66fdf95ff4c32a06938328b85e0a0297",
 }
 
 

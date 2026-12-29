@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000522205",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000559905",
       "effort": "medium",
-      "input_tokens": 6636,
+      "input_tokens": 6826,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1930,
+      "output_tokens": 2077,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -818,20 +853,60 @@
                 "SpO2 97% RA"
               ],
               "text": "SpO2 97% RA"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "POD2"
+            ],
+            "text": "Post-operative day 2 vital signs and status"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF #3 D5LR 1L @ 30 gtts/min L forearm"
+              ],
+              "text": "IVF #3 D5LR 1L at @ 30 gtts/min, left forearm"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF #3 D5LR 1L @ 30 gtts/min L forearm, level 600cc"
+                "level 600cc"
               ],
-              "text": "IVF #3 D5LR 1L @ 30 gtts/min, L forearm, level 600cc"
+              "text": "Level 600cc"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF #3"
+            ],
+            "text": "IV fluid infusion"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "FBC"
+              ],
+              "text": "FBC"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "FBC: UO 150cc since 6am"
+                "UO 150cc since 6am"
               ],
-              "text": "FBC: UO 150cc since 6am"
+              "text": "UO 150cc since 6am"
             },
             {
               "own_wording": false,
@@ -844,9 +919,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "POD2"
+              "UO 150cc",
+              "drain 40cc"
             ],
-            "text": "Post-operative monitoring"
+            "text": "Urine output and drain output"
           },
           "response": []
         }

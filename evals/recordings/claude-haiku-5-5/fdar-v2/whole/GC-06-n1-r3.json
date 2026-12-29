@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000294905",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000361355",
       "effort": "medium",
-      "input_tokens": 6575,
+      "input_tokens": 6765,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1033,
+      "output_tokens": 1295,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -790,7 +825,7 @@
               "source_quotes": [
                 "matamlay"
               ],
-              "text": "Listless, low energy"
+              "text": "Listless"
             },
             {
               "own_wording": false,
@@ -802,12 +837,30 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 100/60",
-                "PR 108",
-                "RR 22",
+                "BP 100/60"
+              ],
+              "text": "BP 100/60"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 108"
+              ],
+              "text": "PR 108"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 22"
+              ],
+              "text": "RR 22"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "BT 38.4"
               ],
-              "text": "BP 100/60, PR 108, RR 22, BT 38.4"
+              "text": "BT 38.4"
             }
           ],
           "focus": {

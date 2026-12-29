@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000317655",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000444355",
       "effort": "medium",
-      "input_tokens": 6595,
+      "input_tokens": 6785,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1120,
+      "output_tokens": 1623,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,32 +815,51 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o pain @ op site 8/10",
+                "c/o pain @ op site 8/10"
+              ],
+              "text": "[NICKNAME_1] complains of pain at operative site, 8/10."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "grimacing"
               ],
-              "text": "[NICKNAME_1] complains of pain at operative site, 8/10, grimacing."
+              "text": "Grimacing."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "BP 130/90 PR 96 RR 20 BT 37.0"
               ],
-              "text": "Vital signs: BP 130/90, PR 96, RR 20, BT 37.0."
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IVF D5LR infusing well R forearm"
-              ],
-              "text": "IV fluid D5LR infusing well, right forearm."
+              "text": "BP 130/90 PR 96 RR 20 BT 37.0."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o pain @ op site"
+              "c/o pain @ op site 8/10"
             ],
             "text": "Pain at operative site"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF D5LR infusing well R forearm"
+              ],
+              "text": "IV fluid D5LR infusing well in right forearm."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "IVF D5LR infusing well R forearm"
+            ],
+            "text": "IV fluid infusion in right forearm"
           },
           "response": []
         }

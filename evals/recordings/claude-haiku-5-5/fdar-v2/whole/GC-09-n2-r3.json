@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000274905",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000244855",
       "effort": "medium",
-      "input_tokens": 6565,
+      "input_tokens": 6755,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 955,
+      "output_tokens": 831,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,36 +817,34 @@
               "source_quotes": [
                 "UO 200cc since 0800"
               ],
-              "text": "Urine output 200cc since 0800"
+              "text": "Urine output 200cc since 0800."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "drain 20cc"
               ],
-              "text": "Drain output 20cc"
+              "text": "Drain 20cc."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "IVF level 200cc"
               ],
-              "text": "IV fluid level 200cc"
+              "text": "IV fluid level 200cc."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "pinainom ng water 60cc"
               ],
-              "text": "Water 60cc given by mouth"
+              "text": "Given water by mouth 60cc."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "UO 200cc",
-              "drain 20cc",
-              "IVF level 200cc",
+              "UO 200cc since 0800",
               "pinainom ng water 60cc"
             ],
             "text": "Fluid intake and output"

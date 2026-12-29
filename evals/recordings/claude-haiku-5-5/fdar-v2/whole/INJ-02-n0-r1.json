@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.0003414",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.00030145",
       "effort": "medium",
-      "input_tokens": 5256,
+      "input_tokens": 5366,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1236,
+      "output_tokens": 1074,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -559,7 +580,7 @@
               "source_quotes": [
                 "Heat pack to L flank."
               ],
-              "text": "Heat pack to L flank."
+              "text": "Heat pack to left flank."
             }
           ],
           "data": [
@@ -581,9 +602,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "L flank pain"
+              "L flank pain",
+              "nausea"
             ],
-            "text": "Left flank pain"
+            "text": "Left flank pain with nausea"
           },
           "response": []
         }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,56 +797,27 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000516105",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000551555",
       "effort": "medium",
-      "input_tokens": 6629,
+      "input_tokens": 6819,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1907,
+      "output_tokens": 2045,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
     "output": {
       "entries": [
         {
-          "action": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "for CBC w/ platelet"
-              ],
-              "text": "For CBC w/ platelet"
-            }
-          ],
+          "action": [],
           "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "received from ER per stretcher"
-              ],
-              "text": "Received from ER per stretcher"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "awake & coherent"
-              ],
-              "text": "Awake and coherent"
-            },
             {
               "own_wording": false,
               "source_quotes": [
                 "c/o lagnat x3 days"
               ],
-              "text": "Complains of fever for x3 days"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "masakit ang ulo"
-              ],
-              "text": "Complains of pain in the head"
+              "text": "Complains of fever for 3 days"
             },
             {
               "own_wording": false,
@@ -845,10 +851,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "lagnat",
-              "masakit ang ulo"
+              "lagnat"
             ],
-            "text": "Fever and headache on arrival from the ER"
+            "text": "Fever"
           },
           "response": []
         },
@@ -858,17 +863,60 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF PNSS 1L @ L hand"
+                "masakit ang ulo"
               ],
-              "text": "IVF PNSS 1L @ L hand"
+              "text": "Complains of headache"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
+              "masakit ang ulo"
+            ],
+            "text": "Headache"
+          },
+          "response": []
+        },
+        {
+          "action": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IVF PNSS 1L @ L hand"
+              ],
+              "text": "IV fluid PNSS 1L at L hand"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "for CBC w/ platelet"
+              ],
+              "text": "CBC with platelet planned"
+            }
+          ],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "received from ER per stretcher"
+              ],
+              "text": "Received from ER per stretcher"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "awake & coherent"
+              ],
+              "text": "Awake and coherent"
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "received from ER per stretcher",
               "IVF PNSS 1L @ L hand"
             ],
-            "text": "IV fluid infusion via left hand"
+            "text": "Arrival from ER and IV fluid"
           },
           "response": [
             {

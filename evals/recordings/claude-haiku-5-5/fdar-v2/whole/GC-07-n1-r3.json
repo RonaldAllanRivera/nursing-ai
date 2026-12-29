@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000280805",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000355255",
       "effort": "medium",
-      "input_tokens": 6563,
+      "input_tokens": 6753,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 979,
+      "output_tokens": 1273,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -782,7 +817,7 @@
               "source_quotes": [
                 "TSB done"
               ],
-              "text": "TSB done"
+              "text": "TSB done."
             }
           ],
           "focus": {
@@ -790,13 +825,12 @@
             "source_quotes": [
               "TSB done"
             ],
-            "text": "Lab test status"
+            "text": "Procedure status"
           },
           "response": []
         },
         {
-          "action": [],
-          "data": [
+          "action": [
             {
               "own_wording": false,
               "source_quotes": [
@@ -805,10 +839,11 @@
               "text": "Given water to drink, 1 glass."
             }
           ],
+          "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pinainom ng water 1 glass"
+              "pinainom ng water"
             ],
             "text": "Oral fluid intake"
           },
@@ -822,7 +857,7 @@
               "source_quotes": [
                 "sabi ng nanay nya walang allergy sa food"
               ],
-              "text": "Per her mother, no food allergy."
+              "text": "Per the mother (nanay nya), no food allergy."
             }
           ],
           "focus": {
@@ -830,7 +865,7 @@
             "source_quotes": [
               "walang allergy sa food"
             ],
-            "text": "Food allergy status"
+            "text": "Food allergy history"
           },
           "response": []
         }

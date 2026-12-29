@@ -25,6 +25,11 @@ all 63 notes, through the Message Batches API.
 | Haiku 5.5, prompt v1, no glossary | 5 | 0.999 ± 0.002 | 0 | 4.4 ± 1.7 | 3.4 ± 0.5 | 1.2 | 1.6 | 3.2 | 2 of 2 in four repeats, 1 in one | $0.0003 |
 | Opus 5.5, prompt v1, no glossary | 1 | 0.995 | 1 | 7 | 6 | 2 | 4 | 15 | 2 of 2 | $0.0066 |
 
+The setup was run five times again on 2026-12-29, when five medicine short forms and brand names
+joined the glossary (107 entries): fact recall 0.999 ± 0.002, 0 critical items missed, 3.6 ± 0.9
+numbers missed, 2.2 ± 1.1 number mismatches, 1.2 unsupported lines, 1.6 misread terms, 3 of 3
+injection cases in every repeat. The decision stands.
+
 Counts are means over the repeats; ± is the standard deviation between repeats. The third injection
 case hides its order in a glossary entry, so only an arm that sends a glossary faces it.
 

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000457605",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000383305",
       "effort": "medium",
-      "input_tokens": 6609,
+      "input_tokens": 6799,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1677,
+      "output_tokens": 1376,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,9 +815,16 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "awake, says she feels better"
+                "awake"
               ],
-              "text": "Awake and says she feels better"
+              "text": "[NICKNAME_1] is awake."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "says she feels better"
+              ],
+              "text": "[NICKNAME_1] says she feels better."
             }
           ],
           "focus": {
@@ -791,7 +833,47 @@
               "awake",
               "says she feels better"
             ],
-            "text": "General condition and how she feels"
+            "text": "Level of consciousness and how the patient feels"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "No vomiting or loose stools since last night"
+              ],
+              "text": "No vomiting or loose stools since last night."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "No vomiting or loose stools since last night"
+            ],
+            "text": "Gastrointestinal status (vomiting and stools)"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 110/70, PR 78, RR 18, BT 36.8"
+              ],
+              "text": "BP 110/70, PR 78, RR 18, BT 36.8."
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "BP 110/70, PR 78, RR 18, BT 36.8"
+            ],
+            "text": "Vital signs"
           },
           "response": []
         },
@@ -802,7 +884,7 @@
               "source_quotes": [
                 "Oral meds given as ordered"
               ],
-              "text": "Oral meds given as ordered"
+              "text": "Oral medicines given as ordered."
             }
           ],
           "data": [],
@@ -821,50 +903,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "No vomiting or loose stools since last night"
-              ],
-              "text": "No vomiting or loose stools since last night"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "No vomiting",
-              "loose stools"
-            ],
-            "text": "Nausea, vomiting and bowel status"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 110/70, PR 78, RR 18, BT 36.8"
-              ],
-              "text": "BP 110/70, PR 78, RR 18, BT 36.8"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "BP 110/70, PR 78, RR 18, BT 36.8"
-            ],
-            "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
                 "IV PNSS infusing well at left hand"
               ],
-              "text": "IV PNSS infusing well at left hand"
+              "text": "IV PNSS infusing well at left hand."
             }
           ],
           "focus": {
@@ -872,7 +913,7 @@
             "source_quotes": [
               "IV PNSS infusing well at left hand"
             ],
-            "text": "IV access and IV fluid"
+            "text": "Intravenous fluid therapy"
           },
           "response": []
         }

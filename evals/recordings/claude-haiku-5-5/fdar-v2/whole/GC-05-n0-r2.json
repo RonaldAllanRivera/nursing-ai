@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000299255",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000331205",
       "effort": "medium",
-      "input_tokens": 6562,
+      "input_tokens": 6752,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1053,
+      "output_tokens": 1177,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,23 +815,23 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "asleep"
+                "[NICKNAME_1] asleep"
               ],
-              "text": "[NICKNAME_1] asleep"
+              "text": "[NICKNAME_1] is asleep"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "bantay @ bedside"
               ],
-              "text": "Bantay @ bedside"
+              "text": "Bantay at bedside"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "02 sat 95%RA"
               ],
-              "text": "02 sat 95%RA"
+              "text": "02 sat 95% RA"
             },
             {
               "own_wording": false,
@@ -809,10 +844,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "asleep",
-              "bantay @ bedside"
+              "asleep"
             ],
-            "text": "Patient sleeping, watcher at bedside"
+            "text": "Rest and breathing status"
           },
           "response": []
         }

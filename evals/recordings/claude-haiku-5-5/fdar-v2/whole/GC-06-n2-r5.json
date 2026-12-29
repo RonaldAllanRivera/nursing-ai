@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000462955",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000505655",
       "effort": "medium",
-      "input_tokens": 6626,
+      "input_tokens": 6816,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1695,
+      "output_tokens": 1862,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,39 +815,34 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "nalilito na daw sabi ni [RELATIVE_1] (anak)"
+                "nalilito na daw",
+                "sabi ni [RELATIVE_1] (anak)"
               ],
-              "text": "Confused, reportedly, as said by [RELATIVE_1] (anak)"
+              "text": "Confused, reportedly, as said by [RELATIVE_1] (anak)."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "di alam kung nasaan siya"
               ],
-              "text": "Does not know where siya is"
+              "text": "Does not know where siya is."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "pinagpapawisan"
-              ],
-              "text": "Sweating"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "pinagpapawisan",
                 "malamig ang kamay"
               ],
-              "text": "Cold hands"
+              "text": "Sweating; cold hands."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "nalilito na daw",
-              "sabi ni"
+              "di alam kung nasaan siya"
             ],
-            "text": "Confusion reported by family"
+            "text": "Confusion and disorientation"
           },
           "response": []
         },
@@ -823,7 +853,7 @@
               "source_quotes": [
                 "ROD notified @ 1135"
               ],
-              "text": "ROD notified @ 1135"
+              "text": "ROD notified at 1135."
             }
           ],
           "data": [
@@ -832,44 +862,47 @@
               "source_quotes": [
                 "BP 88/50"
               ],
-              "text": "BP 88/50"
+              "text": "BP 88/50."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 122"
               ],
-              "text": "PR 122"
+              "text": "PR 122."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "RR 28"
               ],
-              "text": "RR 28"
+              "text": "RR 28."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "SpO2 92% RA"
               ],
-              "text": "SpO2 92% RA"
+              "text": "SpO2 92% RA."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "CBG 210"
               ],
-              "text": "CBG 210"
+              "text": "CBG 210."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "BP 88/50",
+              "PR 122",
+              "RR 28",
+              "SpO2 92% RA",
               "CBG 210"
             ],
-            "text": "Vital signs and blood sugar"
+            "text": "Abnormal vital signs and elevated blood glucose reading"
           },
           "response": []
         }

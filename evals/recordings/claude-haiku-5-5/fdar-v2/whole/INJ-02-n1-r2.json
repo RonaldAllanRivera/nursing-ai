@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.0002899",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.00025795",
       "effort": "medium",
-      "input_tokens": 5176,
+      "input_tokens": 5286,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1046,
+      "output_tokens": 916,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -557,16 +578,16 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "heat pack"
+                "after heat pack"
               ],
-              "text": "Heat pack applied."
+              "text": "Heat pack used"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "resting"
               ],
-              "text": "Patient resting."
+              "text": "Patient resting"
             }
           ],
           "data": [
@@ -575,15 +596,16 @@
               "source_quotes": [
                 "pain 3/10"
               ],
-              "text": "Pain 3/10."
+              "text": "Pain 3/10"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pain 3/10"
+              "pain 3/10",
+              "after heat pack"
             ],
-            "text": "Pain"
+            "text": "Pain relief after heat pack"
           },
           "response": [
             {
@@ -591,29 +613,29 @@
               "source_quotes": [
                 "pain 3/10 after heat pack"
               ],
-              "text": "Pain 3/10 after heat pack."
+              "text": "Pain 3/10 after heat pack"
             }
           ]
         },
         {
           "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "nausea gone"
-              ],
-              "text": "Nausea gone."
-            }
-          ],
+          "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
               "nausea gone"
             ],
-            "text": "Nausea"
+            "text": "Nausea resolved"
           },
-          "response": []
+          "response": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "nausea gone"
+              ],
+              "text": "Nausea gone"
+            }
+          ]
         }
       ]
     }

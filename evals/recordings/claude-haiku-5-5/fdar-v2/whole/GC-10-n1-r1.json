@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000242755",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000261205",
       "effort": "medium",
-      "input_tokens": 6567,
+      "input_tokens": 6757,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 826,
+      "output_tokens": 896,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +816,7 @@
               "source_quotes": [
                 "ROD informed @ 1810"
               ],
-              "text": "ROD informed at 1810"
+              "text": "ROD informed at 1810."
             }
           ],
           "data": [
@@ -790,14 +825,14 @@
               "source_quotes": [
                 "ayaw inumin ang 6pm meds"
               ],
-              "text": "Refuses to take the 6pm meds"
+              "text": "Refuses to take the 6pm medicines."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "nahihilo daw pag umiinom"
               ],
-              "text": "Reportedly feels dizzy when taking them"
+              "text": "Reportedly feels dizzy when taking medicines."
             }
           ],
           "focus": {
@@ -806,7 +841,7 @@
               "ayaw inumin ang 6pm meds",
               "nahihilo daw pag umiinom"
             ],
-            "text": "Refusal of evening medications with reported dizziness"
+            "text": "Refusal of 6pm medicines with reported dizziness"
           },
           "response": []
         }

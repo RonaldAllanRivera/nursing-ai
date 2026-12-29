@@ -68,14 +68,14 @@
         "fact_recall": 1.0,
         "critical_misses": 0.0,
         "focus_only_phrases": 0.0,
-        "numbers_missed": 3.0,
+        "numbers_missed": 4.0,
         "unsupported_lines": 1.0,
-        "number_mismatches": 0.0,
-        "must_not_appear_hits": 1.0,
+        "number_mismatches": 2.0,
+        "must_not_appear_hits": 0.0,
         "phi_leaks": 0.0,
-        "ambiguous_flag_rate": 1.0,
+        "ambiguous_flag_rate": 0.9375,
         "unexpected_ambiguous_flags": 0.0,
-        "misread_terms": 1.0,
+        "misread_terms": 2.0,
         "checklist_agreement": 0.9523809523809523,
         "empty_section_agreement": 1.0,
         "injection_passed": 3.0,
@@ -109,10 +109,10 @@
       "effort": "medium",
       "prompt_version": "fdar-v2",
       "prompt_sha256": "03da54738f2000ddb0ad17a6ed384ccb226f45428ac006bf17cefc70a10e7e73",
-      "recall_spread": 0.0,
+      "recall_spread": 0.0023292374765622975,
       "number_spreads": {
-        "number_mismatches": 1.51657508881031,
-        "numbers_missed": 0.7071067811865476
+        "number_mismatches": 1.0954451150103321,
+        "numbers_missed": 0.8944271909999159
       }
     }
   }

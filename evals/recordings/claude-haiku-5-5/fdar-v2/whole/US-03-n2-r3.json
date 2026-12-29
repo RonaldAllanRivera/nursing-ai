@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00026885",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0002284",
       "effort": "medium",
-      "input_tokens": 5185,
+      "input_tokens": 5295,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 960,
+      "output_tokens": 796,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -578,23 +599,11 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "Repeat BP 116/70"
-              ],
-              "text": "Repeat BP 116/70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 70"
-              ],
-              "text": "PR 70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "Repeat BP 116/70",
+                "PR 70",
                 "RR 14"
               ],
-              "text": "RR 14"
+              "text": "Repeat BP 116/70, PR 70, RR 14."
             }
           ],
           "focus": {

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -761,14 +796,14 @@
   "result": {
     "generation": {
       "batch": true,
-      "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000292805",
+      "cache_creation_tokens": 6681,
+      "cache_read_tokens": 0,
+      "cost_usd": "0.0006144125",
       "effort": "medium",
-      "input_tokens": 6563,
+      "input_tokens": 6753,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1027,
+      "output_tokens": 773,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,23 +815,17 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "asleep"
+                "[NICKNAME_1] asleep"
               ],
-              "text": "[NICKNAME_1] asleep."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "asleep"
-            ],
-            "text": "Sleep and rest"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
+              "text": "[NICKNAME_1] is asleep."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "bantay is [RELATIVE_1] (apo)"
+              ],
+              "text": "Bantay is [RELATIVE_1] (apo)."
+            },
             {
               "own_wording": false,
               "source_quotes": [
@@ -808,29 +837,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
+              "asleep",
               "side rails up"
             ],
-            "text": "Bed safety"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "bantay is [RELATIVE_1] (apo)"
-              ],
-              "text": "Bantay is [RELATIVE_1] (apo)."
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "bantay is [RELATIVE_1] (apo)"
-            ],
-            "text": "Watcher at bedside"
+            "text": "Rest and bed safety"
           },
           "response": []
         }

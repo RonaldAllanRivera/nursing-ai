@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000249105",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000229805",
       "effort": "medium",
-      "input_tokens": 6549,
+      "input_tokens": 6739,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 855,
+      "output_tokens": 774,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,23 +815,23 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "ok na daw"
+                "nkatulog ulet"
               ],
-              "text": "Reportedly okay now."
+              "text": "Patient fell asleep again"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "nkatulog ulet"
+                "ok na daw"
               ],
-              "text": "Fell asleep again."
+              "text": "Reportedly okay now"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "02 sat 96%"
               ],
-              "text": "O2 saturation 96%."
+              "text": "02 sat 96%"
             }
           ],
           "focus": {
@@ -804,7 +839,7 @@
             "source_quotes": [
               "nkatulog ulet"
             ],
-            "text": "Sleep and rest"
+            "text": "Sleep"
           },
           "response": []
         }

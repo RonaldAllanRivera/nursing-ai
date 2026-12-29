@@ -3249,11 +3249,31 @@ def test_a_medicine_in_the_nurses_edit_or_a_summary_is_compared_too() -> None:
         ("MS 2 mg IV given", "Morphine 2 mg IV given."),
         ("morphine 2 mg IV given", "MS 2 mg IV given."),
         ("sliding scale insulin 4 units SC", "SSI 4 units SC."),
+        ("PCM 500 mg PO given", "Paracetamol 500 mg PO given."),
+        ("paracetamol 500 mg PO given", "PCM 500 mg PO given."),
+        ("Biogesic 500 mg PO given", "Paracetamol 500 mg PO given."),
+        ("KCl 20 mEq PO given", "Potassium chloride 20 mEq PO given."),
+        ("MTX 15 mg PO given", "Methotrexate 15 mg PO given."),
+        ("norepi 4 mcg/min IV", "Norepinephrine 4 mcg/min IV."),
     ],
 )
 def test_an_expanded_abbreviation_is_found(quote: str, text: str) -> None:
     line = _check(quote, text, [quote])
     assert line.status is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("quote", "text"),
+    [
+        ("PCM 500 mg PO given", "Ibuprofen 500 mg PO given."),
+        ("sodium chloride 20 mEq PO given", "KCl 20 mEq PO given."),
+        ("KCl 20 mEq PO given", "Calcium chloride 20 mEq PO given."),
+        ("norepi 4 mcg/min IV", "Epinephrine 4 mcg/min IV."),
+        ("MTX 15 mg PO given", "Metoprolol 15 mg PO given."),
+    ],
+)
+def test_a_medicines_short_form_never_vouches_for_another_medicine(quote: str, text: str) -> None:
+    assert _check(quote, text, [quote]).status is LineStatus.NO_SOURCE
 
 
 @pytest.mark.parametrize(

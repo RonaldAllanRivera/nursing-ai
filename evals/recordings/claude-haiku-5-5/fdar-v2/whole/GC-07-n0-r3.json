@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000590355",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000624805",
       "effort": "medium",
-      "input_tokens": 6629,
+      "input_tokens": 6819,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 2204,
+      "output_tokens": 2338,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +816,7 @@
               "source_quotes": [
                 "for CBC w/ platelet"
               ],
-              "text": "For CBC w/ platelet"
+              "text": "CBC with platelet planned"
             }
           ],
           "data": [
@@ -790,7 +825,7 @@
               "source_quotes": [
                 "received from ER per stretcher"
               ],
-              "text": "Received from ER by stretcher"
+              "text": "Received from ER per stretcher"
             },
             {
               "own_wording": false,
@@ -804,51 +839,30 @@
               "source_quotes": [
                 "c/o lagnat x3 days"
               ],
-              "text": "Complains of fever, x3 days"
+              "text": "Complains of fever x3 days"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "masakit ang ulo"
               ],
-              "text": "Complains of masakit ang ulo"
+              "text": "Complains of head pain"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BT 38.6"
+                "BT 38.6 PR 104 RR 20 BP 110/70"
               ],
-              "text": "BT 38.6"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 104"
-              ],
-              "text": "PR 104"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 20"
-              ],
-              "text": "RR 20"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "BP 110/70"
-              ],
-              "text": "BP 110/70"
+              "text": "BT 38.6, PR 104, RR 20, BP 110/70"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "lagnat",
+              "lagnat x3 days",
               "masakit ang ulo"
             ],
-            "text": "Fever and headache"
+            "text": "Fever and headache on arrival from ER"
           },
           "response": []
         },
@@ -860,7 +874,7 @@
               "source_quotes": [
                 "IVF PNSS 1L @ L hand"
               ],
-              "text": "IVF PNSS 1L @ L hand"
+              "text": "IV fluid PNSS 1 L at left hand"
             }
           ],
           "focus": {
@@ -868,7 +882,7 @@
             "source_quotes": [
               "IVF PNSS 1L @ L hand"
             ],
-            "text": "IV fluid infusion"
+            "text": "IV fluid running at left hand"
           },
           "response": [
             {

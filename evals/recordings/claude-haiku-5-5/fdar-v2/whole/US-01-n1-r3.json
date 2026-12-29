@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00025295",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.00025075",
       "effort": "medium",
-      "input_tokens": 5192,
+      "input_tokens": 5302,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 895,
+      "output_tokens": 884,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -560,21 +581,21 @@
               "source_quotes": [
                 "Ambulated to bathroom w/o assist"
               ],
-              "text": "Ambulated to bathroom without assistance"
+              "text": "Ambulated to bathroom without assist."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "gait steady"
               ],
-              "text": "Gait steady"
+              "text": "Gait steady."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "PR 88 after walking"
               ],
-              "text": "PR 88 after walking"
+              "text": "PR 88 after walking."
             }
           ],
           "focus": {
@@ -582,7 +603,7 @@
             "source_quotes": [
               "Ambulated to bathroom w/o assist"
             ],
-            "text": "Mobility and ambulation"
+            "text": "Mobility and walking"
           },
           "response": []
         },
@@ -594,7 +615,7 @@
               "source_quotes": [
                 "Denies chest pain"
               ],
-              "text": "Denies chest pain"
+              "text": "Denies chest pain."
             }
           ],
           "focus": {

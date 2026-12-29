@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000371205",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000345905",
       "effort": "medium",
-      "input_tokens": 6586,
+      "input_tokens": 6776,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1336,
+      "output_tokens": 1231,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -783,7 +818,20 @@
                 "[NICKNAME_1] awake"
               ],
               "text": "[NICKNAME_1] is awake."
-            },
+            }
+          ],
+          "focus": {
+            "own_wording": true,
+            "source_quotes": [
+              "awake"
+            ],
+            "text": "Level of consciousness"
+          },
+          "response": []
+        },
+        {
+          "action": [],
+          "data": [
             {
               "own_wording": false,
               "source_quotes": [
@@ -796,7 +844,7 @@
               "source_quotes": [
                 "walang DOB"
               ],
-              "text": "No DOB."
+              "text": "Walang DOB noted."
             },
             {
               "own_wording": false,
@@ -816,9 +864,10 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "awake"
+              "walang lagnat",
+              "denies chest pain & headache"
             ],
-            "text": "General assessment and vital signs"
+            "text": "Fever, symptoms and vital signs"
           },
           "response": []
         }

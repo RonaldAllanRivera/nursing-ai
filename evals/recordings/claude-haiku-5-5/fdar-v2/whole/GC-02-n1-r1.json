@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000325005",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000289705",
       "effort": "medium",
-      "input_tokens": 6592,
+      "input_tokens": 6782,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1150,
+      "output_tokens": 1005,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -783,16 +818,15 @@
                 "ayaw kumain ng breakfast",
                 "konti lang lugaw kinain"
               ],
-              "text": "Doesn't want to eat breakfast; ate only a little lugaw."
+              "text": "Refused to eat breakfast; ate only a small amount of lugaw."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "ayaw kumain ng breakfast",
-              "konti lang lugaw kinain"
+              "ayaw kumain ng breakfast"
             ],
-            "text": "Poor oral intake at breakfast"
+            "text": "Reduced food intake at breakfast"
           },
           "response": []
         },
@@ -805,7 +839,7 @@
                 "sabi ni [RELATIVE_1] (anak)",
                 "di nakatulog si pt kagabi kasi inuubo"
               ],
-              "text": "Per [RELATIVE_1] (anak), patient did not sleep last night because of coughing."
+              "text": "Per [RELATIVE_1] (anak), the patient did not sleep last night because of coughing."
             }
           ],
           "focus": {
@@ -813,7 +847,7 @@
             "source_quotes": [
               "di nakatulog si pt kagabi kasi inuubo"
             ],
-            "text": "Disturbed sleep related to coughing"
+            "text": "Poor sleep, associated with coughing"
           },
           "response": []
         }

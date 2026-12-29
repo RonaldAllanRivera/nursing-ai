@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.000219",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0000918",
       "effort": "medium",
-      "input_tokens": 5188,
+      "input_tokens": 5298,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 760,
+      "output_tokens": 249,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -559,7 +580,7 @@
               "source_quotes": [
                 "repositioned w/ pillow"
               ],
-              "text": "Repositioned with a pillow."
+              "text": "Repositioned patient with a pillow."
             },
             {
               "own_wording": false,
@@ -573,17 +594,24 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "Woke c/o pain 5/10 L knee"
+                "Woke c/o pain"
               ],
-              "text": "Woke complaining of pain 5/10 L knee."
+              "text": "Patient woke up complaining of pain."
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "pain 5/10 L knee"
+              ],
+              "text": "Pain rated 5/10 in the L knee."
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "pain 5/10 L knee"
+              "c/o pain 5/10 L knee"
             ],
-            "text": "Pain in left knee"
+            "text": "Pain in the left knee"
           },
           "response": []
         }

@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000227405",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000246355",
       "effort": "medium",
-      "input_tokens": 6565,
+      "input_tokens": 6755,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 765,
+      "output_tokens": 837,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,14 +816,14 @@
               "source_quotes": [
                 "ROD informed @ 1350"
               ],
-              "text": "ROD informed @ 1350."
+              "text": "ROD informed at 1350."
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "for repeat CBC tomorrow AM per ROD"
               ],
-              "text": "For repeat CBC tomorrow AM per ROD."
+              "text": "Repeat CBC planned for tomorrow AM per ROD."
             }
           ],
           "data": [
@@ -803,9 +838,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "platelet count 90,000"
+              "platelet count"
             ],
-            "text": "Platelet count and repeat lab test"
+            "text": "Platelet count result and follow-up"
           },
           "response": []
         }

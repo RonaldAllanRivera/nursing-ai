@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000425055",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000451755",
       "effort": "medium",
-      "input_tokens": 6618,
+      "input_tokens": 6808,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1545,
+      "output_tokens": 1648,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,10 +815,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "nagsuka daw kaninang madaling araw x2",
-                "sabi ng bantay"
+                "nagsuka daw kaninang madaling araw x2 sabi ng bantay"
               ],
-              "text": "Vomited x2 earlier this early morning, per the watcher."
+              "text": "Reportedly vomited x2 earlier this early morning, according to the watcher"
             }
           ],
           "focus": {
@@ -791,7 +825,7 @@
             "source_quotes": [
               "nagsuka"
             ],
-            "text": "Vomiting episodes"
+            "text": "Vomiting episodes reported by the watcher"
           },
           "response": []
         },
@@ -801,17 +835,29 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "IVF PNSS 1L @ L hand",
-                "level 700cc",
+                "IVF PNSS 1L @ L hand"
+              ],
+              "text": "IVF PNSS 1L @ L hand"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "level 700cc"
+              ],
+              "text": "Level 700cc"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
                 "infusing well"
               ],
-              "text": "IVF PNSS 1L running at L hand, level 700cc, infusing well."
+              "text": "Infusing well"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "IVF PNSS 1L"
+              "IVF PNSS 1L @ L hand"
             ],
             "text": "IV fluid infusion"
           },
@@ -823,10 +869,37 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "awake",
-                "BT 37.9 PR 98 RR 20 BP 100/70"
+                "[NICKNAME_1] awake"
               ],
-              "text": "[NICKNAME_1] awake. BT 37.9, PR 98, RR 20, BP 100/70."
+              "text": "[NICKNAME_1] awake"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 37.9"
+              ],
+              "text": "BT 37.9"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 98"
+              ],
+              "text": "PR 98"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 20"
+              ],
+              "text": "RR 20"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BP 100/70"
+              ],
+              "text": "BP 100/70"
             }
           ],
           "focus": {
@@ -834,7 +907,7 @@
             "source_quotes": [
               "awake"
             ],
-            "text": "Alertness and vital signs"
+            "text": "General status and vital signs"
           },
           "response": []
         }

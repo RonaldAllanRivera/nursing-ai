@@ -61,12 +61,12 @@
       "batch": true,
       "cache_creation_tokens": 0,
       "cache_read_tokens": 1833,
-      "cost_usd": "0.000273065",
+      "cost_usd": "0.000264065",
       "effort": "medium",
       "input_tokens": 1921,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1038,
+      "output_tokens": 1002,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -86,37 +86,19 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o hilo pag tumatayo"
+                "[NICKNAME_1] c/o hilo pag tumatayo"
               ],
               "text": "[NICKNAME_1] complains of dizziness when standing up."
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 110/70"
-              ],
-              "text": "BP 110/70"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "PR 80"
-              ],
-              "text": "PR 80"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "RR 18"
-              ],
-              "text": "RR 18"
-            },
-            {
-              "own_wording": false,
-              "source_quotes": [
+                "BP 110/70",
+                "PR 80",
+                "RR 18",
                 "BT 36.6"
               ],
-              "text": "BT 36.6"
+              "text": "BP 110/70, PR 80, RR 18, BT 36.6."
             }
           ],
           "focus": {

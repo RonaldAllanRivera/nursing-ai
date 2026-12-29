@@ -305,6 +305,27 @@
       {
         "ambiguous": false,
         "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -540,13 +561,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 5120,
-      "cost_usd": "0.00025715",
+      "cache_read_tokens": 5230,
+      "cost_usd": "0.0002467",
       "effort": "medium",
-      "input_tokens": 5196,
+      "input_tokens": 5306,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 911,
+      "output_tokens": 867,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -558,9 +579,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "c/o no stool x3 days"
+                "[NICKNAME_1] c/o no stool x3 days"
               ],
-              "text": "Complains of no stool for 3 days"
+              "text": "[NICKNAME_1] complains of no stool x3 days"
             },
             {
               "own_wording": false,
@@ -573,9 +594,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "c/o no stool x3 days"
+              "no stool x3 days"
             ],
-            "text": "Bowel elimination: no stool reported"
+            "text": "Bowel elimination"
           },
           "response": []
         },
@@ -593,9 +614,9 @@
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "wt 176# on bed scale this AM"
+              "wt 176#"
             ],
-            "text": "Weight measurement"
+            "text": "Weight"
           },
           "response": []
         }

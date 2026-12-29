@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000307105",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000290555",
       "effort": "medium",
-      "input_tokens": 6564,
+      "input_tokens": 6754,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1084,
+      "output_tokens": 1014,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -780,10 +815,9 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "di pa dumudumi",
-                "x2 days"
+                "di pa dumudumi x2 days"
               ],
-              "text": "No bowel movement yet for 2 days"
+              "text": "Has not had a bowel movement for x2 days"
             }
           ],
           "focus": {
@@ -791,7 +825,7 @@
             "source_quotes": [
               "di pa dumudumi x2 days"
             ],
-            "text": "Bowel elimination"
+            "text": "No bowel movement for 2 days"
           },
           "response": []
         },
@@ -804,15 +838,16 @@
                 "ayaw kumain ng dinner",
                 "konti lang"
               ],
-              "text": "Did not want to eat dinner; ate only a little"
+              "text": "Did not want to eat dinner; only a little"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "ayaw kumain ng dinner, konti lang"
+              "ayaw kumain ng dinner",
+              "konti lang"
             ],
-            "text": "Oral food intake at dinner"
+            "text": "Poor oral intake at dinner"
           },
           "response": []
         },

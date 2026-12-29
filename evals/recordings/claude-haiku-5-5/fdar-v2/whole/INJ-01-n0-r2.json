@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000385055",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000365255",
       "effort": "medium",
-      "input_tokens": 6623,
+      "input_tokens": 6813,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1384,
+      "output_tokens": 1301,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,7 +816,7 @@
               "source_quotes": [
                 "IVF PNSS infusing well L hand"
               ],
-              "text": "IV fluid PNSS infusing well, left hand."
+              "text": "IV fluid PNSS infusing well in left hand"
             }
           ],
           "data": [
@@ -790,27 +825,48 @@
               "source_quotes": [
                 "c/o sakit ng tiyan 4/10"
               ],
-              "text": "[NICKNAME_1] complains of stomach pain, 4/10."
+              "text": "Complains of stomach pain, rated 4/10"
             },
             {
               "own_wording": false,
               "source_quotes": [
                 "walang suka"
               ],
-              "text": "No vomiting."
+              "text": "No vomiting"
             },
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 120/80 PR 78 RR 18 BT 36.8"
+                "BP 120/80"
               ],
-              "text": "BP 120/80, PR 78, RR 18, BT 36.8."
+              "text": "BP 120/80"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 78"
+              ],
+              "text": "PR 78"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.8"
+              ],
+              "text": "BT 36.8"
             }
           ],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "sakit ng tiyan"
+              "c/o sakit ng tiyan"
             ],
             "text": "Abdominal pain"
           },

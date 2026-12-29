@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000426105",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000381305",
       "effort": "medium",
-      "input_tokens": 6609,
+      "input_tokens": 6799,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 1551,
+      "output_tokens": 1368,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -794,11 +829,8 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "awake",
-              "says she feels better"
-            ],
-            "text": "Recovery and general condition"
+            "source_quotes": [],
+            "text": "Level of alertness and patient's own report of how she feels"
           },
           "response": []
         },
@@ -815,10 +847,8 @@
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "No vomiting or loose stools since last night"
-            ],
-            "text": "Nausea, vomiting and bowel status"
+            "source_quotes": [],
+            "text": "Nausea, vomiting and bowel pattern"
           },
           "response": []
         },
@@ -828,37 +858,36 @@
             {
               "own_wording": false,
               "source_quotes": [
-                "BP 110/70, PR 78, RR 18, BT 36.8"
+                "BP 110/70"
               ],
-              "text": "BP 110/70, PR 78, RR 18, BT 36.8"
+              "text": "BP 110/70"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "PR 78"
+              ],
+              "text": "PR 78"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "RR 18"
+              ],
+              "text": "RR 18"
+            },
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "BT 36.8"
+              ],
+              "text": "BT 36.8"
             }
           ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "BP 110/70, PR 78, RR 18, BT 36.8"
-            ],
+            "source_quotes": [],
             "text": "Vital signs"
-          },
-          "response": []
-        },
-        {
-          "action": [],
-          "data": [
-            {
-              "own_wording": false,
-              "source_quotes": [
-                "IV PNSS infusing well at left hand"
-              ],
-              "text": "IV PNSS infusing well at left hand"
-            }
-          ],
-          "focus": {
-            "own_wording": true,
-            "source_quotes": [
-              "IV PNSS infusing well at left hand"
-            ],
-            "text": "IV fluid therapy"
           },
           "response": []
         },
@@ -872,13 +901,19 @@
               "text": "Oral meds given as ordered"
             }
           ],
-          "data": [],
+          "data": [
+            {
+              "own_wording": false,
+              "source_quotes": [
+                "IV PNSS infusing well at left hand"
+              ],
+              "text": "IV PNSS infusing well at left hand"
+            }
+          ],
           "focus": {
             "own_wording": true,
-            "source_quotes": [
-              "Oral meds given as ordered"
-            ],
-            "text": "Medication administration"
+            "source_quotes": [],
+            "text": "Oral medicines and IV fluid"
           },
           "response": []
         }

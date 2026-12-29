@@ -312,6 +312,41 @@
       {
         "ambiguous": false,
         "meanings": [
+          "paracetamol"
+        ],
+        "term": "PCM"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "paracetamol (a Philippine brand name)"
+        ],
+        "term": "Biogesic"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "potassium (as potassium chloride)"
+        ],
+        "term": "KCl"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "methotrexate"
+        ],
+        "term": "MTX"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
+          "norepinephrine"
+        ],
+        "term": "norepi"
+      },
+      {
+        "ambiguous": false,
+        "meanings": [
           "resident on duty (the doctor covering the ward)"
         ],
         "term": "ROD"
@@ -762,13 +797,13 @@
     "generation": {
       "batch": true,
       "cache_creation_tokens": 0,
-      "cache_read_tokens": 6491,
-      "cost_usd": "0.000166305",
+      "cache_read_tokens": 6681,
+      "cost_usd": "0.000161005",
       "effort": "medium",
-      "input_tokens": 6538,
+      "input_tokens": 6728,
       "latency_ms": 0,
       "model": "claude-haiku-5-5",
-      "output_tokens": 526,
+      "output_tokens": 501,
       "prompt_version": "fdar-v2",
       "provider": "anthropic"
     },
@@ -781,17 +816,16 @@
               "source_quotes": [
                 "MS given IVTT as ordered"
               ],
-              "text": "MS given IVTT as ordered"
+              "text": "MS given IVTT as ordered."
             }
           ],
           "data": [],
           "focus": {
             "own_wording": true,
             "source_quotes": [
-              "MS given IVTT",
-              "as ordered"
+              "MS given IVTT as ordered"
             ],
-            "text": "Medication given through the IV line as ordered"
+            "text": "Medication administration as ordered"
           },
           "response": []
         }
