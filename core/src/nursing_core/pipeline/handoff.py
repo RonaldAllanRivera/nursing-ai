@@ -90,7 +90,9 @@ def check_handoff(
         if not quotes or (section is SbarSection.RECOMMENDATION and line.own_wording):
             status, mismatches = LineStatus.NO_SOURCE, []
         else:
-            status, mismatches = assess_text(text, quotes, line.own_wording, source, units)
+            status, mismatches = assess_text(
+                text, quotes, line.own_wording, source, units, pack.sources
+            )
         _, ambiguous = scan_quotes(
             quotes, pack.source_text, glossary, locale, names=names, typed=typed
         )

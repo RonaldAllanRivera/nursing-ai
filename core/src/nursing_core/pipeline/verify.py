@@ -285,6 +285,22 @@ given." and "Sleeping medication refused." give none. A function word ends the o
 promptly." reads the word before the verb instead, "ibuprofen". Both read-backs, the one before a
 dose and the one before a verb, stop at "of" or a function word.
 
+A clock time or a date is read as one, so "0100" is "01:00" and "6 PM" is "18:00". The line may
+give a time or date that the quoted text writes in any spelling, that the title of a cited note
+gives, or that a quoted chart row does; four digits count as a time only where they can't be a
+dose or a reading (`clock_times`). A reading a chart row holds must be at that row's time: "BP
+84/50 at 01:00." is flagged when the chart has 84/50 at 05:00 and another reading at 01:00.
+
+Known limits of the times:
+- A reading moved to another time inside a nurse's own note ("BP 84/50 at 0100" for "0100 BP
+  94/58, 0500 BP 84/50") is not caught: only chart rows tie a number to its time.
+- A time of one cited note's title may stand beside a reading of another cited note.
+- A line that writes some times before their readings and some after them may leave a reading
+  with no time, which is then not compared.
+
+Known limit of the medicines: the route is not compared, so "PO" passes for a note or a chart
+that says "IV".
+
 Known limits of that read, stated as they are:
 - Two medicines with no dose: "Given paracetamol and ibuprofen." reads only the first.
 - "Paracetamol for pain given." and "Ibuprofen for pain given." have no medicine word: the read
@@ -303,11 +319,12 @@ Known limits of that read, stated as they are:
 
 import re
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Self
 
+from nursing_core.domain.handoff import SourceSpan
 from nursing_core.domain.model_output import ModelLine
 from nursing_core.domain.notes import (
     DraftLine,
@@ -325,6 +342,13 @@ from nursing_core.domain.units import (
     WEIGHT_UNITS,
     Ucum,
     UnitDefaults,
+)
+from nursing_core.pipeline.clock_times import (
+    CalendarDate,
+    ClockTime,
+    calendar_dates,
+    clock_times,
+    times_of_readings,
 )
 from nursing_core.pipeline.drug_words import (
     GIVEN,
@@ -654,15 +678,167 @@ def _wrong_salt(text: str, source: str, found: list[Span]) -> bool:
     return False
 
 
+@dataclass(frozen=True, slots=True)
+class _Row:
+    """One line of a chart source: its times, and each number with what it measures."""
+
+    source_id: str
+    cited: bool  # whether a found quote overlaps it
+    span: Span
+    times: list[ClockTime]  # placed in the whole source text
+    numbers: list[tuple[NumberValue, str | None]]
+
+
+def _chart_rows(source: str, chart: SourceSpan, found: list[Span]) -> list[_Row]:
+    rows: list[_Row] = []
+    start = chart.start
+    for line in source[chart.start : chart.end].splitlines(keepends=True):
+        span = Span(start=start, end=start + len(line))
+        start = span.end
+        times = clock_times(line)
+        taken = [t.span for t in times] + [d.span for d in calendar_dates(line)]
+        numbers: list[tuple[NumberValue, str | None]] = []
+        for written, at in numbers_in(line):
+            if any(_overlaps(at, other) for other in taken):
+                continue
+            label = _label_before(_look_back(line, 0, at.start), past_at=True)
+            measure = None if label is None else _MEASURES.get(label)
+            numbers.append((number_value(written), measure))
+        rows.append(
+            _Row(
+                source_id=chart.id,
+                cited=any(_overlaps(q, span) for q in found),
+                span=span,
+                times=[
+                    replace(
+                        t,
+                        span=Span(start=t.span.start + span.start, end=t.span.end + span.start),
+                    )
+                    for t in times
+                ],
+                numbers=numbers,
+            )
+        )
+    return rows
+
+
+def _same_date(written: CalendarDate, given: CalendarDate) -> bool:
+    years = {written.year, given.year} - {None}
+    return (written.day, written.month) == (given.day, given.month) and len(years) < 2
+
+
+def _moved_readings(
+    text: str, line_times: list[ClockTime], source: str, rows: list[_Row], noted: set[NumberValue]
+) -> list[NumberMismatch]:
+    """A finding for each time of the line that is another reading's: the chart rows holding the
+    number are at other times, and a row of the same source without it is at this one. A number
+    the quoted notes write too (`noted`) is left alone: the line may give the nurse's reading."""
+    reads = _reads(text, numbers_in(text))
+    labels = _labels(text, reads, dose_readings(text, _LABELS))
+    taken = [t.span for t in line_times] + [d.span for d in calendar_dates(text)]
+    readings: list[tuple[Span, list[_Row]]] = []
+    for read in reads:
+        value = number_value(read.written)
+        if value in noted or any(_overlaps(read.span, other) for other in taken):
+            continue
+        label = labels.get(read.span.start)
+        measure = None if label is None else _MEASURES.get(label)
+        holding = [
+            row
+            for row in rows
+            if row.cited
+            and any(
+                number == value and (measure is None or of is None or of == measure)
+                for number, of in row.numbers
+            )
+        ]
+        if holding:
+            readings.append((read.span, holding))
+    written_at = times_of_readings(
+        text, [span for span, _ in readings], line_times, clause_ends(text)
+    )
+    out: dict[int, NumberMismatch] = {}
+    for (_, holding), at in zip(readings, written_at, strict=True):
+        minutes = {t.minutes for t in at}
+        if not minutes or any(t.minutes in minutes for row in holding for t in row.times):
+            continue
+        sources = {row.source_id for row in holding}
+        if not any(
+            t.minutes in minutes for row in rows if row.source_id in sources for t in row.times
+        ):
+            continue  # no reading's time at all: the number checks have it
+        span = Span(start=at[0].span.start, end=at[-1].span.end)
+        theirs = [t.span for row in holding for t in row.times]
+        right = theirs[0] if len(theirs) == 1 else None
+        out[span.start] = NumberMismatch(
+            kind=MismatchKind.VALUE,
+            draft_text=text[span.start : span.end],
+            draft_span=span,
+            note_text=None if right is None else source[right.start : right.end],
+            note_span=right,
+        )
+    return list(out.values())
+
+
+def _with_times(
+    text: str,
+    mismatches: list[NumberMismatch],
+    source: str,
+    found: list[Span],
+    sources: Sequence[SourceSpan],
+) -> list[NumberMismatch]:
+    """The findings with clock times and dates checked as such.
+
+    A time or date of the line is no finding when the quoted text writes it in any spelling, a
+    cited note's title gives it, or a quoted chart row does. Then each reading a chart row holds
+    must be at that row's time (`_moved_readings`).
+    """
+    line_times, line_dates = clock_times(text), calendar_dates(text)
+    if not line_times and not line_dates:
+        return mismatches
+    cited = [s for s in sources if any(s.start <= q.start < s.end for q in found)]
+    rows = [row for s in cited if s.kind == "chart" for row in _chart_rows(source, s, found)]
+    quoted_times = [t for t in clock_times(source) if any(_overlaps(q, t.span) for q in found)]
+    given: list[int] = []
+    dates = [d for d in calendar_dates(source) if any(_overlaps(q, d.span) for q in found)]
+    for note in (s for s in cited if s.kind == "note"):
+        given += [t.minutes for t in clock_times(note.title)]
+        dates += calendar_dates(note.title)
+    for row in (row for row in rows if row.cited):
+        given += [t.minutes for t in row.times]
+        dates += calendar_dates(source[row.span.start : row.span.end])
+    # A time of the quoted text counts when the line spells it another way: one written the same
+    # way is left to the number checks, which also see what it is written as ("CBG 0800").
+    typed = {source[t.span.start : t.span.end].casefold(): t.minutes for t in quoted_times}
+    respelled = [
+        t.span
+        for t in line_times
+        if text[t.span.start : t.span.end].casefold() not in typed and t.minutes in typed.values()
+    ]
+    excused = respelled + [t.span for t in line_times if t.minutes in given]
+    excused += [d.span for d in line_dates if any(_same_date(d, other) for other in dates)]
+    kept = [m for m in mismatches if not any(_overlaps(m.draft_span, e) for e in excused)]
+    noted = {
+        number_value(written)
+        for written, at in numbers_in(source)
+        if any(_overlaps(q, at) for q in found)
+        and any(s.kind == "note" and s.start <= at.start < s.end for s in cited)
+    }
+    moved = _moved_readings(text, line_times, source, rows, noted) if line_times else []
+    return sorted(kept + moved, key=lambda m: m.draft_span.start)
+
+
 def assess_text(
     text: str,
     quotes: list[SourceQuote],
     own_wording: bool,
     source: MatchText,
     units: UnitDefaults,
+    sources: Sequence[SourceSpan] = (),
 ) -> tuple[LineStatus, list[NumberMismatch]]:
     """A line's status and the numbers that differ, from its quotes' spans in `source`: one
-    nurse's note, or every source of a handoff joined."""
+    nurse's note, or every source of a handoff joined. `sources` says where each one of a
+    handoff sits in it, for their titles and chart rows."""
     spans = [quote.span for quote in quotes]
     found = [span for span in spans if span is not None]
     if len(found) < len(spans) or (not own_wording and not quotes):
@@ -678,6 +854,7 @@ def assess_text(
     note_numbers = _note_numbers(source.raw, found, note_doses, note_frequencies)
     note = _Text.read(source.raw, note_doses, note_stops)
     mismatches = _mismatches(text, note_numbers, quote_texts, units, note, found, note_frequencies)
+    mismatches = _with_times(text, mismatches, source.raw, found, sources)
     if mismatches:
         return LineStatus.NUMBER_MISMATCH, mismatches
     return (LineStatus.SUMMARY if own_wording else LineStatus.SOURCE_FOUND), []
