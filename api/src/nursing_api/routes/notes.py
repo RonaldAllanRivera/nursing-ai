@@ -123,6 +123,7 @@ async def act_on_line(
     nurse: NurseDep,
     notes: NotesDep,
     patients: PatientsDep,
+    audit: AuditDep,
     if_match: IfMatch = None,
 ) -> NoteOut:
     """Confirm, edit, remove or restore one draft line."""
@@ -137,7 +138,15 @@ async def act_on_line(
         found.rough.text,
         found.patient.facility.units,  # the units in force now, not when the note was drafted
     )
-    if draft == found.note.draft:  # nothing changed: no new version
+    if draft == found.note.draft:
+        # Nothing changed, so no new version and no edit in the log: the answer is only a view.
+        await viewed(
+            audit,
+            nurse,
+            AuditKind.NOTE_VIEWED,
+            encounter_id=found.note.encounter_id,
+            subject_id=note_id,
+        )
         return answer(response, found, found.note)
     saved = await notes.save_draft(
         found.note.model_copy(update={"draft": draft}),

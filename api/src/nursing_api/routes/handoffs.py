@@ -5,13 +5,14 @@ from uuid import UUID, uuid4
 
 import structlog
 from fastapi import APIRouter, Depends, Header, Request, Response
-from nursing_core.domain.audit import AuditKind, AuditSource, NewAuditEvent
+from nursing_core.domain.audit import AuditKind
 from nursing_core.domain.errors import DailyCapReached, NotFound
 from nursing_core.domain.handoff import Handoff, HandoffMode
 from nursing_core.domain.jobs import JobKind, JobStatus
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.storage.handoffs import PgHandoffRepository
 
+from nursing_api.audit import viewed
 from nursing_api.deps import (
     AuditDep,
     ClockDep,
@@ -86,16 +87,18 @@ async def read_handoff(
                     job_id=str(handoff_id),
                     error_class=type(error).__name__,
                 )
-    await audit.record_view(
-        NewAuditEvent(
-            kind=AuditKind.HANDOFF_VIEWED,
-            source=AuditSource.API,
-            actor_id=nurse.user.id,
-            encounter_id=handoff.encounter_id,
-            subject_id=handoff.id,
-        )
-    )
+    await record_handoff_view(audit, nurse, handoff)
     return handoff_out(handoff, patient)
+
+
+async def record_handoff_view(audit: AuditDep, nurse: Nurse, handoff: Handoff) -> None:
+    await viewed(
+        audit,
+        nurse,
+        AuditKind.HANDOFF_VIEWED,
+        encounter_id=handoff.encounter_id,
+        subject_id=handoff.id,
+    )
 
 
 @router.post(
@@ -118,6 +121,7 @@ async def ask_for_handoff(
     notes: NotesDep,
     handoffs: HandoffsDep,
     queue: QueueDep,
+    audit: AuditDep,
     idempotency_key: Annotated[
         str | None,
         Header(
@@ -163,6 +167,9 @@ async def ask_for_handoff(
     # earlier failed send leaves behind; a duplicate message is harmless, one worker wins the claim.
     if stored.id == asked.id or stored.status is JobStatus.QUEUED:
         await queue.enqueue(stored.id, JobKind.HANDOFF)
+    # A repeat can answer with a draft already written, which is a view of the chart's text.
+    if stored.id != asked.id and stored.draft is not None:
+        await record_handoff_view(audit, nurse, stored)
     response.headers["Location"] = f"/api/v1/handoffs/{stored.id}"
     return handoff_out(stored, patient)
 

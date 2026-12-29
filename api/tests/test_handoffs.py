@@ -352,6 +352,35 @@ async def test_viewing_and_drafting_a_handoff_are_logged(
 
 
 @pytest.mark.asyncio
+async def test_asking_again_for_a_drafted_handoff_is_logged_as_a_view(
+    database_url: str, clock: MutableClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The repeat answers with the draft, as reading it does."""
+    models = ModelSpy([answer_turn()])
+    async with handoff_app(database_url, clock, models=models, toolboxes=ToolboxSpy()) as app:
+        async with client_for(app) as http:
+            await sign_in(http, PH_STAFF)
+            await seed_note(http)
+            await drain(app)
+
+            async def hold(job_id: UUID, kind: object = None) -> None:
+                del job_id, kind  # no worker takes it up yet
+
+            with monkeypatch.context() as held:
+                held.setattr(app.state.queue, "enqueue", hold)
+                asked = (await http.post(ASK, headers=KEY)).json()
+                handoff_id = UUID(asked["id"])
+                await http.post(ASK, headers=KEY)  # no draft yet: nothing of the chart to see
+                assert await audit_rows(app, "handoff_viewed", handoff_id) == 0
+            await app.state.queue.enqueue(handoff_id, JobKind.HANDOFF)
+            await drain(app)
+            again = await http.post(ASK, headers=KEY)
+        assert (again.json()["id"], again.json()["status"]) == (asked["id"], "succeeded")
+        assert again.json()["draft"] is not None
+        assert await audit_rows(app, "handoff_viewed", handoff_id) == 1
+
+
+@pytest.mark.asyncio
 async def test_the_other_sides_handoff_is_404(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch, clock: MutableClock
 ) -> None:

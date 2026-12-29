@@ -96,6 +96,29 @@ async def test_the_note_page_logs_its_own_kind_once(
 
 
 @pytest.mark.asyncio
+async def test_a_line_action_that_changes_nothing_is_logged_as_a_view(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    """It answers with the whole note, as opening it does."""
+    await sign_in(client, PH_STAFF)
+    note_id = await make_draft(app, client)
+    note = await app.state.notes.get_note(note_id)
+    line_id = note.draft.entries[0].data[0].id
+    path = f"/api/v1/notes/{note_id}/lines/{line_id}"
+    changed = await client.patch(path, json={"action": "remove"}, headers={"If-Match": '"v1"'})
+    assert (changed.status_code, changed.json()["version"]) == (200, 2)
+    assert await rows(app, AuditKind.NOTE_VIEWED) == []  # a change is logged as a change
+    again = await client.patch(path, json={"action": "remove"}, headers={"If-Match": '"v2"'})
+    assert (again.status_code, again.json()["version"]) == (200, 2)
+    (view,) = await rows(app, AuditKind.NOTE_VIEWED)
+    assert (view.actor_id, view.subject_id, view.encounter_id) == (
+        PH_STAFF,
+        note_id,
+        note.encounter_id,
+    )
+
+
+@pytest.mark.asyncio
 async def test_job_polls_are_not_views(app: FastAPI, client: httpx.AsyncClient) -> None:
     await sign_in(client, PH_STAFF)
     posted = await post_note(client, PH_CASE.patient_id, PH_CASE.rough_note.text, key="key-1")
