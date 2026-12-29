@@ -141,7 +141,8 @@ async def run_packed(
     """Code calls every named tool once, in order, then asks the model once for the draft.
 
     The shift's notes are the one source a draft can't go without: an answer for them that
-    failed stops the run. A chart tool that failed is left out and the run goes on. `locale`
+    failed stops the run. A chart tool that failed is left out and the run goes on; one whose
+    text can't be sent leaves its refusal sentence in its place. `locale`
     picks each glossary entry's meanings, so a glossary needs one.
     """
     if glossary is not None and locale is None:
@@ -158,6 +159,10 @@ async def run_packed(
                 if outcome.error is ToolError.UNSENDABLE:
                     raise NoteUnsendable("the shift's notes can't be sent")
                 raise ValueError("the shift's notes could not be read")
+            if outcome.error is ToolError.UNSENDABLE:
+                # The refusal sentence stands where the block would, so the draft can say a part
+                # of the chart is missing. It is no source.
+                texts.append(outcome.text)
             continue
         texts.append(outcome.text)
         collect_docs(docs, outcome.docs)

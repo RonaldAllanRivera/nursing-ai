@@ -513,3 +513,15 @@ def test_the_models_own_words_with_no_source_are_not_a_summary(section: str) -> 
     draft = _check(_draft(**{section: [line]}), [_note("n1", "Awake and calm.")])
     assert draft.lines[0].status is LineStatus.NO_SOURCE
     assert draft.lines[0].number_mismatches == []
+
+
+@pytest.mark.asyncio
+async def test_a_chart_part_that_cant_be_sent_is_said_to_be_missing() -> None:
+    answers = _all_answers()
+    refusal = "The chart holds text that can't be sent safely, so nothing is shown."
+    answers[ToolName.ALLERGIES] = ToolOutcome(refusal, error=ToolError.UNSENDABLE)
+    model = ScriptedAgentModel([_answer_turn()])
+    run = await _run(model, FakeToolbox(answers))
+    text = model.requests[0].messages[0].blocks[0]["text"]
+    assert f"\n\n{refusal}\n\n" in text
+    assert "allergies" not in [d.id for d in run.docs]
