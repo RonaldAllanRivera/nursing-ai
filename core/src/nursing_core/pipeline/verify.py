@@ -299,9 +299,18 @@ Known limits of the times:
 - A time of one cited note's title may stand beside a reading of another cited note.
 - A line that writes some times before their readings and some after them may leave a reading
   with no time, which is then not compared.
+- A dose written with no unit that equals the title's time passes: "Ceftriaxone 1800 given." under
+  a note titled 18:00.
 
 Known limit of the medicines: the route is not compared, so "PO" passes for a note or a chart
 that says "IV".
+
+Known limits of held and not given. Each of these passes against what the note says:
+- A list gives its verb to one medicine only: "Metoprolol given." for "metoprolol and losartan
+  held" or "Metoprolol, losartan held.", and "Losartan given." for "held metoprolol and losartan".
+- "hold", "on hold" and "omitted" are not read: "Metoprolol given." for "hold metoprolol".
+- Nor are Taglish verbs: "Metoprolol given." for "hindi binigay ang metoprolol".
+- Nor are "received" and "took": "Received metoprolol." for "metoprolol held".
 
 Known limits of that read, stated as they are:
 - Two medicines with no dose: "Given paracetamol and ibuprofen." reads only the first.
