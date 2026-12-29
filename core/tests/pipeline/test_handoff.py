@@ -697,3 +697,87 @@ def test_a_line_the_note_bears_out_is_not_lost_to_a_word_list_quote_beside_it() 
     quotes = (("n1", "NPO from midnight"), ("lookup_term", "nothing by mouth"))
     checked = _check(_draft(s=[_line("NPO from midnight", *quotes)]), _word_list_and_note())
     assert checked.lines[0].status is LineStatus.SOURCE_FOUND
+
+
+_ROWS = (
+    "18 Nov 2026 06:00: temperature 37.4 °C, pulse 84 /min, respiratory rate 18 /min,"
+    " blood pressure 132/80 mmHg, SpO2 97 %",
+    "18 Nov 2026 14:30: temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min,"
+    " blood pressure 124/76 mmHg, SpO2 95 %",
+    "18 Nov 2026 18:00: temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min,"
+    " blood pressure 106/64 mmHg, SpO2 92 %",
+    "18 Nov 2026 20:30: temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min,"
+    " blood pressure 98/58 mmHg, SpO2 94 %",
+)
+
+
+def _trend(line: str, *quoted: int | str) -> LineStatus:
+    """The line checked against the chart rows of those numbers, and a note for any text."""
+    chart = SourceDoc(id="vitals_trend", kind="chart", title="Vital signs", text="\n".join(_ROWS))
+    docs = [chart]
+    quotes = [("vitals_trend", _ROWS[q]) for q in quoted if isinstance(q, int)]
+    for text in (q for q in quoted if isinstance(q, str)):
+        docs.append(_titled("n3", "Rough note at 18 Nov 2026 20:30", text))
+        quotes.append(("n3", text))
+    return _check(_draft(a=[_line(line, *quotes)]), docs).lines[0].status
+
+
+@pytest.mark.parametrize(
+    ("line", "quoted"),
+    [
+        ("BP fell from 132/80 to 98/58 at 20:30.", (0, 3)),
+        ("BP fell from 132/80 to 98/58 at 20:30.", (0, "BP 98/58")),
+        ("BP at 06:00 was 132/80 and at 20:30 was 98/58.", (0, 3)),
+        ("BP dropping since 06:00: 132/80, 124/76, 106/64, 98/58.", (0, 1, 2, 3)),
+        ("At 20:30 BP 98/58, baseline 132/80.", (0, 3)),
+        ("At 20:30 BP 98/58, compared to 132/80 before the shift.", (0, 3)),
+        ("At 18:00 BP 106/64 and BP 98/58 at 20:30.", (2, 3)),
+        ("BP 132/80, 124/76 and 106/64 at 06:00, 14:30 and 18:00.", (0, 1, 2)),
+        (
+            "Worse from 06:00 (BP 132/80, PR 84) to 20:30 (BP 98/58, PR 112).",
+            (0, 3),
+        ),
+        ("BP 132/80 at 06:00, 98/58 at 20:30.", (0, "BP 98/58")),
+        ("BP down from 132/80 to 98/58 at 20:30.", (0, "BP 98/58")),
+        ("BP 132/80 before the shift, now 98/58.", (0, "BP 98/58")),
+        ("BP 98/58, ROD notified at 06:00.", (0, 3)),
+        ("PR 112. Seen again at 06:00.", (0, 3)),
+    ],
+)
+def test_a_time_belongs_only_to_the_nearest_reading_of_a_measure(
+    line: str, quoted: tuple[int | str, ...]
+) -> None:
+    assert _trend(line, *quoted) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BP 132/80 at 20:30.",
+        "PR 112 at 06:00.",
+        "At 06:00 BP 98/58.",
+        "BP 132/80 at 20:30 and 98/58 at 06:00.",
+        "BP fell from 98/58 at 06:00 to 132/80 at 20:30.",
+        "At 20:30 BP 98/58, down from 132/80 at 18:00.",
+        "BP 132/80, last checked 20:30.",
+    ],
+)
+def test_a_swapped_reading_is_still_flagged(line: str) -> None:
+    assert _trend(line, 0, 2, 3) is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_value_under_neither_spelling_of_its_measure_is_flagged() -> None:
+    line = "BP 140/90 at 06:00, 98/58 at 20:30."
+    assert _trend(line, 0, "BP 98/58") is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("line", "note"),
+    [
+        ("PR 84 at 06:00, 112 at 20:30.", "PR 112"),
+        ("RR 18 at 06:00, 28 at 20:30.", "RR 28"),
+        ("T 37.4 at 06:00, 38.1 at 20:30.", "T 38.1"),
+    ],
+)
+def test_a_chart_value_may_be_named_as_the_note_names_its_measure(line: str, note: str) -> None:
+    assert _trend(line, 0, note) is LineStatus.SOURCE_FOUND

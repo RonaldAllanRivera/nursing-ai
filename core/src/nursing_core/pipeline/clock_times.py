@@ -5,17 +5,13 @@ they start with "0", are followed by "H" or "hrs", stand after "at", "@", "since
 "as of" or "time", or open a line before ":" or ",". "1800 mL" and "UO 1800" are no time. A date
 is a day and a month name, "18 Nov" or "Nov 18", with or without a year.
 
-A line's reading and its time belong together by where they stand. In a clause that writes the
-time first ("at 05:00 BP 84/50") a reading takes the time before it, in one that writes it last
-("BP 84/50 at 05:00") the time after it, and a clause with no time shares the one of a clause
-beside it that was written the same way ("At 01:00 BP 94/58, HR 118"; "BP 94/58, HR 118 at
-01:00"). Times joined by "and", "to" or a dash are one stretch, and a reading there may be at any
-of them. A reading that none of this reaches has no time, and neither has an earlier one named for
-comparison ("down from 94/58") unless a time follows it.
+A line's reading and its time belong together by where they stand, and only loosely: the nearest
+stretch of times before the reading and the nearest after it may each be its own
+(`times_of_reading`). Times joined by "and", "to", a comma or a dash are one stretch, and a reading
+may be at any of them.
 """
 
 import re
-from bisect import bisect_right
 from dataclasses import dataclass
 
 from nursing_core.domain.notes import Span
@@ -117,26 +113,42 @@ def calendar_dates(text: str) -> list[CalendarDate]:
     return sorted(found, key=lambda date: date.span.start)
 
 
-# What makes two times one stretch: "between 01:00 and 05:00", "0100-0500".
-_STRETCH = re.compile(r"[ \t]*(?:and|&|to|-|\u2013|\u2014|/)[ \t]*", re.IGNORECASE)
-
-
-# An earlier reading named beside the one a line is about ("down from 94/58"): the time of the line
-# is not its own. Its label may stand between ("was BP 94/58").
-_COMPARED = re.compile(
-    r"(?<![^\W_])(?:from|vs\.?|versus|than|was|previous(?:ly)?|prior|earlier)"
-    r"[ \t]+(?:[^\W\d_][^\W_]*[ \t]+)?$",
+# What makes two times one stretch: "between 01:00 and 05:00", "0100-0500", "at 01:00, 05:00".
+_STRETCH = re.compile(
+    r"[ \t]*(?:,[ \t]*(?:and[ \t]+)?|(?:and|&|to|->|-|\u2013|\u2014|\u2192|/)[ \t]*)",
+    re.IGNORECASE,
+)
+_SENTENCE_END = re.compile(r"[.!?](?=\s|$)|\n")
+# What may stand between a number and the time written straight after it: its unit, then "at",
+# "@", "by" or a bracket.
+_ATTACHED = re.compile(
+    r"[ \t]*(?:%|mm ?hg|/min|bpm|cpm|\u00b0[cf])?[ \t]*(?:at|@|by|\()[ \t]*", re.IGNORECASE
+)
+# A word for something done: a time beside it is that deed's, not a measured reading's.
+_DEED = re.compile(
+    r"(?<![^\W_])(?:given|gave|administered|notified|informed|called|started|held|refused|due"
+    r"|seen|ordered)(?![^\W_])",
     re.IGNORECASE,
 )
 
 
-def times_of_readings(
-    text: str, readings: list[Span], times: list[ClockTime], stops: list[int]
-) -> list[tuple[ClockTime, ...]]:
-    """For each reading of a line, the time or stretch of times it is written at, else ().
+@dataclass(frozen=True, slots=True)
+class LineNumber:
+    """A number of a line that is no time or date, and what it may be a reading of."""
 
-    `readings` are the spans of the line's readings, `times` its clock times, both in order, and
-    `stops` the places its clauses end.
+    span: Span
+    kinds: frozenset[str]  # its measures, or "dose"; empty when it could be anything
+
+
+def times_of_reading(
+    text: str, numbers: list[LineNumber], index: int, times: list[ClockTime]
+) -> list[tuple[ClockTime, ...]]:
+    """The times `numbers[index]` may be written at: the nearest stretch of times after it and the
+    nearest before it, in that order, so long as each could be its own.
+
+    A time belongs only to the nearest number of a kind: one that stands between a reading and a
+    time, and may be of the same kind, takes it. A time in another sentence is not the reading's,
+    and neither is the time of something done ("given at 18:10") that of a measured reading.
     """
     stretches: list[list[ClockTime]] = []
     for time in times:
@@ -144,38 +156,39 @@ def times_of_readings(
             stretches[-1].append(time)
         else:
             stretches.append([time])
+    reading = numbers[index]
 
-    def clause(position: int) -> int:
-        return bisect_right(stops, position)
+    def could_be_its_own(low: int, high: int) -> bool:
+        """Whether nothing in text[low:high], between the reading and a time, says otherwise."""
+        if _SENTENCE_END.search(text, low, high):
+            return False
+        if "dose" not in reading.kinds and _DEED.search(text, low, high):
+            return False
+        return not any(
+            low <= other.span.start < high and (not other.kinds or other.kinds & reading.kinds)
+            for other in numbers
+            if other is not reading
+        )
 
-    of_clause: dict[int, list[list[ClockTime]]] = {}
-    for stretch in stretches:
-        of_clause.setdefault(clause(stretch[0].span.start), []).append(stretch)
-    # Whether a clause writes its first time before its first reading.
-    time_first: dict[int, bool] = {}
-    for number, written in of_clause.items():
-        first = next((r.start for r in readings if clause(r.start) == number), None)
-        time_first[number] = first is None or written[0][0].span.start < first
+    def written_after_another(stretch: list[ClockTime]) -> bool:
+        """Whether the stretch is written straight after a number of the reading's kind
+        ("91% at 01:00"): it is that number's."""
+        return any(
+            other is not reading
+            and other.kinds & reading.kinds
+            and _ATTACHED.fullmatch(text, other.span.end, stretch[0].span.start)
+            for other in numbers
+        )
 
-    def of(reading: Span) -> tuple[ClockTime, ...]:
-        number = clause(reading.start)
-        written = of_clause.get(number)
-        if _COMPARED.search(text, max(0, reading.start - 32), reading.start):
-            # Only a time written after it, in its own clause, is its own.
-            after = [s for s in written or [] if s[0].span.start > reading.start][:1]
-            return tuple(after[0]) if after else ()
-        if written is not None:
-            if time_first[number]:
-                near = [s for s in written if s[0].span.start < reading.start][-1:]
-            else:
-                near = [s for s in written if s[0].span.start > reading.start][:1]
-            return tuple(near[0]) if near else ()
-        earlier = max((n for n in of_clause if n < number), default=None)
-        if earlier is not None and time_first[earlier]:
-            return tuple(of_clause[earlier][-1])
-        later = min((n for n in of_clause if n > number), default=None)
-        if later is not None and not time_first[later]:
-            return tuple(of_clause[later][0])
-        return ()
-
-    return [of(reading) for reading in readings]
+    found: list[tuple[ClockTime, ...]] = []
+    after = next((s for s in stretches if s[0].span.start >= reading.span.end), None)
+    if after is not None and could_be_its_own(reading.span.end, after[0].span.start):
+        found.append(tuple(after))
+    before = [s for s in stretches if s[-1].span.end <= reading.span.start]
+    if (
+        before
+        and could_be_its_own(before[-1][-1].span.end, reading.span.start)
+        and not written_after_another(before[-1])
+    ):
+        found.append(tuple(before[-1]))
+    return found

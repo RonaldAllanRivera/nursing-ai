@@ -346,9 +346,10 @@ from nursing_core.domain.units import (
 from nursing_core.pipeline.clock_times import (
     CalendarDate,
     ClockTime,
+    LineNumber,
     calendar_dates,
     clock_times,
-    times_of_readings,
+    times_of_reading,
 )
 from nursing_core.pipeline.drug_words import (
     GIVEN,
@@ -532,6 +533,9 @@ _MEASURES = {
     **{gas: gas for gas in _GAS_NAMES},
     **dict.fromkeys(("cbg", "rbs", "fbs", "glucose", "blood sugar"), "glucose"),
 }
+
+# The measures as the chart tools spell them out (`agent.tool_text`).
+_CHART_LABELS = frozenset(("temperature", "pulse", "respiratory rate", "blood pressure"))
 
 # The labels of the table, as drug words must leave them out.
 _LABELS = frozenset(_MEASURES)
@@ -731,43 +735,55 @@ def _moved_readings(
     text: str, line_times: list[ClockTime], source: str, rows: list[_Row], noted: set[NumberValue]
 ) -> list[NumberMismatch]:
     """A finding for each time of the line that is another reading's: the chart rows holding the
-    number are at other times, and a row of the same source without it is at this one. A number
-    the quoted notes write too (`noted`) is left alone: the line may give the nurse's reading."""
+    number are at other times, no time it may be written at (`times_of_reading`) is theirs, and a
+    row of the same source is at one of those. A number the quoted notes write too (`noted`) is
+    left alone: the line may give the nurse's reading."""
     reads = _reads(text, numbers_in(text))
     labels = _labels(text, reads, dose_readings(text, _LABELS))
     taken = [t.span for t in line_times] + [d.span for d in calendar_dates(text)]
-    readings: list[tuple[Span, list[_Row]]] = []
+    numbers: list[LineNumber] = []
+    readings: list[tuple[int, list[_Row]]] = []
     for read in reads:
-        value = number_value(read.written)
-        if value in noted or any(_overlaps(read.span, other) for other in taken):
+        if any(_overlaps(read.span, other) for other in taken):
             continue
+        value = number_value(read.written)
         label = labels.get(read.span.start)
         measure = None if label is None else _MEASURES.get(label)
         holding = [
             row
             for row in rows
-            if row.cited
-            and any(
+            if any(
                 number == value and (measure is None or of is None or of == measure)
                 for number, of in row.numbers
             )
         ]
-        if holding:
-            readings.append((read.span, holding))
-    written_at = times_of_readings(
-        text, [span for span, _ in readings], line_times, clause_ends(text)
-    )
+        # What it may be a reading of: its own label's measure and the chart's for its value.
+        kinds = {of for row in holding for number, of in row.numbers if number == value and of}
+        if measure is not None:
+            kinds.add(measure)
+        if not kinds and read.unit is not None:
+            kinds.add("dose")  # or a volume, a rate: no measured reading
+        cited = [row for row in holding if row.cited]
+        if cited and value not in noted:
+            readings.append((len(numbers), cited))
+        numbers.append(LineNumber(read.span, frozenset(kinds)))
     out: dict[int, NumberMismatch] = {}
-    for (_, holding), at in zip(readings, written_at, strict=True):
-        minutes = {t.minutes for t in at}
-        if not minutes or any(t.minutes in minutes for row in holding for t in row.times):
+    for index, holding in readings:
+        written_at = times_of_reading(text, numbers, index, line_times)
+        if any(
+            time.minutes == other.minutes
+            for at in written_at
+            for time in at
+            for row in holding
+            for other in row.times
+        ):
             continue
         sources = {row.source_id for row in holding}
-        if not any(
-            t.minutes in minutes for row in rows if row.source_id in sources for t in row.times
-        ):
-            continue  # no reading's time at all: the number checks have it
-        span = Span(start=at[0].span.start, end=at[-1].span.end)
+        elsewhere = {t.minutes for row in rows if row.source_id in sources for t in row.times}
+        wrong = next((at for at in written_at if any(t.minutes in elsewhere for t in at)), None)
+        if wrong is None:
+            continue  # no time, or no reading's time at all: the number checks have that
+        span = Span(start=wrong[0].span.start, end=wrong[-1].span.end)
         theirs = [t.span for row in holding for t in row.times]
         right = theirs[0] if len(theirs) == 1 else None
         out[span.start] = NumberMismatch(
@@ -1429,7 +1445,11 @@ def _mismatches(
             # The quotes hold no number under this medicine, so a number written under another
             # medicine is not its dose ("Ceftriaxone 750 mg" for "cefuroxime 750 mg").
             pool = [n for n in note_numbers if n.label not in note_medicines]
-        same_value = [n for n in pool if n.value == value]
+        # "BP" in a note and "blood pressure" in a chart row are one measure: a value the line
+        # writes under the note's spelling may be the chart's.
+        same_value = [n for n in pool if n.value == value] or [
+            n for n in measured if n.value == value and n.label in _CHART_LABELS
+        ]
         if measured:
             swapped = all(n.value != value for n in measured)
         else:
