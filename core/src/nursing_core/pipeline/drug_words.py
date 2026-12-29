@@ -683,7 +683,10 @@ def _status_of_verb(
             earlier = [t for t in clause_tokens if t.end <= medicine.start]
             while earlier and (_is_read_past(earlier[-1]) or earlier[-1].form in _BEFORE_A_VERB):
                 earlier.pop()
-            negated = negated or bool(earlier and earlier[-1].form in _NEGATORS)
+            if earlier and earlier[-1].form in _NEGATORS:
+                # "Bed no 4": a "no" right before a number is a number sign.
+                numbered = text[earlier[-1].end : medicine.start].lstrip()[:1].isdigit()
+                negated = negated or not numbered
     if found and medicine is None:
         return None  # "Refused breakfast": the verb's object is no medicine
     status = _STATUS_OF[verb.form]

@@ -4408,3 +4408,7 @@ def test_a_potassium_level_does_not_flag_the_kcl_dose_beside_it() -> None:
     assert _said(note, "Potassium 3.1, potassium chloride 20 mEq given.") is (
         LineStatus.SOURCE_FOUND
     )
+
+
+def test_a_bed_number_is_no_not() -> None:
+    assert _said("Bed no 4 paracetamol given", "Paracetamol given.") is LineStatus.SOURCE_FOUND
