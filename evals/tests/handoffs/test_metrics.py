@@ -441,3 +441,13 @@ async def test_citing_the_charts_copy_of_another_reading_still_misses(kit: Any) 
     results = await kit.run("packed", [kit.answer(line)], "SB-01")
 
     assert _missed(results, kit) == set(CHART_ROWS)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stamp", ["14:30", "18:00", "20:30"])
+async def test_a_bare_timestamp_of_the_chart_earns_no_reading(kit: Any, stamp: str) -> None:
+    line = kit.line("Vitals taken", ("vitals_trend", f"18 Nov 2026 {stamp}"))
+
+    results = await kit.run("packed", [kit.answer(line)], "SB-01")
+
+    assert _missed(results, kit) == set(CHART_ROWS)
