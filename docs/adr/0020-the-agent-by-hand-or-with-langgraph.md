@@ -47,10 +47,10 @@ four limits.
 ### Testing: one contract test for both
 
 [`test_graph.py`](../../agent-lg/tests/test_graph.py) gives both agents one scripted model and
-compares the requests sent, the tool calls, the audit rows, the run and the checked draft. Most other
-behaviour tests run once for each agent. Errors come out as the same exception; LangGraph adds a note
-to it naming the node. One difference is left: an integer over 64 bits in a tool argument raises
-`TypeError` when LangGraph saves its state, and the loop by hand carries on.
+compares the requests sent, the tool calls, the audit rows, the run and the checked draft. Most
+other behaviour tests run once for each agent. Errors come out as the same exception; LangGraph adds
+a note to it naming the node. One difference is left: an integer over 64 bits in a tool argument
+raises `TypeError` when LangGraph saves its state, and the loop by hand carries on.
 
 ### Dependencies and install size
 
@@ -68,7 +68,16 @@ du -sk DIR/lib/python3.13/site-packages
 | `nursing-core` | 29 | 81,628 KiB |
 | `nursing-agent-lg` | 54 | 124,752 KiB |
 
-The LangGraph package adds 25 packages and 43,124 KiB (about 42 MiB) over core alone. The app's
+The LangGraph package adds 25 packages and 43,124 KiB (about 42 MiB) over core alone. The app
+installs more than core, `nursing-api`, which already has some of them. The same command, run with
+`--package nursing-api` and then with `--package nursing-api --package nursing-agent-lg`, gives:
+
+| Installed | Third-party packages | Size on disk |
+|---|---|---|
+| the app | 72 | 334,300 KiB |
+| the app and the LangGraph package | 89 | 373,304 KiB |
+
+So adding the graph to the app would add 17 packages and 39,004 KiB (about 38 MiB). Today the app's
 image holds none of LangGraph, LangChain or LangSmith, and
 [a test](../../tests/repo/test_workspace.py) keeps it so.
 
@@ -87,13 +96,13 @@ call can go on from there without repeating the first two, and its deadline stil
 first start. The loop by hand keeps none, so it has to start again.
 
 The grain is a node, not a tool call. All the tool calls of one model turn run in one node, so when
-the second tool fails, resuming runs the first one again and writes it a second audit row. A
-throwaway script confirmed this: two calls in a turn, the second failing once, then a resume.
+the second tool fails, resuming runs the first one again and writes it a second audit row. The
+docstring at the top of [graph.py](../../agent-lg/src/nursing_agent_lg/graph.py) states this rule.
 
 Here the checkpoint is in memory and dropped when the run returns. The app doesn't resume runs.
 Resuming after a restart would need a saver that stores checkpoints outside the process, and this
-repo installs none. It would also have to keep the run's redaction session (which maps identifiers to placeholders),
-because that lives outside the graph's state.
+repo installs none. It would also have to keep the run's redaction session (which maps identifiers
+to placeholders), because that lives outside the graph's state.
 
 ### Pausing for approval
 
@@ -103,13 +112,13 @@ asked between two tool calls would repeat the first; it belongs before any call,
 own.
 
 The loop by hand would need that built: save the messages, the pending turn, the calls, documents,
-usage and start time, then add a way back into the loop from that point. Neither agent pauses today,
-because no tool changes the chart.
+usage, step count and start time, then add a way back into the loop from that point. Neither agent
+pauses today, because no tool changes the chart.
 
 ## Results
 
-The four arms, described in [docs/evals/handoffs.md](../evals/handoffs.md), which will hold the
-measured runs:
+The four ways of drafting compared (the arms) are described in
+[docs/evals/handoffs.md](../evals/handoffs.md), which will hold the measured runs:
 
 | Arm | Fact recall | Critical misses | Cost per handoff | Median seconds | Steps |
 |---|---|---|---|---|---|
@@ -125,7 +134,7 @@ always, so read a gap between their rows against how much one arm varies between
 
 **The app keeps the loop by hand.** The flow is short: ask the model, run its tools, repeat. A run
 asks the model nothing more once it has taken 90 seconds or spent $0.05 (the defaults), so starting
-again costs little, and no step waits for a person. The graph would add 25 packages to the app and a
+again costs little, and no step waits for a person. The graph would add 17 packages to the app and a
 tracing switch to guard, for resuming that the app doesn't use.
 
 **LangGraph would be the better choice** when one of these holds:
