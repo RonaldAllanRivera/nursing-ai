@@ -8,7 +8,10 @@ import pytest
 from nursing_core.agent.fakes import ScriptedAgentModel
 from nursing_core.domain.errors import ProviderUnavailable
 from nursing_core.domain.notes import LineStatus
-from nursing_evals.handoffs.metrics import compute_handoff_metrics
+from nursing_evals.handoffs.metrics import (
+    _recalled,  # pyright: ignore[reportPrivateUsage]
+    compute_handoff_metrics,
+)
 from nursing_evals.handoffs.results import Arm, HandoffResults, HandoffSlot
 
 AGENT_ARMS: list[Arm] = ["hand", "langgraph"]
@@ -391,3 +394,45 @@ async def test_a_wrong_number_beside_a_word_list_quote_counts_alike_in_every_arm
 
     assert (packed.number_mismatches, packed.unsupported_lines) == (0, 1)
     assert (hand.number_mismatches, hand.unsupported_lines) == (0, 1)
+
+
+# The chart's own copy of the three readings the notes of SB-01 give (facts 7, 8 and 9).
+CHART_ROWS = {
+    7: "blood pressure 124/76 mmHg",
+    8: "blood pressure 106/64 mmHg",
+    9: "blood pressure 98/58 mmHg",
+}
+NOTE_QUOTES = {7: ("n1", "BP 124/76"), 8: ("n2", "BP 106/64"), 9: ("n3", "BP 98/58")}
+
+
+def _missed(results: HandoffResults, kit: Any) -> set[int]:
+    record = results.records[0]
+    assert record.draft is not None
+    return {
+        fact.id
+        for fact in kit.cases["SB-01"].facts
+        if fact.id in CHART_ROWS and not _recalled(record, fact)
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cited", ["the note", "the chart"])
+@pytest.mark.parametrize("number", CHART_ROWS)
+async def test_a_reading_cited_from_the_note_or_the_chart_counts(
+    kit: Any, number: int, cited: str
+) -> None:
+    source = NOTE_QUOTES[number] if cited == "the note" else ("vitals_trend", CHART_ROWS[number])
+    line = kit.line(f"Reading {number}", source)
+
+    results = await kit.run("packed", [kit.answer(line)], "SB-01")
+
+    assert _missed(results, kit) == set(CHART_ROWS) - {number}
+
+
+@pytest.mark.asyncio
+async def test_citing_the_charts_copy_of_another_reading_still_misses(kit: Any) -> None:
+    line = kit.line("BP 128/78", ("vitals_trend", "blood pressure 128/78 mmHg"))  # 10:00
+
+    results = await kit.run("packed", [kit.answer(line)], "SB-01")
+
+    assert _missed(results, kit) == set(CHART_ROWS)

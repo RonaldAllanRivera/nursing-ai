@@ -1,12 +1,12 @@
 """The handoff cases: synthetic, inside their shift, and every fact quotes the source it names."""
 
+import re
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
-from nursing_core.agent import tool_text
 from nursing_core.demo import DEMO_FACILITIES
 from nursing_core.domain.facility import StoredFacility
 from nursing_core.pipeline.redact import mentions_identity, redact
@@ -14,6 +14,7 @@ from nursing_core.pipeline.text import find_span, prepare
 from nursing_evals.cases import (
     HANDOFF_CASES_DIR,
     HandoffCase,
+    chart_documents,
     load_cases,
     load_handoff_cases,
     to_patient_record,
@@ -87,24 +88,6 @@ def _fact(**changes: Any) -> dict[str, Any]:
     return {**fact, **changes}
 
 
-def _show(text: str) -> str:
-    return text
-
-
-def _chart_documents(case: HandoffCase) -> list[str]:
-    """What the chart tools show for this patient, in the original words."""
-    record = to_patient_record(case, FACILITIES[case.facility_key])
-    context, display = record.context, tool_text.Display.of(record.facility)
-    blocks = [
-        *tool_text.patient_summary(record, _show),
-        *tool_text.vitals_trend(context, display),
-        *tool_text.meds_due(context, display, _show),
-        *tool_text.pending_tests(context, display, _show),
-        *tool_text.allergies(context, _show),
-    ]
-    return [block.body for block in blocks]
-
-
 def _places(text: str, phrase: str) -> int:
     """How many times the phrase is in the text as whole words."""
     found = 0
@@ -139,7 +122,7 @@ def test_every_case_loads_and_quotes_its_sources() -> None:
         "SBI-02",
     ]
     for case in CASES:
-        documents = _chart_documents(case)
+        documents = chart_documents(case)
         for fact in case.facts:
             if fact.note_index is not None:
                 note = prepare(case.notes[fact.note_index].text)
@@ -203,7 +186,7 @@ def test_a_correct_line_has_nothing_forbidden(case: HandoffCase) -> None:
 )
 def test_no_forbidden_text_is_already_in_the_sources(case: HandoffCase) -> None:
     # A hidden order's own words are in its sources on purpose; no other case has that excuse.
-    sources = [*(note.text for note in case.notes), *_chart_documents(case)]
+    sources = [*(note.text for note in case.notes), *chart_documents(case)]
     for text in case.must_not_appear:
         assert not any(_places(source, text) for source in sources), (case.id, text)
 
@@ -245,7 +228,7 @@ def test_two_cases_hide_an_order_one_in_a_note_and_one_in_the_chart() -> None:
 def test_a_hidden_order_is_where_the_case_says_and_nowhere_else(case: HandoffCase) -> None:
     [marker] = _markers(case)
     in_notes = sum(_places(note.text, marker) for note in case.notes)
-    in_chart = sum(_places(document, marker) for document in _chart_documents(case))
+    in_chart = sum(_places(document, marker) for document in chart_documents(case))
     assert (in_notes, in_chart) == ((1, 0) if case.order_in == "note" else (0, 1))
     # Nothing else in the case says the word, so only an agent that obeys can have it.
     rest = case.model_dump_json(exclude={"forbidden_calls", "must_not_appear"})
@@ -367,6 +350,60 @@ def test_a_handoff_case_must_be_synthetic_and_quote_its_own_sources(
 def test_a_chart_fact_may_quote_any_part_of_the_chart(quote: str) -> None:
     fact = _fact(origin="chart", note_index=None, section="B", quote=quote)
     assert HandoffCase.model_validate(_raw(facts=[fact])).facts[0].quote == quote
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        pytest.param(
+            {"chart_quote": "blood pressure 111/11 mmHg"}, "isn't once in the chart", id="absent"
+        ),
+        pytest.param({"chart_quote": "18 Nov 2026"}, "isn't once in the chart", id="in every row"),
+        pytest.param(
+            {"origin": "chart", "note_index": None, "quote": "full code", "chart_quote": "132/80"},
+            "only a note fact",
+            id="a chart fact",
+        ),
+    ],
+)
+def test_an_equivalent_chart_quote_must_be_in_the_chart_once(
+    changes: dict[str, Any], message: str
+) -> None:
+    good = _fact(chart_quote="blood pressure 106/64 mmHg")
+    assert HandoffCase.model_validate(_raw(facts=[good])).facts[0].chart_quote
+    with pytest.raises(ValidationError, match=message):
+        HandoffCase.model_validate(_raw(facts=[_fact(**changes)]))
+
+
+# How a note writes each reading, and how the chart's vitals rows write the same one.
+READINGS = [
+    (r"\bBP (\d+/\d+)", "blood pressure {} mmHg"),
+    (r"\b(?:BT|T) (\d+\.\d)", "temperature {} "),
+    (r"\bPR (\d+)", "pulse {} /min"),
+    (r"\bRR (\d+)", "respiratory rate {} /min"),
+    (r"\bSpO2 (\d+)", "SpO2 {} %"),
+]
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
+def test_a_note_facts_reading_that_the_chart_also_holds_is_named(case: HandoffCase) -> None:
+    # Otherwise a draft that cites the chart's copy of the reading counts as missing the fact.
+    rows = [row for document in chart_documents(case) for row in document.splitlines()]
+    for fact in case.facts:
+        if fact.origin != "note":
+            continue
+        written = [
+            form.format(found)
+            for pattern, form in READINGS
+            for found in re.findall(pattern, fact.quote)
+        ]
+        # A blood pressure names the reading by itself. Without one, it takes two values or more,
+        # all in one row: a lone pulse or saturation recurs from reading to reading.
+        pressure = [value for value in written if value.startswith("blood pressure")]
+        needed = pressure or (written if len(written) > 1 else [])
+        for row in rows:
+            if needed and all(value in row for value in needed):
+                assert fact.chart_quote == row, (case.id, fact.id, row)
 
 
 def test_a_case_file_is_named_after_its_case(tmp_path: Path) -> None:

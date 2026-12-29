@@ -57,19 +57,22 @@ def _is_word_list(source_id: str) -> bool:
 
 def _fact_places(draft: HandoffDraft, fact: HandoffFact) -> list[tuple[int, int]]:
     """Where the fact's quote sits in the draft's sources: in its own note, or for a chart fact
-    in any part of the chart the run read, as a whole phrase. A looked-up word is no part of it."""
+    in any part of the chart the run read, as a whole phrase. A note fact that names the chart's
+    copy of its reading sits there too. A looked-up word is no part of the chart."""
     places: list[tuple[int, int]] = []
     for source in draft.sources:
         text = draft.source_text[source.start : source.end]
-        if fact.note_index is not None:
-            if source.kind == "note" and source.id == f"n{fact.note_index + 1}":
+        chart = fact.quote if fact.note_index is None else fact.chart_quote
+        if source.kind == "note":
+            if fact.note_index is not None and source.id == f"n{fact.note_index + 1}":
                 start = text.find(fact.quote)
                 if start >= 0:
                     places.append((source.start + start, source.start + start + len(fact.quote)))
         elif (
-            source.kind == "chart"
+            chart is not None
+            and source.kind == "chart"
             and not _is_word_list(source.id)
-            and (span := find_span(prepare(text), fact.quote))
+            and (span := find_span(prepare(text), chart))
         ):
             places.append((source.start + span.start, source.start + span.end))
     return places

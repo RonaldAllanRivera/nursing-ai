@@ -179,7 +179,8 @@ repeat.
   time of its own. "partial" means some cases or repeats were not drafted, or were broken off by
   an outage, so the run can't be compared with a whole one.
 - **Fact recall**: the share of each case's listed facts that a draft quotes. **From notes** and
-  **From chart** split it by where the fact is written.
+  **From chart** split it by where the fact is written. A reading that a note and the chart both
+  give counts when the draft quotes either copy, and stays under **From notes**.
 - **Critical misses**: facts marked critical that a draft left out.
 - **Failed**: handoffs with no draft: an error, a refused answer or a run stopped at a limit.
 - **Number mismatches**: draft lines whose numbers differ from the text they quote. A line that

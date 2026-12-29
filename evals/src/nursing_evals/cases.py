@@ -15,7 +15,9 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from zoneinfo import ZoneInfo
 
 import yaml
+from nursing_core.agent import tool_text
 from nursing_core.agent.tools import ToolName
+from nursing_core.demo import DEMO_FACILITIES
 from nursing_core.domain import DomainModel
 from nursing_core.domain.facility import NoteFormat, StoredFacility
 from nursing_core.domain.handoff import SbarSection
@@ -64,11 +66,16 @@ class HandoffFact(Fact):
     origin: Literal["note", "chart"]
     note_index: int | None = Field(default=None, ge=0)  # only for a fact from a note
     section: SbarSection
+    # For a note fact whose reading the chart holds too: the chart's own words for it, as a chart
+    # tool shows them. A draft that cites either one has the fact.
+    chart_quote: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def _only_a_note_fact_names_a_note(self) -> Self:
         if (self.origin == "note") != (self.note_index is not None):
             raise ValueError("a note fact, and only a note fact, has a note_index")
+        if self.origin != "note" and self.chart_quote is not None:
+            raise ValueError("only a note fact has a chart_quote: a chart fact's quote is one")
         return self
 
 
@@ -184,6 +191,16 @@ class HandoffCase(SyntheticCase):
         return self
 
     @model_validator(mode="after")
+    def _chart_quotes_are_in_the_chart(self) -> Self:
+        named = [f for f in self.facts if f.chart_quote is not None]
+        documents = chart_documents(self) if named else []
+        for fact in named:
+            quote = fact.chart_quote or ""
+            if sum(document.count(quote) for document in documents) != 1:
+                raise ValueError(f"the chart_quote of fact {fact.id} isn't once in the chart")
+        return self
+
+    @model_validator(mode="after")
     def _facts_quote_their_sources(self) -> Self:
         chart = _chart_words(self.patient.context)
         for fact in self.facts:
@@ -214,6 +231,25 @@ def _chart_words(context: PatientContext) -> list[str]:
     if context.fall_risk is not None:
         words.append(f"{context.fall_risk.scale} {context.fall_risk.score}")
     return words
+
+
+def chart_documents(case: SyntheticCase) -> list[str]:
+    """What the chart tools show for this patient, in the original words."""
+    facility = next(f for f in DEMO_FACILITIES if f.key == case.facility_key)
+    record = to_patient_record(case, StoredFacility(profile=facility, version=1))
+    context, display = record.context, tool_text.Display.of(record.facility)
+
+    def original(text: str) -> str:
+        return text
+
+    blocks = [
+        *tool_text.patient_summary(record, original),
+        *tool_text.vitals_trend(context, display),
+        *tool_text.meds_due(context, display, original),
+        *tool_text.pending_tests(context, display, original),
+        *tool_text.allergies(context, original),
+    ]
+    return [block.body for block in blocks]
 
 
 class LabelledPhrase(DomainModel):
