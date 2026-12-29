@@ -10,8 +10,10 @@ tabs), a rate after it only per a time or per kg. Volumes, drops, oxygen flow an
 ("mg/dL") are no dose. A dose's word is the nearest word before the number in its clause, read
 back past route words, salt and release-form words, joining words, frequency words and other
 doses' numbers and units: "Morphine sulfate 2 mg IV" gives "morphine". With no word before it, the
-nearest word after the dose and its unit is taken: "2 tabs of paracetamol". A verb's object is the
-first word after it, read past determiners, patient words, a number with its unit, "of" and route
+nearest word after the dose and its unit is taken: "2 tabs of paracetamol". When a dose has no
+medicine word on either side, "sodium" is its word ("Sodium chloride 20 mEq"), so it is never
+taken for another chloride. A verb's object is the first word after it, read past determiners,
+patient words, a number with its unit, "of" and route
 words ("Given 200 mL of water" has the object "water", which is no medicine). When no object
 follows (the clause ends, or a function word comes next), the word before the verb is the object,
 read back in the same way but no further than an "of" (what stands before "of" is not the
@@ -378,6 +380,37 @@ def _word_after(
     return False, None
 
 
+def _sodium_of_dose(
+    tokens: list[_Token], dose: slice, clause: tuple[int, int], stop: frozenset[str]
+) -> tuple[bool, _Token | None]:
+    """The word "sodium" of a dose that no medicine word is written beside ("Sodium chloride
+    20 mEq", "20 mEq sodium chloride"): there it is the medicine, not a salt to read past.
+    Returns whether it is written before the dose, and its token when there is one."""
+    if "sodium" in stop:
+        return False, None
+    clause_start, clause_end = clause
+    for token in reversed(tokens):
+        if token.end > dose.start:
+            continue
+        if token.start < clause_start or not _is_read_past(token):
+            break
+        if token.form == "sodium":
+            return True, token
+    past_salts = _READ_PAST_AFTER_DOSE | _SALT_OR_FORM
+    if _word_after(tokens, dose.stop, clause_end, past_salts, stop)[1] is not None:
+        return False, None  # "500 mg sodium valproate": a medicine is beside it
+    for token in tokens:
+        if token.start < dose.stop:
+            continue
+        if token.start >= clause_end:
+            break
+        if token.form == "sodium":
+            return False, token
+        if token.is_word and token.form not in _READ_PAST_AFTER_DOSE:
+            break
+    return False, None
+
+
 @dataclass(frozen=True, slots=True)
 class DoseReading:
     """What a dose's drug words are, and where, in a text."""
@@ -411,6 +444,10 @@ def _dose_readings(
                 had_word, token = False, after
         if not had_word:
             token = after
+        if token is None and after is None:
+            had_word, token = _sodium_of_dose(
+                tokens, slice(span.start, unit.end), (clause_start, clause_end), stop
+            )
         if token is None and after is None:
             continue
         found.append(

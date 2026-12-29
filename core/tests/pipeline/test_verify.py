@@ -4224,3 +4224,13 @@ def test_a_capital_frequency_after_a_dotted_route_is_flagged() -> None:
     # A cost accepted: "P.O. Daily" reads as the start of a new sentence, so the note's "Daily"
     # is a clause of its own and gives the 500 no frequency.
     _flagged("Metformin 500 mg P.O. Daily", "Metformin 500 mg daily.")
+
+
+@pytest.mark.parametrize(
+    "text", ["Sodium chloride 20 mEq PO given.", "Given 20 mEq sodium chloride PO."]
+)
+def test_sodium_chloride_is_never_sourced_to_potassium_chloride(text: str) -> None:
+    note = "KCl 20 mEq PO given"
+    assert _check(note, text, [note]).status is LineStatus.NO_SOURCE
+    note = "sodium chloride 20 mEq PO given"
+    assert _check(note, text, [note]).status is LineStatus.SOURCE_FOUND

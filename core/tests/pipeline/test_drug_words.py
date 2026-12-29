@@ -397,3 +397,25 @@ def test_pr_before_a_number_is_still_a_pulse_label_and_a_time_route() -> None:
 )
 def test_a_medicine_before_for_and_a_reason_is_still_a_medicine() -> None:
     assert drug_words("Paracetamol for pain given.") == ["paracetamol"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Sodium chloride 20 mEq PO given.", ["sodium"]),
+        ("Given sodium chloride 1 g PO.", ["sodium"]),
+        ("Given 20 mEq sodium chloride.", ["sodium"]),
+        # A medicine beside the salt is the dose's word, as before.
+        ("Heparin sodium 5000 units SC.", ["heparin"]),
+        ("Potassium chloride 20 mEq PO.", ["potassium"]),
+        ("Sodium bicarbonate 50 mEq IV.", ["bicarbonate"]),
+        ("Given 500 mg sodium valproate.", []),
+        # A fluid's volume is no dose, so a fluid is never compared as a medicine.
+        ("0.9% sodium chloride 1 L given.", []),
+        ("Sodium 135 mmol/L.", []),
+    ],
+)
+def test_sodium_is_a_doses_word_only_when_no_medicine_is_beside_it(
+    text: str, expected: list[str]
+) -> None:
+    assert drug_words(text) == expected
