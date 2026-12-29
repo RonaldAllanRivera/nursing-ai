@@ -354,6 +354,25 @@ def test_e2e_starts_the_stack_as_a_test_environment(fake_repo: Path) -> None:
     assert "APP_ENV=unset docker compose up -d --build --wait" in up
 
 
+def test_e2e_checks_the_audit_chain_only_after_the_journeys_pass(fake_repo: Path) -> None:
+    # The journeys write real audit rows, so the check at the end reads a log the app made.
+    for tool, code in (("docker", 0), ("pnpm", 0)):
+        fake = fake_repo / ".tools" / "bin" / tool
+        fake.write_text(f'#!/bin/sh\necho "{tool} $*"\nexit {code}\n')
+        fake.chmod(0o755)
+    result = run_make("e2e", "PORT_OFFSET=1", cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert lines[-1] == "uv run python -m nursing_core.storage.audit verify"
+    assert lines.index("pnpm -C web e2e") < len(lines) - 1
+    assert f"DATABASE_URL={DB_1}" in lines
+    assert "ANTHROPIC_API_KEY=unset" in lines
+    (fake_repo / ".tools" / "bin" / "pnpm").write_text("#!/bin/sh\nexit 1\n")
+    failed = run_make("e2e", "PORT_OFFSET=1", cwd=fake_repo)
+    assert failed.returncode != 0
+    assert uv_lines(failed) == []
+
+
 def test_record_replays_passes_the_key_only_through_the_environment(fake_repo: Path) -> None:
     key = f"sk-ant-{CANARY}-123"  # the fixture's .env value
     result = run_make("record-replays", "AI_MODE=live", cwd=fake_repo)
@@ -699,6 +718,7 @@ def test_help_lists_the_eval_targets_and_what_they_cost() -> None:
         "evals-gate",
         "evals-live",
         "evals-resume",
+        "handoffs-live",
         "eval-sections",
         "eval-report",
         "eval-retrieval",
@@ -710,6 +730,8 @@ def test_help_lists_the_eval_targets_and_what_they_cost() -> None:
     assert "evals/handoff-baseline.json" in rows["evals-gate"]
     assert "costs money" in rows["evals-live"]
     assert "AI_MODE=live" in rows["evals-live"]
+    assert "costs money" in rows["handoffs-live"]
+    assert "AI_MODE=live" in rows["handoffs-live"]
     # It only reads and records batches already sent; it never sends one, and sends no judge.
     assert "never sends a batch" in rows["evals-resume"]
     assert "no judge" in rows["evals-resume"]
@@ -797,6 +819,56 @@ def test_evals_live_stops_with_the_dry_runs_exit_code(fake_repo: Path) -> None:
     assert len(uv_lines(result)) == 1
 
 
+HANDOFF_EVAL = "--arm hand --repeats 3"
+HANDOFFS_LIVE = ["handoffs-live", "RUN=hand-1", f"EVAL={HANDOFF_EVAL}", "AI_MODE=live"]
+
+
+def test_handoffs_live_refuses_unless_live_and_named(fake_repo: Path) -> None:
+    cold = run_make("handoffs-live", "RUN=r", "EVAL=--arm hand", cwd=fake_repo)  # .env: replay
+    assert "Error 1" in cold.stderr
+    assert "handoffs-live: needs AI_MODE=live; nothing was run" in cold.stderr
+    for missing in ("RUN", "EVAL"):
+        args = [a for a in HANDOFFS_LIVE if not a.startswith(f"{missing}=")]
+        bare = run_make(*args, cwd=fake_repo)
+        assert "Error 2" in bare.stderr
+        assert "usage: make handoffs-live RUN=" in bare.stderr
+        assert uv_lines(bare) == []
+    assert uv_lines(cold) == []
+
+
+def test_handoffs_live_without_approval_prints_the_dry_run_and_sends_nothing(
+    fake_repo: Path,
+) -> None:
+    result = run_make(*HANDOFFS_LIVE, "PORT_OFFSET=1", cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_evals handoffs --live {HANDOFF_EVAL} --dry-run"
+    ]
+    assert "ANTHROPIC_API_KEY=unset" in result.stdout.splitlines()
+    assert "handoffs-live: nothing was sent. To send it: make handoffs-live RUN=hand-1" in (
+        result.stdout
+    )
+    assert KEY not in result.stdout + result.stderr
+
+
+def test_handoffs_live_sends_only_after_the_runs_name_is_typed(fake_repo: Path) -> None:
+    send = [*HANDOFFS_LIVE, "APPROVE_USD=0.08", "PORT_OFFSET=1"]
+    for typed in ("", "yes\n", "hand-1 \n"):
+        refused = run_make_typing(typed, *send, cwd=fake_repo)
+        assert "handoffs-live: that is not the run's name; nothing was sent" in refused.stderr
+        assert len(uv_lines(refused)) == 1
+    result = run_make_typing("hand-1\n", *send, cwd=fake_repo)
+    assert result.returncode == 0, result.stderr
+    assert uv_lines(result) == [
+        f"uv run python -m nursing_evals handoffs --live {HANDOFF_EVAL} --dry-run",
+        f"uv run python -m nursing_evals handoffs --live {HANDOFF_EVAL} --approve-usd 0.08",
+    ]
+    lines = result.stdout.splitlines()
+    assert lines.count(f"DATABASE_URL={DB_1}") == 2  # the usage ledger
+    keys = [line for line in lines if line.startswith("ANTHROPIC_API_KEY=")]
+    assert keys == ["ANTHROPIC_API_KEY=unset", f"ANTHROPIC_API_KEY={KEY}"]
+
+
 def test_evals_resume_runs_with_the_key_and_the_local_database(fake_repo: Path) -> None:
     result = run_make(
         "evals-resume", "RUN_ID=abc123", "AI_MODE=live", "PORT_OFFSET=1", cwd=fake_repo
@@ -811,7 +883,12 @@ def test_evals_resume_runs_with_the_key_and_the_local_database(fake_repo: Path) 
 
 
 @pytest.mark.parametrize(
-    "args", [[*LIVE, "APPROVE_USD=0.12"], ["evals-resume", "RUN_ID=x", "AI_MODE=live"]]
+    "args",
+    [
+        [*LIVE, "APPROVE_USD=0.12"],
+        [*HANDOFFS_LIVE, "APPROVE_USD=0.08"],
+        ["evals-resume", "RUN_ID=x", "AI_MODE=live"],
+    ],
 )
 def test_the_live_targets_never_write_the_database_password(
     fake_repo: Path, args: list[str]

@@ -32,7 +32,8 @@ LOCAL_DB_VARS = $(LOCAL_DB_URL_VAR) \
 	AI_MODE=$(call quote,$(or $(AI_MODE),mock)) \
 	$(if $(AI_MONTHLY_CAP_USD),AI_MONTHLY_CAP_USD=$(call quote,$(AI_MONTHLY_CAP_USD)))
 LOCAL_DB_ENV = env -u ANTHROPIC_API_KEY $(if $(AI_MONTHLY_CAP_USD),,-u AI_MONTHLY_CAP_USD) $(LOCAL_DB_VARS)
-# The commands that may use the key: record-replays, the live step of evals-live and evals-resume.
+# The commands that may use the key: record-replays, evals-resume and the live step of evals-live
+# and handoffs-live.
 # They get the key through their environment (the target-specific exports below), never on the
 # command line, which `ps` and `make -n` show.
 RECORD_ENV = env $(if $(AI_MONTHLY_CAP_USD),,-u AI_MONTHLY_CAP_USD) $(LOCAL_DB_VARS)
@@ -42,7 +43,7 @@ EMBEDDING_CACHE = $(or $(EMBEDDING_CACHE_DIR),$(HOME)/.cache/nursing-ai-models/i
 EVAL_DEFAULT = --model claude-haiku-5-5 --prompt fdar-v1 --glossary none
 
 .DEFAULT_GOAL := help
-.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed verify-audit-chain mcp-grant mcp-grants mcp-revoke record-replays evals evals-gate evals-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
+.PHONY: help ports up down dev e2e e2e-mock readme-media check-py check-web check actionlint infra-check gen-api openapi spend migrate seed verify-audit-chain mcp-grant mcp-grants mcp-revoke record-replays evals evals-gate evals-live handoffs-live evals-resume eval-sections eval-report eval-retrieval glossary-import private-words accept-binary tools public-check public-check-ci hooks setup deploy
 
 help: ## List the targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk -F ':.*## ' '{printf "%-18s %s\n", $$1, $$2}'
@@ -65,8 +66,9 @@ dev: up ## Start Postgres and the API, then the web app (Ctrl+C stops the web ap
 # The stack stays up afterwards: the caller runs `make down`. APP_ENV=test (also for its `up`)
 # turns on the test-only sign-in route the journeys use for throwaway Google-kind users.
 e2e: export APP_ENV := test
-e2e: up ## Start the stack, then run the Playwright tests
+e2e: up ## Start the stack, run the Playwright tests, then check the audit log they wrote
 	pnpm -C web e2e
+	@$(LOCAL_DB_ENV) uv run python -m nursing_core.storage.audit verify
 
 # The mock API runs in the browser, so no stack starts; Vite serves on WEB_PORT (from PORT_OFFSET).
 e2e-mock: ## Run the Playwright journeys against the mock API (no stack needed)
@@ -139,25 +141,35 @@ evals: ## Replay one arm from the committed recordings, $0 (EVAL="--model M --pr
 evals-gate: ## Replay the gate arms and compare with evals/baseline.json and evals/handoff-baseline.json, $0
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals gate
 
-# The retrieved arm imports this checkout's seed into the local database's glossary table (the
-# CLI never falls back to DATABASE_URL for it), so EVAL_GLOSSARY_DATABASE_URL is always the Compose
-# database; the other arms ignore it. The ledger's DATABASE_URL is exported too, so neither URL is
-# written into these two targets' recipes. The dry run needs no key, so it gets none.
-evals-live: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
-evals-live: override export EVAL_GLOSSARY_DATABASE_URL = $(LOCAL_DB_URL)
-evals-live evals-resume: LOCAL_DB_URL_VAR =
-evals-live evals-resume: override export DATABASE_URL = $(LOCAL_DB_URL)
-evals-live: ## Live eval run, costs money, needs AI_MODE=live (RUN=name EVAL="flags" [APPROVE_USD=n]); a dry run first
-	@test $(call quote,$(AI_MODE)) = live || { echo 'evals-live: needs AI_MODE=live; nothing was run' >&2; exit 1; }
-	@test -n $(call quote,$(RUN)) && test -n $(call quote,$(EVAL)) || { echo 'usage: make evals-live RUN=<name> EVAL="<run flags>" [APPROVE_USD=<amount>] [PORT_OFFSET=n]' >&2; exit 2; }
-	@$(LOCAL_DB_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --dry-run --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE)) || exit $$?
+# One live eval run, the same steps for every kind: refuse unless AI_MODE=live, print the dry run
+# (it needs no key, so it gets none), and send only with APPROVE_USD and the run's name typed.
+# $(1) the target, $(2) the CLI command that makes it live, $(3) flags both steps end with.
+define live_eval
+	@test $(call quote,$(AI_MODE)) = live || { echo '$(1): needs AI_MODE=live; nothing was run' >&2; exit 1; }
+	@test -n $(call quote,$(RUN)) && test -n $(call quote,$(EVAL)) || { echo 'usage: make $(1) RUN=<name> EVAL="<run flags>" [APPROVE_USD=<amount>] [PORT_OFFSET=n]' >&2; exit 2; }
+	@$(LOCAL_DB_ENV) uv run python -m nursing_evals $(2) $(EVAL) --dry-run$(3) || exit $$?
 	@if test -z $(call quote,$(APPROVE_USD)); then \
-		printf 'evals-live: nothing was sent. To send it: make evals-live RUN=%s EVAL="%s" APPROVE_USD=<the amount above> PORT_OFFSET=%s\n' $(call quote,$(RUN)) $(call quote,$(EVAL)) $(call quote,$(PORT_OFFSET)); exit 0; \
+		printf '$(1): nothing was sent. To send it: make $(1) RUN=%s EVAL="%s" APPROVE_USD=<the amount above> PORT_OFFSET=%s\n' $(call quote,$(RUN)) $(call quote,$(EVAL)) $(call quote,$(PORT_OFFSET)); exit 0; \
 	fi; \
 	printf "Type the run's name (%s) to send it; this costs money: " $(call quote,$(RUN)) >&2; \
 	IFS= read -r name || { name=; echo >&2; }; \
-	test "$$name" = $(call quote,$(RUN)) || { echo "evals-live: that is not the run's name; nothing was sent" >&2; exit 1; }; \
-	$(RECORD_ENV) uv run python -m nursing_evals run --provider anthropic $(EVAL) --approve-usd $(call quote,$(APPROVE_USD)) --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE))
+	test "$$name" = $(call quote,$(RUN)) || { echo "$(1): that is not the run's name; nothing was sent" >&2; exit 1; }; \
+	$(RECORD_ENV) uv run python -m nursing_evals $(2) $(EVAL) --approve-usd $(call quote,$(APPROVE_USD))$(3)
+endef
+
+# The retrieved arm imports this checkout's seed into the local database's glossary table (the
+# CLI never falls back to DATABASE_URL for it), so EVAL_GLOSSARY_DATABASE_URL is always the Compose
+# database; the other arms ignore it. The ledger's DATABASE_URL is exported too, so neither URL is
+# written into the live targets' recipes.
+evals-live handoffs-live: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
+evals-live: override export EVAL_GLOSSARY_DATABASE_URL = $(LOCAL_DB_URL)
+evals-live handoffs-live evals-resume: LOCAL_DB_URL_VAR =
+evals-live handoffs-live evals-resume: override export DATABASE_URL = $(LOCAL_DB_URL)
+evals-live: ## Live eval run, costs money, needs AI_MODE=live (RUN=name EVAL="flags" [APPROVE_USD=n]); a dry run first
+	$(call live_eval,$@,run --provider anthropic, --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE)))
+
+handoffs-live: ## Live handoff run, costs money, needs AI_MODE=live (RUN=name EVAL="--arm A ..." [APPROVE_USD=n]); a dry run first
+	$(call live_eval,$@,handoffs --live)
 
 evals-resume: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 evals-resume: override export EVAL_GLOSSARY_DATABASE_URL = $(LOCAL_DB_URL)

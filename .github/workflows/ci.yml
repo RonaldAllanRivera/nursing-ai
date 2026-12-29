@@ -107,6 +107,8 @@ jobs:
         working-directory: web
       - run: pnpm e2e
         working-directory: web
+      - name: The audit log the journeys wrote still links up
+        run: docker compose exec -T api python -m nursing_core.storage.audit verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

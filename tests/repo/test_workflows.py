@@ -121,6 +121,13 @@ def test_dependabot_keeps_node_types_on_the_runtime_major() -> None:
     assert _ignored("npm")["@types/node"] == {"version-update:semver-major"}
 
 
+def test_e2e_job_checks_the_audit_chain_after_the_journeys() -> None:
+    job = _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["e2e"]
+    runs = [step.get("run", "") for step in job["steps"]]
+    check = "docker compose exec -T api python -m nursing_core.storage.audit verify"
+    assert runs.index(check) > runs.index("pnpm e2e")
+
+
 def test_e2e_job_runs_the_real_stack_in_replay_mode_on_a_named_web_port() -> None:
     job = _load(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["e2e"]
     env = {**job.get("env", {})}
