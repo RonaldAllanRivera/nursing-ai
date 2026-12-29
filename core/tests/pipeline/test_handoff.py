@@ -505,3 +505,11 @@ def test_a_word_list_entry_never_sources_a_line_about_the_patient(lookup_id: str
     line = draft.lines[0]
     assert line.status is LineStatus.NO_SOURCE
     assert [quote.span for quote in line.source_quotes] == [None]
+
+
+@pytest.mark.parametrize("section", ["s", "b", "a"])
+def test_the_models_own_words_with_no_source_are_not_a_summary(section: str) -> None:
+    line = _line("Allergic to penicillin", own_wording=True)
+    draft = _check(_draft(**{section: [line]}), [_note("n1", "Awake and calm.")])
+    assert draft.lines[0].status is LineStatus.NO_SOURCE
+    assert draft.lines[0].number_mismatches == []

@@ -62,8 +62,10 @@ def check_handoff(
 ) -> HandoffDraft:
     """The model's draft with every line checked against the source it cites.
 
-    A recommendation in the model's own words is `no_source` ("Not in your note"): the nurse
-    decides what to recommend, so it never counts as found or as a summary.
+    A line with no quote at all is `no_source` ("Not in your note"), in the model's own words too:
+    there is nothing it sums up. So is a recommendation in the model's own words: the nurse
+    decides what to recommend, so it never counts as found or as a summary. A quote of the word
+    list (`lookup_term`) is never found: it says what a word means, nothing about the patient.
     """
     source = prepare(pack.source_text)  # prepared once for the whole handoff
     typed = typed_note(pack.source_text)
@@ -85,7 +87,7 @@ def check_handoff(
             span = None if lookup else pack.locate(cited.source_id, quote)
             quotes.append(SourceQuote(text=quote, span=span))
         text = session.restore(line.text)
-        if section is SbarSection.RECOMMENDATION and line.own_wording:
+        if not quotes or (section is SbarSection.RECOMMENDATION and line.own_wording):
             status, mismatches = LineStatus.NO_SOURCE, []
         else:
             status, mismatches = assess_text(text, quotes, line.own_wording, source, units)
