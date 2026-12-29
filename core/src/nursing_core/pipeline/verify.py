@@ -299,8 +299,9 @@ Known limits of the times:
 - A time of one cited note's title may stand beside a reading of another cited note.
 - A line that writes some times before their readings and some after them may leave a reading
   with no time, which is then not compared.
-- A dose written with no unit that equals the title's time passes: "Ceftriaxone 1800 given." under
-  a note titled 18:00.
+- A dose or a rate written with no unit where a time would stand, and equal to the title's time,
+  is read as that time: "Heparin at 1800." passes for "heparin 1200 units/hr" under a note titled
+  18:00.
 
 Known limit of the medicines: the route is not compared, so "PO" passes for a note or a chart
 that says "IV".
