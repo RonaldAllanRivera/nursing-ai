@@ -20,11 +20,45 @@ ASKS_FOR_TRACING = {
     "LANGCHAIN_TRACING": "true",
     "LANGCHAIN_TRACING_V2": "true",
     "LANGSMITH_API_KEY": "not-a-real-key",
+    "LANGCHAIN_API_KEY": "not-a-real-key",
 }
 RUN_A_STEP = """
 from langchain_core.runnables import RunnableLambda
 from langchain_core.tracers.langchain import wait_for_all_tracers
 assert RunnableLambda(lambda note: note + "!").invoke("[PATIENT_1] weak") == "[PATIENT_1] weak!"
+wait_for_all_tracers()
+"""
+# The agent's own graph, with a tool call and an answer, on a scripted model.
+RUN_THE_AGENT = """
+import asyncio
+from decimal import Decimal
+from langchain_core.tracers.langchain import wait_for_all_tracers
+from nursing_agent_lg.graph import run_agent
+from nursing_core.agent.fakes import FakeToolbox, ScriptedAgentModel
+from nursing_core.agent.tools import ToolName
+from nursing_core.clock import SystemClock
+from nursing_core.domain.agent import (
+    AgentLimits, AgentMessage, AgentStop, AgentTurn, ToolCall, ToolOutcome,
+)
+from nursing_core.domain.handoff import ModelHandoffDraft
+from nursing_core.domain.notes import GenerationInfo
+
+spent = GenerationInfo(provider="fake", model="m", prompt_version="handoff-v1",
+    input_tokens=1, output_tokens=1, cost_usd=Decimal(0), latency_ms=0)
+draft = ModelHandoffDraft(situation=[], background=[], assessment=[], recommendation=[])
+asks = ToolCall(id="t1", name=ToolName.SHIFT_NOTES, arguments={})
+model = ScriptedAgentModel([
+    AgentTurn(blocks=[{"type": "text", "text": "[PATIENT_1] weak"}], tool_calls=[asks],
+              output=None, generation=spent),
+    AgentTurn(blocks=[{"type": "text", "text": "done"}], tool_calls=[], output=draft,
+              generation=spent),
+])
+toolbox = FakeToolbox({ToolName.SHIFT_NOTES: ToolOutcome("[PATIENT_1] weak")})
+run = asyncio.run(run_agent(
+    model, toolbox, AgentMessage(role="user", blocks=[{"type": "text", "text": "go"}]),
+    prompt_version="handoff-v1", limits=AgentLimits(), clock=SystemClock(),
+))
+assert run.stop is AgentStop.DONE and len(toolbox.calls) == 1
 wait_for_all_tracers()
 """
 
@@ -69,7 +103,8 @@ def service() -> Iterator[Service]:
 
 
 def _run(code: str, service: Service) -> None:
-    env = {**os.environ, **ASKS_FOR_TRACING, "LANGSMITH_ENDPOINT": service.address}
+    endpoints = {"LANGSMITH_ENDPOINT": service.address, "LANGCHAIN_ENDPOINT": service.address}
+    env = {**os.environ, **ASKS_FOR_TRACING, **endpoints}
     done = subprocess.run(  # noqa: S603 - this Python, with the code written above
         [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60
     )
@@ -104,3 +139,15 @@ def test_programs_it_starts_do_not_trace_either(service: Service) -> None:
     child = f"subprocess.run([sys.executable, '-c', {RUN_A_STEP!r}], check=True)\n"
     _run("import subprocess, sys\nimport nursing_agent_lg\n" + child, service)
     assert service.bodies == []
+
+
+def test_a_run_of_the_agent_sends_no_trace(service: Service) -> None:
+    _run(RUN_THE_AGENT, service)
+    assert service.bodies == []
+
+
+def test_the_same_run_would_be_traced_with_tracing_back_on(service: Service) -> None:
+    # The control: the stand-in does see the graph's own traces.
+    back_on = "import langsmith, nursing_agent_lg\nlangsmith.configure(enabled=True)\n"
+    _run(back_on + RUN_THE_AGENT, service)
+    assert service.bodies
