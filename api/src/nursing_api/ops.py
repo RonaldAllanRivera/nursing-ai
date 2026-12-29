@@ -214,9 +214,9 @@ class Ops:
             return OpsResult(task, ok=False, failed=[task])
         last = f"{report.last_seq}:{report.last_hash}"
         if report.broken_at is None:
-            log.info("audit chain ok", task=task, rows=report.rows, last=last)
+            log.info("audit chain ok", task=task)
         else:
-            log.error("audit chain broken", task=task, seq=report.broken_at)
+            log.error("audit chain broken", task=task)
         return OpsResult(
             task,
             ok=report.broken_at is None,

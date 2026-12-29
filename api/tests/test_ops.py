@@ -1,5 +1,6 @@
 """The ops tasks: migrate, seed-demo and the smoke check. No test here reaches AWS or the net."""
 
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -9,6 +10,7 @@ import pytest
 import structlog.testing
 from botocore.stub import Stubber
 from nursing_api.aws.clients import dual_stack_client
+from nursing_api.logging import configure_logging
 from nursing_api.ops import Ops
 from nursing_api.settings import Settings
 from nursing_core.clock import FixedClock
@@ -346,24 +348,36 @@ def _audit_event(version: int) -> NewAuditEvent:
     )
 
 
+def _rendered(capfd: pytest.CaptureFixture[str], event: str) -> list[dict[str, Any]]:
+    """The log lines of one event as they are written, not as the call passed them."""
+    lines = [json.loads(line) for line in capfd.readouterr().out.splitlines() if line[:1] == "{"]
+    return [line for line in lines if line["event"] == event]
+
+
 @pytest.mark.asyncio
-async def test_the_ops_task_passes_a_clean_audit_chain(database_url: str) -> None:
+async def test_the_ops_task_passes_a_clean_audit_chain(
+    database_url: str, capfd: pytest.CaptureFixture[str]
+) -> None:
     ops, engine = real_database_ops(database_url)
     try:
         log = PgAuditLog(engine, FixedClock(NOW))
         last = [await log.record(_audit_event(version)) for version in (1, 2, 3)][-1]
-        with structlog.testing.capture_logs() as logs:
-            result = await ops.run("verify-audit-chain")
+        configure_logging()
+        capfd.readouterr()
+        result = await ops.run("verify-audit-chain")
+        (line,) = _rendered(capfd, "audit chain ok")
+        assert set(line) == {"event", "level", "timestamp", "task"}
         assert (result.ok, result.failed, result.audit_rows) == (True, [], 3)
         assert result.audit_last == f"3:{last.hash}"
         assert result.audit_broken_at is None
-        assert any(entry["event"] == "audit chain ok" for entry in logs)
     finally:
         await engine.dispose()
 
 
 @pytest.mark.asyncio
-async def test_the_ops_task_reports_the_first_broken_row(database_url: str) -> None:
+async def test_the_ops_task_reports_the_first_broken_row(
+    database_url: str, capfd: pytest.CaptureFixture[str]
+) -> None:
     ops, engine = real_database_ops(database_url)
     try:
         log = PgAuditLog(engine, FixedClock(NOW))
@@ -377,10 +391,13 @@ async def test_the_ops_task_reports_the_first_broken_row(database_url: str) -> N
             await conn.execute(
                 text("ALTER TABLE audit_event ENABLE TRIGGER audit_event_append_only")
             )
-        with structlog.testing.capture_logs() as logs:
-            result = await ops.run("verify-audit-chain")
+        configure_logging()
+        capfd.readouterr()
+        result = await ops.run("verify-audit-chain")
+        # The answer names the row; the rendered log line, after the key allowlist, does not.
         assert (result.ok, result.failed, result.audit_broken_at) == (False, ["audit_chain"], 2)
-        assert any(entry["event"] == "audit chain broken" and entry["seq"] == 2 for entry in logs)
+        (line,) = _rendered(capfd, "audit chain broken")
+        assert set(line) == {"event", "level", "timestamp", "task"}
     finally:
         await engine.dispose()
 
