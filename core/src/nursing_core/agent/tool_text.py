@@ -166,8 +166,11 @@ def vitals_trend(context: PatientContext, display: Display) -> list[Block]:
 
 
 def meds_due(context: PatientContext, display: Display, show: Show) -> list[Block]:
+    # Name, dose and route with no comma between them: a comma ends a clause for the checks, which
+    # would cut a dose off from its medicine and let two medicines trade doses.
     lines = [
-        f"- {show(m.name)}, {show(m.dose)}, {show(m.route)}, due {when(display, m.due_at)}"
+        f"- {' '.join(show(part) for part in (m.name, m.dose, m.route) if part)}, "
+        f"due {when(display, m.due_at)}"
         for m in context.medicines_due
     ]
     return _chart("meds_due", "Medicines due", lines or ["Nothing is listed as due."])
