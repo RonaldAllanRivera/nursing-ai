@@ -49,9 +49,10 @@ Everything below runs on this PC with synthetic demo data and costs nothing.
 - **A US facility.** The US demo unit writes DAR notes (no Focus section), with its own shifts and
   times in Pacific time.
 - **Admin settings.** An admin edits a facility's name, timezone, shifts, units, clock and wording.
-- **Live drafting** with the real model runs only through `make record-replays`, which records the
-  replays, costs real money and stops at the monthly cap. Only that command calls the live model:
-  the app in Compose never does.
+- **Live drafting** of the demo notes runs only through `make record-replays`, which records the
+  replays, costs real money and stops at the monthly cap. It shows how many drafts it would send
+  and an estimate first, and sends only with `APPROVE_USD` at or above it and `record-replays`
+  typed. The app in Compose never calls the live model.
 
 The same journeys run as browser tests against the real stack (`make e2e` in replay mode).
 
@@ -346,7 +347,7 @@ make spend    # the AI mode, the monthly cap and this month's AI spend
 make check    # lint, type-check and test everything
 make e2e      # Playwright end-to-end tests against the real stack (`make e2e AI_MODE=replay` runs it on recorded drafts at $0)
 make readme-media  # rewrite the README's GIF and screenshots (first: make up AI_MODE=replay)
-make record-replays  # LIVE: calls the real model, costs money, needs AI_MODE=live and AI_MONTHLY_CAP_USD
+make record-replays AI_MODE=live  # LIVE, costs money: the estimate first, then add APPROVE_USD=<that amount> (needs AI_MONTHLY_CAP_USD)
 make e2e-mock # the browser journeys against the mock API, no Docker needed
 ```
 

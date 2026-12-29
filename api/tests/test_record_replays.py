@@ -19,9 +19,12 @@ from nursing_core.domain.model_output import DraftRequest, ModelFdarDraft, Provi
 from nursing_core.domain.notes import GenerationInfo
 from nursing_core.domain.patient import PatientRecord
 from nursing_core.ports import LlmProvider
+from nursing_core.providers.anthropic import user_content
 from nursing_core.providers.fake import FakeProvider
 from nursing_core.providers.replay import ReplayProvider, replay_key
 from nursing_core.storage.repositories import PgUsageRepository
+from nursing_evals.money import approve_amount, default_output_tokens, price_requests
+from nursing_evals.results import RunConfig
 from sqlalchemy import text
 
 from .helpers import (
@@ -88,8 +91,12 @@ def live_env(monkeypatch: pytest.MonkeyPatch, database_url: str) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
 
 
-async def run(tmp_path: Path, fakes: Fakes, *args: str) -> int:
-    return await asyncio.to_thread(main, ["--out", str(tmp_path), *args], provider_for=fakes)
+APPROVED = ["--approve-usd", "1"]  # far above what three short notes are priced at
+
+
+async def run(tmp_path: Path, fakes: ProviderFor, *args: str, approved: bool = True) -> int:
+    argv = ["--out", str(tmp_path), *(APPROVED if approved else []), *args]
+    return await asyncio.to_thread(main, argv, provider_for=fakes)
 
 
 def _out(capsys: pytest.CaptureFixture[str]) -> tuple[list[str], str]:
@@ -379,9 +386,7 @@ class _BilledThenRefused:
 async def test_a_billed_failure_is_counted_once_in_the_output_and_in_ai_usage(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], database_url: str
 ) -> None:
-    code = await asyncio.to_thread(
-        main, ["--out", str(tmp_path)], provider_for=_BilledThenRefused()
-    )
+    code = await run(tmp_path, _BilledThenRefused())
     assert code == 1
     lines, _ = _out(capsys)
     assert lines == [
@@ -420,7 +425,7 @@ async def test_a_billed_answer_whose_usage_row_cant_be_written_still_shows_its_c
     cost: str,
 ) -> None:
     monkeypatch.setattr(record_replays, "PgUsageRepository", _UsageThatCantWrite)
-    code = await asyncio.to_thread(main, ["--out", str(tmp_path)], provider_for=provider_for)
+    code = await run(tmp_path, provider_for)
     assert code == 1
     lines, _ = _out(capsys)
     assert lines == [
@@ -434,3 +439,103 @@ async def test_a_billed_answer_whose_usage_row_cant_be_written_still_shows_its_c
     finally:
         await engine.dispose()
     assert (total, calls) == (Decimal(0), 0)
+
+
+def _estimate(lines: list[str]) -> Decimal:
+    (line,) = [line for line in lines if line.startswith("estimate: $")]
+    return Decimal(line.split("$")[1].split()[0])
+
+
+@pytest.mark.asyncio
+async def test_a_dry_run_counts_and_prices_the_drafts_without_a_key_or_a_call(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.delenv("AI_MONTHLY_CAP_USD")
+    fakes = Fakes()
+    assert await run(tmp_path, fakes, "--dry-run", approved=False) == 0
+    assert fakes.requests == []
+    assert _files(tmp_path) == []
+    lines, _ = _out(capsys)
+    assert "would send: 3 drafts" in lines
+    total = _estimate(lines)
+    assert total > 0
+    assert f"to approve: APPROVE_USD={total}" in lines
+
+
+@pytest.mark.asyncio
+async def test_the_estimate_is_the_eval_runs_one_cache_write_included(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Priced as `make evals-live` prices the same requests: the glossary block is written to the
+    cache once, which costs more than plain input."""
+    sent = Fakes()
+    assert await run(tmp_path / "sent", sent) == 0
+    capsys.readouterr()
+    assert await run(tmp_path / "none", Fakes(), "--dry-run", approved=False) == 0
+    lines, _ = _out(capsys)
+    config = RunConfig(
+        provider="anthropic",
+        model=DEMO_SETUP.model,
+        prompt_version=DEMO_SETUP.prompt_version,
+        glossary="whole",
+    )
+    requests = {str(i): request for i, request in enumerate(sent.requests)}
+    priced = price_requests(
+        config, requests, expected_output_tokens=default_output_tokens(DEMO_SETUP.model)
+    )
+    assert _estimate(lines) == approve_amount(sum((p.usd_expected for p in priced), Decimal(0)))
+    block = user_content(sent.requests[0])  # there is a block to write
+    assert isinstance(block, list)
+    assert "cache_control" in block[0]
+
+
+@pytest.mark.asyncio
+async def test_a_dry_run_counts_only_the_notes_with_no_recording(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert await run(tmp_path, Fakes(fail_on_call=2)) == 1  # one of three is recorded
+    capsys.readouterr()
+    assert await run(tmp_path, Fakes(), "--dry-run", approved=False) == 0
+    lines, _ = _out(capsys)
+    assert "would send: 2 drafts" in lines
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("approved", "line"),
+    [
+        ([], "Not recording: price it first (--dry-run), then pass --approve-usd."),
+        (["--approve-usd", "0"], "Not recording: the estimate passes the approved $0."),
+    ],
+)
+async def test_nothing_is_sent_without_an_approval_that_covers_the_estimate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], approved: list[str], line: str
+) -> None:
+    fakes = Fakes()
+    assert await run(tmp_path, fakes, *approved, approved=False) == 1
+    assert fakes.requests == []
+    assert _files(tmp_path) == []
+    assert _out(capsys)[0][-1] == line
+
+
+@pytest.mark.asyncio
+async def test_the_printed_amount_is_enough_to_send(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert await run(tmp_path, Fakes(), "--dry-run", approved=False) == 0
+    amount = str(_estimate(_out(capsys)[0]))
+    fakes = Fakes()
+    assert await run(tmp_path, fakes, "--approve-usd", amount, approved=False) == 0
+    assert len(fakes.requests) == 3
+
+
+@pytest.mark.parametrize("bad", ["-1", "nan", "Infinity", "lots"])
+def test_an_approval_must_be_a_real_amount(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], bad: str
+) -> None:
+    fakes = Fakes()
+    with pytest.raises(SystemExit) as refused:
+        main(["--out", str(tmp_path), f"--approve-usd={bad}"], provider_for=fakes)
+    assert refused.value.code == 2
+    assert fakes.requests == []

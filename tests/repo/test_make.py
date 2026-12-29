@@ -373,26 +373,77 @@ def test_e2e_checks_the_audit_chain_only_after_the_journeys_pass(fake_repo: Path
     assert uv_lines(failed) == []
 
 
-def test_record_replays_passes_the_key_only_through_the_environment(fake_repo: Path) -> None:
-    key = f"sk-ant-{CANARY}-123"  # the fixture's .env value
-    result = run_make("record-replays", "AI_MODE=live", cwd=fake_repo)
+RECORD = ["record-replays", "AI_MODE=live"]
+RECORD_DRY = "uv run python -m nursing_api.record_replays --dry-run"
+
+
+def test_record_replays_refuses_unless_ai_mode_is_live(fake_repo: Path) -> None:
+    result = run_make_typing(
+        "record-replays\n", "record-replays", "APPROVE_USD=1", cwd=fake_repo
+    )  # .env says replay
+    assert "Error 1" in result.stderr
+    assert "record-replays: needs AI_MODE=live; nothing was run" in result.stderr
+    assert uv_lines(result) == []
+
+
+def test_record_replays_without_approval_only_prices_the_drafts(fake_repo: Path) -> None:
+    result = run_make(*RECORD, "PORT_OFFSET=1", cwd=fake_repo)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == [
-        f"DATABASE_URL={LOCAL_URL}",
-        "AI_MODE=live",
-        "AI_MONTHLY_CAP_USD=7",
-        f"ANTHROPIC_API_KEY={key}",
-        "uv run python -m nursing_api.record_replays",
+    assert uv_lines(result) == [RECORD_DRY]
+    lines = result.stdout.splitlines()
+    assert "ANTHROPIC_API_KEY=unset" in lines  # pricing needs no key, so it gets none
+    assert f"DATABASE_URL={DB_1}" in lines
+    assert (
+        "record-replays: nothing was sent. To send them: make record-replays"
+        " APPROVE_USD=<the amount above> PORT_OFFSET=1"
+    ) in lines
+    assert KEY not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("typed", ["", "\n", "yes\n", "record-replays \n", "record\n"])
+def test_record_replays_sends_nothing_unless_it_is_typed_exactly(
+    fake_repo: Path, typed: str
+) -> None:
+    result = run_make_typing(typed, *RECORD, "APPROVE_USD=0.01", cwd=fake_repo)
+    assert "Error 1" in result.stderr
+    assert "record-replays: that is not record-replays; nothing was sent" in result.stderr
+    assert uv_lines(result) == [RECORD_DRY]
+
+
+def test_record_replays_sends_with_the_key_after_it_is_typed(fake_repo: Path) -> None:
+    send = [*RECORD, "APPROVE_USD=0.01", "PORT_OFFSET=1"]
+    password = {"POSTGRES_PASSWORD": "S3CRETpw"}
+    result = run_make_typing("record-replays\n", *send, cwd=fake_repo, extra_env=password)
+    assert result.returncode == 0, result.stderr
+    assert uv_lines(result) == [
+        RECORD_DRY,
+        "uv run python -m nursing_api.record_replays --approve-usd 0.01",
     ]
-    # Neither a dry run nor the process list (the command line) can show it.
-    dry = run_make("-n", "record-replays", "AI_MODE=live", cwd=fake_repo)
-    assert key not in dry.stdout + dry.stderr
-    assert "record_replays" in dry.stdout
+    lines = result.stdout.splitlines()
+    keys = [line for line in lines if line.startswith("ANTHROPIC_API_KEY=")]
+    assert keys == ["ANTHROPIC_API_KEY=unset", f"ANTHROPIC_API_KEY={KEY}"]
+    assert "Type record-replays to send them; this costs money: " in result.stderr
+    # Neither a dry run of make nor the process list can show the key or the password.
+    shown = run_make("-n", *send, cwd=fake_repo, extra_env=password)
+    assert "record_replays" in shown.stdout
+    assert KEY not in shown.stdout + shown.stderr
+    assert "S3CRETpw" not in shown.stdout + shown.stderr
+
+
+def test_record_replays_stops_when_pricing_fails(fake_repo: Path) -> None:
+    (fake_repo / ".tools" / "bin" / "uv").write_text('#!/bin/sh\necho "uv $*"\nexit 1\n')
+    result = run_make_typing("record-replays\n", *RECORD, "APPROVE_USD=1", cwd=fake_repo)
+    assert result.returncode != 0
+    assert uv_lines(result) == [RECORD_DRY]
 
 
 def test_record_replays_prefers_the_shells_key_to_the_env_files(fake_repo: Path) -> None:
-    result = run_make(
-        "record-replays", cwd=fake_repo, extra_env={"ANTHROPIC_API_KEY": f"sk-ant-{CANARY}-456"}
+    result = run_make_typing(
+        "record-replays\n",
+        *RECORD,
+        "APPROVE_USD=1",
+        cwd=fake_repo,
+        extra_env={"ANTHROPIC_API_KEY": f"sk-ant-{CANARY}-456"},
     )
     assert f"ANTHROPIC_API_KEY=sk-ant-{CANARY}-456" in result.stdout.splitlines()
 

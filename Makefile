@@ -32,7 +32,7 @@ LOCAL_DB_VARS = $(LOCAL_DB_URL_VAR) \
 	AI_MODE=$(call quote,$(or $(AI_MODE),mock)) \
 	$(if $(AI_MONTHLY_CAP_USD),AI_MONTHLY_CAP_USD=$(call quote,$(AI_MONTHLY_CAP_USD)))
 LOCAL_DB_ENV = env -u ANTHROPIC_API_KEY $(if $(AI_MONTHLY_CAP_USD),,-u AI_MONTHLY_CAP_USD) $(LOCAL_DB_VARS)
-# The commands that may use the key: record-replays, evals-resume and the live step of evals-live
+# The commands that may use the key: evals-resume and the live step of record-replays, evals-live
 # and handoffs-live.
 # They get the key through their environment (the target-specific exports below), never on the
 # command line, which `ps` and `make -n` show.
@@ -129,9 +129,18 @@ mcp-revoke: ## End one MCP grant (ID=)
 	@test -n $(call quote,$(ID)) || { echo 'usage: make mcp-revoke ID=<grant id> [PORT_OFFSET=n]' >&2; exit 2; }
 	@$(LOCAL_DB_ENV) uv run --package nursing-mcp python -m nursing_mcp revoke $(call quote,$(ID))
 
-record-replays: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
-record-replays: ## Record the demo drafts from the live model (calls the live model and costs money; needs AI_MODE=live)
-	@$(RECORD_ENV) uv run python -m nursing_api.record_replays
+# The same guard as the live eval runs: AI_MODE=live, the estimate first (without the key), then
+# APPROVE_USD and the target's name typed.
+record-replays: ## Record the demo drafts (calls the live model and costs money; needs AI_MODE=live, APPROVE_USD=n)
+	@test $(call quote,$(AI_MODE)) = live || { echo 'record-replays: needs AI_MODE=live; nothing was run' >&2; exit 1; }
+	@$(LOCAL_DB_ENV) uv run python -m nursing_api.record_replays --dry-run || exit $$?
+	@if test -z $(call quote,$(APPROVE_USD)); then \
+		printf 'record-replays: nothing was sent. To send them: make record-replays APPROVE_USD=<the amount above> PORT_OFFSET=%s\n' $(call quote,$(PORT_OFFSET)); exit 0; \
+	fi; \
+	printf 'Type record-replays to send them; this costs money: ' >&2; \
+	IFS= read -r name || { name=; echo >&2; }; \
+	test "$$name" = record-replays || { echo 'record-replays: that is not record-replays; nothing was sent' >&2; exit 1; }; \
+	$(RECORD_ENV) uv run python -m nursing_api.record_replays --approve-usd $(call quote,$(APPROVE_USD))
 
 # $(EVAL) is the run's flags, left unquoted on purpose: they are words for the CLI.
 evals: ## Replay one arm from the committed recordings, $0 (EVAL="--model M --prompt P --glossary G")
@@ -166,10 +175,10 @@ endef
 # CLI never falls back to DATABASE_URL for it), so EVAL_GLOSSARY_DATABASE_URL is always the Compose
 # database; the other arms ignore it. The ledger's DATABASE_URL is exported too, so neither URL is
 # written into the live targets' recipes.
-evals-live handoffs-live: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
+record-replays evals-live handoffs-live: export ANTHROPIC_API_KEY := $(ANTHROPIC_API_KEY)
 evals-live: override export EVAL_GLOSSARY_DATABASE_URL = $(LOCAL_DB_URL)
-evals-live handoffs-live evals-resume: LOCAL_DB_URL_VAR =
-evals-live handoffs-live evals-resume: override export DATABASE_URL = $(LOCAL_DB_URL)
+record-replays evals-live handoffs-live evals-resume: LOCAL_DB_URL_VAR =
+record-replays evals-live handoffs-live evals-resume: override export DATABASE_URL = $(LOCAL_DB_URL)
 evals-live: ## Live eval run, costs money, needs AI_MODE=live (RUN=name EVAL="flags" [APPROVE_USD=n]); a dry run first
 	$(call live_eval,$@,run --provider anthropic, --embedding-cache-dir $(call quote,$(EMBEDDING_CACHE)))
 
