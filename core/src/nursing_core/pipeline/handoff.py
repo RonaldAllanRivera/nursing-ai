@@ -65,7 +65,8 @@ def check_handoff(
     A line with no quote at all is `no_source` ("Not in your note"), in the model's own words too:
     there is nothing it sums up. So is a recommendation in the model's own words: the nurse
     decides what to recommend, so it never counts as found or as a summary. A quote of the word
-    list (`lookup_term`) is never found: it says what a word means, nothing about the patient.
+    list (`lookup_term`) bears nothing out, as it says what a word means and nothing about the
+    patient: a line with no other quote is `no_source`.
     """
     source = prepare(pack.source_text)  # prepared once for the whole handoff
     typed = typed_note(pack.source_text)
@@ -80,18 +81,20 @@ def check_handoff(
 
     def checked(section: SbarSection, number: int, line: ModelHandoffLine) -> HandoffLine:
         quotes: list[SourceQuote] = []
+        bearing: list[SourceQuote] = []  # the quotes the line is checked against
         for cited in line.sources:
             quote = session.restore(cited.quote)
+            found = SourceQuote(text=quote, span=pack.locate(cited.source_id, quote))
+            quotes.append(found)
             # A word list entry says what a word means, never anything about the patient.
-            lookup = cited.source_id.startswith(ToolName.LOOKUP_TERM)
-            span = None if lookup else pack.locate(cited.source_id, quote)
-            quotes.append(SourceQuote(text=quote, span=span))
+            if found.span is None or not cited.source_id.startswith(ToolName.LOOKUP_TERM):
+                bearing.append(found)
         text = session.restore(line.text)
-        if not quotes or (section is SbarSection.RECOMMENDATION and line.own_wording):
+        if not bearing or (section is SbarSection.RECOMMENDATION and line.own_wording):
             status, mismatches = LineStatus.NO_SOURCE, []
         else:
             status, mismatches = assess_text(
-                text, quotes, line.own_wording, source, units, pack.sources
+                text, bearing, line.own_wording, source, units, pack.sources
             )
         _, ambiguous = scan_quotes(
             quotes, pack.source_text, glossary, locale, names=names, typed=typed

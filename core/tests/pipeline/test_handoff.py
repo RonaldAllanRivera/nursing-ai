@@ -504,7 +504,7 @@ def test_a_word_list_entry_never_sources_a_line_about_the_patient(lookup_id: str
     draft = _check(_draft(s=[_line("Patient is NPO", (lookup_id, "Entry: NPO"))]), docs)
     line = draft.lines[0]
     assert line.status is LineStatus.NO_SOURCE
-    assert [quote.span for quote in line.source_quotes] == [None]
+    assert line.source_quotes[0].span is not None  # still shown where it was read
 
 
 @pytest.mark.parametrize("section", ["s", "b", "a"])
@@ -675,3 +675,25 @@ def test_a_medicine_due_cannot_take_another_medicines_time() -> None:
     meds = SourceDoc(id="meds_due", kind="chart", title="Medicines due", text=body)
     assert _said("Enoxaparin 40 mg SUBQ due at 9:00 AM.", meds) is LineStatus.SOURCE_FOUND
     assert _said("Enoxaparin 40 mg SUBQ due at 6:00 AM.", meds) is LineStatus.NUMBER_MISMATCH
+
+
+def _word_list_and_note() -> list[SourceDoc]:
+    entry = SourceDoc(
+        id="lookup_term",
+        kind="chart",
+        title="Word list entry",
+        text="Entry: NPO\nMeaning: nothing by mouth; 8 hours",
+    )
+    return [_note("n1", "NPO from midnight, BP 90/60."), entry]
+
+
+def test_a_word_list_quote_bears_out_nothing_beside_a_real_one() -> None:
+    quotes = (("n1", "NPO from midnight"), ("lookup_term", "nothing by mouth; 8 hours"))
+    checked = _check(_draft(s=[_line("NPO for 8 hours", *quotes)]), _word_list_and_note()).lines[0]
+    assert checked.status is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_line_the_note_bears_out_is_not_lost_to_a_word_list_quote_beside_it() -> None:
+    quotes = (("n1", "NPO from midnight"), ("lookup_term", "nothing by mouth"))
+    checked = _check(_draft(s=[_line("NPO from midnight", *quotes)]), _word_list_and_note())
+    assert checked.lines[0].status is LineStatus.SOURCE_FOUND
