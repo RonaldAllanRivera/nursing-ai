@@ -785,6 +785,8 @@ def test_evals_live_sends_only_after_the_runs_name_is_typed(fake_repo: Path) -> 
     assert "--dry-run" in calls[0]
     assert "--approve-usd" not in calls[0]
     assert "--approve-usd 0.12" in calls[1]
+    assert "--label=haiku-1 " in calls[1]  # the typed name is kept with the results
+    assert "--label" not in calls[0]
     assert "--dry-run" not in calls[1]
     searched = f"EVAL_GLOSSARY_DATABASE_URL={DB_1}"
     assert result.stdout.splitlines().count(searched) == 2  # the dry run and the live run
@@ -817,6 +819,37 @@ def test_evals_live_stops_with_the_dry_runs_exit_code(fake_repo: Path) -> None:
     result = run_make_typing("haiku-1\n", *LIVE, "APPROVE_USD=0.12", cwd=fake_repo)
     assert result.returncode != 0
     assert len(uv_lines(result)) == 1
+
+
+@pytest.mark.parametrize("target", ["evals-live", "handoffs-live"])
+@pytest.mark.parametrize("flag", ["--label mine", "--label=mine", "--lab mine"])
+def test_a_label_already_in_eval_is_never_given_twice(
+    fake_repo: Path, target: str, flag: str
+) -> None:
+    result = run_make_typing(
+        "r-1\n", target, "RUN=r-1", f"EVAL=--repeats 1 {flag}", "AI_MODE=live",
+        "APPROVE_USD=1", cwd=fake_repo,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    live = uv_lines(result)[1]
+    assert flag in live
+    assert live.count("--lab") == 1
+    assert "r-1" not in live
+
+
+@pytest.mark.parametrize("target", ["evals-live", "handoffs-live"])
+@pytest.mark.parametrize("run", ["it's", "x'; echo PWNED; '", "a b", "-n"])
+def test_an_odd_run_name_is_one_label(fake_repo: Path, target: str, run: str) -> None:
+    uv = fake_repo / ".tools" / "bin" / "uv"
+    uv.write_text("#!/bin/sh\nprintf 'word[%s]\\n' \"$@\"\n")
+    result = run_make_typing(
+        f"{run}\n", target, f"RUN={run}", "EVAL=--repeats 1", "AI_MODE=live", "APPROVE_USD=1",
+        cwd=fake_repo,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    words = result.stdout.splitlines()
+    assert words.count(f"word[--label={run}]") == 1
+    assert "PWNED" not in result.stdout.replace(run, "")
 
 
 HANDOFF_EVAL = "--arm hand --repeats 3"
@@ -861,7 +894,8 @@ def test_handoffs_live_sends_only_after_the_runs_name_is_typed(fake_repo: Path) 
     assert result.returncode == 0, result.stderr
     assert uv_lines(result) == [
         f"uv run python -m nursing_evals handoffs --live {HANDOFF_EVAL} --dry-run",
-        f"uv run python -m nursing_evals handoffs --live {HANDOFF_EVAL} --approve-usd 0.08",
+        f"uv run python -m nursing_evals handoffs --live {HANDOFF_EVAL}"
+        " --label=hand-1 --approve-usd 0.08",
     ]
     lines = result.stdout.splitlines()
     assert lines.count(f"DATABASE_URL={DB_1}") == 2  # the usage ledger

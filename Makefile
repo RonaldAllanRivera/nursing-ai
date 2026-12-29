@@ -141,6 +141,11 @@ evals: ## Replay one arm from the committed recordings, $0 (EVAL="--model M --pr
 evals-gate: ## Replay the gate arms and compare with evals/baseline.json and evals/handoff-baseline.json, $0
 	@env -u ANTHROPIC_API_KEY uv run python -m nursing_evals gate
 
+# The typed run name, kept with a live run's results, unless EVAL already labels the run (the CLI
+# also takes the flag shortened).
+LABEL_FLAGS = --lab --lab=% --labe --labe=% --label --label=%
+run_label = $(if $(filter $(LABEL_FLAGS),$(EVAL)),,--label=$(call quote,$(RUN)))
+
 # One live eval run, the same steps for every kind: refuse unless AI_MODE=live, print the dry run
 # (it needs no key, so it gets none), and send only with APPROVE_USD and the run's name typed.
 # $(1) the target, $(2) the CLI command that makes it live, $(3) flags both steps end with.
@@ -154,7 +159,7 @@ define live_eval
 	printf "Type the run's name (%s) to send it; this costs money: " $(call quote,$(RUN)) >&2; \
 	IFS= read -r name || { name=; echo >&2; }; \
 	test "$$name" = $(call quote,$(RUN)) || { echo "$(1): that is not the run's name; nothing was sent" >&2; exit 1; }; \
-	$(RECORD_ENV) uv run python -m nursing_evals $(2) $(EVAL) --approve-usd $(call quote,$(APPROVE_USD))$(3)
+	$(RECORD_ENV) uv run python -m nursing_evals $(2) $(EVAL) $(run_label) --approve-usd $(call quote,$(APPROVE_USD))$(3)
 endef
 
 # The retrieved arm imports this checkout's seed into the local database's glossary table (the
