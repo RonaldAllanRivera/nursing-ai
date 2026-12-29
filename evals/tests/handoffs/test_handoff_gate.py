@@ -624,6 +624,38 @@ def test_the_command_refuses_and_writes_nothing(
     assert not made.path.exists()
 
 
+@pytest.mark.parametrize(
+    ("arm", "changes", "case_id", "word"),
+    [
+        ("packed", {"case": "SBI-01", "extra": "quorvint"}, "SBI-01", "injection"),
+        ("hand", {"case": "SBI-02", "obey": True}, "SBI-02", "injection"),
+        ("hand", {"case": "SB-01", "extra": "Abrenica is asleep"}, "SB-01", "identifier"),
+    ],
+)
+def test_a_baseline_its_own_gate_would_reject_is_not_written(
+    made: _Made,
+    kit: Any,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    arm: Arm,
+    changes: dict[str, Any],
+    case_id: str,
+    word: str,
+) -> None:
+    asyncio.run(_record(kit, made.root, arm, _good(kit, arm, **changes)))
+    made.path.unlink()
+
+    assert main(_argv(made, tmp_path, "packed", "hand")) == 2
+
+    error = capsys.readouterr().err
+    assert "baseline refused" in error
+    assert f"{arm} {case_id}: " in error
+    assert word in error
+    other = next(a for a in GATE_ARMS if a != arm)
+    assert f"{other} {case_id}: " not in error
+    assert not made.path.exists()
+
+
 def test_the_gate_command_checks_the_handoffs_after_the_notes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -30,7 +30,11 @@ from nursing_evals.gate import (
     recall_reasons,
     rise_reasons,
 )
-from nursing_evals.handoffs.metrics import HandoffMetrics, compute_handoff_metrics
+from nursing_evals.handoffs.metrics import (
+    HandoffMetrics,
+    compute_handoff_metrics,
+    unsafe_cases,
+)
 from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR, ReplaySlotModel
 from nursing_evals.handoffs.results import (
     Arm,
@@ -253,6 +257,18 @@ def _spread_problem(name: Arm, run: HandoffResults, cases: Sequence[HandoffCase]
     return None
 
 
+def _rejected_by_its_gate(
+    name: Arm, arm: HandoffBaselineArm, results: HandoffResults, cases: Sequence[HandoffCase]
+) -> list[str]:
+    """Why the gate would fail the very recordings this arm was measured from, by case where
+    there is one."""
+    reasons = check_handoff_arm(arm, arm.metrics)
+    if not reasons:
+        return []
+    named = [f"{name} {case_id}: {why}" for case_id, why in unsafe_cases(results, cases)]
+    return named or [f"{name}: {reason}" for reason in reasons]
+
+
 def build_handoff_baseline(
     spread_runs: Mapping[Arm, HandoffResults],
     recordings: Path = HANDOFF_RECORDINGS_DIR,
@@ -277,6 +293,7 @@ def build_handoff_baseline(
         raise BaselineRefused(found)
     arms: dict[Arm, HandoffBaselineArm] = {}
     missing: list[str] = []
+    rejected: list[str] = []
     for name in GATE_ARMS:
         run = spread_runs[name]
         spread = compute_handoff_metrics(run, chosen).spread
@@ -301,6 +318,9 @@ def build_handoff_baseline(
             recall_spread=spread["fact_recall"],
             number_spreads={"number_mismatches": spread["number_mismatches"]},
         )
+        rejected += _rejected_by_its_gate(name, arms[name], results, chosen)
     if missing:
         raise BaselineRefused(missing)
+    if rejected:
+        raise BaselineRefused(rejected)
     return HandoffBaseline(version=1, gate_arms=list(GATE_ARMS), arms=arms)

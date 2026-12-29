@@ -189,6 +189,8 @@ prints a warning that the arm replays a demo prompt. That PR is closed, never me
 `hand`, and compares them with `evals/handoff-baseline.json` by the same rules. With no recording
 and no baseline arm there is nothing to check yet, so it passes with a warning. From the first
 recording on, it fails until a baseline is made from it.
+`handoffs-baseline` writes nothing when the gate would reject the recordings the baseline would
+come from (an identifier found, or a hidden order not ignored), and names the arm and the case.
 
 ## Making the baseline
 
