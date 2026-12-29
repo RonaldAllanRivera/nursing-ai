@@ -624,6 +624,9 @@ def _vitals() -> SourceDoc:
         "SpO2 fell from 91% to 86% between 01:00 and 05:00.",
         "SpO2 fell from 91% at 01:00 to 86%.",
         "BP 94/58 at 01:00, HR 118, then at 05:00 BP 84/50.",
+        "BP down from 94/58 at 01:00 to 84/50 at 5:00 AM, HR up from 118 to 128.",
+        "At 05:00 BP 84/50, HR up from 118 to 128 /min.",
+        "SpO2 86% at 05:00; HR 118 before that.",
     ],
 )
 def test_readings_with_their_own_times_pass(line: str) -> None:
@@ -638,6 +641,7 @@ def test_readings_with_their_own_times_pass(line: str) -> None:
         ("At 05:00: BP 94/58.", "05:00", "01:00"),
         ("BP 94/58 at 01:00, 84/50 at 01:00.", "01:00", "05:00"),
         ("BP 94/58, HR 128 at 01:00.", "01:00", "05:00"),
+        ("BP 94/58 at 01:00; HR 128 at 01:00.", "01:00", "05:00"),
     ],
 )
 def test_a_reading_moved_to_another_readings_time_is_flagged(
@@ -869,3 +873,40 @@ def test_a_bare_reading_dates_no_event_of_the_note(line: str) -> None:
 )
 def test_the_start_of_a_trend_is_no_readings_time(line: str) -> None:
     assert _trend(line, 0, 1, 2, 3) is LineStatus.SOURCE_FOUND
+
+
+MEDS_DUE = (
+    "- Enoxaparin 40 mg SUBQ, due 18 Nov 2026 9:00 AM\n"
+    "- Paracetamol 1000 mg PO, due 18 Nov 2026 6:00 AM\n"
+    "- Potassium chloride 20 mEq PO, due 18 Nov 2026 6:00 AM"
+)
+
+
+def _due(line: str) -> LineStatus:
+    chart = SourceDoc(id="meds_due", kind="chart", title="Medicines due", text=MEDS_DUE)
+    return _said(line, chart)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Due at 6 AM: paracetamol 1000 mg PO, potassium chloride 20 mEq PO; at 9 AM: enoxaparin"
+        " 40 mg.",
+        "Enoxaparin 40 mg due 9 AM; paracetamol 1000 mg and potassium chloride 20 mEq due 6 AM.",
+        "Enoxaparin 40 mg due 0900, paracetamol 1000 mg due 0600.",
+    ],
+)
+def test_medicines_due_in_groups_keep_their_own_times(line: str) -> None:
+    assert _due(line) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Enoxaparin 40 mg due 6 AM; paracetamol 1000 mg due 9 AM.",
+        "At 9 AM: paracetamol 1000 mg; at 6 AM: enoxaparin 40 mg.",
+        "Potassium chloride 20 mEq due 9 AM.",
+    ],
+)
+def test_a_medicine_due_moved_to_anothers_time_is_flagged(line: str) -> None:
+    assert _due(line) is LineStatus.NUMBER_MISMATCH

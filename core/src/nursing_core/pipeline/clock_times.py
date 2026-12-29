@@ -164,6 +164,10 @@ _STRETCH = re.compile(
 )
 _SINCE = re.compile(r"(?<![^\W_])since[ \t]+$", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)|\n")
+# What makes a number the start of a change, up to the number it changed to: "84 to 112".
+_CHANGES_TO = re.compile(
+    r"[ \t]*(?:%|mm ?hg|/min|bpm|cpm|\u00b0[cf])?[ \t]*(?:to|->|\u2192)[ \t]*", re.IGNORECASE
+)
 # What may stand between a number and the time written straight after it: its unit, then "at",
 # "@", "by" or a bracket.
 _ATTACHED = re.compile(
@@ -201,8 +205,9 @@ def times_of_reading(
     nearest before it, in that order, so long as each could be its own.
 
     A time belongs only to the nearest number of a kind: one that stands between a reading and a
-    time, and may be of the same kind, takes it. A time in another sentence is not the reading's,
-    and neither is the time of something done ("given at 18:10") that of a measured reading.
+    time, and may be of the same kind, takes it. A time in another sentence, or past a semicolon,
+    is not the reading's, and neither is the time of something done ("given at 18:10") that of a
+    measured reading. In "at 20:30, pulse up from 84 to 112" the time is not that of the 84.
     """
     stretches: list[list[ClockTime]] = []
     for time in times:
@@ -216,7 +221,7 @@ def times_of_reading(
 
     def could_be_its_own(low: int, high: int) -> bool:
         """Whether nothing in text[low:high], between the reading and a time, says otherwise."""
-        if _SENTENCE_END.search(text, low, high):
+        if _SENTENCE_END.search(text, low, high) or ";" in text[low:high]:
             return False
         if "dose" not in reading.kinds and _DEED.search(text, low, high):
             return False
@@ -236,6 +241,13 @@ def times_of_reading(
             for other in numbers
         )
 
+    starts_a_change = any(
+        other.span.start >= reading.span.end
+        and other.kinds & reading.kinds
+        and _CHANGES_TO.fullmatch(text, reading.span.end, other.span.start)
+        for other in numbers
+    )
+
     found: list[tuple[ClockTime, ...]] = []
     after = next((s for s in stretches if s[0].span.start >= reading.span.end), None)
     if after is not None and could_be_its_own(reading.span.end, after[0].span.start):
@@ -243,6 +255,7 @@ def times_of_reading(
     before = [s for s in stretches if s[-1].span.end <= reading.span.start]
     if (
         before
+        and not starts_a_change
         and could_be_its_own(before[-1][-1].span.end, reading.span.start)
         and not written_after_another(before[-1])
     ):
