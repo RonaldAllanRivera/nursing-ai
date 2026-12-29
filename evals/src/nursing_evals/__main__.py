@@ -1,5 +1,6 @@
 """The command line: `python -m nursing_evals run ...`, `resume <id>`, `gate`, `baseline` and
-`report`.
+`report`; for handoff drafts `handoffs`, `handoffs-report` and `handoffs-baseline`, and `gate`
+checks those too.
 
 A live run (`--provider anthropic`) is estimated first, held against the monthly cap and recorded
 in the app's usage table. `--dry-run` prints the estimate and the chunk plan and builds no client.
@@ -46,6 +47,8 @@ from nursing_evals.gate import (
     run_gate,
 )
 from nursing_evals.handoffs import cli as handoffs
+from nursing_evals.handoffs.gate import HANDOFF_BASELINE_PATH, run_handoff_gate
+from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR
 from nursing_evals.metrics import compute_metrics
 from nursing_evals.money import (
     CAP_NAME,
@@ -168,6 +171,8 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("--baseline", type=Path, default=BASELINE_PATH)
     check.add_argument("--recordings", type=Path, default=RECORDINGS_DIR)
     check.add_argument("--allow-empty", action="store_true")
+    check.add_argument("--handoff-baseline", type=Path, default=HANDOFF_BASELINE_PATH)
+    check.add_argument("--handoff-recordings", type=Path, default=HANDOFF_RECORDINGS_DIR)
     make = commands.add_parser("report", help="write the comparison report for saved runs")
     make.add_argument("results", nargs="+", type=Path)
     make.add_argument("--out", type=Path, required=True)
@@ -192,6 +197,14 @@ def _parser() -> argparse.ArgumentParser:
         commands.add_parser("handoffs", help="draft every handoff case with one arm"),
         amount=_decimal,
     )
+    handoffs.add_report_arguments(
+        commands.add_parser("handoffs-report", help="write the handoff comparison page")
+    )
+    handoffs.add_baseline_arguments(
+        commands.add_parser(
+            "handoffs-baseline", help="build the gate's handoff baseline from the recordings"
+        )
+    )
     return parser
 
 
@@ -200,13 +213,15 @@ def _gate(args: argparse.Namespace) -> int:
         baseline = load_baseline(args.baseline)
     except (OSError, ValueError) as err:
         return _fail(f"the baseline can't be read: {err}")
-    result = run_gate(baseline, args.recordings, allow_empty=args.allow_empty)
-    for warning in result.warnings:
+    notes = run_gate(baseline, args.recordings, allow_empty=args.allow_empty)
+    drafts = run_handoff_gate(args.handoff_baseline, args.handoff_recordings)
+    for warning in (*notes.warnings, *drafts.warnings):
         print(f"warning: {warning}")
-    for reason in result.reasons:
+    for reason in (*notes.reasons, *drafts.reasons):
         print(f"FAIL: {reason}")
-    print("gate passed" if result.passed else "gate failed")
-    return 0 if result.passed else 1
+    passed = notes.passed and drafts.passed
+    print("gate passed" if passed else "gate failed")
+    return 0 if passed else 1
 
 
 def _baseline(args: argparse.Namespace) -> int:
@@ -741,6 +756,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _baseline(args)
     if args.command == "handoffs":
         return handoffs.run(args, _handoff_services())
+    if args.command == "handoffs-report":
+        return handoffs.report(args, _fail)
+    if args.command == "handoffs-baseline":
+        return handoffs.baseline(args, _fail)
     bad = _bad_amount(args)
     if bad is not None:
         return _fail(bad)

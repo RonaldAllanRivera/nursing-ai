@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Final, Literal, Self
@@ -105,3 +106,19 @@ def save_handoff_results(
 
 def load_handoff_results(path: Path) -> HandoffResults:
     return HandoffResults.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+# A record that starts like this is a handoff that was not drafted in full: the run is partial.
+_NOT_DRAFTED: Final = ("NotSent: ", "stopped midway: ", "ReplayMissing: ")
+
+
+def is_whole_handoff_run(results: HandoffResults, case_ids: Sequence[str]) -> bool:
+    """Whether the run finished, was asked for every case (`case_ids`) and drafted each of them in
+    every repeat. Only a whole run is compared as such, or sets a baseline's spreads."""
+    wanted = {(c, r) for c in case_ids for r in range(1, results.config.repeats + 1)}
+    return (
+        not results.config.case_ids
+        and results.finished_at is not None
+        and {(r.case_id, r.repeat) for r in results.records} == wanted
+        and not any((r.failure or "").startswith(_NOT_DRAFTED) for r in results.records)
+    )

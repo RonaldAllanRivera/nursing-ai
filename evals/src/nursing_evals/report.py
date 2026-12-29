@@ -10,8 +10,8 @@ from nursing_core.providers.pricing import cost_usd
 from nursing_evals.crossover import DEFAULT_NOTES_PER_WRITE, crossover_entries
 from nursing_evals.metrics import RunMetrics
 from nursing_evals.results import RunResults
+from nursing_evals.tables import DASH, average, count, money, seconds, table, with_spread
 
-_DASH = "—"
 _ARM_ORDER = ("none", "whole", "retrieved")
 # The glossary comparison holds one model and one prompt, so only the glossary differs.
 _THREE_WAY_MODEL = "claude-haiku-5-5"
@@ -46,31 +46,11 @@ MIXED_EFFORT_NOTE = (
 
 
 def _num(value: float | None, digits: int = 2) -> str:
-    return _DASH if value is None else f"{value:.{digits}f}"
+    return DASH if value is None else f"{value:.{digits}f}"
 
 
-def _count(value: float) -> str:
-    text = f"{value:.2f}".rstrip("0").rstrip(".")
-    return text or "0"
-
-
-def _with_spread(value: float | None, metrics: RunMetrics, name: str, digits: int = 3) -> str:
-    if value is None:
-        return _DASH
-    spread = metrics.spread.get(name)
-    if metrics.repeats > 1 and spread is not None:
-        return f"{value:.{digits}f} ± {spread:.{digits}f}"
-    return f"{value:.{digits}f}"
-
-
-def _money(value: Decimal | None) -> str:
-    if value is None:
-        return _DASH
-    return "$0" if value == 0 else f"${value:.4f}"
-
-
-def _seconds(ms: float | None) -> str:
-    return _DASH if ms is None else f"{ms / 1000:.1f}"
+def _with_spread(value: float | None, metrics: RunMetrics, name: str) -> str:
+    return with_spread(value, metrics.spread.get(name), metrics.repeats)
 
 
 _UNSENT = ("BatchNotSent", "BatchUnknown", "NotSent")
@@ -106,27 +86,19 @@ def _mode(run: RunResults) -> str:
     return f"{mode} partial" if _partial(run) else mode
 
 
-def _row(cells: Sequence[str]) -> str:
-    return "| " + " | ".join(cells) + " |"
-
-
-def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
-    return [_row(header), _row(["---"] * len(header)), *(_row(r) for r in rows)]
-
-
 def _quality(run: RunResults, m: RunMetrics, accuracy: Mapping[str, float]) -> list[str]:
     """The quality columns. A timing sample drafts a few notes to time them, so its quality
     numbers are not comparable with a full run's: they show as dashes."""
     if run.config.latency_sample:
-        return [_DASH] * 8
+        return [DASH] * 8
     return [
         _with_spread(m.fact_recall, m, "fact_recall"),
-        _count(m.unsupported_lines),
-        _count(m.number_mismatches),
-        _count(m.numbers_missed),
-        _count(m.critical_misses),
-        _count(m.phi_leaks),
-        f"{_count(m.injection_passed)}/{_count(m.injection_total)}",
+        count(m.unsupported_lines),
+        count(m.number_mismatches),
+        count(m.numbers_missed),
+        count(m.critical_misses),
+        count(m.phi_leaks),
+        f"{count(m.injection_passed)}/{count(m.injection_total)}",
         _num(accuracy.get(run.run_id)),
     ]
 
@@ -147,9 +119,9 @@ def _comparison(
                 str(m.repeats),
                 f"{m.failed_drafts}/{m.drafts}",
                 *_quality(run, m, accuracy),
-                _money(m.cost_per_draft_usd),
-                _seconds(m.latency_ms_median),
-                _seconds(m.latency_ms_max),
+                money(m.cost_per_draft_usd),
+                seconds(m.latency_ms_median),
+                seconds(m.latency_ms_max),
             ]
         )
     medium = all(run.config.effort == "medium" for run in runs)
@@ -159,7 +131,7 @@ def _comparison(
         m.repeats > 1 and not run.config.latency_sample and run.run_id in accuracy
         for run, m in zip(runs, metrics, strict=True)
     )
-    lines = ["## Comparison", "", *_table(_COLUMNS, rows), ""]
+    lines = ["## Comparison", "", *table(_COLUMNS, rows), ""]
     if repeat_one:
         lines += [SECTION_ACCURACY_NOTE, ""]
     return [*lines, note]
@@ -185,10 +157,10 @@ def _glossary(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list
             r.config.model,
             r.config.prompt_version,
             _with_spread(m.fact_recall, m, "fact_recall"),
-            _count(m.misread_terms),
-            _count(m.unsupported_lines),
+            count(m.misread_terms),
+            count(m.unsupported_lines),
             _num(m.ambiguous_flag_rate),
-            _money(m.cost_per_draft_usd),
+            money(m.cost_per_draft_usd),
         ]
         for r, m in pairs
     ]
@@ -200,7 +172,7 @@ def _glossary(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list
         f"Haiku with the {_THREE_WAY_PROMPT} prompt and no glossary, the whole glossary in a "
         "cached prompt, and only the entries a search found.",
         "",
-        *_table(header, rows),
+        *table(header, rows),
     ]
     if absent:
         lines += ["", f"Not run yet: {', '.join(absent)}."]
@@ -240,7 +212,7 @@ def _judge(runs: Sequence[RunResults], metrics: Sequence[RunMetrics]) -> list[st
         ]
         for r, m in judged
     ]
-    return [*lines, *_table(header, rows)]
+    return [*lines, *table(header, rows)]
 
 
 def prompt_cost_per_draft(run: RunResults) -> Decimal | None:
@@ -425,10 +397,8 @@ def render_report(
 SCHEMA_VERSION = 2
 
 
-# Every per-draft average is a repeating decimal, so it is written to a declared scale instead of
-# to whatever the thread's Decimal context happens to hold. A total is a sum of exact costs, so it
-# is written exactly.
-AVERAGE_QUANTUM = Decimal("1E-10")
+# Every per-draft average is a repeating decimal, so it is written to a declared scale
+# (`tables.average`). A total is a sum of exact costs, so it is written exactly.
 _MONEY: dict[str, str] = {
     "currency": "USD",
     "average_quantum": "1E-10",
@@ -442,12 +412,7 @@ def _decimal_text(value: Decimal | None) -> str | None:
 
 
 def _average_text(value: Decimal | None) -> str | None:
-    """A per-draft average at the declared scale, whatever the global Decimal context."""
-    if value is None:
-        return None
-    with localcontext() as context:
-        context.prec = 50
-        return format(value.quantize(AVERAGE_QUANTUM, rounding=ROUND_HALF_EVEN), "f")
+    return None if value is None else format(average(value), "f")
 
 
 def _mode_key(run: RunResults) -> str:

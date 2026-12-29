@@ -4,6 +4,8 @@ Without `--live` it replays the recordings, at no cost and with no key, database
 live run is estimated first, held against the monthly cap and recorded as a note run is; its
 results file is rewritten after every handoff. `--dry-run` prints the estimate and builds no
 client. It never imports `nursing_evals.__main__`, which hands it what the two commands share.
+
+`handoffs-report` and `handoffs-baseline` are here too: both read saved runs and cost nothing.
 """
 
 import argparse
@@ -16,15 +18,25 @@ from typing import Final, get_args
 from nursing_core.domain.errors import AiBudgetReached
 
 from nursing_evals.cases import HandoffCase, load_handoff_cases
+from nursing_evals.gate import BaselineRefused
+from nursing_evals.handoffs.gate import HANDOFF_BASELINE_PATH, build_handoff_baseline
 from nursing_evals.handoffs.live import Services as Services  # __main__ builds it
 from nursing_evals.handoffs.live import live_run
 from nursing_evals.handoffs.messages import summary, what
 from nursing_evals.handoffs.money import check_plan, describe_handoffs, estimate_handoffs
 from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR, ReplaySlotModel
+from nursing_evals.handoffs.report import (
+    PageRefused,
+    page_data,
+    render_json,
+    render_page,
+)
 from nursing_evals.handoffs.results import (
     HANDOFF_RESULTS_DIR,
     Arm,
     HandoffConfig,
+    HandoffResults,
+    load_handoff_results,
     save_handoff_results,
 )
 from nursing_evals.handoffs.runner import run_handoffs
@@ -155,3 +167,71 @@ def run(args: argparse.Namespace, services: Services) -> int:
     if args.dry_run:
         return _dry_run(args, config, cases, services)
     return live_run(args, config, cases, services)
+
+
+def add_report_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("results", nargs="*", type=Path, help="saved handoff runs; may be none")
+    parser.add_argument("--out", type=Path, required=True, help="the page")
+    parser.add_argument("--json", type=Path, required=True, help="the data the page is made from")
+
+
+def add_baseline_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--spread-from",
+        type=Path,
+        action="append",
+        required=True,
+        metavar="RESULTS",
+        help="a repeated full run of one gate arm, once for each arm: its spreads set that arm's "
+        "tolerances",
+    )
+    parser.add_argument("--recordings", type=Path, default=HANDOFF_RECORDINGS_DIR)
+    parser.add_argument("--out", type=Path, default=HANDOFF_BASELINE_PATH)
+
+
+def _load(paths: Sequence[Path]) -> list[HandoffResults] | str:
+    loaded: list[HandoffResults] = []
+    for path in paths:
+        try:
+            loaded.append(load_handoff_results(path))
+        except (OSError, ValueError) as err:
+            return f"a results file can't be read: {path} ({type(err).__name__})"
+    return loaded
+
+
+def report(args: argparse.Namespace, fail: Callable[[str], int]) -> int:
+    runs = _load(args.results)
+    if isinstance(runs, str):
+        return fail(runs)
+    try:
+        data = page_data(runs, load_handoff_cases())
+    except (PageRefused, ValueError) as err:
+        return fail(f"the page was not written: {err}")
+    for path, text in ((args.out, render_page(data)), (args.json, render_json(data))):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path}")
+    return 0
+
+
+def baseline(args: argparse.Namespace, fail: Callable[[str], int]) -> int:
+    runs = _load(args.spread_from)
+    if isinstance(runs, str):
+        return fail(runs)
+    spread_runs: dict[Arm, HandoffResults] = {}
+    for run_ in runs:
+        arm = run_.config.arm
+        if arm in spread_runs:
+            return fail(f"two repeated runs of {arm}: give one for each gate arm")
+        spread_runs[arm] = run_
+    try:
+        built = build_handoff_baseline(spread_runs, args.recordings)
+    except BaselineRefused as err:
+        return fail("\n  ".join(["baseline refused:", *err.problems]))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(built.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    for name, arm_ in built.arms.items():
+        recall = "—" if arm_.metrics.fact_recall is None else f"{arm_.metrics.fact_recall:.3f}"
+        print(f"{name}: {arm_.metrics.handoffs} handoffs, fact recall {recall}")
+    print(f"wrote {args.out}")
+    return 0
