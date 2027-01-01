@@ -8,7 +8,7 @@ dependencies = [
     "mcp==2.3.0",
     "mcp-types==2.3.0",
     "nursing-core",
-    "pydantic>=2.14.3",
+    "pydantic>=2.14.4",
     "sqlalchemy[asyncio]>=2.1.8",
     "starlette>=1.10.0",
     "uvicorn>=0.54.0",
