@@ -38,10 +38,10 @@ from nursing_evals.runner import EvalProvider, HoldNotReleased, run
 NOW = datetime(2026, 11, 24, 9, 0, tzinfo=UTC)
 OPUS = "claude-opus-5-5"
 HAIKU = "claude-haiku-5-5"
-# The three committed demo recordings, written by Haiku: 1825, 1352 and 2394 output tokens, a mean
-# of 1857, which is 1428 in the tokens of a model other than Haiku.
-DEMO_MEAN = 1428
-DEMO_MEAN_HAIKU = 1857
+# The three committed demo recordings, written by Haiku: 1417, 1887 and 1900 output tokens, a mean
+# of 1735, which is 1334 in the tokens of a model other than Haiku.
+DEMO_MEAN = 1334
+DEMO_MEAN_HAIKU = 1735
 
 
 @pytest.fixture(scope="module")
