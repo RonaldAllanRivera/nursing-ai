@@ -94,6 +94,7 @@ def _as_they_were(text: str, mismatches: list[Any], *args: object) -> list[Any]:
         ("_moved_readings", _none_moved),
         ("moved_from_their_rows", _none_moved),
         ("dated_otherwise", _no),
+        ("given_at", _nothing),
         ("_reading_has_another_time", _no),
     ],
 )
@@ -102,3 +103,10 @@ def test_one_part_of_the_check_switched_off_is_seen(
 ) -> None:
     monkeypatch.setattr(verify, part, off)
     assert planted_note_reasons() + planted_handoff_reasons()
+
+
+def test_the_charts_own_words_are_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    # "pulse 88 /min" says what 88 measures only while the check knows the chart's word for it.
+    for word in ("temperature", "pulse", "respiratory rate", "blood pressure"):
+        monkeypatch.delitem(verify._MEASURES, word)  # pyright: ignore[reportPrivateUsage]
+    assert planted_handoff_reasons()
