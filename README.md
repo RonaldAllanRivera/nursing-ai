@@ -138,7 +138,7 @@ Ticked features have shipped; the rest are planned.
 - [x] **Glossary lookup for ward shorthand and Taglish:** retrieval-augmented generation (RAG) with hybrid search (exact, fuzzy and semantic) in PostgreSQL with pgvector; it explains words and never suggests care, and a term with more than one meaning is flagged, never guessed (built and measured; the app sends the whole glossary, which beat the search at this size: [ADR 0017](docs/adr/0017-the-app-drafts-with-haiku-and-the-whole-glossary.md))
 - [x] **Append-only, hash-chained audit log** of every view, edit, signature and agent tool call
 - [x] **MCP server** with read-only patient and glossary tools, and an agent mode that chooses its own tools, built twice (by hand and with LangGraph) and compared on the same evals
-- [ ] **SBAR shift handoff** drafted from the nurse's notes for the shift and the patient's context, with the same checks, then signed by the outgoing nurse (drafting works through the API; the screen and signing come in v0.7)
+- [ ] **SBAR shift handoff** drafted from the nurse's notes for the shift and the patient's context, with the same checks, then signed by the outgoing nurse (drafting works through the API; the screen and signing come in v0.6)
 - [ ] **Voice dictation:** dictate a rough note in English or Taglish; the nurse checks the transcript before anything is drafted from it
 - [ ] **Vital signs from a photo:** a photo of a handwritten vital signs sheet becomes a table of numbers; each number shows the part of the photo it came from, and the nurse confirms it
 - [ ] **Traced AI calls:** every AI call records its prompt version, model, tokens, cost, time and errors (never the note text), with a small dashboard and an alert when errors rise
@@ -414,9 +414,9 @@ Each release ships one complete feature through every layer, from the screen to 
 - [x] **v0.3** Google sign-in, a signing PIN and idle lock for shared ward PCs, drafts on a queue (SQS), and the AWS deployment ready to run: Terraform, a deploy script and continuous deployment (live demo: coming)
 - [x] **v0.4** Eval harness with a CI gate and first published results: a model comparison (accuracy, cost and time per draft), prompt-injection cases, and a scikit-learn section classifier measured against Claude; plus glossary lookup for ward shorthand (hybrid search with pgvector)
 - [x] **v0.5** MCP server and tool-using agent: read-only patient and glossary tools, every call in a hash-chained audit log, a draft SBAR handoff, and an eval comparison; the agent is built by hand and again with LangGraph, with a decision record on the trade-offs
-- [ ] **v0.6** Voice, photo and traced AI calls: Taglish dictation, vital signs read from a photo of a handwritten sheet, every AI call traced with a dashboard and an error alert, and a nightly pipeline that re-indexes the glossary and runs the free evals
-- [ ] **v0.7** Full ward: SOAPIE, amendments, SBAR handoff screen and signing, ward board, A4 print, offline drafts
+- [ ] **v0.6** Full ward: SOAPIE, amendments, SBAR handoff screen and signing, ward board, A4 print, offline drafts
 - [ ] **v1.0** Launch: results, demo video, security review
+- [ ] **v1.1** Voice, photo and traced AI calls: Taglish dictation, vital signs read from a photo of a handwritten sheet, every AI call traced with a dashboard and an error alert, and a nightly pipeline that re-indexes the glossary and runs the free evals
 
 See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 
