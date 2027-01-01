@@ -1776,7 +1776,7 @@ wheels = [
 
 [[package]]
 name = "nursing-agent-lg"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "agent-lg" }
 dependencies = [
     { name = "langchain-core" },
@@ -1795,7 +1795,7 @@ requires-dist = [
 
 [[package]]
 name = "nursing-api"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "api" }
 dependencies = [
     { name = "authlib" },
@@ -1822,7 +1822,7 @@ requires-dist = [
 
 [[package]]
 name = "nursing-core"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "core" }
 dependencies = [
     { name = "alembic" },
@@ -1858,7 +1858,7 @@ provides-extras = ["embeddings"]
 
 [[package]]
 name = "nursing-evals"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "evals" }
 dependencies = [
     { name = "anthropic" },
@@ -1879,7 +1879,7 @@ requires-dist = [
 
 [[package]]
 name = "nursing-mcp"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "mcp" }
 dependencies = [
     { name = "anyio" },

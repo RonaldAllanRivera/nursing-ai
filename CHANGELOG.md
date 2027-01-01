@@ -8,6 +8,76 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Commit me
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+A tamper-evident audit log, a read-only chart server for a nurse's own AI client, and SBAR handoff
+drafts, made four ways and measured: two agents that choose their own tools, and two single
+requests. The app uses one request with the whole chart. Handoff drafts have an API and no screen
+yet; they are always unsigned drafts. All data is synthetic, and review by a registered nurse is
+still pending.
+
+### Added
+
+- An audit log that shows tampering: each view, change, grant and chart tool call is one row,
+  chained to the row before it by a hash. `make verify-audit-chain` names the first broken row, and
+  it runs in CI after the end-to-end tests.
+- A Model Context Protocol server with eight read-only chart tools, over standard input and local
+  HTTP. A grant names one person, one patient and one shift, lasts 12 hours at most and can be
+  revoked at once ([docs/mcp.md](docs/mcp.md)).
+- SBAR handoff drafts through the API. Every line names its source in the notes or the chart, and
+  code checks it as it checks a note's draft. They need the live model: in mock and replay modes a
+  request ends with no draft, as only the evals hold recorded handoffs.
+- The handoff agent built twice, as a hand-written loop and in LangGraph, with the same prompt,
+  tools and limits ([ADR 0020](docs/adr/0020-the-agent-by-hand-or-with-langgraph.md)).
+- An evaluation of four ways to draft a handoff: notes only, chart packed into the prompt, and the
+  two agents, on 7 synthetic cases, three times each. Packed recalled 0.986 of the facts and missed
+  0.7 of 51 critical ones per repeat, the agents 0.947 and 0.979 (2.7 and 1.7 missed), and notes
+  only 0.635 (17.3 missed). Packed is the default, at $0.0020 a handoff. One of its six drafts on the
+  prompt-injection cases failed: it wrote about a hidden order it did not follow
+  ([docs/evals/handoffs.md](docs/evals/handoffs.md)).
+- Five medicine short forms and brand names in the glossary (107 entries).
+
+### Changed
+
+- Drafts use Haiku 5.5 with the whole glossary in the prompt.
+- Number mismatches and missed numbers are part of the free CI gate, which now also replays handoff
+  drafts. Before either replay it runs the line check on planted wrong lines, so a check that
+  stopped flagging fails the gate.
+- `make record-replays` shows a price and needs an approval, as the live eval targets do.
+
+### Fixed
+
+- The line check flags more wrong lines: a medicine the nurse never wrote, a dose moved to another
+  medicine, one salt or insulin for another, and "given" where the note says held, refused or not
+  given in words the code reads (see the limits below).
+- Clock times are compared as times, to the minute and with AM and PM. A wrong one is flagged, and
+  so is a charted reading, a medicine due or a pending test at another chart row's time, or a time
+  of giving that the chart only lists as due.
+- Fewer correct lines are flagged: everyday spellings of a time ("0805", "8 AM", "10p") and a line
+  that gives its note's own time pass, unless the note gives another time for the same event.
+- Another patient's record number written like this patient's own no longer reaches the model, and
+  this patient's own is found however it is spaced.
+
+### Known limits
+
+What the line check can still miss; the nurse reads every line before signing:
+
+- "Hold", "on hold", "omitted", and most Taglish verbs ("hindi binigay") are not read, so "given"
+  passes against them. In a list joined by commas only, "held" reaches the last medicine alone.
+- "Received" and "took" are not compared, and a condition ("to be held if HR <60") reads as done.
+- A reading, a dose or an event moved to another time inside one nurse's own note passes, and so do
+  two times of one trend written in the wrong order.
+- A time with no AM or PM may be either half of the day.
+- An event told in words the code can't match to the note's may take the time in the note's title.
+- The route is not compared, and of a tablet with two medicines one matching name is enough.
+- Two medicines due at the same hour can trade dates.
+
+It can also flag a correct line: one with a reading that the note writes after its time ("CBG 0600
+110, 1200 145"), or a time told in Filipino words ("alas tres").
+
+One more limit is for later work: if a stopped LangGraph run were resumed, a second glossary lookup
+would lose its source. No product code resumes a run today.
+
 ## [0.4.0] - 2026-12-10
 
 An eval harness with a free CI gate and the first published results, a glossary of ward shorthand

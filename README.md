@@ -53,6 +53,14 @@ Everything below runs on this PC with synthetic demo data and costs nothing.
   replays, costs real money and stops at the monthly cap. It shows how many drafts it would send
   and an estimate first, and sends only with `APPROVE_USD` at or above it and `record-replays`
   typed. The app in Compose never calls the live model.
+- **The audit log.** Every view, edit, signature and chart tool call is a row chained to the one
+  before it. `make verify-audit-chain` checks the chain and names the first broken row.
+- **The chart server (MCP).** Your own AI client can read one demo patient's chart for one shift,
+  read-only, with a grant you make and can revoke ([docs/mcp.md](docs/mcp.md)).
+- **Shift handoff drafts, in the evals only.** `make evals-gate` replays 14 recorded handoffs (7
+  synthetic cases, drafted from the packed chart and by the hand-written agent) and checks them
+  against their baseline, for free. The API takes a handoff request too, but the app here has no
+  recorded handoffs, so the request ends with no draft, and no screen shows one yet.
 
 The same journeys run as browser tests against the real stack (`make e2e` in replay mode).
 
@@ -321,7 +329,8 @@ Full table and how to read it: [docs/evals/handoffs.md](docs/evals/handoffs.md).
 **CI gate:** a pull request that changes a prompt or the pipeline runs the gold set. A drop in recall
 or in ambiguous terms flagged, any rise in unsupported lines, missed critical items, misread terms
 or PHI leaks, or a rise in wrong or missed numbers past twice their measured run-to-run spread,
-fails the build.
+fails the build. Each run first puts planted wrong lines through the line check, and one that gets
+past it fails the build too.
 
 ---
 
