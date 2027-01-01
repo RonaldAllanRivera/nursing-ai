@@ -48,6 +48,7 @@ from nursing_evals.handoffs.results import (
     is_whole_handoff_run,
 )
 from nursing_evals.handoffs.runner import run_handoffs
+from nursing_evals.planted import planted_handoff_reasons
 
 GATE_ARMS: Final[tuple[Arm, ...]] = ("packed", "hand")
 HANDOFF_BASELINE_PATH: Final = Path(__file__).resolve().parents[3] / "handoff-baseline.json"
@@ -213,7 +214,10 @@ def run_handoff_gate(
     cases: Sequence[HandoffCase] | None = None,
     excused: Sequence[ExcusedDraft] = EXCUSED_DRAFTS,
 ) -> GateResult:
-    """Replay each gate arm at repeat 1 and compare it with its baseline arm."""
+    """Replay each gate arm at repeat 1 and compare it with its baseline arm. A line check that
+    gets a planted line wrong fails first: its counts would mean nothing."""
+    if planted := planted_handoff_reasons():
+        return GateResult(passed=False, reasons=[f"handoff drafts: {why}" for why in planted])
     try:
         text = baseline_path.read_text(encoding="utf-8")
         baseline = HandoffBaseline.model_validate_json(text)

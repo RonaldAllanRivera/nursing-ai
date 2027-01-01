@@ -13,6 +13,7 @@ from pydantic import Field, model_validator
 
 from nursing_evals.cases import GoldCase, load_cases
 from nursing_evals.metrics import RunMetrics, compute_metrics
+from nursing_evals.planted import planted_note_reasons
 from nursing_evals.recordings import RECORDINGS_DIR, EvalReplayProvider
 from nursing_evals.results import DraftSlot, GlossaryArm, RunConfig, RunResults, arm_key
 from nursing_evals.runner import run
@@ -295,7 +296,10 @@ def run_gate(
     allow_empty: bool = False,
     demo_prompts: Mapping[str, str] = DEMO_PROMPTS,
 ) -> GateResult:
-    """Replay each gate arm's recordings at no cost and compare it with its baseline arm."""
+    """Replay each gate arm's recordings at no cost and compare it with its baseline arm. A line
+    check that gets a planted line wrong fails first: its counts would mean nothing."""
+    if planted := planted_note_reasons():
+        return GateResult(passed=False, reasons=planted)
     if not baseline.arms:
         if allow_empty:
             warning = "no recorded arms yet: the gate checks nothing"

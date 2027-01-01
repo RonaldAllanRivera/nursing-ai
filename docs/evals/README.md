@@ -156,6 +156,11 @@ The gate replays the committed recordings for two arms through today's pipeline:
 Each arm is compared with its own arm in `evals/baseline.json`, and only that one. It exits 0 on
 a pass and 1 on a failure, and prints each reason.
 
+Before the replay, the gate runs the line check on lines planted in
+`evals/src/nursing_evals/planted.py`: wrong lines it must flag, each with a correct one it must pass.
+The handoff gate has its own. A check that stopped flagging would only lower the counts below, so
+without these lines it would pass. One planted line read wrong fails the gate at once.
+
 It fails when:
 
 - fact recall drops by more than the larger of 0.02 and twice the measured run-to-run spread;
