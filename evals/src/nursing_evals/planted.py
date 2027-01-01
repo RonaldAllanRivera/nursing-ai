@@ -10,12 +10,11 @@ from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Final, NamedTuple
-from zoneinfo import ZoneInfo
 
 from nursing_core.agent.tool_text import Display, docs, meds_due, pending_tests, vitals_trend
 from nursing_core.demo import load_demo_cases
 from nursing_core.domain.agent import SourceDoc
-from nursing_core.domain.facility import Locale
+from nursing_core.domain.facility import Locale, preset
 from nursing_core.domain.handoff import ModelHandoffDraft, ModelHandoffLine, ModelSourceQuote
 from nursing_core.domain.model_output import ModelLine
 from nursing_core.domain.notes import FdarSection, LineStatus
@@ -150,7 +149,7 @@ NOTE_LINES: Final[tuple[PlantedNoteLine, ...]] = tuple(
 )
 
 
-_ZONE: Final = ZoneInfo("Asia/Manila")
+_ZONE: Final = preset("PH", "planted", "Planted ward").zone()
 _WARD: Final = Display(_ZONE, twelve_hour=False)
 
 
