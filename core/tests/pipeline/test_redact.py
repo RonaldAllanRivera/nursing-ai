@@ -832,6 +832,12 @@ def test_another_record_number_typed_without_its_dashes_is_replaced(typed: str) 
         "SYN-PH\n{}",
         "SYN-\r\nPH-{}",
         "SYN \u2013 PH \u2013 {}",
+        "SYN  PH  {}",
+        "SYN/PH/{}",
+        "SYN\tPH\t{}",
+        "SYN.PH.{}",
+        "SYN PH: {}",
+        "SYN-PH{}",
     ],
 )
 def test_a_record_number_with_spaces_or_a_line_break_in_it_is_replaced(
@@ -860,6 +866,9 @@ def test_other_letters_are_a_record_number_with_a_dash_or_an_underscore_only() -
         "MVI-IV-1000 mg",
         "pre-op-1400, NPO",
         "Pre-Op-0800",
+        "IVF-NS-1000 over 8 hrs",
+        "CXR-PA-1430 done",
+        "ECG-ST-1200",
     ],
 )
 def test_a_volume_a_dose_or_a_time_after_dashed_words_is_left_as_typed(text: str) -> None:
@@ -868,6 +877,36 @@ def test_a_volume_a_dose_or_a_time_after_dashed_words_is_left_as_typed(text: str
 
 def test_a_number_with_this_patients_letters_is_replaced_even_before_a_unit() -> None:
     assert RedactionSession(_identity()).redact("SYN-PH-0007 L arm") == "[RECORD_NO_1] L arm"
+
+
+@pytest.mark.parametrize(
+    ("record_number", "typed"),
+    [
+        ("MRN-00123", "MRN: 00123"),
+        ("MRN-00123", "MRN:00987"),
+        ("MRN-00123", "MRN#00123"),
+        ("MRN-00123", "MRN # 00123"),
+        ("H1234567", "H 1234567"),
+        ("H1234567", "H-7654321"),
+        ("26-A-00123", "26/A/00123"),
+        ("SYN-PH-0099", "SYN-PH-00 99"),
+    ],
+)
+def test_a_record_number_with_other_marks_between_its_parts_is_replaced(
+    record_number: str, typed: str
+) -> None:
+    session = RedactionSession(_identity(record_number=record_number))
+    redacted = session.redact(f"pt {typed} in bed 3")
+    assert redacted == "pt [RECORD_NO_1] in bed 3"
+    assert session.restore(redacted) == f"pt {typed} in bed 3"
+
+
+@pytest.mark.parametrize(
+    "typed", ["SYN-US-0003 g tube patent", "SYN-US-1203 units verified", "ABC-DE-0003 units seen"]
+)
+def test_another_patients_number_before_a_word_like_a_unit_is_replaced(typed: str) -> None:
+    redacted = RedactionSession(_identity()).redact(typed)
+    assert redacted == "[RECORD_NO_1]" + typed[len("SYN-US-0003") :]
 
 
 @pytest.mark.parametrize("typed", ["ABC-DE-1234 L arm", "ABC-DE-1234 in bed 3", "ABC-DE-1234 pt"])
@@ -884,7 +923,6 @@ def test_other_letters_before_a_word_that_is_no_unit_are_replaced(typed: str) ->
         "had IV1000 mL",
         "SYN-PH-00071",
         "SYN PH 00071",
-        "SYN  PH 0007",
     ],
 )
 def test_words_and_numbers_that_are_no_record_number_are_left_as_typed(text: str) -> None:
