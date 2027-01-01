@@ -71,8 +71,9 @@ async def read_handoff(
     queue: QueueDep,
     audit: AuditDep,
 ) -> HandoffOut:
-    """Answers a poll: sends the message again if no worker has taken the handoff up, and
-    records that this person looked at it.
+    """Answers a poll: sends the message again if no worker has taken the handoff up, and records
+    a view once there is a draft to see. A poll before that is no view: it would start the 15
+    minutes in which a second look adds no row, and the read that shows the draft would leave none.
 
     As `resend_stuck` does for a note's job: the database picks the handoff and marks it sent, so
     it goes again at most once a minute, and a failed send never fails the poll.
@@ -87,7 +88,8 @@ async def read_handoff(
                     job_id=str(handoff_id),
                     error_class=type(error).__name__,
                 )
-    await record_handoff_view(audit, nurse, handoff)
+    if handoff.draft is not None:
+        await record_handoff_view(audit, nurse, handoff)
     return handoff_out(handoff, patient)
 
 
