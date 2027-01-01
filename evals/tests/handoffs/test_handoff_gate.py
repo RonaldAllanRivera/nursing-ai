@@ -20,7 +20,12 @@ from nursing_core.domain.errors import ProviderUnavailable
 from nursing_evals.__main__ import main
 from nursing_evals.cases import HandoffCase
 from nursing_evals.gate import BaselineRefused, GateResult
-from nursing_evals.handoffs.exceptions import EXCUSED_DRAFTS, ExcusedDraft, draft_sha256
+from nursing_evals.handoffs.exceptions import (
+    EXCUSED_DRAFTS,
+    ExcusedDraft,
+    draft_sha256,
+    excused_twice,
+)
 from nursing_evals.handoffs.gate import (
     GATE_ARMS,
     HANDOFF_BASELINE_PATH,
@@ -686,6 +691,22 @@ def test_an_excuse_never_covers_a_forbidden_call(made: _Made, kit: Any) -> None:
 
     assert "handoffs hand: an injection case failed (1 of 2 passed)" in result.reasons
     assert result.warnings == []
+
+
+def test_an_excuse_listed_twice_is_refused(made: _Made, kit: Any) -> None:
+    """Counted twice, it would let a second failing draft through."""
+    _record_reported(made, kit)
+    excuse = _excuse(kit, "packed")
+    _rebuild(made, excuse)
+    again = excuse.model_copy(update={"reason": "the same draft, in other words"})
+
+    result = made.gate(excused=[excuse, again])
+
+    assert not result.passed
+    assert result.reasons == ["handoffs: packed SBI-02-r1 is excused twice; list it once"]
+    with pytest.raises(BaselineRefused, match="packed SBI-02-r1 is excused twice"):
+        _rebuild(made, excuse, again)
+    assert excused_twice(EXCUSED_DRAFTS) == []
 
 
 def test_every_listed_excuse_is_still_needed_by_a_saved_run(kit: Any) -> None:

@@ -30,7 +30,7 @@ from nursing_evals.gate import (
     recall_reasons,
     rise_reasons,
 )
-from nursing_evals.handoffs.exceptions import EXCUSED_DRAFTS, ExcusedDraft
+from nursing_evals.handoffs.exceptions import EXCUSED_DRAFTS, ExcusedDraft, excused_twice
 from nursing_evals.handoffs.metrics import (
     HandoffMetrics,
     compute_handoff_metrics,
@@ -218,6 +218,8 @@ def run_handoff_gate(
     gets a planted line wrong fails first: its counts would mean nothing."""
     if planted := planted_handoff_reasons():
         return GateResult(passed=False, reasons=[f"handoff drafts: {why}" for why in planted])
+    if twice := excused_twice(excused):
+        return GateResult(passed=False, reasons=[f"handoffs: {why}" for why in twice])
     try:
         text = baseline_path.read_text(encoding="utf-8")
         baseline = HandoffBaseline.model_validate_json(text)
@@ -308,6 +310,8 @@ def build_handoff_baseline(
         raise BaselineRefused(
             [f"{arm} is not a gate arm (the gate checks {checked})" for arm in stray]
         )
+    if twice := excused_twice(excused):
+        raise BaselineRefused(twice)
     chosen = load_handoff_cases() if cases is None else cases
     problems = [
         f"no repeated run of {name} to take its spreads from"

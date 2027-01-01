@@ -6,6 +6,7 @@ the draft is judged afresh. It changes what the gate accepts, never the publishe
 """
 
 import hashlib
+from collections import Counter
 from collections.abc import Sequence
 from typing import Final
 
@@ -31,6 +32,13 @@ class ExcusedDraft(DomainModel):
 def draft_sha256(texts: Sequence[str]) -> str:
     """The hash of a draft's words, line by line."""
     return hashlib.sha256("\n".join(texts).encode("utf-8")).hexdigest()
+
+
+def excused_twice(listed: Sequence[ExcusedDraft]) -> list[str]:
+    """Why a list of excuses is refused: each draft it holds more than once. Each entry lets one
+    failing case through, so a repeated one would hide a second."""
+    drafts = Counter(f"{e.arm} {e.custom_id}" for e in listed)
+    return [f"{draft} is excused twice; list it once" for draft, n in drafts.items() if n > 1]
 
 
 EXCUSED_DRAFTS: Final[tuple[ExcusedDraft, ...]] = (
