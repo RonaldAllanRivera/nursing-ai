@@ -2,11 +2,14 @@
 
 A note's title says when the note was written. It may date anything the note tells of, but not
 what the note itself gives another time for: in a note of 18:00 that says "ROD informed 1805",
-"BP 106/64 at 18:00" stands and "ROD notified at 18:00" does not (`dated_otherwise`).
+"BP 106/64 at 18:00" stands and "ROD notified at 18:00" does not (`dated_otherwise`). A state is not
+the deed that began it: "PNSS started 1430, infusing well" bears out "At 18:00 PNSS infusing well".
+Nor is one reading another: "pain 8/10 1600, pain 3/10 now" bears out "Pain 3/10 at 18:00".
 
 A chart lists medicines due and tests sent one to a row, each with its time. A time of the line
 written beside a row's name must be that row's (`moved_from_their_rows`): with both rows quoted,
-"Enoxaparin due 06:00, omeprazole due 09:00" is no reading of the chart's 09:00 and 06:00.
+"Enoxaparin due 06:00, omeprazole due 09:00" is no reading of the chart's 09:00 and 06:00. No chart
+row says that anything was given, so none bears out the time it was (`given_at`).
 
 Both read only what stands close by. Words that come between ("enoxaparin given at 21:00, next
 due 09:00") make a time something else's, and then nothing is flagged.
@@ -29,34 +32,37 @@ def _set_of(text: str) -> frozenset[str]:
 
 
 _CLAUSE_END = re.compile(r"[,;:()\n]|[.!?](?=\s|$)")
-# Words for one deed, as a draft may write another of them than the note does.
-_DEEDS = {
-    word: number
-    for number, words in enumerate(
-        (
-            "given gave administered took taken received",
-            "notified notify informed inform aware called relayed referred updated told",
-            "started start hooked initiated commenced resumed infused infusing",
-            "inserted insert placed catheterized",
-            "sent send collected drawn extracted taken obtained",
-            "turned turn repositioned reposition positioned",
-            "seen examined visited assessed evaluated",
-            "held withheld hold",
-            "refused declined",
-            "removed discontinued pulled stopped ended",
-            "transferred moved wheeled transported",
-            "admitted arrived",
-            "voided urinated",
-            "vomited vomiting vomit emesis nagsuka pagsusuka suka",
-        )
-    )
-    for word in words.split()
-}
+# Words for one deed, as a draft may write another of them than the note does. A word may be in two.
+_GIVING = _set_of("given gave administered took taken received")
+_SENDING = _set_of("sent send collected drawn extracted taken obtained")
+_TELLING = _set_of("notified notify informed inform aware called relayed referred updated told")
+_SEEING = _set_of("seen examined visited assessed evaluated rounds rounded")
+_DEED_GROUPS = (
+    _GIVING,
+    _SENDING,
+    _TELLING,
+    _set_of("started start hooked initiated commenced resumed"),
+    _set_of("changed replaced renewed hooked"),
+    _set_of("inserted insert placed catheterized"),
+    _set_of("turned turn repositioned reposition positioned"),
+    _SEEING,
+    _set_of("held withheld hold"),
+    _set_of("refused declined"),
+    _set_of("removed discontinued pulled stopped ended"),
+    _set_of("transferred moved wheeled transported"),
+    _set_of("admitted arrived"),
+    _set_of("voided urinated"),
+    _set_of("vomited vomiting vomit emesis nagsuka pagsusuka suka"),
+)
+_DEEDS = frozenset[str]().union(*_DEED_GROUPS)
+_BY_A_DOCTOR = _TELLING | _SEEING
+# These stand for any deed: "wound care done", "made rounds".
+_ANY_DEED = _set_of("done made performed completed")
 # Words that say nothing of which event it is.
 _PLAIN = _set_of(
     "the and for with was were has had been not now then still per via note notes nurse shift "
     "patient pasyente this that from until since after before about around noted well "
-    "nov dec jan feb mar apr may jun jul aug sep oct hrs hour hours"
+    "nov dec jan feb mar apr may jun jul aug sep oct hrs hour hours first second third last next"
 )
 
 
@@ -69,15 +75,19 @@ def _words(text: str) -> set[str]:
 
 
 def _same_event(one: str, other: str) -> bool:
-    if one == other or (one in _DEEDS and _DEEDS[one] == _DEEDS.get(other)):
+    if one == other or any(one in deed and other in deed for deed in _DEED_GROUPS):
         return True
     alike = len(one) >= 5 and len(other) >= 5 and one[:5] == other[:5]
     return alike or names(one, [other])
 
 
-def _event_of(text: str, at: Span, labels: Collection[str]) -> set[str]:
+def _event_of(
+    text: str, at: Span, labels: Collection[str], times: Sequence[ClockTime]
+) -> tuple[set[str], str]:
     """The words of the clause a time stands in, or, when it stands alone, of the clause after
-    it ("At 18:00, ROD notified"), else of the one before."""
+    it ("At 18:00, ROD notified"), else of the one before; and that clause. A clause with a
+    reading in it ("BP 94/56 at 14:30, ROD informed") is the time's own, and one with another of
+    the `times` in it is that one's."""
     cuts = [m.start() for m in _CLAUSE_END.finditer(text) if not at.start <= m.start() < at.end]
     starts = [0, *(cut + 1 for cut in cuts)]
     clauses = list(zip(starts, [*cuts, len(text)], strict=True))
@@ -85,14 +95,68 @@ def _event_of(text: str, at: Span, labels: Collection[str]) -> set[str]:
     for index in (here, here + 1, here - 1):
         if 0 <= index < len(clauses):
             low, high = clauses[index]
+            if index != here and any(low <= time.span.start < high for time in times):
+                continue
             clause = text[low:high]
             if index == here:
                 clause = f"{text[low : at.start]} {text[at.end : high]}"
             if found := _words(clause) - set(labels):
-                return found
-    return set()
+                return found, clause
+            if index == here and _A_NUMBER.search(clause):
+                break
+    return set(), ""
 
 
+def _is_a_deed(word: str) -> bool:
+    return word in _DEEDS or (len(word) >= 5 and word.endswith("ed"))
+
+
+def _same_deed_told(event: set[str], theirs: set[str], clause: str) -> bool:
+    """Whether a clause of the line tells of the note's event, and not of a state after it: it
+    names the same deed, says nothing the note's clause does not, gives a dose, or tells of a deed
+    on the same thing where the note's clause names none. One deed on two things is two events
+    ("paracetamol given", "ketorolac given"), but a doctor has many names."""
+    shared = {one for one in event if any(_same_event(one, two) for two in theirs)}
+    things, their_things = (
+        {word for word in words if not _is_a_deed(word)} for words in (event, theirs)
+    )
+    if not shared or (
+        things and their_things and not shared & things and not shared & _BY_A_DOCTOR
+    ):
+        return False
+    return (
+        shared == event
+        or any(map(_is_a_deed, shared))
+        or _A_DOSE.search(clause) is not None
+        or bool(event & _ANY_DEED)
+        or (bool(event & _DEEDS) and not theirs & _DEEDS)
+    )
+
+
+def _same_deed_on_it(event: set[str], theirs: set[str]) -> bool:
+    """Whether both tell of one deed on one thing ("ROD informed"). Medicines given and tests sent
+    are left out: the chart's own rows say when they are due or were sent."""
+    shared = {one for one in event if any(_same_event(one, two) for two in theirs)}
+    return len(shared) > 1 and any(map(_is_a_deed, shared - _GIVING - _SENDING))
+
+
+def _another_reading(clause: str, theirs: str) -> bool:
+    """Whether both clauses write numbers, none of them the same: "pain 3/10" and "pain 8/10"
+    are two readings. A dose is left to the number checks."""
+    ours, other = set(_A_NUMBER.findall(clause)), set(_A_NUMBER.findall(theirs))
+    return bool(ours and other) and not ours & other and not _A_DOSE.search(clause)
+
+
+_A_NUMBER = re.compile(r"\d+(?:[./:]\d+)*")
+# A dose, but no rate: "ketorolac 30 mg IV at 18:00" is a dose given, "heparin 1000 units/hr" runs.
+_A_DOSE = re.compile(
+    r"\d[ \t]?(?:mg|mcg|g|units?|iu|meq|tabs?|caps?)(?![^\W_]|[ \t]?/)", re.IGNORECASE
+)
+_NONE_OF_IT = re.compile(
+    r"(?<![^\W_])(?:no|none|without|walang?|denies|denied)(?![^\W_])", re.IGNORECASE
+)
+_BEGAN = re.compile(r"(?<![^\W_])(?:since|from|simula|mula|noong)[ \t]*$", re.IGNORECASE)
+_BY_THEN = re.compile(r"(?<![^\W_])as[ \t]+of[ \t]*$", re.IGNORECASE)
 _A_NOTE = re.compile(r"[ \t]*(?:rough[ \t]+)?notes?(?![^\W_])", re.IGNORECASE)
 
 
@@ -103,21 +167,66 @@ def dated_otherwise(
     times: Sequence[ClockTime],
     given: Sequence[ClockTime],
     labels: Collection[str],
+    *,
+    deeds_only: bool = False,
 ) -> bool:
-    """Whether a time of the line, which only the note's title bears out, stands beside an event
-    that the note gives another time for. `times` are the times the quotes of that note write,
+    """Whether a time of the line, which the note's own text does not write, stands beside an event
+    that the note gives another time for: the same deed, or words that are all the event's.
+    `times` are the times the quotes of that note write,
     placed in `note`; one the line writes too (`given`) leaves the title's time alone. `labels`
-    are words of measured readings: those are compared by their numbers elsewhere."""
+    are words of measured readings: those are compared by their numbers elsewhere. With
+    `deeds_only`, for a time a chart row is at, only the same deed on the same thing counts."""
     if _A_NOTE.match(text, time.span.end):
         return False  # "per the 18:00 note"
-    event = _event_of(text, time.span, labels)
+    if _BY_THEN.search(text[: time.span.start]):
+        return False
+    event, clause = _event_of(text, time.span, labels, given)
+    began = _BEGAN.search(text[: time.span.start]) is not None
+    if not began and _NONE_OF_IT.search(clause):
+        return False  # "no vomiting at 18:00" is a state
     for other in times:
         if any(same_time(other, written) for written in given):
             continue
-        theirs = _event_of(note, other.span, labels)
-        if any(_same_event(one, two) for one in event for two in theirs):
+        if not began and _BEGAN.search(note[: other.span.start]):
+            continue  # "NPO since 1600": at 18:00 too
+        theirs, their_clause = _event_of(note, other.span, labels, times)
+        if _another_reading(clause, their_clause):
+            continue
+        if (
+            _same_deed_on_it(event, theirs)
+            if deeds_only
+            else _same_deed_told(event, theirs, clause)
+        ):
             return True
     return False
+
+
+_GIVEN_OR_DUE = re.compile(
+    r"(?<![^\W_])(?:(?P<due>be(?:ing)?[ \t]+(?:given|administered)|due|next|scheduled|give|again"
+    r"|repeat|sent|refused|declined|held|withheld|omitted)|(?P<given>given|gave|administered|received))(?![^\W_])",
+    re.IGNORECASE,
+)
+
+
+def given_at(text: str, time: ClockTime, times: Sequence[ClockTime]) -> str | None:
+    """The words that say something was given at this time: "ketorolac given at 22:00", "at 22:00
+    cefuroxime was given"; None for any other time, as in "to be given at 22:00". They reach no
+    further than the next of the line's `times`."""
+    cuts = [0, *(m.end() for m in _SEGMENT_END.finditer(text)), len(text)]
+    low = max(cut for cut in cuts if cut <= time.span.start)
+    high = min(cut for cut in cuts if cut >= time.span.end)
+    said = list(_GIVEN_OR_DUE.finditer(text, low, time.span.start))
+    if said:
+        before = max((t.span.end for t in times if t.span.end <= time.span.start), default=low)
+        return text[max(low, before) : time.span.end] if said[-1]["given"] else None
+    if text[low : time.span.start].strip(" \t(").casefold() not in ("", "at", "@", "by"):
+        return None
+    comma = text.find(",", time.span.end, high)
+    first = _GIVEN_OR_DUE.search(text, time.span.end, high if comma < 0 else comma)
+    if first is None or first["given"] is None:
+        return None
+    after = min((t.span.start for t in times if t.span.start >= time.span.end), default=high)
+    return text[time.span.start : min(high, after)]
 
 
 def beside(text: str, low: int, high: int, labels: Collection[str]) -> bool:
@@ -139,23 +248,23 @@ _BETWEEN_READINGS = _set_of(
 
 @dataclass(frozen=True, slots=True)
 class DueRow:
-    """A chart row of a medicine due or a test sent: its name's words, and its time."""
+    """A chart row of a medicine due or a test sent: its name's words, and its time, if it has
+    one."""
 
     name: tuple[str, ...]
     sent: bool
     times: tuple[ClockTime, ...]  # placed in the joined source text
 
 
-_DUE_ROW = re.compile(r"- (?P<name>.+), (?P<what>due|sent) ")
-_A_NUMBER = re.compile(r"\s*\d")
+_DUE_ROW = re.compile(r"- (?P<name>.+), (?P<what>due|sent|no sent time is charted)(?![^\W_])")
 
 
 def due_row(row: str, times: Sequence[ClockTime]) -> DueRow | None:
     """A line of "Medicines due" or "Pending tests" as a `DueRow`; None for any other line."""
     match = _DUE_ROW.match(row)
-    if match is None or not times:
+    if match is None or not (times or match["what"].startswith("no")):
         return None
-    sent = match["what"] == "sent"
+    sent = match["what"] != "due"
     name = match["name"] if sent else re.split(r"\s+(?=\d)", match["name"], maxsplit=1)[0]
     words = tuple(normal_form(word) for word in _WORD.findall(name))
     return DueRow(words, sent, tuple(times)) if words else None
@@ -163,7 +272,8 @@ def due_row(row: str, times: Sequence[ClockTime]) -> DueRow | None:
 
 # What may stand between a row's name and its time with no "due" or "sent" written there.
 _BESIDE_A_ROW = _set_of(
-    "at is are was on for by next dose and the give pending po iv im sc sq subq sl pr ngt neb "
+    "at is are was on for by next dose and the give pending mouth subcutaneous subcutaneously "
+    "intravenous intravenously orally po iv im sc sq subq sl pr ngt neb "
     "mg mcg g ml units unit iu meq mmol tab tabs cap caps am pm h hrs due sent scheduled "
     "result results still awaiting medicines meds medicine tests test include includes "
     "jan feb mar apr may jun jul aug sep oct nov dec"
@@ -176,6 +286,11 @@ _ANCHOR = {
 _ANOTHER_DEED = re.compile(
     r"(?<![^\W_])(?:given|gave|administered|last|held|refused|started|ordered|notified|informed"
     r"|received|resulted|released|followed|asleep|seen)(?![^\W_])",
+    re.IGNORECASE,
+)
+_NEXT = re.compile(
+    r"(?<![^\W_])(?:next(?:[ \t]+dose)?(?:[ \t]+is)?(?:[ \t]+due)?|due[ \t]+(?:again|next)|again)"
+    r"[ \t]*(?:at|@|on)?[ \t]*(?:\d{1,2}[ \t]+[A-Za-z]{3,9}[ \t]*(?:at|,)?[ \t]*)?$",
     re.IGNORECASE,
 )
 _READING = re.compile(r"(?<![^\W_])(?:BP|HR|PR|RR|T|Temp|SpO2|CBG|UO)[ \t]*[:=]?[ \t]*\d")
@@ -232,21 +347,32 @@ def _leads_to(text: str, low: int, high: int, sent: bool) -> bool:
 
 
 def moved_from_their_rows(
-    text: str, stretches: Sequence[Sequence[ClockTime]], rows: Sequence[DueRow]
+    text: str,
+    stretches: Sequence[Sequence[ClockTime]],
+    rows: Sequence[DueRow],
+    noted: Sequence[ClockTime] = (),
 ) -> list[tuple[tuple[ClockTime, ...], DueRow]]:
     """Each stretch of the line's times written beside the name of a row that has none of them,
-    with that row.
+    with that row. A time the cited notes write too (`noted`) may be when it was given or seen: it
+    is the row's only where the line says "due" or "sent".
 
     Within a sentence or up to a semicolon, a line that opens with a time writes each time before
     what it is the time of ("At 06:00: omeprazole, enoxaparin"), and any other line after it.
     Names joined by "and" share the time after them, and as many times as names are taken in
-    order ("blood culture and CBC sent 14:00 and 16:30").
+    order ("blood culture and CBC sent 14:00 and 16:30"). A time after "next due" is that of the
+    name before it, whatever stands between.
     """
     mentions = _mentions(text, rows)
     if not mentions or not stretches:
         return []
     cuts = [0, *(m.end() for m in _SEGMENT_END.finditer(text)), len(text)]
     out: list[tuple[tuple[ClockTime, ...], DueRow]] = []
+
+    def check(written: Sequence[ClockTime], mention: _Mention) -> None:
+        own = [time for row in mention.rows for time in row.times]
+        if not any(same_time(time, other) for time in written for other in own):
+            out.append((tuple(written), mention.rows[0]))
+
     for low, high in pairwise(cuts):
         named = [m for m in mentions if low <= m.span.start < high]
         timed = [s for s in stretches if low <= s[0].span.start < high]
@@ -255,13 +381,21 @@ def moved_from_their_rows(
         times_first = timed[0][0].span.start < named[0].span.start
         for index, mention in enumerate(named):
             sent = mention.rows[0].sent
+            until_next = named[index + 1].span.start if index + 1 < len(named) else high
+            for stretch in timed if not sent else ():
+                start = stretch[0].span.start
+                if mention.span.end <= start < until_next and _NEXT.search(
+                    text, mention.span.end, start
+                ):
+                    check(stretch, mention)
             if times_first:
                 before = [s for s in timed if s[-1].span.end <= mention.span.start]
                 stretch = before[-1] if before else None
                 # Past the other names under one heading, the words between are theirs.
                 since = [m for m in named[:index] if stretch and m.span.start > stretch[0].span.end]
                 until = since[0].span.start if since else mention.span.start
-                clear = stretch and _leads_to(text, stretch[-1].span.end, until, sent)
+                between = (stretch[-1].span.end, until) if stretch else (0, 0)
+                clear = stretch and _leads_to(text, *between, sent)
                 order = None
             else:
                 stretch = next((s for s in timed if s[0].span.start >= mention.span.end), None)
@@ -275,11 +409,8 @@ def moved_from_their_rows(
                 joined = last == index or _AND.search(
                     text, named[last - 1].span.end, named[last].span.start
                 )
-                clear = (
-                    stretch
-                    and joined
-                    and _leads_to(text, named[last].span.end, stretch[0].span.start, sent)
-                )
+                between = (named[last].span.end, stretch[0].span.start) if stretch else (0, 0)
+                clear = stretch and joined and _leads_to(text, *between, sent)
                 first = index
                 while first > 0 and not any(
                     named[first - 1].span.end <= s[0].span.start < named[first].span.start
@@ -290,8 +421,9 @@ def moved_from_their_rows(
                 order = index - first if in_order else None
             if not stretch or not clear:
                 continue
-            written = [stretch[order]] if order is not None else list(stretch)
-            own = [time for row in mention.rows for time in row.times]
-            if not any(same_time(time, other) for time in written for other in own):
-                out.append((tuple(written), mention.rows[0]))
+            if not _ANCHOR[sent].search(text, *between) and all(
+                any(same_time(time, other) for other in noted) for time in stretch
+            ):
+                continue
+            check([stretch[order]] if order is not None else stretch, mention)
     return out

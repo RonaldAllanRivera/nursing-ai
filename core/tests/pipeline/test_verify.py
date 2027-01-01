@@ -1,6 +1,7 @@
 """Deciding each line's status from its quotes, numbers and units."""
 
 import re
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -4684,3 +4685,175 @@ def test_a_time_twelve_hours_off_offers_the_notes_time() -> None:
 def test_the_notes_time_in_any_spelling_passes(note: str, text: str) -> None:
     line = _check(note, text, [note])
     assert (line.status, line.number_mismatches) == (LineStatus.SOURCE_FOUND, [])
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        # a reading right after or before the verb is why, not what
+        ("metoprolol 25 mg PO held BP 88/50", "Metoprolol 25 mg PO given."),
+        ("insulin lispro 6 units SC not given CBG 62", "Insulin lispro 6 units SC given."),
+        ("morphine 2 mg IV held RR 9, sedated", "Morphine 2 mg IV given."),
+        ("digoxin 0.25 mg held HR: 48", "Digoxin 0.25 mg given."),
+        ("insulin lispro 6 units SC due, CBG 62 so held", "Insulin lispro 6 units SC given."),
+        ("warfarin 5 mg tonight: INR 4.2 so held", "Warfarin 5 mg given."),
+        ("metoprolol 25 mg PO, HR 48 kaya held", "Metoprolol 25 mg PO given."),
+        ("metoprolol 25 mg PO, HR 48, therefore held", "Metoprolol 25 mg PO given."),
+        ("metoprolol 25 mg PO, BP 88/50 - held", "Metoprolol 25 mg PO given."),
+        ("metoprolol 25 mg PO due, nahihilo kaya held", "Metoprolol 25 mg PO given."),
+        # each medicine before its own verb
+        ("metoprolol 25 mg held losartan 50 mg given", "Metoprolol 25 mg given."),
+        ("metoprolol 25 mg held losartan 50 mg given", "Losartan 50 mg held."),
+        # other forms of the verbs
+        ("Did not give metoprolol 25 mg HR 48", "Metoprolol 25 mg given."),
+        ("pt refuse metoprolol 25 mg", "Metoprolol 25 mg given."),
+    ],
+)
+def test_held_or_refused_is_read_past_its_reason(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("metoprolol 25 mg held losartan 50 mg given", "Metoprolol 25 mg held, losartan given."),
+        ("held metoprolol 25 mg gave losartan 50 mg", "Losartan 50 mg given, metoprolol held."),
+        # something else was refused or held
+        (
+            "ondansetron 4 mg IV given 1400 for nausea. Offered crackers, pt refused",
+            "Ondansetron 4 mg IV given at 14:00 for nausea.",
+        ),
+        ("ondansetron 4 mg IV at 1400. Shower offered, pt refused", "Ondansetron 4 mg IV given."),
+        ("ketorolac 30 mg IV. Encouraged ambulation, refused", "Ketorolac 30 mg IV given."),
+        ("cefuroxime 750 mg IV. IV reinsertion attempted, refused", "Cefuroxime 750 mg IV given."),
+        ("insulin 4 units SC at 0600. Later pt refused CBG", "Insulin 4 units SC given at 06:00."),
+        ("insulin 4 units SC at 0600. CBG refused at 1100", "Insulin 4 units SC given at 06:00."),
+        ("heparin 5000 units SC. Pressure held on site", "Heparin 5000 units SC given."),
+    ],
+)
+def test_what_else_was_held_or_refused_is_not_the_medicine(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "metoprolol 25 mg PO due. Offered twice, pt refused",
+        "metoprolol 25 mg PO offered, refused",
+        "offered metoprolol 25 mg PO, pt refused",
+        "metoprolol 25 mg PO due, encouraged to take it, refused",
+    ],
+)
+def test_a_medicine_offered_and_refused_was_not_given(note: str) -> None:
+    assert _said(note, "Metoprolol 25 mg PO given.") is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "passes"),
+    [
+        ("Foley inserted 1115 pm, clear urine", "Foley inserted at 11:15 PM.", True),
+        ("Foley inserted 1115 pm, clear urine", "Foley inserted at 23:15.", True),
+        ("Foley inserted 1115 pm, clear urine", "Foley inserted at 11:15 AM.", False),
+        ("pt fell 1230 am, MD notified 1235 am", "Pt fell at 12:30 AM.", True),
+        ("pt fell 1230 am, MD notified 1235 am", "Pt fell at 12:30 PM.", False),
+        ("seen by MD at 930 pm", "Seen by MD at 21:30.", True),
+        ("seen by MD at 930 pm", "Seen by MD at 9:30 AM.", False),
+        ("metformin 500 pm dose given", "Metformin 500 PM dose given.", True),
+        # times after "am" and a dash or a slash
+        ("dialysis 7am-11am, UF 2L", "Dialysis 7 AM to 11 AM, UF 2 L.", True),
+        ("dialysis 7am-11am, UF 2L", "Dialysis 7 AM to 11 PM, UF 2 L.", False),
+        ("neb given 8am/2pm/8pm", "Neb given at 8 AM, 2 PM and 8 PM.", True),
+        # US short forms, in a note only
+        ("morphine 2 mg IV given 10p for pain", "Morphine 2 mg IV given at 10 PM for pain.", True),
+        ("morphine 2 mg IV given 10p for pain", "Morphine 2 mg IV given at 10 AM for pain.", False),
+        ("sitter 7a-7p", "Sitter from 7 AM to 7 PM.", True),
+        ("seen 9:30a", "Seen at 09:30.", True),
+        # midnight and noon
+        ("rounds done 2400H", "Rounds done at 12 MN.", True),
+        ("rounds done 2400H", "Rounds done at 00:00.", True),
+        ("NPO after MN for FBS", "NPO after midnight for FBS.", True),
+        ("NPO after MN for FBS", "NPO after noon for FBS.", False),
+        ("NPO simula tanghali", "NPO since noon.", True),
+        # a date beside a time
+        ("BMP sent 27 Nov 0900", "BMP sent 27 Nov 9 AM.", True),
+        ("warfarin due 18 Nov 1930H", "Warfarin due 18 Nov at 19:30.", True),
+    ],
+)
+def test_short_spellings_of_times_are_read_as_their_half_of_the_day(
+    note: str, text: str, passes: bool
+) -> None:
+    line = _check(note, text, [note])
+    wanted = LineStatus.SOURCE_FOUND if passes else LineStatus.NUMBER_MISMATCH
+    assert line.status is wanted, line.number_mismatches
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("venous lactate 3.2 mmol/L, ROD aware", "Serum lactate 3.2 mmol/L, ROD aware."),
+        ("ABG bicarb 16", "Serum bicarbonate 16."),
+        ("repeat lactate 2.1", "Latest lactate 2.1."),
+        ("Al hydroxide 30 mL PO given", "Aluminum hydroxide 30 mL PO given."),
+        ("atorvastatin calcium 40 mg PO given", "Atorvastatin 40 mg PO given."),
+        ("enoxaparin 40 mg SC to be given 0900", "Enoxaparin 40 mg SC to be given at 09:00."),
+    ],
+)
+def test_the_same_thing_named_another_way_passes(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("quetiapine fumarate 25 mg PO given", "Bisoprolol fumarate 25 mg PO given."),
+        ("atorvastatin calcium 40 mg PO given", "Rosuvastatin calcium 40 mg PO given."),
+        ("sodium phosphate enema 118 mL given", "Potassium phosphate enema 118 mL given."),
+        ("calcium 500 mg PO given", "Atorvastatin 500 mg PO given."),
+    ],
+)
+def test_another_medicine_with_the_same_salt_is_flagged(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+def test_a_long_list_of_medicines_and_verbs_is_read_in_good_time() -> None:
+    note = "metoprolol 50 mg, " + "amlodipine 5 mg, " * 120 + "and losartan 5 mg " + "held, " * 120
+    start = time.perf_counter()
+    assert _said(note, "Metoprolol 50 mg given.") is LineStatus.NO_SOURCE
+    assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "passes"),
+    [
+        ("metoprolol 25 mg PO held O2 sat 84%", "Metoprolol 25 mg PO given.", False),
+        ("ferrous fumarate 1 tab given", "Ferrous sulfate 1 tab given.", False),
+        # words beside a verb that are no medicine
+        (
+            "paracetamol 500 mg PO given 1945",
+            "Paracetamol 500 mg PO had been given at 19:45.",
+            True,
+        ),
+        ("losartan 50 mg PO due 0800", "Losartan 50 mg PO needs to be given at 08:00.", True),
+        (
+            "tramadol 50 mg IV 1350, cefuroxime 750 mg IV 1400",
+            "Tramadol 50 mg IV at 13:50 and cefuroxime 750 mg IV at 14:00, both given.",
+            True,
+        ),
+        (
+            "18 Nov: paracetamol 500 mg PO 1945",
+            "Paracetamol 500 mg PO given 18 Nov at 19:45.",
+            True,
+        ),
+        ("18 Nov: paracetamol 500 mg PO 1945", "Ibuprofen 500 mg PO given 18 Nov at 19:45.", False),
+        # a procedure refused
+        ("ondansetron 4 mg IV 1400. For CT scan, pt refused", "Ondansetron 4 mg IV given.", True),
+        # three digits and a dot
+        ("seen by Dr 830am", "Seen by Dr at 8:30 AM.", True),
+        ("paracetamol given at 6.30 pm", "Paracetamol given at 18:30.", True),
+        ("seen by Dr 830am", "Seen by Dr at 8:30 PM.", False),
+    ],
+)
+def test_words_beside_a_verb_or_a_time_are_read_for_what_they_are(
+    note: str, text: str, passes: bool
+) -> None:
+    assert (_said(note, text) is LineStatus.SOURCE_FOUND) is passes

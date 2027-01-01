@@ -269,7 +269,10 @@ that opens its clause with no medicine ("Metoprolol 50 mg PO, held for HR 52") i
 medicine written before it in the same source, as is a verb written right after a quote that stops
 short of it. Medicines joined by "and" share their verb, and "all meds given except metoprolol"
 says metoprolol was not. "Held" and "refused" are each borne out by "not given", and "not given"
-by all three. A quote with no such verb, or with one the code can't read, changes nothing.
+by all three. A reading or a reason beside the verb is no medicine ("held BP 88/50", "CBG 62 so
+held"), and of two medicines with no punctuation between ("metoprolol 25 mg held losartan 50 mg
+given") each keeps its own verb. A quote with no such verb, or with one the code can't read,
+changes nothing.
 
 A salt written beside a medicine word is compared too, "KCl" counting as potassium chloride and
 "NaCl" as sodium chloride: "Potassium phosphate" is "Not in your note" for "potassium chloride" or
@@ -296,10 +299,14 @@ give a time or date that the quoted text writes in any spelling, that the title 
 gives, or that a quoted chart row does; four digits count as a time only where they can't be a
 dose or a reading (`clock_times`). A title's time does not date what its note gives another time
 for: in a note of 18:00 that says "ROD informed 1805", "ROD notified at 18:00." is flagged, while
-"BP 106/64 at 18:00." passes (`event_times`). A reading a chart row holds must be at that row's
+"BP 106/64 at 18:00." passes (`event_times`). Nor does it date a medicine as given when that
+note says it was refused, whatever another note says. No chart row says anything was given:
+"Enoxaparin given at 09:00." is flagged when the chart only has it due then, and "Enoxaparin to be
+given at 09:00." passes. A reading a chart row holds must be at that row's
 time, even beside the time of a cited note: "BP 84/50 at 01:00." is flagged when the chart has
 84/50 at 05:00. So must a medicine due and a test sent: "Enoxaparin due 06:00." is flagged when
-the chart has enoxaparin at 09:00 and omeprazole at 06:00.
+the chart has enoxaparin at 09:00 and omeprazole at 06:00, and "CT abdomen sent at 14:00." when
+the chart has no sent time for it.
 
 Known limits of the times:
 - A reading or a dose moved to another time inside a nurse's own note ("BP 84/50 at 0100" for
@@ -310,10 +317,16 @@ Known limits of the times:
   and 06:00." for 98/58 at 06:00. A reading may be at any time of the stretch beside it.
 - A line that writes some times before their readings and some after them may leave a reading
   with no time, which is then not compared.
-- A time written with no AM or PM ("at 8:00") may be either half of the day.
+- A time written with no AM or PM ("at 8:00") may be either half of the day, and a note's "at 8 in
+  the morning" or "alas 3 ng hapon" is read as one of those.
+- A reading after a time takes no label from before it ("CBG 0600 110, 1200 145", "BP 90/60 1600,
+  110/70 now"), so a correct "CBG 145 at 12:00." or "BP 110/70 now." is flagged.
 - A title's time is flagged only for an event the line and the note call by words the code can
-  match ("informed" and "notified"); told in other words, it passes.
-- Two due dates swapped between two medicines due at the same hour pass.
+  match ("informed" and "notified"); told in other words, it passes. So does the time of one
+  event of a note beside another event of it: "Ketorolac given at 21:30." for "ketorolac given
+  2145. IVF changed 2130".
+- Two due dates swapped between two medicines due at the same hour pass, and so does one
+  medicine's due time with another's date.
 - A dose or a rate written with no unit where a time would stand, and equal to the title's time,
   is read as that time: "Heparin at 1800." passes for "heparin 1200 units/hr" under a note titled
   18:00.
@@ -321,6 +334,8 @@ Known limits of the times:
 Known limits of the medicines:
 - The route is not compared, so "PO" passes for a note or a chart that says "IV".
 - A first word that only the line writes passes: "Fluticasone salmeterol" for "salmeterol".
+- Of two medicines in one tablet, one named by both sides is enough: "Sacubitril valsartan" passes
+  for "amlodipine valsartan".
 
 Known limits of held and not given. Each of these passes against what the note says:
 - A list joined by commas only gives its verb to the last medicine: "Metoprolol given." for
@@ -376,6 +391,7 @@ from nursing_core.domain.units import (
     UnitDefaults,
 )
 from nursing_core.pipeline.clock_times import (
+    DEED,
     CalendarDate,
     ClockTime,
     LineNumber,
@@ -412,6 +428,7 @@ from nursing_core.pipeline.event_times import (
     beside,
     dated_otherwise,
     due_row,
+    given_at,
     moved_from_their_rows,
 )
 from nursing_core.pipeline.text import MatchText, find_span
@@ -785,6 +802,25 @@ def _same_date(written: CalendarDate, given: CalendarDate) -> bool:
     return (written.day, written.month) == (given.day, given.month) and len(years) < 2
 
 
+def _times_written_as_years(
+    line_dates: list[CalendarDate], dates: list[CalendarDate]
+) -> tuple[list[CalendarDate], list[ClockTime]]:
+    """The dates of a line, and the times among what was read as their years: "due 18 Nov 1930"
+    is 19:30 when the sources write that day in no such year."""
+    out: list[CalendarDate] = []
+    times: list[ClockTime] = []
+    for date in line_dates:
+        known = [d for d in dates if (d.day, d.month) == (date.day, date.month)]
+        year, end = date.year, date.span.end
+        if year is None or year % 100 > 59 or not known or any(_same_date(date, d) for d in known):
+            out.append(date)
+            continue
+        digits = Span(start=end - 4, end=end)
+        out.append(replace(date, year=None, span=Span(start=date.span.start, end=end - 4)))
+        times.append(ClockTime(digits, year // 100 * 60 + year % 100))
+    return out, times
+
+
 def _line_numbers(
     text: str, line_times: list[ClockTime], rows: list[_Row]
 ) -> tuple[list[LineNumber], list[tuple[NumberValue, list[_Row]]]]:
@@ -842,7 +878,8 @@ def _moved_readings(
     """A finding for each time of the line that stands beside a reading of another time: the
     chart rows holding the number are at other times, and no time it may be written at
     (`times_of_reading`) is theirs. A time that no row of their source is at, such as a cited
-    note's, must stand right beside the number, or open the sentence. A number the quoted notes
+    note's, must stand right beside the number, or open the sentence, and a time beside a deed
+    ("ROD informed at 14:35 for BP 94/56") is the deed's. A number the quoted notes
     write too (`noted`) is left alone: the line may give the nurse's reading."""
     numbers, held = _line_numbers(text, line_times, rows)
     readings = [
@@ -870,9 +907,14 @@ def _moved_readings(
                 return True
             if first.start >= span.end:
                 return beside(text, span.end, first.start, _LABEL_WORDS)
-            opens = not text[sentence_of(text, first).start : first.start].strip(" \t\n(")
-            leads = text[: first.start].rstrip().casefold().endswith(("at", "@", "by"))
-            return opens or leads or beside(text, last.end, span.start, _LABEL_WORDS)
+            sentence = sentence_of(text, first).start
+            told_of = _OF_IT.match(text, last.end) and DEED.search(text, sentence, first.start)
+            if not told_of and beside(text, last.end, span.start, _LABEL_WORDS):
+                return True
+            if DEED.search(text, sentence, span.start):
+                return False
+            opens = not text[sentence : first.start].strip(" \t\n(")
+            return opens or text[: first.start].rstrip().casefold().endswith(("at", "@", "by"))
 
         # A dose is at no time: a medicine due is compared by its name (`moved_from_their_rows`).
         measured = numbers[index].kinds != frozenset({"dose"})
@@ -889,6 +931,28 @@ def _moved_readings(
         if wrong is not None:
             out[wrong[0].span.start] = _wrong_time(text, source, wrong, theirs)
     return list(out.values())
+
+
+# "Informed at 14:35 of BP 94/56": the time is the deed's.
+_OF_IT = re.compile(r"[ \t]*(?:of|for|re|about|regarding)(?![^\W_])", re.IGNORECASE)
+_NOW = re.compile(r"(?<![^\W_])(?:now|currently|ngayon)(?![^\W_])", re.IGNORECASE)
+
+
+def _is_written_at(note: str, reading: Span, at: tuple[ClockTime, ...]) -> bool:
+    """Whether a note writes a reading right beside a time and of that time, not of a deed before
+    it ("O2 started 1510, SpO2 96%") or of now ("given 1510, T now 37.6")."""
+    first, last = at[0].span, at[-1].span
+    if first.start >= reading.end:
+        between = (reading.end, first.start)
+    else:
+        between = (last.end, reading.start)
+        sentence = sentence_of(note, first).start
+        if "," in note[slice(*between)] and DEED.search(note, sentence, first.start):
+            return False
+    after = note[reading.end : reading.end + 12]
+    if _NOW.search(note, *between) or _NOW.match(after.lstrip(" \t%,")):
+        return False
+    return beside(note, *between, _LABEL_WORDS)
 
 
 def _reading_has_another_time(
@@ -917,9 +981,7 @@ def _reading_has_another_time(
         span = theirs[index].span
         times.setdefault(value, []).append(
             any(
-                beside(note, span.end, at[0].span.start, _LABEL_WORDS)
-                if at[0].span.start >= span.end
-                else beside(note, at[-1].span.end, span.start, _LABEL_WORDS)
+                _is_written_at(note, span, at)
                 for at in times_of_reading(note, theirs, index, note_times)
             )
         )
@@ -937,7 +999,8 @@ def _with_times(
 
     A time of the line must be one the quoted text writes in any spelling, one a quoted chart
     row is at, or the one in a cited note's title, unless the note gives another time for what
-    the line says happened then (`dated_otherwise`). A date must be one of theirs. One that is
+    the line says happened then (`dated_otherwise`), or the line says something was given then,
+    which no chart row does. A date must be one of theirs. One that is
     not is a single finding over all of it. Then each reading a chart row holds, and each row's
     medicine or test, must be at that row's time (`_moved_readings`, `moved_from_their_rows`).
     """
@@ -976,13 +1039,37 @@ def _with_times(
     for row in (row for row in rows if row.cited):
         dates += calendar_dates(source[row.span.start : row.span.end])
 
+    line_dates, after_dates = _times_written_as_years(line_dates, dates)
+    loose += after_dates
     numbers, held = _line_numbers(text, line_times + loose, [])
     values = [value for value, _ in held]
+
+    written = line_times + loose
+
+    def elsewhere_in(
+        note: str, own: list[ClockTime], time: ClockTime, *, deeds_only: bool = False
+    ) -> bool:
+        return dated_otherwise(text, time, note, own, written, _LABEL_WORDS, deeds_only=deeds_only)
+
+    def not_given_in(note: str, time: ClockTime) -> bool:
+        """Whether the line says a medicine was given at this time and this note, of that time,
+        says it was refused or held. Another note may say it was given, at its own time."""
+        said = given_at(text, time, written)
+        whole = Span(start=0, end=len(note))
+        return said is not None and _wrong_status(said, note, [whole], ())
+
+    def on_the_chart(time: ClockTime) -> bool:
+        return (
+            any(same_time(time, t) for t in charted)
+            and given_at(text, time, written) is None
+            and not any(elsewhere_in(note, own, time, deeds_only=True) for _, note, own in titles)
+        )
 
     def titled(time: ClockTime) -> bool:
         return any(
             any(same_time(time, other) for other in title)
-            and not dated_otherwise(text, time, note, own, line_times + loose, _LABEL_WORDS)
+            and not elsewhere_in(note, own, time)
+            and not not_given_in(note, time)
             and not _reading_has_another_time(
                 text, time, (numbers, values), line_times + loose, note, own
             )
@@ -996,14 +1083,18 @@ def _with_times(
     wrong: dict[int, NumberMismatch] = {}
     for time in line_times + loose:
         in_the_text = [t for t in quoted if same_time(time, t)]
-        if in_the_text or any(same_time(time, t) for t in charted) or titled(time):
+        twelve_off = [t for t in quoted + charted if (t.minutes - time.minutes) % 720 == 0]
+        if in_the_text or on_the_chart(time) or titled(time):
             if not in_the_text or text[time.span.start : time.span.end].casefold() not in typed:
                 dropped.append(time.span)
-        elif time in line_times:
+        elif time in line_times or (
+            # "After noon" for "after MN": a word is read as a time only beside its other half.
+            text[time.span.start].isalpha() and twelve_off
+        ):
             # The time offered is the one 12 hours off ("PM" for "AM"), else the one the number
             # checks pair it with, by the word before both ("at").
             paired = [m.note_span for m in mismatches if _overlaps(m.draft_span, time.span)]
-            right = [t for t in quoted + charted if (t.minutes - time.minutes) % 720 == 0] or [
+            right = [t for t in twelve_off if t.minutes != time.minutes] or [
                 t for t in quoted for span in paired if span and _overlaps(span, t.span)
             ]
             dropped.append(time.span)
@@ -1019,6 +1110,10 @@ def _with_times(
                 note_span=None,
             )
     kept = [m for m in mismatches if not any(_overlaps(m.draft_span, d) for d in dropped)]
+    # Four digits that a quoted chart row is at are a time, whatever word stands before them
+    # ("CBC sent 1630").
+    placed = [t for t in loose if any(same_time(t, other) for other in charted)]
+    line_times = sorted([*line_times, *placed], key=lambda t: t.span.start)
     if line_times:
         timed = [t.span for t in quoted]
         noted = {
@@ -1030,7 +1125,12 @@ def _with_times(
         due = [row.due for row in rows if row.due is not None]
         moved += [
             _wrong_time(text, source, at, row.times)
-            for at, row in moved_from_their_rows(text, stretches_of(text, line_times), due)
+            for at, row in moved_from_their_rows(
+                text,
+                stretches_of(text, line_times),
+                due,
+                [*quoted, *(t for title, _, _ in titles for t in title)],
+            )
         ]
         for finding in moved:
             at = finding.draft_span

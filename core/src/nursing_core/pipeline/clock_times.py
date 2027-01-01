@@ -1,12 +1,14 @@
 """Clock times and dates as a line or a source writes them, and which time a line's reading is at.
 
 A time is "18:00", "6:00 PM", "6 PM", or four digits that can't be taken for a dose or a reading:
-they start with "0", are followed by "H" or "hrs", stand after a word that says so ("at", "@",
-"since", "by", "given", "simula"), open a sentence or a stretch ("1800 BP 106/64", "From 1430 to
-2030"), stand alone in brackets, or come next in a list after a time. "1800 mL", "UO 1800" and "UO
-up from 1500 to 1800" are no time. "12NN" and "12 noon" are 12:00, "12MN" and "24:00" are 00:00. A
-note may also write a time where a line may not (`possible_times`): four digits after any word that
-is no quantity ("ROD informed 1805"), a bare hour after "at" or "@", and "noon" or "midnight".
+they start with "0", are followed by "H", "hrs", "AM" or "PM", stand after a word that says so
+("at", "@", "since", "by", "given", "simula"), open a sentence or a stretch ("1800 BP 106/64",
+"From 1430 to 2030"), stand alone in brackets, or come next in a list after a time. "1800 mL",
+"UO 1800" and "UO up from 1500 to 1800" are no time. "12NN" and "12 noon" are 12:00, "12MN" and
+"24:00" are 00:00. Three or four digits before "AM" or "PM" are a time of the 12-hour clock: "1115
+pm" is 23:15. A note may also write a time where a line may not (`possible_times`): four digits
+after any word that is no quantity ("ROD informed 1805"), a bare hour after "at" or "@", "10p",
+"9a", "830am" and "6.30 pm", and "noon" or "midnight".
 
 Two times are one when they are the same minute of the day. One written with no AM or PM and not as
 a 24-hour time ("8:00", but not "08:00" or "0800") may be either half of the day beside one that
@@ -38,10 +40,15 @@ def _date_patterns(names: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
     """A day and a month in either order, the month written as one of `names`."""
     month = rf"(?P<month>{names})(?![^\W\d_])"
     day = r"(?P<day>0?[1-9]|[12]\d|3[01])"
-    year = r"(?:\.?,?[ \t]+(?P<year>(?:19|20)\d\d))?"
+    # "18 Nov 1930H" is a day and a time.
+    year = r"(?:\.?,?[ \t]+(?P<year>(?:19|20)\d\d)(?!\d|[ \t]?[hH](?![^\W_])))?"
     return (
         re.compile(rf"(?<![\d:./-]){day}[ \t]+{month}{year}"),
-        re.compile(rf"(?<![^\W_]){month}\.?[ \t]+{day}(?![\d:/]){year}"),
+        # "27 Nov 9 AM" has no "Nov 9" in it.
+        re.compile(
+            rf"(?<![^\W_])(?<!\b\d[ \t])(?<!\b\d\d[ \t]){month}\.?[ \t]+{day}"
+            rf"(?![\d:/]|[ \t]?[aApP]\.?[mM]){year}"
+        ),
     )
 
 
@@ -50,18 +57,25 @@ _DATES = _date_patterns(_IN_CAPITALS)
 _NOTE_DATES = _date_patterns(rf"{_IN_CAPITALS}|(?!may){_MONTH_NAME.casefold()}")
 # The stop after "PM" ends the sentence; the last one of "p.m." is its own.
 _HALF = r"[ \t]?(?P<half>[aApP])(?:\.[mM]\.?|[mM])(?![^\W_])"
+# Not inside a longer number, but "11am" is a time of its own in "7am-11am" and "7am/11am".
+_STARTS = r"(?:(?<![\d:./-])|(?<=[aApP][mM][-/]))"
 _WITH_COLON = re.compile(
-    r"(?<![\d:./-])(?:(?P<hour>[01]?\d|2[0-3]):(?P<minute>[0-5]\d)|(?P<end>24):00)(?![\d]|:\d)"
+    rf"{_STARTS}"
+    r"(?:(?P<hour>[01]?\d|2[0-3]):(?P<minute>[0-5]\d)|(?P<end>24):00)(?![\d]|:\d)"
     rf"(?:{_HALF})?"
 )
 _NOON = re.compile(r"(?<![\w:./-])12[ \t]?(?:(?P<noon>noon|nn)|midnight|mn)(?!\w)", re.IGNORECASE)
-_WHOLE_HOUR = re.compile(rf"(?<![\d:./-])(?P<hour>1[0-2]|[1-9]){_HALF}")
+_WHOLE_HOUR = re.compile(rf"{_STARTS}(?P<hour>1[0-2]|[1-9]){_HALF}")
+# "1115 pm", and "930 pm" after "at": "metformin 500 pm" is a dose for the evening.
+_NO_COLON = re.compile(rf"{_STARTS}(?P<hour>1[0-2]|0?[1-9])(?P<minute>[0-5]\d){_HALF}")
+_AT = re.compile(r"(?:(?<![^\W_])at[ \t]+|@[ \t]*)$", re.IGNORECASE)
 _FOUR_DIGITS = re.compile(
     r"(?<![\w:./-])(?P<hour>[01]\d|2[0-3])(?P<minute>[0-5]\d)"
     r"(?P<hours>[ \t]?(?:[hH]|[hH][rR][sS]?)(?![^\W_]))?"
     # "1000/min" is a rate.
     r"(?![\w%]|[:./-]\d|[ \t]?/[ \t]?[^\W\d_])"
 )
+_DAYS_END = re.compile(r"(?<![\w:./-])2400(?P<hours>[ \t]?[hH](?:[rR][sS]?)?)?(?![\w%]|[:./-]\d)")
 # What says that four digits are a time.
 _SAYS_TIME = re.compile(
     r"(?:(?<![^\W_])(?:at|since|until|till|due|as of|time|given|notified|latest|vitals|simula"
@@ -158,11 +172,24 @@ def clock_times(text: str) -> list[ClockTime]:
         minutes = _minutes(int(match["hour"]), 0, match["half"])
         if minutes is not None:
             found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes, half=True))
+    for match in _NO_COLON.finditer(text):
+        three = match.end("minute") - match.start() == 3
+        if three and not _AT.search(text[max(0, match.start() - 8) : match.start()]):
+            continue
+        minutes = _minutes(int(match["hour"]), int(match["minute"]), match["half"])
+        if minutes is not None:
+            found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes, half=True))
+    with_a_half = {time.span.start for time in found}
+    for match in _DAYS_END.finditer(text):
+        if match["hours"] or _SAYS_TIME.search(text[max(0, match.start() - 24) : match.start()]):
+            found.append(ClockTime(Span(start=match.start(), end=match.end()), 0))
     for match in _NOON.finditer(text):
         span = Span(start=match.start(), end=match.end())
         found.append(ClockTime(span, 720 if match["noon"] else 0, half=True))
     for match in _FOUR_DIGITS.finditer(text):
         number = Span(start=match.start(), end=match.end("minute"))
+        if number.start in with_a_half:
+            continue
         if match["hours"] is None and written_unit(text, number) is not None:
             continue  # "0500 mL" is a volume
         if not _is_a_time(text, match, found):
@@ -188,7 +215,12 @@ _BARE_HOUR = re.compile(
     re.IGNORECASE,
 )
 _HALF_OF_THE_DAY = re.compile(
-    r"(?<![^\W_])(?:(?P<noon>noon|NN)|midnight|MN)(?![^\W_])", re.IGNORECASE
+    r"(?<![^\W_])(?:(?P<noon>noon|NN|tanghali)|midnight|MN|hatinggabi)(?![^\W_])", re.IGNORECASE
+)
+# "10p", "9:30a", "7a-7p", and "830am" and "6.30 pm" with no "at" before them.
+_SHORT_HALF = re.compile(
+    r"(?<![\w:./])(?P<hour>1[0-2]|0?[1-9])(?:[:.]?(?P<minute>[0-5]\d))?"
+    r"(?:(?P<half>[aApP])|[ \t]?(?P<whole>[aApP])\.?[mM]\.?)(?![^\W_])"
 )
 
 
@@ -202,6 +234,14 @@ def possible_times(text: str) -> list[ClockTime]:
         taken = [time.span for time in found] + dates
         return not any(span.start < other.end and other.start < span.end for other in taken)
 
+    for match in _SHORT_HALF.finditer(text):
+        half = match["half"] or match["whole"]
+        minutes = _minutes(int(match["hour"]), int(match["minute"] or 0), half)
+        if minutes is not None:
+            span = Span(start=match.start(), end=match.end())
+            # "9:30a" was read as 9:30 of either half.
+            found = [time for time in found if time.span.start != span.start]
+            found.append(ClockTime(span, minutes, half=True))
     for match in _LOOSE_DIGITS.finditer(text):
         span = Span(start=match.start(), end=match.end())
         if (
@@ -282,7 +322,7 @@ _ATTACHED = re.compile(
     r"[ \t]*(?:%|mm ?hg|/min|bpm|cpm|\u00b0[cf])?[ \t]*(?:at|@|by|\()[ \t]*", re.IGNORECASE
 )
 # A word for something done: a time beside it is that deed's, not a measured reading's.
-_DEED = re.compile(
+DEED = re.compile(
     r"(?<![^\W_])(?:given|gave|administered|notified|informed|called|started|held|refused|due"
     r"|seen|ordered)(?![^\W_])",
     re.IGNORECASE,
@@ -337,7 +377,7 @@ def times_of_reading(
         """Whether nothing in text[low:high], between the reading and a time, says otherwise."""
         if _SENTENCE_END.search(text, low, high) or ";" in text[low:high]:
             return False
-        if "dose" not in reading.kinds and _DEED.search(text, low, high):
+        if "dose" not in reading.kinds and DEED.search(text, low, high):
             return False
         return not any(
             low <= other.span.start < high and (not other.kinds or other.kinds & reading.kinds)
