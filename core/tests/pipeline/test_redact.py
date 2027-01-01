@@ -820,6 +820,62 @@ def test_another_record_number_typed_without_its_dashes_is_replaced(typed: str) 
     assert session.restore(redacted) == f"pt {typed} in bed 3"
 
 
+@pytest.mark.parametrize("number", ["0007", "0099"])  # another patient's, and this one's own
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "SYN - PH - {}",
+        "SYN-PH- {}",
+        "SYN-PH -{}",
+        "SYN_PH_{}",
+        "SYN-PH-\n{}",
+        "SYN-PH\n{}",
+        "SYN-\r\nPH-{}",
+        "SYN \u2013 PH \u2013 {}",
+    ],
+)
+def test_a_record_number_with_spaces_or_a_line_break_in_it_is_replaced(
+    typed: str, number: str
+) -> None:
+    written = typed.format(number)
+    session = RedactionSession(_identity())
+    redacted = session.redact(f"pt {written} in bed 3")
+    assert redacted == "pt [RECORD_NO_1] in bed 3"
+    assert session.restore(redacted) == f"pt {written} in bed 3"
+
+
+def test_other_letters_are_a_record_number_with_a_dash_or_an_underscore_only() -> None:
+    session = RedactionSession(_identity())
+    assert session.redact("pt ABC_DE_1234 in bed 3") == "pt [RECORD_NO_1] in bed 3"
+    assert session.redact("had - IV - 1000 once") == "had - IV - 1000 once"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "IVF-NS-1000 mL to run for 8 hours",
+        "IVF-NS-1000 cc",
+        "IVF-LR-1000 mL/hr",
+        "hep-SQ-5000 units",
+        "MVI-IV-1000 mg",
+        "pre-op-1400, NPO",
+        "Pre-Op-0800",
+    ],
+)
+def test_a_volume_a_dose_or_a_time_after_dashed_words_is_left_as_typed(text: str) -> None:
+    assert RedactionSession(_identity()).redact(text) == text
+
+
+def test_a_number_with_this_patients_letters_is_replaced_even_before_a_unit() -> None:
+    assert RedactionSession(_identity()).redact("SYN-PH-0007 L arm") == "[RECORD_NO_1] L arm"
+
+
+@pytest.mark.parametrize("typed", ["ABC-DE-1234 L arm", "ABC-DE-1234 in bed 3", "ABC-DE-1234 pt"])
+def test_other_letters_before_a_word_that_is_no_unit_are_replaced(typed: str) -> None:
+    redacted = RedactionSession(_identity()).redact(typed)
+    assert redacted == typed.replace("ABC-DE-1234", "[RECORD_NO_1]")
+
+
 @pytest.mark.parametrize(
     "text",
     [

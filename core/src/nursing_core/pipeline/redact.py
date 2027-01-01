@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from datetime import date
 
 from nursing_core.domain.errors import NoteUnsendable
+from nursing_core.domain.notes import Span
 from nursing_core.domain.patient import PatientIdentity
+from nursing_core.pipeline.unit_check import written_unit
 
 _MONTHS = [
     ("January", "Jan"),
@@ -252,17 +254,24 @@ def _identity_hits(text: str, identity: PatientIdentity) -> list[_Hit]:
 _DASHES = r"[-\u2010-\u2015]"
 
 
-# A dash of a record number typed as a space, or left out.
-_LOOSE_DASH = rf"(?:{_DASHES}| )?"
+# A dash of a record number as another typist may write it: an underscore, or with spaces or a line
+# break around it; or a space or a line break in its place, or nothing.
+_LOOSE_DASH = rf"(?:\s{{0,3}}(?:{_DASHES}|_)\s{{0,3}}|[ \t]*\r?\n[ \t]*| )?"
+# Dashed words that stand before a time, not a number: "pre-op-1400".
+_NO_RECORD_LETTERS = rf"(?!(?:pre|post|intra|peri){_DASHES}op(?![^\W_]))"
 
 
-def _record_number_shape(record_number: str) -> re.Pattern[str] | None:
+def _record_number_shape(
+    record_number: str,
+) -> tuple[re.Pattern[str], re.Pattern[str]] | None:
     """Any number written like this patient's own ("SYN-PH-0012" has the shape of every
     "ABC-DE-1234"), so another patient's record number typed into a note is replaced too. The
     facility's own format is the model: none is written here.
 
-    A space or nothing may stand for a dash only beside the same letters as this patient's
-    ("SYN PH 0007", "SYNPH0007"): with any letters, "had IV 1000" would be a record number.
+    Two patterns. With the same letters as this patient's, a dash may be a space, a line break or
+    nothing ("SYN PH 0007", "SYNPH0007", "SYN - PH - 0007"). With any letters it is a dash or an
+    underscore only, or "had IV 1000" would be a record number, and what the second pattern finds
+    before a unit is a volume or a dose ("IVF-NS-1000 mL").
 
     None when the shape doesn't tell a record number from a reading or a dose: it needs a letter,
     four digits and eight letters and digits in all. A number of digits alone replaces only
@@ -284,21 +293,34 @@ def _record_number_shape(record_number: str) -> re.Pattern[str] | None:
             loose.append(char)
         else:
             dash = re.fullmatch(_DASHES, char) is not None
-            dashed.append(_DASHES if dash else re.escape(char))
+            dashed.append(rf"(?:{_DASHES}|_)" if dash else re.escape(char))
             loose.append(_LOOSE_DASH if dash else re.escape(char))
-    either = "(?:" + "".join(dashed) + "|" + "".join(loose) + ")"
-    return re.compile(r"(?<![^\W_])" + either + r"(?![^\W_])")
+    whole = (r"(?<![^\W_])", r"(?![^\W_])")
+    return (
+        re.compile("".join(loose).join(whole)),
+        re.compile((_NO_RECORD_LETTERS + "".join(dashed)).join(whole)),
+    )
 
 
 def _record_number_hits(text: str, identity: PatientIdentity) -> list[_Hit]:
-    shape = _record_number_shape(identity.record_number)
-    if shape is None:
+    shapes = _record_number_shape(identity.record_number)
+    if shapes is None:
         return []
+    same_letters, any_letters = shapes
     folded = _fold(text)
-    return [
-        _Hit(*_raw_span(folded, m.start(), m.end()), "RECORD_NO")
-        for m in shape.finditer(folded.text)
+    found = [m.span() for m in same_letters.finditer(folded.text)]
+    found += [
+        m.span()
+        for m in any_letters.finditer(folded.text)
+        if not _is_an_amount(folded.text, m.end())
     ]
+    return [_Hit(*_raw_span(folded, start, end), "RECORD_NO") for start, end in found]
+
+
+def _is_an_amount(text: str, end: int) -> bool:
+    """Whether a unit follows the number that ends here. A litre is none: "1234 L arm" is a side."""
+    unit = written_unit(text, Span(start=end - 1, end=end))
+    return unit is not None and unit.compared not in (None, "l")
 
 
 def mentions_identity(text: str, identity: PatientIdentity) -> bool:
