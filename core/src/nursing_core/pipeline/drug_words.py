@@ -39,7 +39,14 @@ A verb of giving also says what became of the medicine: given, held, refused or 
 (`verb_statuses`). "Withheld" reads as held and "declined" as refused there. A "not", "no",
 "never", "hindi", "di" or "n't" before the verb or before its medicine makes "given" read as not
 given, and leaves "held" or "refused" unread; a verb after "to be", "may be" and the like says
-nothing yet. A verb the code can't read (most Taglish ones) says nothing either.
+nothing yet. A verb that names no medicine in its clause is said of the nearest one before it,
+unless food, care or a reading stands between. Medicines joined by "and" share one verb; "both"
+and "all meds" are the ones it is said of, and "except" or "without" leaves one out. A verb the
+code can't read (most Taglish ones) says nothing.
+
+A second word that many medicines share (a salt such as "gluconate", "insulin", a partner such as
+"tazobactam") does not name a medicine alone: the word before it, or the word after "insulin", is
+compared too when both sides write one (`another_first_word`).
 
 A word is named by the quotes when a word of them has the same normal form, is linked to it by an
 entry of the packaged glossary (the entry's term or a variant on one side, a word of one of its
@@ -128,7 +135,7 @@ _PATIENT = _words("pt patient him her them his their")
 _FUNCTION = _words(
     "as per for to at by with due until because and or x through in on from if when after "
     "before since while but then not no over into within during upon under around throughout "
-    "off up again already also too now earlier later well w"
+    "off up again already also too now earlier later well w except excluding without"
 )
 _FOOD_AND_FLUID = _words(
     "water juice milk formula broth soup coffee tea ice chips fluids fluid diet food meal meals "
@@ -260,19 +267,29 @@ class _Token:
     end: int
     is_word: bool  # has a letter and does not start with a digit: a number glued to a unit isn't
     dotted: bool = False  # a dotted abbreviation of single letters ("M.S.", "P.C.M.")
+    formula: str | None = None  # the formula it is written as ("nacl"), `form` being its medicine
+
+
+# A formula and the medicine word it is read as. "KCl" is a glossary entry.
+_FORMULAS = {"nacl": "sodium", "nahco3": "bicarbonate"}
 
 
 def _tokens(text: str) -> list[_Token]:
-    return [
-        _Token(
-            form=normal_form(match.group()),
-            start=match.start(),
-            end=match.end(),
-            is_word=any(c.isalpha() for c in match.group()) and not match.group()[0].isdigit(),
-            dotted=_DOTTED_RUN.fullmatch(match.group()) is not None,
+    out: list[_Token] = []
+    for match in _WORD.finditer(text):
+        written = match.group()
+        form = normal_form(written)
+        out.append(
+            _Token(
+                form=_FORMULAS.get(form, form),
+                start=match.start(),
+                end=match.end(),
+                is_word=any(c.isalpha() for c in written) and not written[0].isdigit(),
+                dotted=_DOTTED_RUN.fullmatch(written) is not None,
+                formula=form if form in _FORMULAS else None,
+            )
         )
-        for match in _WORD.finditer(text)
-    ]
+    return out
 
 
 def _with_per_routes_read_past(tokens: list[_Token]) -> list[_Token]:
@@ -319,7 +336,7 @@ def _is_frequency(form: str) -> bool:
 
 def _is_read_past(token: _Token) -> bool:
     form = token.form
-    return (
+    return token.formula is None and (
         not token.is_word
         or form in _READ_PAST
         or form in _NUMBER_WORD
@@ -331,6 +348,8 @@ def _is_read_past(token: _Token) -> bool:
 def _drug_word_or_none(token: _Token, stop: frozenset[str]) -> _Token | None:
     """The word, unless it can't be a medicine."""
     form = token.form
+    if token.formula is not None:
+        return token
     if form in stop or form in _NOT_A_DRUG or is_unit_spelling(form) or _is_frequency(form):
         return None
     if token.dotted and form in _DOTTED_NOT_A_DRUG:
@@ -338,26 +357,60 @@ def _drug_word_or_none(token: _Token, stop: frozenset[str]) -> _Token | None:
     return token
 
 
-def _word_before(
+def _object_before(
     tokens: list[_Token], limit: int, clause_start: int, stop: frozenset[str]
-) -> tuple[bool, _Token | None]:
-    """The word right before `limit` in its clause, read back past what is not a word of its
-    own. Returns whether there was a word, and its token when it is a drug word."""
+) -> _Token | None:
+    """The word right before `limit` in its clause, medicine or not, read back past what is not
+    a word of its own; None when there is none."""
     for token in reversed(tokens):
         if token.end > limit:
             continue
         if token.start < clause_start:
             # "M.S. 2 mg": the stop that ends a dotted abbreviation ends no medicine's clause.
             if token.end == clause_start and token.dotted and _drug_word_or_none(token, stop):
-                return True, token
-            return False, None
+                return token
+            return None
         if _is_read_past(token):
             continue
         if token.form == "of" or _is_function(token.form):
             # "Tolerance of medication given": what stands before "of" is not the medicine.
-            return False, None
-        return True, _drug_word_or_none(token, stop)
-    return False, None
+            return None
+        return token
+    return None
+
+
+def _word_before(
+    tokens: list[_Token], limit: int, clause_start: int, stop: frozenset[str]
+) -> tuple[bool, _Token | None]:
+    """Whether there is a word right before `limit` in its clause (`_object_before`), and its
+    token when it is a drug word."""
+    token = _object_before(tokens, limit, clause_start, stop)
+    return token is not None, None if token is None else _drug_word_or_none(token, stop)
+
+
+def _object_after(
+    tokens: list[_Token],
+    limit: int,
+    clause_end: int,
+    read_past: frozenset[str],
+    *,
+    past_frequencies: bool = False,
+) -> _Token | None:
+    """The first word at or after `limit` in its clause that can be an object, medicine or not,
+    read past `read_past` and numbers, and past frequency forms ("q6h") when `past_frequencies`.
+    None when a function word or the clause's end comes first."""
+    for token in tokens:
+        if token.start < limit or token.start >= clause_end:
+            continue
+        if token.formula is None:
+            if not token.is_word or token.form in read_past or is_unit_spelling(token.form):
+                continue
+            if past_frequencies and _is_frequency(token.form):
+                continue
+            if _is_function(token.form):
+                return None
+        return token
+    return None
 
 
 def _word_after(
@@ -369,21 +422,10 @@ def _word_after(
     *,
     past_frequencies: bool = False,
 ) -> tuple[bool, _Token | None]:
-    """The first word at or after `limit` in its clause, read past `read_past` and numbers, and
-    past frequency forms ("q6h") when `past_frequencies`. Returns whether it is a word that can
-    be an object (not a function word, not the clause's end), and its token when it is a drug
-    word."""
-    for token in tokens:
-        if token.start < limit or token.start >= clause_end:
-            continue
-        if not token.is_word or token.form in read_past or is_unit_spelling(token.form):
-            continue
-        if past_frequencies and _is_frequency(token.form):
-            continue
-        if _is_function(token.form):
-            return False, None
-        return True, _drug_word_or_none(token, stop)
-    return False, None
+    """Whether there is an object at or after `limit` in its clause (`_object_after`), and its
+    token when it is a drug word."""
+    token = _object_after(tokens, limit, clause_end, read_past, past_frequencies=past_frequencies)
+    return token is not None, None if token is None else _drug_word_or_none(token, stop)
 
 
 def _sodium_of_dose(
@@ -417,6 +459,110 @@ def _sodium_of_dose(
     return False, None
 
 
+# Words that several medicines end their name with, each by one spelling: the word before one of
+# them says which medicine it is ("calcium gluconate", "potassium gluconate").
+_SHARED_SECOND_WORDS = {
+    **{
+        word: word
+        for word in _words(
+            "avibactam bicarbonate carbonate clavulanate formoterol gluconate hydrochlorothiazide "
+            "hydroxide insulin lactate oxide paracetamol salmeterol sulbactam tazobactam"
+        )
+    },
+    "acetaminophen": "paracetamol",
+    "bicarb": "bicarbonate",
+    "clavulanic": "clavulanate",
+    "hctz": "hydrochlorothiazide",
+}
+# The kinds of insulin, written before the word or after it.
+_INSULINS = {
+    **{
+        kind: kind
+        for kind in _words("aspart degludec detemir glargine glulisine lispro nph regular")
+    },
+    "isophane": "nph",
+}
+_SYMBOLS = {"ca": "calcium", "k": "potassium", "mg": "magnesium", "na": "sodium"}
+# A word before a shared second word that is no part of its name: "hook bicarbonate drip".
+_NO_PARTNER = _words("add extra give hook infuse more plus start")
+_JOINS_A_NAME = re.compile(r"[ \t]*[-/+]?[ \t]*")
+
+
+def _partner_before(text: str, tokens: list[_Token], index: int) -> str | None:
+    """The word written right before tokens[index], when it can be the first word of its
+    medicine's name."""
+    if index == 0:
+        return None
+    before = tokens[index - 1]
+    form = before.form
+    if not before.is_word or not _JOINS_A_NAME.fullmatch(text, before.end, tokens[index].start):
+        return None
+    if form in _SYMBOLS:
+        # "400 mg hydroxide": a unit, no magnesium.
+        number = index > 1 and not tokens[index - 2].is_word
+        return None if form == "mg" and number else _SYMBOLS[form]
+    if form == "sodium":
+        return form
+    if (
+        _drug_word_or_none(before, STOP_WORDS) is None
+        or form in _NO_PARTNER
+        or form.endswith(("ed", "ing", "ly"))
+    ):
+        return None
+    return form
+
+
+def _pairs(text: str, tokens: list[_Token]) -> list[tuple[_Token, str, str]]:
+    """Each shared second word of a text written with the word that says which medicine it is:
+    its token, its one spelling and that word."""
+    out: list[tuple[_Token, str, str]] = []
+    for index, token in enumerate(tokens):
+        second = _SHARED_SECOND_WORDS.get(token.form)
+        if second is None:
+            continue
+        if token.formula is not None:
+            out.append((token, second, _WRITTEN_SHORT[token.formula][0]))
+            continue
+        if second == "insulin":
+            beside = [t for t in (index - 1, index + 1) if 0 <= t < len(tokens)]
+            kinds = [
+                _INSULINS[tokens[t].form]
+                for t in beside
+                if tokens[t].form in _INSULINS
+                and _JOINS_A_NAME.fullmatch(
+                    text, tokens[min(t, index)].end, tokens[max(t, index)].start
+                )
+            ]
+            partner = kinds[0] if kinds else None
+        else:
+            partner = _partner_before(text, tokens, index)
+        if partner is not None:
+            out.append((token, second, partner))
+    return out
+
+
+def same_partner(one: str, other: str) -> bool:
+    """Whether two first words of a medicine's name are one: the same word, one the glossary
+    links, a close misspelling, or a cut one ("pip tazobactam")."""
+    short, long = sorted((one, other), key=len)
+    return names(one, [other]) or (len(short) >= 3 and long.startswith(short))
+
+
+def another_first_word(text: str, source: str, within: Collection[tuple[int, int]]) -> bool:
+    """Whether the line writes a medicine with another first word than the quotes do:
+    "Potassium gluconate" for "calcium gluconate". A side that writes one word changes nothing."""
+    quoted = [
+        (second, partner)
+        for token, second, partner in _pairs(source, _tokens(source))
+        if any(start <= token.start < end for start, end in within)
+    ]
+    for _, second, partner in _pairs(text, _tokens(text)):
+        written = [other for word, other in quoted if word == second]
+        if written and not any(same_partner(partner, other) for other in written):
+            return True
+    return False
+
+
 @dataclass(frozen=True, slots=True)
 class DoseReading:
     """What a dose's drug words are, and where, in a text."""
@@ -426,12 +572,14 @@ class DoseReading:
     word_start: int  # where that word starts (-1 when there is none)
     before: bool  # whether that word is written before the number
     after_word: str | None  # the word written right after the dose and its unit, if one is
+    partner: str | None = None  # the other word of its medicine's name ("calcium" gluconate)
 
 
 def _dose_readings(
     text: str, tokens: list[_Token], stop: frozenset[str], ends: list[int]
 ) -> list[DoseReading]:
     found: list[DoseReading] = []
+    partners = {token.start: partner for token, _, partner in _pairs(text, tokens)}
     numbers = [span for _, span in numbers_in(text)]
     for span in numbers:
         unit = written_unit(text, span)
@@ -463,6 +611,7 @@ def _dose_readings(
                 word_start=-1 if token is None else token.start,
                 before=had_word and token is not None,
                 after_word=None if after is None else after.form,
+                partner=None if token is None else partners.get(token.start),
             )
         )
     return found
@@ -478,6 +627,22 @@ def _dose_words(
     ]
 
 
+_REFUSALS = _words("refused refuses refusing declined declines declining")
+# "Refused to take", "declined to be given": the medicine stands after these.
+_ACCEPTING = _words("take taking have receive receiving swallow accept given administered")
+
+
+def _after_refused_to(tokens: list[_Token], verb: _Token) -> int | None:
+    """Where the object of "refused" is read from: after "to take" and the like, else right
+    after the verb. None when something else was refused ("refused to eat")."""
+    first = bisect_left(tokens, verb.end, key=lambda token: token.start)
+    following = tokens[first : first + 3]
+    if not following or following[0].form != "to":
+        return verb.end
+    rest = following[2:] if len(following) > 1 and following[1].form == "be" else following[1:]
+    return rest[0].end if rest and rest[0].form in _ACCEPTING else None
+
+
 def _object_words(
     text: str, tokens: list[_Token], stop: frozenset[str], ends: list[int]
 ) -> list[tuple[int, str]]:
@@ -486,8 +651,11 @@ def _object_words(
         if not verb.is_word or verb.form not in _VERBS:
             continue
         clause_start, clause_end = _clause(verb.start, len(text), ends)
+        read_from = _after_refused_to(tokens, verb) if verb.form in _REFUSALS else verb.end
+        if read_from is None:
+            continue  # "refused to eat"
         is_object, token = _word_after(
-            tokens, verb.end, clause_end, _READ_PAST_AFTER_VERB, stop, past_frequencies=True
+            tokens, read_from, clause_end, _READ_PAST_AFTER_VERB, stop, past_frequencies=True
         )
         if not is_object:
             _, token = _word_before(tokens, verb.start, clause_start, stop)
@@ -584,7 +752,11 @@ _SALTS = {
     "hcl": "hydrochloride",
 }
 # A short form that writes its salt: the medicine word it stands for, and the salt.
-_WRITTEN_SHORT = {"kcl": ("potassium", "chloride"), "nacl": ("sodium", "chloride")}
+_WRITTEN_SHORT = {
+    "kcl": ("potassium", "chloride"),
+    "nacl": ("sodium", "chloride"),
+    "nahco3": ("sodium", "bicarbonate"),
+}
 _ONLY_SPACES = re.compile(r"[ \t-]+")
 
 
@@ -598,7 +770,7 @@ def salts_written(
     for index, token in enumerate(tokens):
         if within is not None and not any(start <= token.start < end for start, end in within):
             continue
-        short = _WRITTEN_SHORT.get(token.form)
+        short = _WRITTEN_SHORT.get(token.formula or token.form)
         if short is not None:
             out.append(short)
             continue
@@ -619,9 +791,13 @@ _STATUS_OF = {
     "administered": GIVEN,
     "held": HELD,
     "withheld": HELD,
-    "refused": REFUSED,
-    "declined": REFUSED,
+    **dict.fromkeys(_REFUSALS, REFUSED),
 }
+# What a patient takes is read only after a "not": "did not take metoprolol" was not given.
+_TAKES = _words("take taken took taking")
+_VERBS_READ = frozenset(_STATUS_OF) | _TAKES
+# "All meds given except metoprolol", "AM meds given without metoprolol".
+_LEFT_OUT = _words("except excluding without")
 _NEGATORS = _words("not no never hindi di")
 # What may stand between a "not" and its verb, or before a verb and its medicine, and is never the
 # medicine itself ("was not yet given", "di pa po given").
@@ -629,6 +805,17 @@ _BEFORE_A_VERB = _words("yet been being be was is are were pa po na so far also 
 _PARTICLES = _words("ang ng si na po pa")
 # "to be given", "may be held": what is still to come has no status.
 _STILL_TO_COME = _words("to will may might can could should must shall would")
+_AUXILIARIES = _STILL_TO_COME | _words("did do does had has have he she they")
+# What stands for medicines named elsewhere: "both held", "refused to take it", "meds held".
+_ALL_OF_THEM = _words("all both any each it them these those")
+_MEDS = _words("med meds medication medications medicine medicines drug drugs")
+# "Other meds held", "sleeping medication refused": not the medicine named before.
+_OTHER_MEDS = _words("other others remaining rest pain sleeping home")
+_READ_PAST_IN_A_STATUS = frozenset(
+    _READ_PAST_AFTER_VERB | _PARTICLES | _ALL_OF_THEM | _TAKES | {"yet"}
+)
+# What was held or refused in these clauses is no medicine: "breakfast offered, refused".
+_NO_MEDICINE_THERE = _FOOD_AND_FLUID | _CARE
 
 
 @dataclass(frozen=True, slots=True)
@@ -638,6 +825,29 @@ class VerbStatus:
     start: int
     medicine: str | None
     status: str
+    at: int = -1  # where that medicine is written
+    near: bool = True  # whether it is written in the verb's clause, or the one beside it
+    every: bool = False  # whether it says so of every medicine ("all meds held")
+    both: bool = False  # whether it says so of the two before it ("both held")
+
+
+def _subject(
+    tokens: list[_Token],
+    limit: int,
+    clause_start: int,
+    stop: frozenset[str],
+    medicines: Collection[int],
+) -> _Token | None:
+    """The word a verb says something of when it is written before the verb ("metoprolol 50 mg
+    held"), read back past "it" and "would", and past why it was due ("for HTN")."""
+    written = _object_before(tokens, limit, clause_start, stop)
+    while written is not None and written.form in _ALL_OF_THEM | _AUXILIARIES:
+        written = _object_before(tokens, written.start, clause_start, stop)
+    reason = max((t.start for t in tokens if t.form == "for" and t.end <= limit), default=-1)
+    if written is not None and written.start > reason >= 0 and written.start not in medicines:
+        named = _object_before(tokens, reason, clause_start, stop)
+        return named if named is not None and named.start in medicines else written
+    return written
 
 
 def _status_of_verb(
@@ -646,8 +856,10 @@ def _status_of_verb(
     verb: _Token,
     stop: frozenset[str],
     clause: tuple[int, int],
+    medicines: Collection[int],
 ) -> VerbStatus | None:
-    """What `verb` says in its clause; None when it says nothing about a medicine's status."""
+    """What `verb` says in its clause; None when it says nothing about a medicine's status.
+    `medicines` are where the words known to be medicines start."""
     clause_start, clause_end = clause
     before = [token for token in clause_tokens if token.end <= verb.start]
     negated, limit = False, verb.start
@@ -663,61 +875,272 @@ def _status_of_verb(
         before.pop()
         if short_not and before:
             limit = before.pop().start  # the "wasn" of "wasn't"
+    if verb.form in _TAKES and not negated:
+        return None
+    read_from = _after_refused_to(clause_tokens, verb) if verb.form in _REFUSALS else verb.end
+    if read_from is None:
+        return None  # "refused to eat"
     # "Held, given low BP": the object of a verb is read no further than the next one.
     next_verb = min(
-        (t.start for t in clause_tokens if t.start > verb.start and t.form in _STATUS_OF),
+        (t.start for t in clause_tokens if t.start >= read_from and t.form in _STATUS_OF),
         default=clause_end,
     )
-    found, medicine = _word_after(
-        clause_tokens,
-        verb.end,
-        next_verb,
-        _READ_PAST_AFTER_VERB | _PARTICLES,
-        stop,
-        past_frequencies=True,
+    written = _object_after(
+        clause_tokens, read_from, next_verb, _READ_PAST_IN_A_STATUS, past_frequencies=True
     )
-    if not found:
-        found, medicine = _word_before(clause_tokens, limit, clause_start, stop)
-        if medicine is not None:
+    subject = _subject(clause_tokens, limit, clause_start, stop, medicines)
+    # "Metoprolol 50 mg held secondary to HR 52": a word after the verb that no one reads as a
+    # medicine is none beside one that is, unless another verb has that one.
+    if written is None or (
+        written.start not in medicines
+        and _drug_word_or_none(written, stop) is not None
+        and subject is not None
+        and subject.start in medicines
+        and not any(
+            t.form in _STATUS_OF and subject.end <= t.start < verb.start for t in clause_tokens
+        )
+    ):
+        written = subject
+        if written is not None and _drug_word_or_none(written, stop) is not None:
             # "No paracetamol given": the "no" stands before the medicine.
-            earlier = [t for t in clause_tokens if t.end <= medicine.start]
+            earlier = [t for t in clause_tokens if t.end <= written.start]
             while earlier and (_is_read_past(earlier[-1]) or earlier[-1].form in _BEFORE_A_VERB):
                 earlier.pop()
             if earlier and earlier[-1].form in _NEGATORS:
                 # "Bed no 4": a "no" right before a number is a number sign.
-                numbered = text[earlier[-1].end : medicine.start].lstrip()[:1].isdigit()
+                numbered = text[earlier[-1].end : written.start].lstrip()[:1].isdigit()
                 negated = negated or not numbered
-    if found and medicine is None:
-        return None  # "Refused breakfast": the verb's object is no medicine
-    status = _STATUS_OF[verb.form]
+    medicine = None if written is None else _drug_word_or_none(written, stop)
+    if written is not None and medicine is None and written.form in _MEDS:
+        # "No meds given": the "no" stands before them.
+        negated = negated or any(
+            t.form in _NEGATORS and t.end <= written.start for t in clause_tokens
+        )
+    status = _STATUS_OF.get(verb.form, GIVEN)
     if negated:
         if status != GIVEN:
             return None  # "not held" says neither that it was given nor that it wasn't
         status = NOT_GIVEN
-    return VerbStatus(verb.start, None if medicine is None else medicine.form, status)
+    forms = {token.form for token in clause_tokens}
+    every = False
+    if written is not None and medicine is None:
+        # "Refused breakfast": the verb's object is no medicine. Meds "given" say nothing of one
+        # medicine, as they may be the others.
+        if written.form not in _MEDS or status == GIVEN or forms & _OTHER_MEDS:
+            return None
+        every = written.form.endswith("s") or "all" in forms
+    elif medicine is None:
+        every = "all" in forms and status != GIVEN
+    return VerbStatus(
+        start=verb.start,
+        medicine=None if medicine is None else medicine.form,
+        status=status,
+        at=-1 if medicine is None else medicine.start,
+        every=every,
+        both="both" in forms,
+    )
+
+
+def _status_left_out(
+    tokens: list[_Token],
+    word: _Token,
+    stop: frozenset[str],
+    clause: tuple[int, int],
+    said: Collection[VerbStatus],
+) -> VerbStatus | None:
+    """What "except" or "without" says of the medicine after it: not given, or given when the
+    others were not ("no meds given except paracetamol")."""
+    _, medicine = _word_after(
+        tokens,
+        word.end,
+        clause[1],
+        _READ_PAST_IN_A_STATUS | {"for"},
+        stop,
+        past_frequencies=True,
+    )
+    if medicine is None:
+        return None
+    beside = [s for s in said if clause[0] <= s.start < clause[1]]
+    others = min(beside, key=lambda s: abs(s.start - word.start), default=None)
+    given = word.form != "without" and others is not None and others.status != GIVEN
+    status = GIVEN if given else NOT_GIVEN
+    return VerbStatus(word.start, medicine.form, status, at=medicine.start)
+
+
+def _medicines_named(
+    text: str,
+    tokens: list[_Token],
+    stop: frozenset[str],
+    ends: list[int],
+    medicines: Collection[str],
+) -> dict[int, str]:
+    """The words of a text that are read as medicines, by where they start: a dose's word, one
+    that is due, and one that names any of `medicines`."""
+    found = {
+        reading.word_start: reading.word
+        for reading in _dose_readings(text, tokens, stop, ends)
+        if reading.word is not None
+    }
+    same = {form: any(names(m, [form]) for m in medicines) for form in {t.form for t in tokens}}
+    for token in tokens:
+        if token.is_word and same[token.form] and _drug_word_or_none(token, stop) is not None:
+            found.setdefault(token.start, token.form)
+        elif token.form == "due":
+            _, due = _word_before(
+                tokens, token.start, _clause(token.start, len(text), ends)[0], stop
+            )
+            if due is not None:
+                found.setdefault(due.start, due.form)
+    return found
+
+
+def _medicines_meant(
+    text: str,
+    tokens: list[_Token],
+    ends: list[int],
+    said: VerbStatus,
+    named: list[tuple[int, str]],
+    between: frozenset[str],
+    part: int,
+) -> list[VerbStatus]:
+    """A verb that names no medicine, given to the nearest one written before it (two for "both
+    held"), however many clauses back, unless one of the words `between` stands there ("breakfast
+    offered, refused"). With none before it in its source, which starts at `part`, to the first
+    one after it in its line."""
+    index = bisect_left(ends, said.start)  # the clause that ends at ends[index] holds the verb
+    meant: list[VerbStatus] = []
+    for clause in range(index, -1, -1):
+        low = ends[clause - 1] + 1 if clause > 0 else 0
+        high = ends[clause] if clause < len(ends) else len(text)
+        if high <= part:
+            break
+        high = min(high, said.start)
+        here = [n for n in named if max(low, part) <= n[0] < high]
+        meant += [
+            replace(said, medicine=form, at=start, near=index - clause < 2, both=False)
+            for start, form in reversed(here)
+        ]
+        if len(meant) >= 1 + said.both:
+            break
+        first = bisect_left(tokens, low, key=lambda token: token.start)
+        last = bisect_left(tokens, high, key=lambda token: token.start)
+        if any(token.form in between for token in tokens[first:last]):
+            return meant
+    if meant:
+        return meant[: 1 + said.both]
+    line_end = text.find("\n", said.start)
+    after = [n for n in named if said.start < n[0] and (line_end < 0 or n[0] < line_end)]
+    return [replace(said, medicine=form, at=start) for start, form in after[:1]] or [said]
+
+
+def _joined_by_and(
+    text: str,
+    tokens: list[_Token],
+    ends: list[int],
+    said: list[VerbStatus],
+    named: list[tuple[int, str]],
+) -> list[VerbStatus]:
+    """What a verb says of the medicines joined by "and" to the one it names, for those no verb
+    says anything of: "metoprolol 50 mg and losartan 50 mg held", "held amlodipine, metoprolol
+    and losartan". With commas only, a list is not read as one."""
+    of_their_own = {status.at for status in said}
+    starts = [start for start, _ in named]
+
+    def link(low: int, high: int) -> str | None:
+        """What joins two medicines written at `low` and `high`: "and", "," or nothing."""
+        first = bisect_left(tokens, low, key=lambda token: token.start) + 1
+        last = bisect_left(tokens, high, key=lambda token: token.start)
+        between = tokens[first:last]
+        joins = any(t.form == "and" for t in between) or "&" in text[low:high]
+        stops = {text[end] for end in ends[bisect_left(ends, low) : bisect_left(ends, high)]}
+        if stops - {","} or any(
+            t.form in _VERBS_READ or not (t.form == "and" or _is_read_past(t)) for t in between
+        ):
+            return None
+        return "and" if joins else "," if stops else None
+
+    out: list[VerbStatus] = []
+    for status in said:
+        if status.at not in starts:
+            continue
+        here = starts.index(status.at)
+        for step in (-1, 1):
+            joined = False
+            index = here + step
+            while 0 <= index < len(starts):
+                low, high = sorted((starts[index], starts[index - step]))
+                by = link(low, high)
+                # A list goes on past its commas only when an "and" is in it.
+                further = by == "," and any(
+                    link(*sorted((starts[k], starts[k + 1]))) == "and"
+                    for k in range(min(here, index), max(here, index) + 1)
+                    if k + 1 < len(starts)
+                )
+                if by is None or not (by == "and" or joined or further):
+                    break
+                joined = True
+                if starts[index] not in of_their_own:
+                    out.append(replace(status, medicine=named[index][1], at=starts[index]))
+                index += step
+    return out
 
 
 def verb_statuses(
-    text: str, labels: Collection[str] = (), within: Collection[tuple[int, int]] | None = None
+    text: str,
+    labels: Collection[str] = (),
+    within: Collection[tuple[int, int]] | None = None,
+    medicines: Collection[str] = (),
+    parts: Collection[int] = (),
 ) -> list[VerbStatus]:
-    """What each verb of giving in a text says (see `VerbStatus`). With `within`, only the verbs
-    that start inside one of those stretches are read; each is still read in its whole clause."""
+    """What each verb of giving in a text says (see `VerbStatus`). A verb whose clause names no
+    medicine ("metoprolol 50 mg PO due, held for HR 52") says it of the nearest one before it;
+    `medicines` are words known to be medicines, which are found with no dose beside them, and
+    `parts` are where the sources of a joined text start: no verb reaches into another one.
+
+    With `within`, only the verbs that start inside one of those stretches are read, and those
+    right after a medicine that does ("metoprolol 50 mg" of "metoprolol 50 mg, held"); each is
+    still read in its whole clause."""
     stop = stop_words_with(labels)
     tokens = _with_per_routes_read_past(_tokens(text))
+    if not any(token.form in _VERBS_READ or token.form in _LEFT_OUT for token in tokens):
+        return []
     ends = clause_ends(text)
-    out: list[VerbStatus] = []
-    for verb in tokens:
-        if verb.form not in _STATUS_OF:
-            continue
-        if within is not None and not any(start <= verb.start < end for start, end in within):
-            continue
+    named = _medicines_named(text, tokens, stop, ends, medicines)
+    said: list[VerbStatus] = []
+    for verb in (token for token in tokens if token.form in _VERBS_READ):
         clause = _clause(verb.start, len(text), ends)
         first = bisect_left(tokens, clause[0], key=lambda token: token.start)
         last = bisect_left(tokens, clause[1], key=lambda token: token.start)
-        read = _status_of_verb(text, tokens[first:last], verb, stop, clause)
+        read = _status_of_verb(text, tokens[first:last], verb, stop, clause, named)
         if read is not None:
-            out.append(read)
-    return out
+            said.append(read)
+    for word in (token for token in tokens if token.form in _LEFT_OUT):
+        clause = _clause(word.start, len(text), ends)
+        left_out = _status_left_out(tokens, word, stop, clause, said)
+        if left_out is not None:
+            said.append(left_out)
+    named |= {s.at: s.medicine for s in said if s.medicine is not None}
+    in_order = sorted(named.items())
+    # "BP 120/80, not taken again": a reading is taken, as a medicine is.
+    taken = {token.start for token in tokens if token.form in _TAKES}
+    or_a_reading = _NO_MEDICINE_THERE | (stop - STOP_WORDS)
+    out: list[VerbStatus] = []
+    for status in sorted(said, key=lambda s: s.start):
+        if status.medicine is not None or status.every:
+            out.append(status)
+        else:
+            between = or_a_reading if status.start in taken else _NO_MEDICINE_THERE
+            part = max((start for start in parts if start <= status.start), default=0)
+            out += _medicines_meant(text, tokens, ends, status, in_order, between, part)
+    out += _joined_by_and(text, tokens, ends, out, in_order)
+
+    def quoted(status: VerbStatus) -> bool:
+        return within is None or any(
+            start <= status.start < end or (status.near and start <= status.at < end)
+            for start, end in within
+        )
+
+    return [status for status in out if quoted(status)]
 
 
 def _trigrams(word: str) -> frozenset[str]:

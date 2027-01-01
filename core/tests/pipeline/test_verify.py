@@ -4318,9 +4318,22 @@ def test_a_status_is_read_in_the_note_even_when_the_quote_starts_after_the_not()
     assert _said("paracetamol not given", "Paracetamol given.", "given") is LineStatus.NO_SOURCE
 
 
-def test_a_quote_that_stops_before_the_verb_says_nothing_about_the_said() -> None:
-    note = "paracetamol 500 mg held"
-    assert _said(note, "Paracetamol 500 mg given.", "paracetamol 500 mg") is (
+@pytest.mark.parametrize(
+    "note",
+    [
+        "paracetamol 500 mg held",
+        "paracetamol 500 mg, held for vomiting",
+        "paracetamol 500 mg. Refused.",
+    ],
+)
+def test_a_quote_that_stops_right_before_the_verb_does_not_hide_it(note: str) -> None:
+    assert _said(note, "Paracetamol 500 mg given.", "paracetamol 500 mg") is LineStatus.NO_SOURCE
+    assert _said(note, "Paracetamol 500 mg due.", "paracetamol 500 mg") is LineStatus.SOURCE_FOUND
+
+
+def test_a_verb_further_on_than_the_next_clause_is_not_read_past_the_quote() -> None:
+    note = "paracetamol 500 mg at 0800, T 37.2, asleep, refused"
+    assert _said(note, "Paracetamol 500 mg given.", "paracetamol 500 mg at 0800") is (
         LineStatus.SOURCE_FOUND
     )
 
@@ -4432,3 +4445,242 @@ def test_a_potassium_level_does_not_flag_the_kcl_dose_beside_it() -> None:
 
 def test_a_bed_number_is_no_not() -> None:
     assert _said("Bed no 4 paracetamol given", "Paracetamol given.") is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "metoprolol 50 mg PO due, held for HR 52",
+        "metoprolol 50 mg PO, not given, HR 52",
+        "metoprolol 50 mg PO. Held for HR 52.",
+        "metoprolol 50 mg PO, pt refused",
+        "metoprolol 50 mg PO (held, HR 52)",
+        "metoprolol 50 mg PO due 0800\nheld for HR 52",
+        "metoprolol 50 mg PO due 0800. HR 52, BP 90/60, MD informed, held",
+        "metoprolol 50 mg PO due, dose not given",
+        "metoprolol 50 mg PO due, med held for HR 52",
+        "metoprolol 50 mg PO due, pt refused to take it",
+        "metoprolol 50 mg PO due, wasn't given",
+        "metoprolol 50 mg, losartan 50 mg due, both held",
+        "metoprolol 50 mg and losartan 50 mg due. All meds held for BP 80/50.",
+        "Metoprolol due at 0800, held for HR 52",
+        "Held for HR 52, metoprolol 50 mg PO",
+        "pt refused to take metoprolol 50 mg",
+        "pt refused taking metoprolol 50 mg",
+        "pt refusing metoprolol 50 mg",
+        "pt refuses metoprolol 50 mg",
+        "pt did not take metoprolol 50 mg",
+        "pt didn't take his metoprolol 50 mg",
+        "metoprolol 50 mg not taken",
+        "All due meds given except metoprolol (50 mg), HR 52",
+        "all meds given except for metoprolol 50 mg",
+        "AM meds given without metoprolol 50 mg, HR 52",
+        "metoprolol 50 mg held. Paracetamol 500 mg PO. Given at 0800.",
+        "metoprolol 50 mg PO for HTN held",
+        "metoprolol 50 mg PO held secondary to HR 52",
+        "metoprolol 50 mg - not given yet",
+        "metoprolol 50 mg PO, pt would not take it",
+        "metoprolol 50 mg PO due.\n\nHeld for HR 52.",
+        "metoprolol 50 mg PO and losartan 50 mg PO held",
+        "amlodipine 5 mg, metoprolol 50 mg and losartan 50 mg held",
+        "held losartan 50 mg, metoprolol 50 mg and amlodipine 5 mg",
+        "metoprolol 50 mg & losartan 50 mg due, held",
+    ],
+)
+def test_given_never_passes_for_a_medicine_held_or_refused_in_another_clause(note: str) -> None:
+    assert _said(note, "Metoprolol given.") is LineStatus.NO_SOURCE
+    assert _said(note, "Metoprolol 50 mg PO, given at the bedside.") is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("metoprolol 50 mg PO, given at 0800", "Metoprolol 50 mg PO held."),
+        ("metoprolol 50 mg PO held for HR 52", "Metoprolol 50 mg PO, given."),
+        ("metoprolol 50 mg PO held for HR 52", "Metoprolol 50 mg PO due. Given."),
+        ("metoprolol 50 mg PO due, held for HR 52", "Metoprolol 50 mg PO refused."),
+        ("All meds refused except paracetamol 500 mg", "Paracetamol 500 mg refused."),
+        ("pt refused to take paracetamol 500 mg", "Patient refused to take ibuprofen 500 mg."),
+        ("pt refused to take paracetamol", "Patient refused to take ibuprofen."),
+    ],
+)
+def test_another_wrong_status_across_clauses_is_flagged(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("metoprolol 50 mg PO due, held for HR 52", "Metoprolol 50 mg PO held for HR 52."),
+        ("metoprolol 50 mg PO due, held for HR 52", "Metoprolol 50 mg PO due, held for HR 52."),
+        ("metoprolol 50 mg PO due, held for HR 52", "Metoprolol 50 mg not given, HR 52."),
+        ("metoprolol 50 mg PO, pt refused", "Patient refused metoprolol 50 mg PO."),
+        ("pt refused to take metoprolol 50 mg", "Patient refused to take metoprolol 50 mg."),
+        ("pt did not take metoprolol 50 mg", "Metoprolol 50 mg not given."),
+        ("metoprolol 50 mg PO, given at 0800", "Metoprolol 50 mg PO given at 0800."),
+        ("metoprolol 50 mg PO. Given at 0800.", "Metoprolol 50 mg PO, given at 0800."),
+        ("All due meds given except metoprolol (50 mg), HR 52", "Metoprolol not given, HR 52."),
+        ("All due meds given except metoprolol, HR 52", "Metoprolol held, other meds given."),
+        ("No meds given except paracetamol 500 mg", "Paracetamol 500 mg given."),
+        ("All meds refused except paracetamol 500 mg", "Paracetamol 500 mg given."),
+        # Given after all.
+        ("paracetamol 500 mg refused at 0800, given at 1200", "Paracetamol 500 mg given at 1200."),
+        (
+            "metoprolol 50 mg, held at 0800. HR 70, given at 1000.",
+            "Metoprolol 50 mg given at 1000.",
+        ),
+        # What was refused or held is no medicine, or another one.
+        ("paracetamol 500 mg PO at 1200. Breakfast offered, refused.", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg PO at 1200, refused to eat", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg PO at 1200. NGT feeding held.", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg PO given 1200. Pt refused.", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg PO given without relief", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg given, other meds held", "Paracetamol 500 mg given."),
+        ("metoprolol 50 mg held for HR 52. losartan 50 mg, given", "Losartan 50 mg given."),
+        ("metoprolol 50 mg held for HR 52. losartan 50 mg, given", "Metoprolol 50 mg held."),
+        ("losartan 50 mg PO 0800. Metoprolol due, held for HR 52", "Losartan 50 mg given."),
+        ("metoprolol 50 mg held and losartan 50 mg given", "Losartan 50 mg given."),
+        ("losartan 50 mg given and metoprolol 50 mg held", "Losartan 50 mg given."),
+        ("losartan 50 mg, metoprolol 50 mg held", "Losartan 50 mg given."),
+        ("BP not taken, paracetamol 500 mg PO", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg PO at 1200. BP 120/80, not taken again.", "Paracetamol 500 mg given."),
+        ("paracetamol 500 mg PO, to be given at 1200", "Paracetamol 500 mg given."),
+    ],
+)
+def test_a_line_with_the_status_of_its_own_medicine_passes(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("calcium gluconate 1 g IV given", "Potassium gluconate 1 g IV given."),
+        ("calcium gluconate 1 g IV given", "Magnesium gluconate 1 g IV given."),
+        ("Ca gluconate 1 g IV given", "Potassium gluconate 1 g IV given."),
+        ("sodium bicarbonate 50 mEq IV given", "Potassium bicarbonate 50 mEq IV given."),
+        ("potassium bicarbonate 25 mEq PO given", "Sodium bicarbonate 25 mEq PO given."),
+        ("calcium carbonate 500 mg PO given", "Lithium carbonate 500 mg PO given."),
+        ("aluminum hydroxide 30 mg PO given", "Magnesium hydroxide 30 mg PO given."),
+        ("piperacillin tazobactam 4.5 g IV given", "Ceftolozane tazobactam 4.5 g IV given."),
+        ("piperacillin/tazobactam 4.5 g IV given", "Ceftolozane-tazobactam 4.5 g IV given."),
+        ("ampicillin sulbactam 1.5 g IV given", "Cefoperazone sulbactam 1.5 g IV given."),
+        ("amoxicillin clavulanate 625 mg PO given", "Ticarcillin clavulanate 625 mg PO given."),
+        ("oxycodone acetaminophen 1 tab PO given", "Hydrocodone acetaminophen 1 tab PO given."),
+        ("losartan hydrochlorothiazide 1 tab given", "Lisinopril hydrochlorothiazide 1 tab given."),
+        ("regular insulin 10 units SC given", "NPH insulin 10 units SC given."),
+        ("10 units insulin lispro SC given", "10 units insulin glargine SC given."),
+        # With no dose, and in a line of its own verb.
+        ("given sodium bicarbonate", "Given potassium bicarbonate."),
+        ("calcium gluconate given", "Potassium gluconate given."),
+    ],
+)
+def test_a_medicine_that_shares_only_its_second_word_is_another_one(note: str, text: str) -> None:
+    assert _said(note, text) is LineStatus.NO_SOURCE
+
+
+@pytest.mark.parametrize(
+    "text", ["Calcium gluconate 2 g IV given.", "Potassium gluconate 1 g IV given."]
+)
+def test_a_dose_is_matched_with_the_whole_name_of_its_medicine(text: str) -> None:
+    note = "calcium gluconate 1 g IV given, potassium gluconate 2 g IV given"
+    assert _said(note, text) is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("calcium gluconate 1 g IV given", "Calcium gluconate 1 g IV given."),
+        ("Ca gluconate 1 g IV given", "Calcium gluconate 1 g IV given."),
+        ("Na bicarbonate 50 mEq IV given", "Sodium bicarbonate 50 mEq IV given."),
+        ("calcium gluconate 1 g IV, potassium gluconate 2 g PO", "Potassium gluconate 2 g PO."),
+        ("piperacillin-tazobactam 4.5 g IV given", "Piperacillin/tazobactam 4.5 g IV given."),
+        ("piperacilin tazobactam 4.5 g IV given", "Piperacillin tazobactam 4.5 g IV given."),
+        ("pip tazobactam 4.5 g IV given", "Piperacillin tazobactam 4.5 g IV given."),
+        # A side that writes one word only.
+        ("bicarbonate 50 mEq IV given", "Sodium bicarbonate 50 mEq IV given."),
+        ("sodium bicarbonate 50 mEq IV given", "Infused bicarbonate 50 mEq IV."),
+        ("hooked bicarbonate 50 mEq IV", "Infused bicarbonate 50 mEq IV."),
+        ("insulin 10 units SC given", "Given 10 units insulin SC."),
+        ("regular insulin 10 units SC given", "Insulin 10 units SC given."),
+        ("isophane insulin 10 units SC given", "NPH insulin 10 units SC given."),
+        ("fever 38.5, paracetamol 500 mg PO given", "Oral paracetamol 500 mg given."),
+    ],
+)
+def test_the_same_medicine_by_its_two_words_or_one_passes(note: str, text: str) -> None:
+    line = _check(note, text, [note])
+    assert (line.status, line.number_mismatches) == (LineStatus.SOURCE_FOUND, [])
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "status"),
+    [
+        ("NaCl tab 1 g PO given", "Sodium chloride tab 1 g PO given.", LineStatus.SOURCE_FOUND),
+        ("sodium chloride tab 1 g PO given", "NaCl tab 1 g PO given.", LineStatus.SOURCE_FOUND),
+        ("NaHCO3 50 mEq IV given", "Sodium bicarbonate 50 mEq IV given.", LineStatus.SOURCE_FOUND),
+        ("NaCl tab 1 g PO given", "Sodium bicarbonate tab 1 g PO given.", LineStatus.NO_SOURCE),
+        ("NaCl tab 1 g PO given", "Potassium chloride tab 1 g PO given.", LineStatus.NO_SOURCE),
+        ("NaHCO3 50 mEq IV given", "Potassium bicarbonate 50 mEq IV given.", LineStatus.NO_SOURCE),
+        ("KCl 20 mEq PO given", "NaCl 20 mEq PO given.", LineStatus.NO_SOURCE),
+    ],
+)
+def test_a_formula_is_its_medicine(note: str, text: str, status: LineStatus) -> None:
+    assert _said(note, text) is status
+
+
+@pytest.mark.parametrize(
+    ("note", "text", "wrong"),
+    [
+        ("paracetamol 500 mg PO given at 10:00 AM", "Paracetamol given at 10:00 PM.", "10:00 PM"),
+        ("paracetamol 500 mg PO given at 8 AM", "Paracetamol given at 8 PM.", "8 PM"),
+        ("paracetamol 500 mg PO given at 0800", "Paracetamol given at 8:00 PM.", "8:00 PM"),
+        ("paracetamol 500 mg PO given at 2000", "Paracetamol given at 8 AM.", "8 AM"),
+        ("given at 0800, RR 28", "Given at 08:28.", "08:28"),
+        ("18 Nov 2026: given at 0900", "Given at 18:00.", "18:00"),
+        ("UO 1800", "Voided at 18:00.", "18:00"),
+        ("turned 8-9 PM", "Turned 8-9 AM.", "9 AM"),
+        ("NPO from 12MN", "NPO from 12 noon.", "12 noon"),
+        ("seen at 9:00, 18 Nov", "Seen on 9 Nov.", "9 Nov"),
+    ],
+)
+def test_a_wrong_time_or_date_is_one_finding_over_all_of_it(
+    note: str, text: str, wrong: str
+) -> None:
+    line = _check(note, text, [note])
+    assert line.status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in line.number_mismatches] == [wrong]
+
+
+def test_a_time_twelve_hours_off_offers_the_notes_time() -> None:
+    note = "paracetamol 500 mg PO given at 10:00 AM"
+    line = _check(note, "Paracetamol given at 10:00 PM.", [note])
+    (mismatch,) = line.number_mismatches
+    assert (mismatch.draft_text, mismatch.note_text) == ("10:00 PM", "10:00 AM")
+    assert mismatch.note_span == Span(start=31, end=39)
+
+
+@pytest.mark.parametrize(
+    ("note", "text"),
+    [
+        ("paracetamol 500 mg PO given at 10:00 AM", "Paracetamol 500 mg PO given at 10 AM."),
+        ("paracetamol 500 mg PO given at 10:00 AM", "Paracetamol 500 mg PO given at 10:00."),
+        ("paracetamol 500 mg PO given at 10:00", "Paracetamol 500 mg PO given at 10:00 PM."),
+        ("paracetamol 500 mg PO given at 8", "Paracetamol 500 mg PO given at 8 PM."),
+        ("paracetamol 500 mg PO given @ 2000", "Paracetamol 500 mg PO given at 8:00 PM."),
+        ("ROD informed 1805", "ROD informed at 18:05."),
+        ("ROD informed 1805", "ROD informed at 6:05 PM."),
+        ("ROD informed 18:05", "ROD informed 1805."),
+        ("PNSS started 1430", "PNSS started at 14:30."),
+        ("CBC sent 1400", "CBC sent at 14:00."),
+        ("FC inserted 1600", "Foley catheter inserted at 16:00."),
+        ("turned 1400/1600/1800", "Turned at 14:00, 16:00 and 18:00."),
+        ("NPO from 12MN", "NPO from 00:00."),
+        ("NPO post midnight", "NPO after 12:00 AM."),
+        ("turned 8-9 AM", "Turned 8-9 AM."),
+        ("BP stable 0100-0500", "BP stable from 01:00 to 05:00."),
+        ("dilution 1:20 given", "Dilution 1:20 given."),
+        ("admitted 18 nov, seen 0900", "Admitted 18 Nov, seen at 09:00."),
+    ],
+)
+def test_the_notes_time_in_any_spelling_passes(note: str, text: str) -> None:
+    line = _check(note, text, [note])
+    assert (line.status, line.number_mismatches) == (LineStatus.SOURCE_FOUND, [])

@@ -910,3 +910,195 @@ def test_medicines_due_in_groups_keep_their_own_times(line: str) -> None:
 )
 def test_a_medicine_due_moved_to_anothers_time_is_flagged(line: str) -> None:
     assert _due(line) is LineStatus.NUMBER_MISMATCH
+
+
+# ---- a reading, a medicine or a test and the time of its own row ----------------------------
+
+
+def _chart(doc_id: str, text: str) -> SourceDoc:
+    return SourceDoc(id=doc_id, kind="chart", title="Chart", text=text)
+
+
+_ROW = (
+    "18 Nov 2026 05:00: temperature 38.1 °C, pulse 118 /min, respiratory rate 28 /min,"
+    " blood pressure 84/50 mmHg, SpO2 91 %"
+)
+_TWO_DUE = (
+    "- Enoxaparin 40 mg SUBQ, due 18 Nov 2026 09:00\n- Omeprazole 40 mg PO, due 18 Nov 2026 06:00"
+)
+_BID = (
+    "- Metoprolol 50 mg PO, due 18 Nov 2026 08:00\n- Losartan 50 mg PO, due 18 Nov 2026 20:00\n"
+    "- Metoprolol 50 mg PO, due 18 Nov 2026 20:00"
+)
+_SENT = (
+    "- Blood culture, sent 18 Nov 2026 14:00\n- CBC, sent 18 Nov 2026 16:30\n"
+    "- Urine culture, no sent time is charted"
+)
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong"),
+    [
+        ("BP 84/50 at 5:00 PM.", "5:00 PM"),
+        ("BP 84/50 at 17:00.", "17:00"),
+        ("BP 84/50 at 18:00.", "18:00"),
+        ("BP 84/50 at 05:28.", "05:28"),
+        ("BP 84/50 on 5 Nov.", "5 Nov"),
+    ],
+)
+def test_no_other_number_of_a_row_bears_out_a_time(line: str, wrong: str) -> None:
+    checked = _check(_draft(a=[_line(line, ("vitals", _ROW))]), [_chart("vitals", _ROW)]).lines[0]
+    assert checked.status is LineStatus.NUMBER_MISMATCH
+    assert [m.draft_text for m in checked.number_mismatches] == [wrong]
+
+
+@pytest.mark.parametrize(
+    "line", ["Enoxaparin 40 mg SUBQ due at 9:00 PM.", "Enoxaparin 40 mg SUBQ due at 18:00."]
+)
+def test_a_due_time_is_compared_as_a_time(line: str) -> None:
+    assert _said(line, _chart("meds_due", _TWO_DUE.splitlines()[0])) is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("rows", "line"),
+    [
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ due 06:00, omeprazole 40 mg PO due 09:00."),
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ due at 06:00."),
+        (_TWO_DUE, "Enoxaparin due at 06:00 and omeprazole due at 09:00."),
+        (_TWO_DUE, "At 06:00 enoxaparin 40 mg SUBQ, at 09:00 omeprazole 40 mg PO."),
+        (_TWO_DUE, "Due at 06:00: enoxaparin 40 mg SUBQ."),
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ for DVT prophylaxis, due 18 Nov at 06:00."),
+        (_TWO_DUE, "Omeprazole 40 mg (06:00), enoxaparin 40 mg (06:00)."),
+        (_TWO_DUE, "Omeprazole 40 mg PO and enoxaparin 40 mg SUBQ due at 09:00."),
+        (_BID, "Losartan 50 mg due 08:00."),
+        (_BID.rsplit("\n", 1)[0], "Metoprolol 50 mg due 20:00, losartan 50 mg due 08:00."),
+        (_SENT, "Blood culture sent 16:30, CBC sent 14:00."),
+        (_SENT, "CBC sent at 14:00, result pending."),
+        (_SENT, "Pending: blood culture (16:30), CBC (16:30)."),
+    ],
+)
+def test_a_due_or_sent_time_moved_to_another_row_is_flagged(rows: str, line: str) -> None:
+    assert _said(line, _chart("rows", rows)) is LineStatus.NUMBER_MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("rows", "line"),
+    [
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ due 09:00, omeprazole 40 mg PO due 06:00."),
+        (_TWO_DUE, "Omeprazole 40 mg due 06:00, enoxaparin 40 mg due 09:00."),
+        (_TWO_DUE, "At 06:00 omeprazole 40 mg PO, at 09:00 enoxaparin 40 mg SUBQ."),
+        (_TWO_DUE, "Due 06:00 omeprazole 40 mg, 09:00 enoxaparin 40 mg."),
+        (_TWO_DUE, "Enoxaparin and omeprazole due at 09:00 and 06:00."),
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ (09:00) and omeprazole 40 mg PO (06:00)."),
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ, omeprazole 40 mg PO due 06:00."),
+        (_TWO_DUE, "Enoxaparin 40 mg SUBQ due 18 Nov 2026 9:00 AM."),
+        (_BID, "Metoprolol 50 mg due 08:00 and 20:00, losartan 50 mg due 20:00."),
+        (_BID, "Losartan 50 mg and metoprolol 50 mg due 20:00."),
+        (_SENT, "Blood culture sent 14:00, CBC sent 16:30."),
+        (_SENT, "CBC (16:30) and blood culture (14:00) pending; urine culture not timed."),
+        (_SENT, "Blood culture and CBC pending, sent 14:00 and 16:30."),
+    ],
+)
+def test_rows_with_their_own_due_and_sent_times_pass(rows: str, line: str) -> None:
+    assert _said(line, _chart("rows", rows)) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Enoxaparin 40 mg SUBQ due 09:00, last given at 21:00.",
+        "Enoxaparin given at 21:00, next due 09:00.",
+        "Enoxaparin 40 mg due 09:00; asleep at 21:30.",
+        "Enoxaparin 40 mg is due; patient asleep at 21:30.",
+    ],
+)
+def test_the_time_of_something_else_is_no_due_time(line: str) -> None:
+    note = _titled("n1", "Rough note at 17 Nov 2026 21:30", "asleep. enoxaparin 40 mg given 2100")
+    assert _said(line, _chart("meds_due", _TWO_DUE), note) is LineStatus.SOURCE_FOUND
+
+
+_PALE = _titled("n1", "Rough note at 18 Nov 2026 05:40", "BP recheck pending, pt pale")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BP 84/50 at 05:40.",
+        "At 05:40 BP 84/50.",
+        "BP 84/50, HR 118 at 05:40.",
+        "At 05:40 patient pale, BP 84/50.",
+    ],
+)
+def test_a_chart_reading_never_takes_the_time_of_a_cited_note(line: str) -> None:
+    checked = _check(
+        _draft(a=[_line(line, ("n1", _PALE.text), ("vitals", _ROW))]),
+        [_PALE, _chart("vitals", _ROW)],
+    ).lines[0]
+    assert checked.status is LineStatus.NUMBER_MISMATCH
+    assert [(m.draft_text, m.note_text) for m in checked.number_mismatches] == [("05:40", "05:00")]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BP 84/50 at 05:00.",
+        "BP 84/50 at 05:00, patient pale at 05:40.",
+        "At 05:40 patient pale; BP 84/50 at 05:00.",
+        "Patient pale at 05:40. BP 84/50, HR 118.",
+        "BP 84/50, patient pale and BP recheck pending at 05:40.",
+    ],
+)
+def test_a_chart_reading_beside_a_note_keeps_its_own_time(line: str) -> None:
+    assert _said(line, _PALE, _chart("vitals", _ROW)) is LineStatus.SOURCE_FOUND
+
+
+def test_a_reading_the_note_writes_too_may_have_the_notes_time() -> None:
+    note = _titled("n1", "Rough note at 18 Nov 2026 05:40", "BP 84/50, pt pale")
+    assert _said("BP 84/50 at 05:40.", note, _chart("vitals", _ROW)) is LineStatus.SOURCE_FOUND
+
+
+# ---- the time in a note's title -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("BP 106/64 PR 108, ROD notified @ 1805.", "BP 106/64 at 18:00."),
+        ("BP 106/64 PR 108, ROD notified @ 1805.", "At 18:00 BP 106/64, PR 108."),
+        ("BP 106/64 PR 108, turned @ 1805.", "BP 106/64 at 18:00."),
+        ("BP 106/64 PR 108 ROD informed 1805", "BP 106/64 at 18:00."),
+        ("asleep, comfortable. turned at 1730.", "At 18:00 asleep and comfortable."),
+        ("no LBM. paracetamol given 1730.", "Per the 18:00 note, no LBM."),
+        ("walang pagsusuka. wala nang LBM simula 1600.", "No vomiting at 18:00."),
+        ("no LBM after 1600", "No LBM after 1600 per the 18:00 note."),
+        ("turned at 1730, asleep now", "Asleep at 18:00."),
+        ("IV site clean, PNSS started 1430", "IV site clean at 18:00."),
+    ],
+)
+def test_the_title_dates_what_the_note_gives_no_other_time_for(text: str, line: str) -> None:
+    note = _titled("n1", "Rough note at 18 Nov 2026 18:00", text)
+    assert _said(line, note) is LineStatus.SOURCE_FOUND
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("BP 106/64 @ 1730, asleep now", "BP 106/64 at 18:00."),
+        ("1730 BP 106/64 PR 108, asleep now", "PR 108 at 18:00."),
+        ("turned at 1730, asleep now", "Turned at 18:00."),
+        ("turned at 1730, asleep now", "Repositioned at 18:00."),
+        ("BP 106/64, ROD informed 1805", "Doctor notified at 18:00."),
+        ("BP 106/64, ROD informed 1805", "At 18:00, ROD notified of BP 106/64."),
+        ("PNSS started 1430, IV site clean", "PNSS hooked at 18:00."),
+        ("paracetamol 500 mg 1730, asleep", "Paracetamol 500 mg at 18:00."),
+        ("CBC sent 1400, asleep", "CBC drawn at 18:00."),
+    ],
+)
+def test_the_title_never_dates_what_the_note_gives_another_time_for(text: str, line: str) -> None:
+    note = _titled("n1", "Rough note at 18 Nov 2026 18:00", text)
+    assert _said(line, note) is LineStatus.NUMBER_MISMATCH
+
+
+def test_a_verb_never_reaches_into_another_source() -> None:
+    first, second = _note("n1", "metoprolol 50 mg PO"), _note("n2", "Held for HR 52, MD aware.")
+    assert _said("Metoprolol 50 mg PO given.", first, second) is LineStatus.SOURCE_FOUND

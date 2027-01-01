@@ -4,7 +4,13 @@ A time is "18:00", "6:00 PM", "6 PM", or four digits that can't be taken for a d
 they start with "0", are followed by "H" or "hrs", stand after a word that says so ("at", "@",
 "since", "by", "given", "simula"), open a sentence or a stretch ("1800 BP 106/64", "From 1430 to
 2030"), stand alone in brackets, or come next in a list after a time. "1800 mL", "UO 1800" and "UO
-up from 1500 to 1800" are no time. A date
+up from 1500 to 1800" are no time. "12NN" and "12 noon" are 12:00, "12MN" and "24:00" are 00:00. A
+note may also write a time where a line may not (`possible_times`): four digits after any word that
+is no quantity ("ROD informed 1805"), a bare hour after "at" or "@", and "noon" or "midnight".
+
+Two times are one when they are the same minute of the day. One written with no AM or PM and not as
+a 24-hour time ("8:00", but not "08:00" or "0800") may be either half of the day beside one that
+says which (`same_time`). A date
 is a day and a month name, "18 Nov" or "Nov 18", with or without a year.
 
 A line's reading and its time belong together by where they stand, and only loosely: the nearest
@@ -14,10 +20,10 @@ may be at any of them. A time right after "since" dates the start of a trend and
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from nursing_core.domain.notes import Span
-from nursing_core.pipeline.unit_check import written_unit
+from nursing_core.pipeline.unit_check import time_after, written_unit
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 # Title case or capitals only: "may 2 tabs" is no date.
@@ -25,23 +31,36 @@ _MONTH_NAME = (
     r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
     r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 )
-_MONTH = rf"(?:{_MONTH_NAME}|{_MONTH_NAME.upper()})(?![^\W\d_])"
-_DAY = r"(?<![\d:./-])(?P<day>0?[1-9]|[12]\d|3[01])"
-_YEAR = r"(?:,?[ \t]+(?P<year>(?:19|20)\d\d))?"
-_DATES = (
-    re.compile(rf"{_DAY}[ \t]+(?P<month>{_MONTH})\.?{_YEAR}"),
-    re.compile(
-        rf"(?<![^\W_])(?P<month>{_MONTH})\.?[ \t]+(?P<day>0?[1-9]|[12]\d|3[01])(?![\d:/]){_YEAR}"
-    ),
-)
-_HALF = r"[ \t]?(?P<half>[aApP])\.?[mM]\.?(?![^\W_])"
+_IN_CAPITALS = rf"{_MONTH_NAME}|{_MONTH_NAME.upper()}"
+
+
+def _date_patterns(names: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """A day and a month in either order, the month written as one of `names`."""
+    month = rf"(?P<month>{names})(?![^\W\d_])"
+    day = r"(?P<day>0?[1-9]|[12]\d|3[01])"
+    year = r"(?:\.?,?[ \t]+(?P<year>(?:19|20)\d\d))?"
+    return (
+        re.compile(rf"(?<![\d:./-]){day}[ \t]+{month}{year}"),
+        re.compile(rf"(?<![^\W_]){month}\.?[ \t]+{day}(?![\d:/]){year}"),
+    )
+
+
+_DATES = _date_patterns(_IN_CAPITALS)
+# A note may write a month in small letters, but "may" is a word of its own.
+_NOTE_DATES = _date_patterns(rf"{_IN_CAPITALS}|(?!may){_MONTH_NAME.casefold()}")
+# The stop after "PM" ends the sentence; the last one of "p.m." is its own.
+_HALF = r"[ \t]?(?P<half>[aApP])(?:\.[mM]\.?|[mM])(?![^\W_])"
 _WITH_COLON = re.compile(
-    rf"(?<![\d:./-])(?P<hour>[01]?\d|2[0-3]):(?P<minute>[0-5]\d)(?![\d]|:\d)(?:{_HALF})?"
+    r"(?<![\d:./-])(?:(?P<hour>[01]?\d|2[0-3]):(?P<minute>[0-5]\d)|(?P<end>24):00)(?![\d]|:\d)"
+    rf"(?:{_HALF})?"
 )
+_NOON = re.compile(r"(?<![\w:./-])12[ \t]?(?:(?P<noon>noon|nn)|midnight|mn)(?!\w)", re.IGNORECASE)
 _WHOLE_HOUR = re.compile(rf"(?<![\d:./-])(?P<hour>1[0-2]|[1-9]){_HALF}")
 _FOUR_DIGITS = re.compile(
     r"(?<![\w:./-])(?P<hour>[01]\d|2[0-3])(?P<minute>[0-5]\d)"
-    r"(?P<hours>[ \t]?(?:[hH]|[hH][rR][sS]?)(?![^\W_]))?(?![\w%]|[:./-]\d)"
+    r"(?P<hours>[ \t]?(?:[hH]|[hH][rR][sS]?)(?![^\W_]))?"
+    # "1000/min" is a rate.
+    r"(?![\w%]|[:./-]\d|[ \t]?/[ \t]?[^\W\d_])"
 )
 # What says that four digits are a time.
 _SAYS_TIME = re.compile(
@@ -77,7 +96,18 @@ _ENDS_AN_ITEM = re.compile(r"[ \t]*(?:\Z|[.,;)\n\-\u2013]|(?:and|to|&)(?![^\W_])
 @dataclass(frozen=True, slots=True)
 class ClockTime:
     span: Span
-    minutes: int  # past midnight
+    minutes: int  # past midnight, of the first half of the day when `either`
+    half: bool = False  # whether it says which half of the day it is: "AM", "PM", "noon"
+    either: bool = False  # whether it may be either half: "8:00", but not "08:00" or "0800"
+
+
+def same_time(one: ClockTime, other: ClockTime) -> bool:
+    """Whether two written times can be one: the same minute, or 12 hours apart when one says
+    its half of the day and the other leaves it open."""
+    if one.minutes == other.minutes:
+        return True
+    open_half = (one.either and other.half) or (other.either and one.half)
+    return open_half and (one.minutes - other.minutes) % 720 == 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,17 +126,41 @@ def _minutes(hour: int, minute: int, half: str | None) -> int | None:
     return hour * 60 + minute
 
 
+_TIME_IN_A_RANGE = r"(?:\d{1,2}:\d\d|\d{4})(?:[ \t]?(?:[aApP]\.?[mM]\.?|[hH](?:[rR][sS]?)?))?"
+# The hyphen of "0100-0500", "10:00-11:30 PM" and "8-9 AM".
+_RANGE = re.compile(
+    rf"(?<![\d:./-])(?:{_TIME_IN_A_RANGE}|\d{{1,2}}(?=-\d{{1,2}}[ \t]?[aApP]\.?[mM](?![^\W_])))-"
+    rf"(?={_TIME_IN_A_RANGE}(?![\d/-])|\d{{1,2}}[ \t]?[aApP]\.?[mM](?![^\W_]))"
+)
+
+
+def _with_open_ranges(text: str) -> str:
+    """The text with an en dash between the two times of a range, so each is read on its own.
+    Every character keeps its place."""
+    return _RANGE.sub(lambda match: match.group()[:-1] + "\u2013", text)
+
+
 def clock_times(text: str) -> list[ClockTime]:
     """Every clock time of a text, in order."""
+    text = _with_open_ranges(text)
     found: list[ClockTime] = []
     for match in _WITH_COLON.finditer(text):
-        minutes = _minutes(int(match["hour"]), int(match["minute"]), match["half"])
+        span = Span(start=match.start(), end=match.end())
+        if match["end"]:
+            found.append(ClockTime(span, 0))
+            continue
+        hour, half = match["hour"], match["half"]
+        minutes = _minutes(int(hour), int(match["minute"]), half)
         if minutes is not None:
-            found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes))
+            either = half is None and not hour.startswith("0") and int(hour) <= 12
+            found.append(ClockTime(span, minutes, half is not None, either))
     for match in _WHOLE_HOUR.finditer(text):
         minutes = _minutes(int(match["hour"]), 0, match["half"])
         if minutes is not None:
-            found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes))
+            found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes, half=True))
+    for match in _NOON.finditer(text):
+        span = Span(start=match.start(), end=match.end())
+        found.append(ClockTime(span, 720 if match["noon"] else 0, half=True))
     for match in _FOUR_DIGITS.finditer(text):
         number = Span(start=match.start(), end=match.end("minute"))
         if match["hours"] is None and written_unit(text, number) is not None:
@@ -116,6 +170,60 @@ def clock_times(text: str) -> list[ClockTime]:
         minutes = int(match["hour"]) * 60 + int(match["minute"])
         found.append(ClockTime(Span(start=match.start(), end=match.end()), minutes))
     return sorted(found, key=lambda time: time.span.start)
+
+
+# Four digits of a note that no word says are a time, each of a list too ("1400/1600/1800").
+_LOOSE_DIGITS = re.compile(r"(?<![\w.:])(?P<hour>[01]\d|2[0-3])(?P<minute>[0-5]\d)(?![\w%]|[.:]\d)")
+# What is written before a quantity, never before a time.
+_QUANTITY = re.compile(
+    r"(?:(?<![^\W_])(?:UO|urine|output|intake|in|out|I|O|total|balance|CBG|HGT|RBS|FBS|glucose|wt"
+    r"|weight|feeding|drain|drained|aspirate|aspirated|residual|IVF|PNSS|NSS|PLRS?|LR|D5\w*|NS"
+    r"|bolus|heparin|platelets?|plt|WBC|BP|HR|RR|of|no|room|rm|bed|local|year)[ \t]*[:=(~#]*"
+    r"|\d[/-]\d{1,2}[/-]|#|(?<![^\W_])(?:from|to|by|->)[ \t]+)[ \t]*$",
+    re.IGNORECASE,
+)
+_BARE_HOUR = re.compile(
+    r"(?:(?<![^\W_])(?:at|since|until|till|by|around|before|after|alas)[ \t]+|@[ \t]*|~[ \t]*)"
+    r"(?P<hour>1[0-2]|[1-9])(?![\w%:/-]|[.,]\d)",
+    re.IGNORECASE,
+)
+_HALF_OF_THE_DAY = re.compile(
+    r"(?<![^\W_])(?:(?P<noon>noon|NN)|midnight|MN)(?![^\W_])", re.IGNORECASE
+)
+
+
+def possible_times(text: str) -> list[ClockTime]:
+    """Every clock time of a note, in order, with the numbers and words that may well be one.
+    They can bear out a line's time, and are never themselves checked as one."""
+    found = clock_times(text)
+    dates = [date.span for date in calendar_dates(text)]
+
+    def is_new(span: Span) -> bool:
+        taken = [time.span for time in found] + dates
+        return not any(span.start < other.end and other.start < span.end for other in taken)
+
+    for match in _LOOSE_DIGITS.finditer(text):
+        span = Span(start=match.start(), end=match.end())
+        if (
+            is_new(span)
+            and written_unit(text, span) is None
+            and not _QUANTITY.search(text[max(0, span.start - 24) : span.start])
+        ):
+            found.append(ClockTime(span, int(match["hour"]) * 60 + int(match["minute"])))
+    for match in _BARE_HOUR.finditer(text):
+        span = Span(start=match.start("hour"), end=match.end("hour"))
+        if is_new(span) and written_unit(text, span) is None and time_after(text, span) is None:
+            found.append(ClockTime(span, int(match["hour"]) * 60, either=True))
+    for match in _HALF_OF_THE_DAY.finditer(text):
+        span = Span(start=match.start(), end=match.end())
+        if is_new(span):
+            found.append(ClockTime(span, 720 if match["noon"] else 0, half=True))
+    return sorted(found, key=lambda time: time.span.start)
+
+
+def as_charted(time: ClockTime) -> ClockTime:
+    """A time the chart writes: with no AM or PM it is a 24-hour time, whatever its hour."""
+    return replace(time, either=False)
 
 
 def _is_a_time(text: str, match: re.Match[str], found: list[ClockTime]) -> bool:
@@ -142,8 +250,8 @@ def _is_a_time(text: str, match: re.Match[str], found: list[ClockTime]) -> bool:
     )
 
 
-def calendar_dates(text: str) -> list[CalendarDate]:
-    """Every date of a text written with a month name."""
+def calendar_dates(text: str, *, in_a_note: bool = False) -> list[CalendarDate]:
+    """Every date of a text written with a month name, in small letters too `in_a_note`."""
     found = [
         CalendarDate(
             Span(start=match.start(), end=match.end()),
@@ -151,7 +259,7 @@ def calendar_dates(text: str) -> list[CalendarDate]:
             _MONTHS.index(match["month"][:3].casefold()) + 1,
             None if match["year"] is None else int(match["year"]),
         )
-        for pattern in _DATES
+        for pattern in (_NOTE_DATES if in_a_note else _DATES)
         for match in pattern.finditer(text)
     ]
     return sorted(found, key=lambda date: date.span.start)
@@ -190,6 +298,17 @@ def sentence_of(text: str, at: Span) -> Span:
     )
 
 
+def stretches_of(text: str, times: list[ClockTime]) -> list[list[ClockTime]]:
+    """The times of a text in stretches: times joined by "and", "to", a comma or a dash are one."""
+    out: list[list[ClockTime]] = []
+    for time in times:
+        if out and _STRETCH.fullmatch(text, out[-1][-1].span.end, time.span.start):
+            out[-1].append(time)
+        else:
+            out.append([time])
+    return out
+
+
 @dataclass(frozen=True, slots=True)
 class LineNumber:
     """A number of a line that is no time or date, and what it may be a reading of."""
@@ -209,12 +328,7 @@ def times_of_reading(
     is not the reading's, and neither is the time of something done ("given at 18:10") that of a
     measured reading. In "at 20:30, pulse up from 84 to 112" the time is not that of the 84.
     """
-    stretches: list[list[ClockTime]] = []
-    for time in times:
-        if stretches and _STRETCH.fullmatch(text, stretches[-1][-1].span.end, time.span.start):
-            stretches[-1].append(time)
-        else:
-            stretches.append([time])
+    stretches = stretches_of(text, times)
     # "Since 06:00" says when a trend began, not when its nearest reading was taken.
     stretches = [s for s in stretches if not _SINCE.search(text[: s[0].span.start])]
     reading = numbers[index]
