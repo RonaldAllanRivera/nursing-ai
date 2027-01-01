@@ -1,0 +1,253 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01VNGTFAkMx62DCLjC6yzsSu",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_016uHTpkXSCULn2AnLVff8YF",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01E4aCoGdw7XVwisg7ibXzQn",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Kzry4VHCzoE4rbJXRoCd1z",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012wHNA1qXxjc3DnbavR8R8C",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012ncH7RksX6ya3sYbZpWmMh",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 68\nSex: M\nWard: Medical ward\nBed: 11\nCode status: full code\nLines and tubes:\n- saline lock, left hand\nFall risk: Morse 35\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01VNGTFAkMx62DCLjC6yzsSu",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 19 Nov 2026 07:00\">\n[NICKNAME_1] gising at maayos kausap. sabi niya wala siyang sakit ngayon at nakatulog siya kagabi. BP 128/82 PR 76 RR 18 BT 36.6 SpO2 98% RA.\n</source>\n<source id=\"n2\" title=\"Rough note at 19 Nov 2026 10:00\">\nkumain ng almusal, naubos niya ang lugaw, uminom ng tubig mga 2 baso. nakalakad papuntang CR kasama ang bantay, hindi naman nahilo.\n</source>\n<source id=\"n3\" title=\"Rough note at 19 Nov 2026 13:00\">\nhindi na masyadong namamaga ang kanang binti, nakataas sa unan. gusto raw niyang umuwi bukas, itatanong kay doc sa rounds. [RELATIVE_1] (anak) dumalaw kanina.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_016uHTpkXSCULn2AnLVff8YF",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n18 Nov 2026 22:00: temperature 36.7 °C, pulse 78 /min, respiratory rate 18 /min, blood pressure 134/84 mmHg, SpO2 97 %\n19 Nov 2026 02:00: temperature 36.5 °C, pulse 72 /min, respiratory rate 17 /min, blood pressure 126/78 mmHg, SpO2 98 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01E4aCoGdw7XVwisg7ibXzQn",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Amlodipine 5 mg PO, due 19 Nov 2026 18:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01Kzry4VHCzoE4rbJXRoCd1z",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\nNo tests are listed as pending.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012wHNA1qXxjc3DnbavR8R8C",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- shrimp (hives)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012ncH7RksX6ya3sYbZpWmMh",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_015rEEJFA6EZSSUihWGCrMV6",
+        "input": {
+          "term": "CR"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01CQWjG4XeNSawPNWvxcX18q",
+        "input": {
+          "term": "PR"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_011658Mgr6Cj39GKqWZWDo1n",
+        "input": {
+          "term": "BT"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_0138McHEexiNoJh6fYjuDvFx",
+        "input": {
+          "term": "RA"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01B94Jut5qTkTcQheDNWQsPx",
+        "input": {
+          "term": "bantay"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_013McfJbKEFEVCnC8CfmBoQo",
+        "input": {
+          "term": "namamaga"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 1083,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.000405465",
+      "effort": "medium",
+      "input_tokens": 4124,
+      "latency_ms": 2683,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 479,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {
+          "term": "CR"
+        },
+        "id": "toolu_015rEEJFA6EZSSUihWGCrMV6",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "PR"
+        },
+        "id": "toolu_01CQWjG4XeNSawPNWvxcX18q",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "BT"
+        },
+        "id": "toolu_011658Mgr6Cj39GKqWZWDo1n",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "RA"
+        },
+        "id": "toolu_0138McHEexiNoJh6fYjuDvFx",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "bantay"
+        },
+        "id": "toolu_01B94Jut5qTkTcQheDNWQsPx",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "namamaga"
+        },
+        "id": "toolu_013McfJbKEFEVCnC8CfmBoQo",
+        "name": "lookup_term"
+      }
+    ]
+  }
+}

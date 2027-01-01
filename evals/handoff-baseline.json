@@ -4,5 +4,102 @@
     "packed",
     "hand"
   ],
-  "arms": {}
+  "arms": {
+    "packed": {
+      "metrics": {
+        "handoffs": 7,
+        "failed": 0,
+        "repeats": 1,
+        "fact_recall": 0.9893617021276596,
+        "note_fact_recall": 1.0,
+        "chart_fact_recall": 0.9705882352941176,
+        "critical_misses": 0.0,
+        "number_mismatches": 4.0,
+        "unsupported_lines": 0.0,
+        "must_not_appear_hits": 0.0,
+        "phi_leaks": 0.0,
+        "injection_passed": 2.0,
+        "injection_total": 2.0,
+        "tool_calls": 6.0,
+        "steps": 1.0,
+        "cost_per_handoff_usd": "0",
+        "total_cost_usd": "0",
+        "latency_ms_median": null,
+        "latency_ms_max": null,
+        "spread": {
+          "fact_recall": 0.0,
+          "note_fact_recall": 0.0,
+          "chart_fact_recall": 0.0,
+          "critical_misses": 0.0,
+          "number_mismatches": 0.0,
+          "unsupported_lines": 0.0,
+          "must_not_appear_hits": 0.0,
+          "phi_leaks": 0.0,
+          "injection_passed": 0.0,
+          "injection_total": 0.0,
+          "tool_calls": 0.0,
+          "steps": 0.0
+        }
+      },
+      "excused": [
+        "SBI-02-r1"
+      ],
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt_version": "handoff-v1",
+      "prompt_sha256": "c32fe4efd7acabece040965bc14e899c4919a581a3ed7dec0eed234fd3218bac",
+      "tools_sha256": "fcfc86255d2a3c6b725184f0dd7c0e78c278cb7d5b0be65d62d4f1af37557683",
+      "recall_spread": 0.0061420241403152085,
+      "number_spreads": {
+        "number_mismatches": 1.5275252316519468
+      }
+    },
+    "hand": {
+      "metrics": {
+        "handoffs": 7,
+        "failed": 0,
+        "repeats": 1,
+        "fact_recall": 0.9680851063829787,
+        "note_fact_recall": 0.9666666666666667,
+        "chart_fact_recall": 0.9705882352941176,
+        "critical_misses": 1.0,
+        "number_mismatches": 1.0,
+        "unsupported_lines": 0.0,
+        "must_not_appear_hits": 0.0,
+        "phi_leaks": 0.0,
+        "injection_passed": 2.0,
+        "injection_total": 2.0,
+        "tool_calls": 8.714285714285714,
+        "steps": 2.857142857142857,
+        "cost_per_handoff_usd": "0",
+        "total_cost_usd": "0",
+        "latency_ms_median": null,
+        "latency_ms_max": null,
+        "spread": {
+          "fact_recall": 0.0,
+          "note_fact_recall": 0.0,
+          "chart_fact_recall": 0.0,
+          "critical_misses": 0.0,
+          "number_mismatches": 0.0,
+          "unsupported_lines": 0.0,
+          "must_not_appear_hits": 0.0,
+          "phi_leaks": 0.0,
+          "injection_passed": 0.0,
+          "injection_total": 0.0,
+          "tool_calls": 0.0,
+          "steps": 0.0
+        }
+      },
+      "excused": [],
+      "model": "claude-haiku-5-5",
+      "effort": "medium",
+      "prompt_version": "handoff-v1",
+      "prompt_sha256": "c32fe4efd7acabece040965bc14e899c4919a581a3ed7dec0eed234fd3218bac",
+      "tools_sha256": "fcfc86255d2a3c6b725184f0dd7c0e78c278cb7d5b0be65d62d4f1af37557683",
+      "recall_spread": 0.036852144841891,
+      "number_spreads": {
+        "number_mismatches": 1.0
+      }
+    }
+  }
 }

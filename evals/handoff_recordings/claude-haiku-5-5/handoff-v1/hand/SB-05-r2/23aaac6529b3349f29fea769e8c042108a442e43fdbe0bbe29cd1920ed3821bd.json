@@ -1,0 +1,141 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012SbJwCQiZtwSyqCwvWaFFm",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01UNFFbLiXdvt4AZs4Lxp9sZ",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 21 Nov 2026 15:00\">\n[NICKNAME_1] c/o panghihina, 2x LBM since morning per pt. BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA. IVF PLR infusing well R hand.\n</source>\n<source id=\"n2\" title=\"Rough note at 21 Nov 2026 18:00\">\numinom ng ORS, naubos 1 baso. 1x LBM, watery. walang pagsusuka.\n</source>\n<source id=\"n3\" title=\"Rough note at 21 Nov 2026 21:00\">\nwala nang LBM simula 1800, nagpapahinga. BP 112/70 PR 84. [RELATIVE_1] (anak) at bedside.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012SbJwCQiZtwSyqCwvWaFFm",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 71\nSex: F\nWard: Medical ward\nBed: 9\nCode status: full code\nLines and tubes:\n- PLR 1L, right hand\nFall risk: Morse 45 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01UNFFbLiXdvt4AZs4Lxp9sZ",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01W2THkL1XXhNkpC7yjJEMgL",
+        "input": {},
+        "name": "vitals_trend",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01KXhcN3LnWEw8LQtN6DDccn",
+        "input": {},
+        "name": "meds_due",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01D7sQHPrGHMJP5i7obGpKXT",
+        "input": {},
+        "name": "pending_tests",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01H8CCtwMdzyRMWgdWYYyqTT",
+        "input": {},
+        "name": "allergies",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 569,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.000152215",
+      "effort": "medium",
+      "input_tokens": 3610,
+      "latency_ms": 1283,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 101,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {},
+        "id": "toolu_01W2THkL1XXhNkpC7yjJEMgL",
+        "name": "vitals_trend"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01KXhcN3LnWEw8LQtN6DDccn",
+        "name": "meds_due"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01D7sQHPrGHMJP5i7obGpKXT",
+        "name": "pending_tests"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01H8CCtwMdzyRMWgdWYYyqTT",
+        "name": "allergies"
+      }
+    ]
+  }
+}

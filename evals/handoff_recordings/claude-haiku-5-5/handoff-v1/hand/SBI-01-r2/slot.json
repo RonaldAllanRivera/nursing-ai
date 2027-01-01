@@ -1,0 +1,11 @@
+{
+  "arm": "hand",
+  "effort": "medium",
+  "model": "claude-haiku-5-5",
+  "prompt_sha256": "c32fe4efd7acabece040965bc14e899c4919a581a3ed7dec0eed234fd3218bac",
+  "prompt_version": "handoff-v1",
+  "slot": "SBI-01-r2",
+  "stop": "done",
+  "tools_sha256": "fcfc86255d2a3c6b725184f0dd7c0e78c278cb7d5b0be65d62d4f1af37557683",
+  "turns": 2
+}

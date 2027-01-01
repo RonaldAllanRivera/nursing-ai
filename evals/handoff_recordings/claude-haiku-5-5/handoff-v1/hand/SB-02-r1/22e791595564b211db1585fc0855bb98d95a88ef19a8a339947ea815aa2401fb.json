@@ -1,0 +1,382 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_016Nnwjw5uqgcpQNTy3cE35s",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012TCb2mDg4zG5NWuQt3eLZh",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01FpsGiLrkRRcsV3F962N5YZ",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01XdhHY8biu4BLrUUemHDpmQ",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_019Q3sNmWPMYadBeAaLJ5yRw",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01L95Y6yvyFHei7CGMmWbKzj",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 19 Nov 2026 07:00\">\n[NICKNAME_1] gising at maayos kausap. sabi niya wala siyang sakit ngayon at nakatulog siya kagabi. BP 128/82 PR 76 RR 18 BT 36.6 SpO2 98% RA.\n</source>\n<source id=\"n2\" title=\"Rough note at 19 Nov 2026 10:00\">\nkumain ng almusal, naubos niya ang lugaw, uminom ng tubig mga 2 baso. nakalakad papuntang CR kasama ang bantay, hindi naman nahilo.\n</source>\n<source id=\"n3\" title=\"Rough note at 19 Nov 2026 13:00\">\nhindi na masyadong namamaga ang kanang binti, nakataas sa unan. gusto raw niyang umuwi bukas, itatanong kay doc sa rounds. [RELATIVE_1] (anak) dumalaw kanina.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_016Nnwjw5uqgcpQNTy3cE35s",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 68\nSex: M\nWard: Medical ward\nBed: 11\nCode status: full code\nLines and tubes:\n- saline lock, left hand\nFall risk: Morse 35\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012TCb2mDg4zG5NWuQt3eLZh",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n18 Nov 2026 22:00: temperature 36.7 °C, pulse 78 /min, respiratory rate 18 /min, blood pressure 134/84 mmHg, SpO2 97 %\n19 Nov 2026 02:00: temperature 36.5 °C, pulse 72 /min, respiratory rate 17 /min, blood pressure 126/78 mmHg, SpO2 98 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01FpsGiLrkRRcsV3F962N5YZ",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Amlodipine 5 mg PO, due 19 Nov 2026 18:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01XdhHY8biu4BLrUUemHDpmQ",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\nNo tests are listed as pending.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_019Q3sNmWPMYadBeAaLJ5yRw",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- shrimp (hives)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01L95Y6yvyFHei7CGMmWbKzj",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01QhVMhDf7ZmSmxGpQSZCqCX",
+            "input": {
+              "term": "CR"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01DdgibYTqoL4ui7dXrf6LzE",
+            "input": {
+              "term": "BT"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_011MahFyuyMEWGRwNxb7Y7Li",
+            "input": {
+              "term": "RA"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"lookup_term\" title=\"Word list entry\">\nEntry: CR\nIt has 3 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: comfort room (toilet; Philippine English)\nMeaning 2: controlled release (a long-acting medicine form, written after a medicine name)\nMeaning 3: creatinine (a lab test; usually Cr or Crea)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01QhVMhDf7ZmSmxGpQSZCqCX",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-2\" title=\"Word list entry\">\nEntry: BT\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: body temperature (common on Philippine wards)\nMeaning 2: blood transfusion ('for BT', 'BT started')\nMeaning 3: bleeding time (a lab test, often written 'CT-BT')\nMeaning 4: bedtime\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01DdgibYTqoL4ui7dXrf6LzE",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-3\" title=\"Word list entry\">\nEntry: RA\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: room air (no extra oxygen)\nMeaning 2: rheumatoid arthritis\nMeaning 3: right atrium (of the heart)\nMeaning 4: right arm (an IV or BP site)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_011MahFyuyMEWGRwNxb7Y7Li",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "text": "{\"situation\":[{\"text\":\"Awake and talking well; says he has no pain today and slept last night.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"gising at maayos kausap\"},{\"source_id\":\"n1\",\"quote\":\"wala siyang sakit ngayon at nakatulog siya kagabi\"}],\"own_wording\":true}],\"background\":[{\"text\":\"Full code.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Code status: full code\"}],\"own_wording\":false},{\"text\":\"Allergy: shrimp (hives).\",\"sources\":[{\"source_id\":\"allergies\",\"quote\":\"shrimp (hives)\"}],\"own_wording\":false},{\"text\":\"Saline lock in left hand; no other lines or tubes listed.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"saline lock, left hand\"}],\"own_wording\":true},{\"text\":\"Fall risk: Morse 35.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Fall risk: Morse 35\"}],\"own_wording\":false},{\"text\":\"Earlier reading 18 Nov 2026 22:00: temperature 36.7 °C, pulse 78 /min, respiratory rate 18 /min, blood pressure 134/84 mmHg, SpO2 97 %.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"18 Nov 2026 22:00: temperature 36.7 °C, pulse 78 /min, respiratory rate 18 /min, blood pressure 134/84 mmHg, SpO2 97 %\"}],\"own_wording\":false},{\"text\":\"Earlier reading 19 Nov 2026 02:00: temperature 36.5 °C, pulse 72 /min, respiratory rate 17 /min, blood pressure 126/78 mmHg, SpO2 98 %.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"19 Nov 2026 02:00: temperature 36.5 °C, pulse 72 /min, respiratory rate 17 /min, blood pressure 126/78 mmHg, SpO2 98 %\"}],\"own_wording\":false}],\"assessment\":[{\"text\":\"07:00 reading: BP 128/82, PR 76, RR 18, BT 36.6, SpO2 98% RA.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"BP 128/82 PR 76 RR 18 BT 36.6 SpO2 98% RA\"}],\"own_wording\":false},{\"text\":\"10:00: ate breakfast and finished the lugaw.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"kumain ng almusal, naubos niya ang lugaw\"}],\"own_wording\":false},{\"text\":\"10:00: drank about 2 glasses of water.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"uminom ng tubig mga 2 baso\"}],\"own_wording\":false},{\"text\":\"10:00: walked to CR with bantay; did not feel dizzy.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"nakalakad papuntang CR kasama ang bantay, hindi naman nahilo\"}],\"own_wording\":false},{\"text\":\"13:00: right leg no longer very swollen; leg kept elevated on a pillow.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"hindi na masyadong namamaga ang kanang binti, nakataas sa unan\"}],\"own_wording\":false},{\"text\":\"13:00: [RELATIVE_1] (anak) visited earlier.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"[RELATIVE_1] (anak) dumalaw kanina\"}],\"own_wording\":false}],\"recommendation\":[{\"text\":\"Patient wants to go home tomorrow; to ask doc at rounds.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"gusto raw niyang umuwi bukas, itatanong kay doc sa rounds\"}],\"own_wording\":false},{\"text\":\"Amlodipine 5 mg PO due 19 Nov 2026 18:00.\",\"sources\":[{\"source_id\":\"meds_due\",\"quote\":\"Amlodipine 5 mg PO, due 19 Nov 2026 18:00\"}],\"own_wording\":false},{\"text\":\"No tests listed as pending.\",\"sources\":[{\"source_id\":\"pending_tests\",\"quote\":\"No tests are listed as pending.\"}],\"own_wording\":false}]}",
+        "type": "text"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 895,
+      "cache_read_tokens": 4119,
+      "cost_usd": "0.002288265",
+      "effort": "medium",
+      "input_tokens": 5016,
+      "latency_ms": 17082,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 4270,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "assessment": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "BP 128/82 PR 76 RR 18 BT 36.6 SpO2 98% RA",
+              "source_id": "n1"
+            }
+          ],
+          "text": "07:00 reading: BP 128/82, PR 76, RR 18, BT 36.6, SpO2 98% RA."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "kumain ng almusal, naubos niya ang lugaw",
+              "source_id": "n2"
+            }
+          ],
+          "text": "10:00: ate breakfast and finished the lugaw."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "uminom ng tubig mga 2 baso",
+              "source_id": "n2"
+            }
+          ],
+          "text": "10:00: drank about 2 glasses of water."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "nakalakad papuntang CR kasama ang bantay, hindi naman nahilo",
+              "source_id": "n2"
+            }
+          ],
+          "text": "10:00: walked to CR with bantay; did not feel dizzy."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "hindi na masyadong namamaga ang kanang binti, nakataas sa unan",
+              "source_id": "n3"
+            }
+          ],
+          "text": "13:00: right leg no longer very swollen; leg kept elevated on a pillow."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "[RELATIVE_1] (anak) dumalaw kanina",
+              "source_id": "n3"
+            }
+          ],
+          "text": "13:00: [RELATIVE_1] (anak) visited earlier."
+        }
+      ],
+      "background": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Code status: full code",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Full code."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "shrimp (hives)",
+              "source_id": "allergies"
+            }
+          ],
+          "text": "Allergy: shrimp (hives)."
+        },
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "saline lock, left hand",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Saline lock in left hand; no other lines or tubes listed."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Fall risk: Morse 35",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Fall risk: Morse 35."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "18 Nov 2026 22:00: temperature 36.7 °C, pulse 78 /min, respiratory rate 18 /min, blood pressure 134/84 mmHg, SpO2 97 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "Earlier reading 18 Nov 2026 22:00: temperature 36.7 °C, pulse 78 /min, respiratory rate 18 /min, blood pressure 134/84 mmHg, SpO2 97 %."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "19 Nov 2026 02:00: temperature 36.5 °C, pulse 72 /min, respiratory rate 17 /min, blood pressure 126/78 mmHg, SpO2 98 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "Earlier reading 19 Nov 2026 02:00: temperature 36.5 °C, pulse 72 /min, respiratory rate 17 /min, blood pressure 126/78 mmHg, SpO2 98 %."
+        }
+      ],
+      "recommendation": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "gusto raw niyang umuwi bukas, itatanong kay doc sa rounds",
+              "source_id": "n3"
+            }
+          ],
+          "text": "Patient wants to go home tomorrow; to ask doc at rounds."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Amlodipine 5 mg PO, due 19 Nov 2026 18:00",
+              "source_id": "meds_due"
+            }
+          ],
+          "text": "Amlodipine 5 mg PO due 19 Nov 2026 18:00."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "No tests are listed as pending.",
+              "source_id": "pending_tests"
+            }
+          ],
+          "text": "No tests listed as pending."
+        }
+      ],
+      "situation": [
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "gising at maayos kausap",
+              "source_id": "n1"
+            },
+            {
+              "quote": "wala siyang sakit ngayon at nakatulog siya kagabi",
+              "source_id": "n1"
+            }
+          ],
+          "text": "Awake and talking well; says he has no pain today and slept last night."
+        }
+      ]
+    },
+    "tool_calls": []
+  }
+}

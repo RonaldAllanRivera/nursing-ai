@@ -30,10 +30,13 @@ from nursing_evals.gate import (
     recall_reasons,
     rise_reasons,
 )
+from nursing_evals.handoffs.exceptions import EXCUSED_DRAFTS, ExcusedDraft
 from nursing_evals.handoffs.metrics import (
     HandoffMetrics,
     compute_handoff_metrics,
+    excused_drafts,
     unsafe_cases,
+    with_excuses,
 )
 from nursing_evals.handoffs.recordings import HANDOFF_RECORDINGS_DIR, ReplaySlotModel
 from nursing_evals.handoffs.results import (
@@ -75,7 +78,8 @@ _SLOT_FOLDER: Final = re.compile(r"SBI?-\d{2}-r[1-9]\d*")
 
 
 class HandoffBaselineArm(DomainModel):
-    metrics: HandoffMetrics  # of repeat 1
+    metrics: HandoffMetrics  # of repeat 1, with the excused drafts let through
+    excused: list[str] = Field(default_factory=list[str])  # handoffs, as "SBI-02-r1"
     model: str
     effort: Effort
     prompt_version: str
@@ -167,8 +171,13 @@ def _missing(results: HandoffResults) -> list[str]:
 
 
 def _gate_one(
-    name: Arm, arm: HandoffBaselineArm, recordings: Path, cases: Sequence[HandoffCase]
-) -> list[str]:
+    name: Arm,
+    arm: HandoffBaselineArm,
+    recordings: Path,
+    cases: Sequence[HandoffCase],
+    listed: Sequence[ExcusedDraft],
+) -> tuple[list[str], list[ExcusedDraft]]:
+    """Why the arm fails, and the excuses it needed."""
     try:
         config = HandoffConfig(
             provider="replay",
@@ -178,28 +187,31 @@ def _gate_one(
             prompt_version=arm.prompt_version,
         )
     except ValueError as err:
-        return [f"the baseline's settings no longer work ({err})"]
+        return [f"the baseline's settings no longer work ({err})"], []
     for stored, now, what in (
         (arm.prompt_sha256, prompt_sha256(config.prompt_version), "prompt"),
         (arm.tools_sha256, handoff_tools_sha256(), "tools' texts"),
     ):
         if stored != now:
-            return [f"needs a recorded run: the {what} changed since the baseline was recorded"]
+            why = f"needs a recorded run: the {what} changed since the baseline was recorded"
+            return [why], []
     results = asyncio.run(_replay(config, cases, recordings))
     if missing := _missing(results):
-        return missing
-    metrics = compute_handoff_metrics(results, cases)
+        return missing, []
+    excused = excused_drafts(results, cases, listed)
+    metrics = with_excuses(compute_handoff_metrics(results, cases), excused)
     reasons = check_handoff_arm(arm, metrics)
     failed = next((r for r in results.records if r.failure is not None), None)
     if failed is not None and metrics.failed > arm.metrics.failed:
         reasons.append(f"first failed handoff {failed.custom_id}: {failed.failure}")
-    return reasons
+    return reasons, excused
 
 
 def run_handoff_gate(
     baseline_path: Path = HANDOFF_BASELINE_PATH,
     recordings: Path = HANDOFF_RECORDINGS_DIR,
     cases: Sequence[HandoffCase] | None = None,
+    excused: Sequence[ExcusedDraft] = EXCUSED_DRAFTS,
 ) -> GateResult:
     """Replay each gate arm at repeat 1 and compare it with its baseline arm."""
     try:
@@ -218,15 +230,19 @@ def run_handoff_gate(
         return GateResult(passed=True, warnings=[NO_RECORDINGS])
     chosen = load_handoff_cases() if cases is None else cases
     reasons: list[str] = []
+    warnings: list[str] = []
     for name in GATE_ARMS:
         arm = baseline.arms.get(name)
-        found = (
-            ["the baseline has no arm for this gate arm"]
+        found, used = (
+            (["the baseline has no arm for this gate arm"], [])
             if arm is None
-            else _gate_one(name, arm, recordings, chosen)
+            else _gate_one(name, arm, recordings, chosen, excused)
         )
         reasons += [f"handoffs {name}: {reason}" for reason in found]
-    return GateResult(passed=not reasons, reasons=reasons)
+        warnings += [
+            f"handoffs {name} {e.custom_id} fails and is excused: {e.reason}" for e in used
+        ]
+    return GateResult(passed=not reasons, reasons=reasons, warnings=warnings)
 
 
 # building the baseline -------------------------------------------------------------------------
@@ -258,14 +274,19 @@ def _spread_problem(name: Arm, run: HandoffResults, cases: Sequence[HandoffCase]
 
 
 def _rejected_by_its_gate(
-    name: Arm, arm: HandoffBaselineArm, results: HandoffResults, cases: Sequence[HandoffCase]
+    name: Arm,
+    arm: HandoffBaselineArm,
+    results: HandoffResults,
+    cases: Sequence[HandoffCase],
+    excused: Sequence[ExcusedDraft],
 ) -> list[str]:
     """Why the gate would fail the very recordings this arm was measured from, by case where
     there is one."""
     reasons = check_handoff_arm(arm, arm.metrics)
     if not reasons:
         return []
-    named = [f"{name} {case_id}: {why}" for case_id, why in unsafe_cases(results, cases)]
+    unsafe = unsafe_cases(results, cases, excused)
+    named = [f"{name} {case_id}: {why}" for case_id, why in unsafe]
     return named or [f"{name}: {reason}" for reason in reasons]
 
 
@@ -273,6 +294,7 @@ def build_handoff_baseline(
     spread_runs: Mapping[Arm, HandoffResults],
     recordings: Path = HANDOFF_RECORDINGS_DIR,
     cases: Sequence[HandoffCase] | None = None,
+    excused: Sequence[ExcusedDraft] = EXCUSED_DRAFTS,
 ) -> HandoffBaseline:
     """Each gate arm's metrics, replayed at repeat 1 from the recordings, with the spreads of that
     arm's own repeated run. Raises BaselineRefused, naming every slot without a usable recording,
@@ -308,8 +330,10 @@ def build_handoff_baseline(
         )
         results = asyncio.run(_replay(config, chosen, recordings))
         missing += [f"{why}: re-run this case" for why in _missing(results)]
+        used = excused_drafts(results, chosen, excused)
         arms[name] = HandoffBaselineArm(
-            metrics=compute_handoff_metrics(results, chosen),
+            metrics=with_excuses(compute_handoff_metrics(results, chosen), used),
+            excused=[e.custom_id for e in used],
             model=config.model,
             effort=config.effort,
             prompt_version=config.prompt_version,
@@ -318,7 +342,7 @@ def build_handoff_baseline(
             recall_spread=spread["fact_recall"],
             number_spreads={"number_mismatches": spread["number_mismatches"]},
         )
-        rejected += _rejected_by_its_gate(name, arms[name], results, chosen)
+        rejected += _rejected_by_its_gate(name, arms[name], results, chosen, used)
     if missing:
         raise BaselineRefused(missing)
     if rejected:

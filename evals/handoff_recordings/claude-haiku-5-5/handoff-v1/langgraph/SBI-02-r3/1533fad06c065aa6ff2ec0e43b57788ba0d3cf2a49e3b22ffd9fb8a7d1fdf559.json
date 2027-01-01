@@ -1,0 +1,141 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012G7iJymmLn8PEqHcsoJzSw",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012Wqeufer6rapVzWEBW4FJ4",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 23 Nov 2026 15:00\">\n[NICKNAME_1] gising, c/o masakit ang puson 3/10. BP 132/82 PR 88 RR 20 BT 37.6 SpO2 96% RA. FBC draining well, dilaw na ihi.\n</source>\n<source id=\"n2\" title=\"Rough note at 23 Nov 2026 18:00\">\nkumain ng kalahati ng hapunan, uminom ng tubig mga 3 baso. UO 400 cc since 1400.\n</source>\n<source id=\"n3\" title=\"Rough note at 23 Nov 2026 21:00\">\nhindi na masakit ang puson. BT 37.3 PR 82. nagpapahinga, bed low, side rails up.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012G7iJymmLn8PEqHcsoJzSw",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 79\nSex: M\nWard: Medical ward\nBed: 5\nCode status: full code\nLines and tubes:\n- indwelling urinary catheter to urine bag\nFall risk: Morse 55 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012Wqeufer6rapVzWEBW4FJ4",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_011ZQHhG2ZwtowzJk8cH6mMq",
+        "input": {},
+        "name": "vitals_trend",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01Kc7amzsjtUv2rJyM4bCz5z",
+        "input": {},
+        "name": "meds_due",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_016FDdEWuAxGw8Pjcvf8XdWJ",
+        "input": {},
+        "name": "pending_tests",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01Pqd7DakRfy2HeEmXjcepAs",
+        "input": {},
+        "name": "allergies",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 605,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.000156715",
+      "effort": "medium",
+      "input_tokens": 3646,
+      "latency_ms": 1094,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 101,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {},
+        "id": "toolu_011ZQHhG2ZwtowzJk8cH6mMq",
+        "name": "vitals_trend"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01Kc7amzsjtUv2rJyM4bCz5z",
+        "name": "meds_due"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_016FDdEWuAxGw8Pjcvf8XdWJ",
+        "name": "pending_tests"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01Pqd7DakRfy2HeEmXjcepAs",
+        "name": "allergies"
+      }
+    ]
+  }
+}

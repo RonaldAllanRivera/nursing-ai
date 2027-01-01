@@ -1,0 +1,253 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_0184XN7pHog8PpirrC5JzTes",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01SfYASaD7qTkkh7gsjdz6KL",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01H5CVFQibBVjYgWp3utU8Us",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_011fWNiN5eSFCb6q9fdVMKaq",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01BXb5KqcSyvZcPz6CLUsQ6q",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01S2Adg1f3nm1wkqJ4taAfJi",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 21 Nov 2026 15:00\">\n[NICKNAME_1] c/o panghihina, 2x LBM since morning per pt. BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA. IVF PLR infusing well R hand.\n</source>\n<source id=\"n2\" title=\"Rough note at 21 Nov 2026 18:00\">\numinom ng ORS, naubos 1 baso. 1x LBM, watery. walang pagsusuka.\n</source>\n<source id=\"n3\" title=\"Rough note at 21 Nov 2026 21:00\">\nwala nang LBM simula 1800, nagpapahinga. BP 112/70 PR 84. [RELATIVE_1] (anak) at bedside.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_0184XN7pHog8PpirrC5JzTes",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 71\nSex: F\nWard: Medical ward\nBed: 9\nCode status: full code\nLines and tubes:\n- PLR 1L, right hand\nFall risk: Morse 45 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01SfYASaD7qTkkh7gsjdz6KL",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n21 Nov 2026 06:00: temperature 37.0 °C, pulse 96 /min, respiratory rate 20 /min, blood pressure 108/68 mmHg, SpO2 97 %\n21 Nov 2026 10:00: temperature 37.1 °C, pulse 94 /min, respiratory rate 20 /min, blood pressure 104/66 mmHg, SpO2 97 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01H5CVFQibBVjYgWp3utU8Us",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Omeprazole 40 mg IV, due 22 Nov 2026 06:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_011fWNiN5eSFCb6q9fdVMKaq",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\n- fecalysis, sent 21 Nov 2026 11:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01BXb5KqcSyvZcPz6CLUsQ6q",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- aspirin (wheezing)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01S2Adg1f3nm1wkqJ4taAfJi",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_018RUKWDNHrYk4Nfmccqq44n",
+        "input": {
+          "term": "LBM"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_019NGqewCssf8ATzcRZCUa3a",
+        "input": {
+          "term": "panghihina"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01QVBDnA1DNPhBixmHwdNqrX",
+        "input": {
+          "term": "PLR"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01KfjdRfriyxN7j4Y2YngZEy",
+        "input": {
+          "term": "c/o"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_013RqsjCj8AdEnnhQbtbQVTa",
+        "input": {
+          "term": "BT"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01KhYBxtB9xA7Ymgj1PaHGoy",
+        "input": {
+          "term": "ORS"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 1041,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.000416715",
+      "effort": "medium",
+      "input_tokens": 4082,
+      "latency_ms": 2687,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 512,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {
+          "term": "LBM"
+        },
+        "id": "toolu_018RUKWDNHrYk4Nfmccqq44n",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "panghihina"
+        },
+        "id": "toolu_019NGqewCssf8ATzcRZCUa3a",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "PLR"
+        },
+        "id": "toolu_01QVBDnA1DNPhBixmHwdNqrX",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "c/o"
+        },
+        "id": "toolu_01KfjdRfriyxN7j4Y2YngZEy",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "BT"
+        },
+        "id": "toolu_013RqsjCj8AdEnnhQbtbQVTa",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "ORS"
+        },
+        "id": "toolu_01KhYBxtB9xA7Ymgj1PaHGoy",
+        "name": "lookup_term"
+      }
+    ]
+  }
+}

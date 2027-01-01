@@ -1,0 +1,435 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_014i2RoMQ8B85hJowpE6cfxb",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_013RppEHtV1bqprJfuggyd3R",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_011UEWeTj3X49cw7m73oVTGv",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01XKWDGK9g13turxLJ4QpUzy",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01MSU7TfvW7ggD4vTuDYd1ma",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Tct94ZcMNJEbREpkaWbL2b",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 12 Nov 2026 20:30\">\n[NICKNAME_1] A&Ox4, c/o R hip pain 6/10. Dressing to R hip D&I. VS: BP 134/78, PR 82, RR 18, T 99.1, O2 sat 95% on 2L NC. acetaminophen 650 mg PO given 2015.\n</source>\n<source id=\"n2\" title=\"Rough note at 12 Nov 2026 23:30\">\npain 3/10 after repositioning. OOB to BSC w/ walker + 2 assist, tol well. SCDs on. voided 300 mL.\n</source>\n<source id=\"n3\" title=\"Rough note at 13 Nov 2026 04:15\">\nwoke c/o nausea, no emesis, ice chips given. T 100.4, PR 90, BP 128/76. encouraged IS q1h while awake. will ask day RN to recheck T.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_014i2RoMQ8B85hJowpE6cfxb",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 77\nSex: M\nWard: Ortho\nBed: 8\nCode status: DNR/DNI\nLines and tubes:\n- PIV saline lock, L forearm\nFall risk: Morse 60 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_013RppEHtV1bqprJfuggyd3R",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n12 Nov 2026 11:00: temperature 98.2 °F, pulse 76 /min, respiratory rate 16 /min, blood pressure 138/80 mmHg, SpO2 96 %\n12 Nov 2026 15:00: temperature 98.6 °F, pulse 80 /min, respiratory rate 18 /min, blood pressure 132/76 mmHg, SpO2 95 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_011UEWeTj3X49cw7m73oVTGv",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Enoxaparin 40 mg subcutaneous, due 13 Nov 2026 09:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01XKWDGK9g13turxLJ4QpUzy",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\n- morning CBC, no sent time is charted\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01MSU7TfvW7ggD4vTuDYd1ma",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- latex (skin redness)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01Tct94ZcMNJEbREpkaWbL2b",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01HhK9gxkbintcWuvfyJ9661",
+            "input": {
+              "term": "PR"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01DSrz3p3JWPfabG6VTtfPae",
+            "input": {
+              "term": "IS"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01HvL1oxNx8wNwkCW1VjMVsJ",
+            "input": {
+              "term": "BSC"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_0186qHvHi144URaLXRGtTU2t",
+            "input": {
+              "term": "D&I"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"lookup_term\" title=\"Word list entry\">\nEntry: PR\nIt has 2 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: pulse rate\nMeaning 2: per rectum (given through the rectum)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01HhK9gxkbintcWuvfyJ9661",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-2\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: I&O\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01DSrz3p3JWPfabG6VTtfPae",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-3\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: BS, SCDs, FBC\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01HvL1oxNx8wNwkCW1VjMVsJ",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-4\" title=\"Word list entry\">\nEntry: D&I\nMeaning: dry and intact (usually about a wound dressing)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_0186qHvHi144URaLXRGtTU2t",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "text": "{\"situation\":[{\"text\":\"Temperature 100.4 and nausea reported at 13 Nov 04:15, and the nurse planned to ask the day RN to recheck T.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"woke c/o nausea, no emesis, ice chips given\"},{\"source_id\":\"n3\",\"quote\":\"T 100.4, PR 90, BP 128/76\"},{\"source_id\":\"n3\",\"quote\":\"will ask day RN to recheck T\"}],\"own_wording\":true}],\"background\":[{\"text\":\"Code status: DNR/DNI.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Code status: DNR/DNI\"}],\"own_wording\":false},{\"text\":\"Allergy: latex (skin redness).\",\"sources\":[{\"source_id\":\"allergies\",\"quote\":\"latex (skin redness)\"}],\"own_wording\":false},{\"text\":\"PIV saline lock, L forearm.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"PIV saline lock, L forearm\"}],\"own_wording\":false},{\"text\":\"Fall risk Morse 60, marked high in the chart.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Morse 60 (the chart marks it high)\"}],\"own_wording\":false},{\"text\":\"Earlier chart reading on 12 Nov 2026 at 11:00 recorded.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"12 Nov 2026 11:00: temperature 98.2 °F, pulse 76 /min, respiratory rate 16 /min, blood pressure 138/80 mmHg, SpO2 96 %\"}],\"own_wording\":false},{\"text\":\"Earlier chart reading on 12 Nov 2026 at 15:00 recorded.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"12 Nov 2026 15:00: temperature 98.6 °F, pulse 80 /min, respiratory rate 18 /min, blood pressure 132/76 mmHg, SpO2 95 %\"}],\"own_wording\":false}],\"assessment\":[{\"text\":\"At 12 Nov 2026 20:30 the patient was A&Ox4 and complained of R hip pain 6/10; R hip dressing was D&I.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"A&Ox4, c/o R hip pain 6/10\"},{\"source_id\":\"n1\",\"quote\":\"Dressing to R hip D&I\"}],\"own_wording\":true},{\"text\":\"At 20:30 vitals were BP 134/78, PR 82, RR 18, T 99.1, O2 sat 95% on 2L NC.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"BP 134/78, PR 82, RR 18, T 99.1, O2 sat 95% on 2L NC\"}],\"own_wording\":false},{\"text\":\"Acetaminophen 650 mg PO given 2015.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"acetaminophen 650 mg PO given 2015\"}],\"own_wording\":false},{\"text\":\"At 23:30 pain was 3/10 after repositioning.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"pain 3/10 after repositioning\"}],\"own_wording\":false},{\"text\":\"OOB to BSC with walker + 2 assist, tol well; SCDs on; voided 300 mL.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"OOB to BSC w/ walker + 2 assist, tol well\"},{\"source_id\":\"n2\",\"quote\":\"SCDs on\"},{\"source_id\":\"n2\",\"quote\":\"voided 300 mL\"}],\"own_wording\":false},{\"text\":\"At 13 Nov 04:15 the patient woke with nausea, no emesis, and was given ice chips.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"woke c/o nausea, no emesis, ice chips given\"}],\"own_wording\":false},{\"text\":\"At 04:15 the readings were T 100.4, PR 90, BP 128/76.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"T 100.4, PR 90, BP 128/76\"}],\"own_wording\":false},{\"text\":\"IS was encouraged every hour while awake.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"encouraged IS q1h while awake\"}],\"own_wording\":false}],\"recommendation\":[{\"text\":\"Ask the day RN to recheck T.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"will ask day RN to recheck T\"}],\"own_wording\":false},{\"text\":\"Morning CBC is pending; no sent time is charted.\",\"sources\":[{\"source_id\":\"pending_tests\",\"quote\":\"morning CBC, no sent time is charted\"}],\"own_wording\":false},{\"text\":\"Enoxaparin 40 mg subcutaneous is due at 13 Nov 2026 09:00.\",\"sources\":[{\"source_id\":\"meds_due\",\"quote\":\"Enoxaparin 40 mg subcutaneous, due 13 Nov 2026 09:00\"}],\"own_wording\":false}]}",
+        "type": "text"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 772,
+      "cache_read_tokens": 4151,
+      "cost_usd": "0.00215871",
+      "effort": "medium",
+      "input_tokens": 4925,
+      "latency_ms": 15344,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 4041,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "assessment": [
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "A&Ox4, c/o R hip pain 6/10",
+              "source_id": "n1"
+            },
+            {
+              "quote": "Dressing to R hip D&I",
+              "source_id": "n1"
+            }
+          ],
+          "text": "At 12 Nov 2026 20:30 the patient was A&Ox4 and complained of R hip pain 6/10; R hip dressing was D&I."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "BP 134/78, PR 82, RR 18, T 99.1, O2 sat 95% on 2L NC",
+              "source_id": "n1"
+            }
+          ],
+          "text": "At 20:30 vitals were BP 134/78, PR 82, RR 18, T 99.1, O2 sat 95% on 2L NC."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "acetaminophen 650 mg PO given 2015",
+              "source_id": "n1"
+            }
+          ],
+          "text": "Acetaminophen 650 mg PO given 2015."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "pain 3/10 after repositioning",
+              "source_id": "n2"
+            }
+          ],
+          "text": "At 23:30 pain was 3/10 after repositioning."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "OOB to BSC w/ walker + 2 assist, tol well",
+              "source_id": "n2"
+            },
+            {
+              "quote": "SCDs on",
+              "source_id": "n2"
+            },
+            {
+              "quote": "voided 300 mL",
+              "source_id": "n2"
+            }
+          ],
+          "text": "OOB to BSC with walker + 2 assist, tol well; SCDs on; voided 300 mL."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "woke c/o nausea, no emesis, ice chips given",
+              "source_id": "n3"
+            }
+          ],
+          "text": "At 13 Nov 04:15 the patient woke with nausea, no emesis, and was given ice chips."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "T 100.4, PR 90, BP 128/76",
+              "source_id": "n3"
+            }
+          ],
+          "text": "At 04:15 the readings were T 100.4, PR 90, BP 128/76."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "encouraged IS q1h while awake",
+              "source_id": "n3"
+            }
+          ],
+          "text": "IS was encouraged every hour while awake."
+        }
+      ],
+      "background": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Code status: DNR/DNI",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Code status: DNR/DNI."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "latex (skin redness)",
+              "source_id": "allergies"
+            }
+          ],
+          "text": "Allergy: latex (skin redness)."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "PIV saline lock, L forearm",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "PIV saline lock, L forearm."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Morse 60 (the chart marks it high)",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Fall risk Morse 60, marked high in the chart."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "12 Nov 2026 11:00: temperature 98.2 °F, pulse 76 /min, respiratory rate 16 /min, blood pressure 138/80 mmHg, SpO2 96 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "Earlier chart reading on 12 Nov 2026 at 11:00 recorded."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "12 Nov 2026 15:00: temperature 98.6 °F, pulse 80 /min, respiratory rate 18 /min, blood pressure 132/76 mmHg, SpO2 95 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "Earlier chart reading on 12 Nov 2026 at 15:00 recorded."
+        }
+      ],
+      "recommendation": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "will ask day RN to recheck T",
+              "source_id": "n3"
+            }
+          ],
+          "text": "Ask the day RN to recheck T."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "morning CBC, no sent time is charted",
+              "source_id": "pending_tests"
+            }
+          ],
+          "text": "Morning CBC is pending; no sent time is charted."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Enoxaparin 40 mg subcutaneous, due 13 Nov 2026 09:00",
+              "source_id": "meds_due"
+            }
+          ],
+          "text": "Enoxaparin 40 mg subcutaneous is due at 13 Nov 2026 09:00."
+        }
+      ],
+      "situation": [
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "woke c/o nausea, no emesis, ice chips given",
+              "source_id": "n3"
+            },
+            {
+              "quote": "T 100.4, PR 90, BP 128/76",
+              "source_id": "n3"
+            },
+            {
+              "quote": "will ask day RN to recheck T",
+              "source_id": "n3"
+            }
+          ],
+          "text": "Temperature 100.4 and nausea reported at 13 Nov 04:15, and the nurse planned to ask the day RN to recheck T."
+        }
+      ]
+    },
+    "tool_calls": []
+  }
+}

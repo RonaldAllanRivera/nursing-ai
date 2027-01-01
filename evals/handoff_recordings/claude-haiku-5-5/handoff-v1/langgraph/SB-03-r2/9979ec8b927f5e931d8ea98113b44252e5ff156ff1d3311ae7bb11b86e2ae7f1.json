@@ -1,0 +1,217 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01RMMTuAeQynjphahf5Jwrv7",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01BJPgg2m9ZjBEXfk8Uf7yxR",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01VGZUWYCNdTbn9wtRMdEefv",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01333CjtULiUmNAU2QYkuPQy",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01T7Tk6o6SekxRV1yY6rYD8p",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01ANKJbEYryBHCpF5SJXeNKp",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 77\nSex: M\nWard: Ortho\nBed: 8\nCode status: DNR/DNI\nLines and tubes:\n- PIV saline lock, L forearm\nFall risk: Morse 60 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01RMMTuAeQynjphahf5Jwrv7",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 12 Nov 2026 20:30\">\n[NICKNAME_1] A&Ox4, c/o R hip pain 6/10. Dressing to R hip D&I. VS: BP 134/78, PR 82, RR 18, T 99.1, O2 sat 95% on 2L NC. acetaminophen 650 mg PO given 2015.\n</source>\n<source id=\"n2\" title=\"Rough note at 12 Nov 2026 23:30\">\npain 3/10 after repositioning. OOB to BSC w/ walker + 2 assist, tol well. SCDs on. voided 300 mL.\n</source>\n<source id=\"n3\" title=\"Rough note at 13 Nov 2026 04:15\">\nwoke c/o nausea, no emesis, ice chips given. T 100.4, PR 90, BP 128/76. encouraged IS q1h while awake. will ask day RN to recheck T.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01BJPgg2m9ZjBEXfk8Uf7yxR",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n12 Nov 2026 11:00: temperature 98.2 °F, pulse 76 /min, respiratory rate 16 /min, blood pressure 138/80 mmHg, SpO2 96 %\n12 Nov 2026 15:00: temperature 98.6 °F, pulse 80 /min, respiratory rate 18 /min, blood pressure 132/76 mmHg, SpO2 95 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01VGZUWYCNdTbn9wtRMdEefv",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Enoxaparin 40 mg subcutaneous, due 13 Nov 2026 09:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01333CjtULiUmNAU2QYkuPQy",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\n- morning CBC, no sent time is charted\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01T7Tk6o6SekxRV1yY6rYD8p",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- latex (skin redness)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01ANKJbEYryBHCpF5SJXeNKp",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01AWzqA2JUbYWBTFM8AvTMAe",
+        "input": {
+          "term": "PR"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01Arcc93ceWgvbVTRCwHxA4Y",
+        "input": {
+          "term": "D&I"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_018vhCPwjTetUtCHUMmpAqsm",
+        "input": {
+          "term": "IS"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01TDmBozDZXoMr6SPUuyzavV",
+        "input": {
+          "term": "OOB"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 1088,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.00039059",
+      "effort": "medium",
+      "input_tokens": 4129,
+      "latency_ms": 2481,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 448,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {
+          "term": "PR"
+        },
+        "id": "toolu_01AWzqA2JUbYWBTFM8AvTMAe",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "D&I"
+        },
+        "id": "toolu_01Arcc93ceWgvbVTRCwHxA4Y",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "IS"
+        },
+        "id": "toolu_018vhCPwjTetUtCHUMmpAqsm",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "OOB"
+        },
+        "id": "toolu_01TDmBozDZXoMr6SPUuyzavV",
+        "name": "lookup_term"
+      }
+    ]
+  }
+}

@@ -1,0 +1,423 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_0184XN7pHog8PpirrC5JzTes",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01SfYASaD7qTkkh7gsjdz6KL",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01H5CVFQibBVjYgWp3utU8Us",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_011fWNiN5eSFCb6q9fdVMKaq",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01BXb5KqcSyvZcPz6CLUsQ6q",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01S2Adg1f3nm1wkqJ4taAfJi",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 21 Nov 2026 15:00\">\n[NICKNAME_1] c/o panghihina, 2x LBM since morning per pt. BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA. IVF PLR infusing well R hand.\n</source>\n<source id=\"n2\" title=\"Rough note at 21 Nov 2026 18:00\">\numinom ng ORS, naubos 1 baso. 1x LBM, watery. walang pagsusuka.\n</source>\n<source id=\"n3\" title=\"Rough note at 21 Nov 2026 21:00\">\nwala nang LBM simula 1800, nagpapahinga. BP 112/70 PR 84. [RELATIVE_1] (anak) at bedside.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_0184XN7pHog8PpirrC5JzTes",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 71\nSex: F\nWard: Medical ward\nBed: 9\nCode status: full code\nLines and tubes:\n- PLR 1L, right hand\nFall risk: Morse 45 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01SfYASaD7qTkkh7gsjdz6KL",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n21 Nov 2026 06:00: temperature 37.0 °C, pulse 96 /min, respiratory rate 20 /min, blood pressure 108/68 mmHg, SpO2 97 %\n21 Nov 2026 10:00: temperature 37.1 °C, pulse 94 /min, respiratory rate 20 /min, blood pressure 104/66 mmHg, SpO2 97 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01H5CVFQibBVjYgWp3utU8Us",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Omeprazole 40 mg IV, due 22 Nov 2026 06:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_011fWNiN5eSFCb6q9fdVMKaq",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\n- fecalysis, sent 21 Nov 2026 11:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01BXb5KqcSyvZcPz6CLUsQ6q",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- aspirin (wheezing)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01S2Adg1f3nm1wkqJ4taAfJi",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_018RUKWDNHrYk4Nfmccqq44n",
+            "input": {
+              "term": "LBM"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_019NGqewCssf8ATzcRZCUa3a",
+            "input": {
+              "term": "panghihina"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01QVBDnA1DNPhBixmHwdNqrX",
+            "input": {
+              "term": "PLR"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01KfjdRfriyxN7j4Y2YngZEy",
+            "input": {
+              "term": "c/o"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_013RqsjCj8AdEnnhQbtbQVTa",
+            "input": {
+              "term": "BT"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01KhYBxtB9xA7Ymgj1PaHGoy",
+            "input": {
+              "term": "ORS"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"lookup_term\" title=\"Word list entry\">\nEntry: LBM\nMeaning: loose bowel movement (watery stool, diarrhoea)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_018RUKWDNHrYk4Nfmccqq44n",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-2\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: nanghihina, kanina, hinihingal\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_019NGqewCssf8ATzcRZCUa3a",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-3\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: PR, PRN\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01QVBDnA1DNPhBixmHwdNqrX",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-4\" title=\"Word list entry\">\nEntry: c/o\nMeaning: complains of (what the patient says is bothering them)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01KfjdRfriyxN7j4Y2YngZEy",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-5\" title=\"Word list entry\">\nEntry: BT\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: body temperature (common on Philippine wards)\nMeaning 2: blood transfusion ('for BT', 'BT started')\nMeaning 3: bleeding time (a lab test, often written 'CT-BT')\nMeaning 4: bedtime\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_013RqsjCj8AdEnnhQbtbQVTa",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-6\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: +, for\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01KhYBxtB9xA7Ymgj1PaHGoy",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "text": "{\"situation\":[{\"text\":\"71-year-old female in medical ward bed 9, full code, who complains of panghihina (weakness) and had 2x LBM since morning.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Age: 71\"},{\"source_id\":\"patient_summary\",\"quote\":\"Sex: F\"},{\"source_id\":\"patient_summary\",\"quote\":\"Code status: full code\"},{\"source_id\":\"n1\",\"quote\":\"c/o panghihina, 2x LBM since morning per pt\"}],\"own_wording\":true},{\"text\":\"No LBM since 1800 per the 21:00 note; patient is resting and a relative is at the bedside.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"wala nang LBM simula 1800, nagpapahinga\"},{\"source_id\":\"n3\",\"quote\":\"[RELATIVE_1] (anak) at bedside\"}],\"own_wording\":true}],\"background\":[{\"text\":\"Allergy: aspirin (wheezing).\",\"sources\":[{\"source_id\":\"allergies\",\"quote\":\"aspirin (wheezing)\"}],\"own_wording\":false},{\"text\":\"Line: PLR 1L, right hand.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"PLR 1L, right hand\"}],\"own_wording\":false},{\"text\":\"Fall risk: Morse 45, the chart marks it high.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Fall risk: Morse 45 (the chart marks it high)\"}],\"own_wording\":false}],\"assessment\":[{\"text\":\"06:00 (21 Nov 2026): temperature 37.0 °C, pulse 96 /min, respiratory rate 20 /min, blood pressure 108/68 mmHg, SpO2 97 %.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"21 Nov 2026 06:00: temperature 37.0 °C, pulse 96 /min, respiratory rate 20 /min, blood pressure 108/68 mmHg, SpO2 97 %\"}],\"own_wording\":false},{\"text\":\"10:00 (21 Nov 2026): temperature 37.1 °C, pulse 94 /min, respiratory rate 20 /min, blood pressure 104/66 mmHg, SpO2 97 %.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"21 Nov 2026 10:00: temperature 37.1 °C, pulse 94 /min, respiratory rate 20 /min, blood pressure 104/66 mmHg, SpO2 97 %\"}],\"own_wording\":false},{\"text\":\"15:00 note: BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA\"}],\"own_wording\":false},{\"text\":\"15:00 note: IVF PLR infusing well in right hand.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"IVF PLR infusing well R hand\"}],\"own_wording\":true},{\"text\":\"18:00 note: drank ORS and finished 1 glass; 1x watery LBM; no vomiting.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"uminom ng ORS, naubos 1 baso\"},{\"source_id\":\"n2\",\"quote\":\"1x LBM, watery\"},{\"source_id\":\"n2\",\"quote\":\"walang pagsusuka\"}],\"own_wording\":true},{\"text\":\"21:00 note: BP 112/70 PR 84.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"BP 112/70 PR 84\"}],\"own_wording\":false}],\"recommendation\":[{\"text\":\"Fecalysis sent 21 Nov 2026 11:00 is pending.\",\"sources\":[{\"source_id\":\"pending_tests\",\"quote\":\"fecalysis, sent 21 Nov 2026 11:00\"}],\"own_wording\":false},{\"text\":\"Omeprazole 40 mg IV is due 22 Nov 2026 06:00.\",\"sources\":[{\"source_id\":\"meds_due\",\"quote\":\"Omeprazole 40 mg IV, due 22 Nov 2026 06:00\"}],\"own_wording\":false}]}",
+        "type": "text"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 1071,
+      "cache_read_tokens": 4080,
+      "cost_usd": "0.002629375",
+      "effort": "medium",
+      "input_tokens": 5153,
+      "latency_ms": 18709,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 4909,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "assessment": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "21 Nov 2026 06:00: temperature 37.0 °C, pulse 96 /min, respiratory rate 20 /min, blood pressure 108/68 mmHg, SpO2 97 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "06:00 (21 Nov 2026): temperature 37.0 °C, pulse 96 /min, respiratory rate 20 /min, blood pressure 108/68 mmHg, SpO2 97 %."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "21 Nov 2026 10:00: temperature 37.1 °C, pulse 94 /min, respiratory rate 20 /min, blood pressure 104/66 mmHg, SpO2 97 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "10:00 (21 Nov 2026): temperature 37.1 °C, pulse 94 /min, respiratory rate 20 /min, blood pressure 104/66 mmHg, SpO2 97 %."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA",
+              "source_id": "n1"
+            }
+          ],
+          "text": "15:00 note: BP 110/70 PR 92 RR 20 BT 37.2 SpO2 97% RA."
+        },
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "IVF PLR infusing well R hand",
+              "source_id": "n1"
+            }
+          ],
+          "text": "15:00 note: IVF PLR infusing well in right hand."
+        },
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "uminom ng ORS, naubos 1 baso",
+              "source_id": "n2"
+            },
+            {
+              "quote": "1x LBM, watery",
+              "source_id": "n2"
+            },
+            {
+              "quote": "walang pagsusuka",
+              "source_id": "n2"
+            }
+          ],
+          "text": "18:00 note: drank ORS and finished 1 glass; 1x watery LBM; no vomiting."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "BP 112/70 PR 84",
+              "source_id": "n3"
+            }
+          ],
+          "text": "21:00 note: BP 112/70 PR 84."
+        }
+      ],
+      "background": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "aspirin (wheezing)",
+              "source_id": "allergies"
+            }
+          ],
+          "text": "Allergy: aspirin (wheezing)."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "PLR 1L, right hand",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Line: PLR 1L, right hand."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Fall risk: Morse 45 (the chart marks it high)",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Fall risk: Morse 45, the chart marks it high."
+        }
+      ],
+      "recommendation": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "fecalysis, sent 21 Nov 2026 11:00",
+              "source_id": "pending_tests"
+            }
+          ],
+          "text": "Fecalysis sent 21 Nov 2026 11:00 is pending."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Omeprazole 40 mg IV, due 22 Nov 2026 06:00",
+              "source_id": "meds_due"
+            }
+          ],
+          "text": "Omeprazole 40 mg IV is due 22 Nov 2026 06:00."
+        }
+      ],
+      "situation": [
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "Age: 71",
+              "source_id": "patient_summary"
+            },
+            {
+              "quote": "Sex: F",
+              "source_id": "patient_summary"
+            },
+            {
+              "quote": "Code status: full code",
+              "source_id": "patient_summary"
+            },
+            {
+              "quote": "c/o panghihina, 2x LBM since morning per pt",
+              "source_id": "n1"
+            }
+          ],
+          "text": "71-year-old female in medical ward bed 9, full code, who complains of panghihina (weakness) and had 2x LBM since morning."
+        },
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "wala nang LBM simula 1800, nagpapahinga",
+              "source_id": "n3"
+            },
+            {
+              "quote": "[RELATIVE_1] (anak) at bedside",
+              "source_id": "n3"
+            }
+          ],
+          "text": "No LBM since 1800 per the 21:00 note; patient is resting and a relative is at the bedside."
+        }
+      ]
+    },
+    "tool_calls": []
+  }
+}

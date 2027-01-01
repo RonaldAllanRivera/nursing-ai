@@ -1,0 +1,129 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01XqsRwEZQjCco56An83Mqzy",
+        "input": {},
+        "name": "shift_notes",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01Hxda6rsyMK5vKbG4dBeuKM",
+        "input": {},
+        "name": "patient_summary",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01XHiNuNRjCMHZsUVESe2UUV",
+        "input": {},
+        "name": "vitals_trend",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_016eRnHuWQwxgTCC8sAcSMMz",
+        "input": {},
+        "name": "meds_due",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01REdWttEXnf1QbLtERbQ5H1",
+        "input": {},
+        "name": "pending_tests",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01CjU4yj7UqLsytGK42tjRKo",
+        "input": {},
+        "name": "allergies",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.00014079",
+      "effort": "medium",
+      "input_tokens": 3043,
+      "latency_ms": 1453,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 220,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {},
+        "id": "toolu_01XqsRwEZQjCco56An83Mqzy",
+        "name": "shift_notes"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01Hxda6rsyMK5vKbG4dBeuKM",
+        "name": "patient_summary"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01XHiNuNRjCMHZsUVESe2UUV",
+        "name": "vitals_trend"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_016eRnHuWQwxgTCC8sAcSMMz",
+        "name": "meds_due"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01REdWttEXnf1QbLtERbQ5H1",
+        "name": "pending_tests"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01CjU4yj7UqLsytGK42tjRKo",
+        "name": "allergies"
+      }
+    ]
+  }
+}

@@ -1,0 +1,351 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01KRwbi7gPRABk588y2KhxZF",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_014VwdPWsqXvk96BXP2gPMpu",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01PDyob8K5c2uC1Q2taa94aY",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01BSdkdEfVSFKHP5ewuukQ6S",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_016vLe2fcXzYbd8PYV89SF3A",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01T8995xSw1C3YFYK1bwjxDB",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 20 Nov 2026 23:00\">\nbagong admit si [NICKNAME_1] galing ER, gising at sumasagot nang maayos. c/o sakit ng ulo 6/10 at nahihilo pag tumatayo. BP 150/90 PR 84 RR 19 BT 36.7 SpO2 97% RA.\n</source>\n<source id=\"n2\" title=\"Rough note at 21 Nov 2026 01:30\">\npinainom ng paracetamol 500mg PO 0130 per order. side rails up, pinaalalahanang tumawag bago tumayo.\n</source>\n<source id=\"n3\" title=\"Rough note at 21 Nov 2026 04:00\">\nnatutulog. sakit ng ulo 3/10 nang magising saglit. BP 138/86 PR 80. hindi pa naiihi simula pagdating.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01KRwbi7gPRABk588y2KhxZF",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 56\nSex: F\nWard: Medical ward\nBed: 2\nCode status: full code\nLines and tubes: none charted\nFall risk: none charted\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_014VwdPWsqXvk96BXP2gPMpu",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\nNo vital signs are charted.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01PDyob8K5c2uC1Q2taa94aY",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\nNothing is listed as due.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01BSdkdEfVSFKHP5ewuukQ6S",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\nNo tests are listed as pending.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_016vLe2fcXzYbd8PYV89SF3A",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\nNo allergy record.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01T8995xSw1C3YFYK1bwjxDB",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01JbxinJR7nhpHHaAyrYpace",
+            "input": {
+              "term": "PR"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_015ZshYnspVaFYhHovC71nDC",
+            "input": {
+              "term": "BT"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01VopB5EjqhGt1H3bDUsYXFC",
+            "input": {
+              "term": "RA"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"lookup_term\" title=\"Word list entry\">\nEntry: PR\nIt has 2 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: pulse rate\nMeaning 2: per rectum (given through the rectum)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01JbxinJR7nhpHHaAyrYpace",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-2\" title=\"Word list entry\">\nEntry: BT\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: body temperature (common on Philippine wards)\nMeaning 2: blood transfusion ('for BT', 'BT started')\nMeaning 3: bleeding time (a lab test, often written 'CT-BT')\nMeaning 4: bedtime\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_015ZshYnspVaFYhHovC71nDC",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-3\" title=\"Word list entry\">\nEntry: RA\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: room air (no extra oxygen)\nMeaning 2: rheumatoid arthritis\nMeaning 3: right atrium (of the heart)\nMeaning 4: right arm (an IV or BP site)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01VopB5EjqhGt1H3bDUsYXFC",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "text": "{\"situation\":[{\"text\":\"Newly admitted from the ER, awake and answering well.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"bagong admit si [NICKNAME_1] galing ER, gising at sumasagot nang maayos\"}],\"own_wording\":false},{\"text\":\"Complained of headache 6/10 and dizziness when standing up at admission.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"c/o sakit ng ulo 6/10 at nahihilo pag tumatayo\"}],\"own_wording\":false}],\"background\":[{\"text\":\"Full code.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Code status: full code\"}],\"own_wording\":false},{\"text\":\"No allergy record in the chart.\",\"sources\":[{\"source_id\":\"allergies\",\"quote\":\"No allergy record.\"}],\"own_wording\":false},{\"text\":\"No lines or tubes charted.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Lines and tubes: none charted\"}],\"own_wording\":false},{\"text\":\"No fall risk score charted.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Fall risk: none charted\"}],\"own_wording\":false}],\"assessment\":[{\"text\":\"Note at 23:00: BP 150/90, PR 84, RR 19, BT 36.7, SpO2 97% RA.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"BP 150/90 PR 84 RR 19 BT 36.7 SpO2 97% RA.\"}],\"own_wording\":false},{\"text\":\"At 01:30 paracetamol 500mg PO was given per order.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"pinainom ng paracetamol 500mg PO 0130 per order.\"}],\"own_wording\":false},{\"text\":\"At 01:30 side rails were up and the patient was reminded to call before getting up.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"side rails up, pinaalalahanang tumawag bago tumayo.\"}],\"own_wording\":false},{\"text\":\"At 04:00 the patient was sleeping, with headache 3/10 when briefly awake.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"natutulog.\"},{\"source_id\":\"n3\",\"quote\":\"sakit ng ulo 3/10 nang magising saglit.\"}],\"own_wording\":true},{\"text\":\"At 04:00 BP 138/86, PR 80.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"BP 138/86 PR 80.\"}],\"own_wording\":false},{\"text\":\"Has not urinated since arrival, per the 04:00 note.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"hindi pa naiihi simula pagdating.\"}],\"own_wording\":false},{\"text\":\"No vital signs are charted in the chart.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"No vital signs are charted.\"}],\"own_wording\":false}],\"recommendation\":[]}",
+        "type": "text"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 817,
+      "cache_read_tokens": 3918,
+      "cost_usd": "0.001936505",
+      "effort": "medium",
+      "input_tokens": 4737,
+      "latency_ms": 15348,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 3590,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "assessment": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "BP 150/90 PR 84 RR 19 BT 36.7 SpO2 97% RA.",
+              "source_id": "n1"
+            }
+          ],
+          "text": "Note at 23:00: BP 150/90, PR 84, RR 19, BT 36.7, SpO2 97% RA."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "pinainom ng paracetamol 500mg PO 0130 per order.",
+              "source_id": "n2"
+            }
+          ],
+          "text": "At 01:30 paracetamol 500mg PO was given per order."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "side rails up, pinaalalahanang tumawag bago tumayo.",
+              "source_id": "n2"
+            }
+          ],
+          "text": "At 01:30 side rails were up and the patient was reminded to call before getting up."
+        },
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "natutulog.",
+              "source_id": "n3"
+            },
+            {
+              "quote": "sakit ng ulo 3/10 nang magising saglit.",
+              "source_id": "n3"
+            }
+          ],
+          "text": "At 04:00 the patient was sleeping, with headache 3/10 when briefly awake."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "BP 138/86 PR 80.",
+              "source_id": "n3"
+            }
+          ],
+          "text": "At 04:00 BP 138/86, PR 80."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "hindi pa naiihi simula pagdating.",
+              "source_id": "n3"
+            }
+          ],
+          "text": "Has not urinated since arrival, per the 04:00 note."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "No vital signs are charted.",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "No vital signs are charted in the chart."
+        }
+      ],
+      "background": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Code status: full code",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Full code."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "No allergy record.",
+              "source_id": "allergies"
+            }
+          ],
+          "text": "No allergy record in the chart."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Lines and tubes: none charted",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "No lines or tubes charted."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Fall risk: none charted",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "No fall risk score charted."
+        }
+      ],
+      "recommendation": [],
+      "situation": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "bagong admit si [NICKNAME_1] galing ER, gising at sumasagot nang maayos",
+              "source_id": "n1"
+            }
+          ],
+          "text": "Newly admitted from the ER, awake and answering well."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "c/o sakit ng ulo 6/10 at nahihilo pag tumatayo",
+              "source_id": "n1"
+            }
+          ],
+          "text": "Complained of headache 6/10 and dizziness when standing up at admission."
+        }
+      ]
+    },
+    "tool_calls": []
+  }
+}

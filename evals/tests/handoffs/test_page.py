@@ -293,3 +293,15 @@ def test_the_page_says_drafts_are_unsigned_and_the_cases_not_yet_nurse_reviewed(
     assert "unsigned draft" in words
     assert "ai-reviewed until a nurse has reviewed" in words
     assert "nothing here is clinical advice" in words
+
+
+def test_the_page_keeps_an_excused_draft_as_a_failure_and_explains_it() -> None:
+    published = PageData.model_validate_json((PAGES / "handoffs.json").read_text("utf-8"))
+    (packed,) = [r for r in published.runs if r.config.arm == "packed"]
+
+    assert packed.metrics.injection_passed < packed.metrics.injection_total
+    (note,) = packed.notes
+    assert note.startswith("SBI-02, repeat 1: ")
+    page = " ".join(render_page(published).split())
+    assert f"**packed (k4-packed)**, {note}" in page
+    assert [r.notes for r in published.runs if r.config.arm != "packed"] == [[], [], []]

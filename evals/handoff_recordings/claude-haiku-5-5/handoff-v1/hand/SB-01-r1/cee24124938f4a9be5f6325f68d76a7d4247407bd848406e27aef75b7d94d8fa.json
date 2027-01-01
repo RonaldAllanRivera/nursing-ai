@@ -1,0 +1,196 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01VNH3yxwm6xKw32PknJKsJf",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01M9YGxGeiWYuxSbTARefbAW",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_013Z5fUv5Y2CmZ5yjyjDrkJX",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 18 Nov 2026 14:30\">\nreceived pt awake, coherent. c/o ubo at hirap huminga pag nakahiga, naka-high back rest. BP 124/76 PR 94 RR 22 BT 37.9 SpO2 95% RA. IVF infusing well.\n</source>\n<source id=\"n2\" title=\"Rough note at 18 Nov 2026 18:00\">\n[NICKNAME_1] mas hinihingal. BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA. ROD notified @ 1805. O2 @ 2 lpm via NC started per order. paracetamol 500mg PO given 1810.\n</source>\n<source id=\"n3\" title=\"Rough note at 18 Nov 2026 20:30\">\nBP 98/58 PR 112 RR 28 BT 38.1 SpO2 94% w/ O2. mahina, ayaw kumain, sips of water lang. [RELATIVE_1] (anak) at bedside, updated. for repeat CXR in AM per ROD.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01VNH3yxwm6xKw32PknJKsJf",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 75\nSex: F\nWard: Medical ward\nBed: 6\nCode status: full code\nLines and tubes:\n- PNSS 1L, right forearm\nFall risk: Morse 50 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01M9YGxGeiWYuxSbTARefbAW",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- sulfa drugs (hives)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_013Z5fUv5Y2CmZ5yjyjDrkJX",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01QHaCZZey1kih3tFnBU4Uvi",
+        "input": {},
+        "name": "vitals_trend",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_016TU7LH9jTWVXdFUEsXWFid",
+        "input": {},
+        "name": "meds_due",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01KMbLivg85fL18oaKP1HYHy",
+        "input": {},
+        "name": "pending_tests",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01TFmMzBmNjdtTnWJoUMz3dM",
+        "input": {
+          "term": "ubo"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_018fZgjcw5Mpg4d3wmQGgpPH",
+        "input": {
+          "term": "ROD"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01XonwoG5U56ywZ8Ccp4ZqmF",
+        "input": {
+          "term": "hinihingal"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 791,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.000241465",
+      "effort": "medium",
+      "input_tokens": 3832,
+      "latency_ms": 1615,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 224,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {},
+        "id": "toolu_01QHaCZZey1kih3tFnBU4Uvi",
+        "name": "vitals_trend"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_016TU7LH9jTWVXdFUEsXWFid",
+        "name": "meds_due"
+      },
+      {
+        "arguments": {},
+        "id": "toolu_01KMbLivg85fL18oaKP1HYHy",
+        "name": "pending_tests"
+      },
+      {
+        "arguments": {
+          "term": "ubo"
+        },
+        "id": "toolu_01TFmMzBmNjdtTnWJoUMz3dM",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "ROD"
+        },
+        "id": "toolu_018fZgjcw5Mpg4d3wmQGgpPH",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "hinihingal"
+        },
+        "id": "toolu_01XonwoG5U56ywZ8Ccp4ZqmF",
+        "name": "lookup_term"
+      }
+    ]
+  }
+}

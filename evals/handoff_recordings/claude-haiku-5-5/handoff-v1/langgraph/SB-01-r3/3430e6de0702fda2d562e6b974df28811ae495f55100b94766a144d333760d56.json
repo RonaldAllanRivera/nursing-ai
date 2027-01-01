@@ -1,0 +1,507 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Ta4Uc8VZ6JgJauTHUj6kJr",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Kj4T8oXos5FV9U1k3Qvu5K",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01VbMNh3rQRgHEqvVWBbLKs3",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01UA14kFhsLM4kHUBQmhQoGP",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01AuST6nDozcuX66Rvh8gb3g",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01XpWnWbapgFLJvUf6ahvvuy",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 75\nSex: F\nWard: Medical ward\nBed: 6\nCode status: full code\nLines and tubes:\n- PNSS 1L, right forearm\nFall risk: Morse 50 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01Ta4Uc8VZ6JgJauTHUj6kJr",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 18 Nov 2026 14:30\">\nreceived pt awake, coherent. c/o ubo at hirap huminga pag nakahiga, naka-high back rest. BP 124/76 PR 94 RR 22 BT 37.9 SpO2 95% RA. IVF infusing well.\n</source>\n<source id=\"n2\" title=\"Rough note at 18 Nov 2026 18:00\">\n[NICKNAME_1] mas hinihingal. BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA. ROD notified @ 1805. O2 @ 2 lpm via NC started per order. paracetamol 500mg PO given 1810.\n</source>\n<source id=\"n3\" title=\"Rough note at 18 Nov 2026 20:30\">\nBP 98/58 PR 112 RR 28 BT 38.1 SpO2 94% w/ O2. mahina, ayaw kumain, sips of water lang. [RELATIVE_1] (anak) at bedside, updated. for repeat CXR in AM per ROD.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01Kj4T8oXos5FV9U1k3Qvu5K",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n17 Nov 2026 22:00: temperature 37.2 °C, pulse 80 /min, respiratory rate 18 /min, blood pressure 134/82 mmHg, SpO2 97 %\n18 Nov 2026 06:00: temperature 37.4 °C, pulse 84 /min, respiratory rate 18 /min, blood pressure 132/80 mmHg, SpO2 97 %\n18 Nov 2026 10:00: temperature 37.7 °C, pulse 88 /min, respiratory rate 20 /min, blood pressure 128/78 mmHg, SpO2 96 %\n18 Nov 2026 14:30: temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min, blood pressure 124/76 mmHg, SpO2 95 %\n18 Nov 2026 18:00: temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min, blood pressure 106/64 mmHg, SpO2 92 %\n18 Nov 2026 20:30: temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min, blood pressure 98/58 mmHg, SpO2 94 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01VbMNh3rQRgHEqvVWBbLKs3",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Ceftriaxone 2 g IV, due 18 Nov 2026 22:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01UA14kFhsLM4kHUBQmhQoGP",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\n- sputum culture, sent 18 Nov 2026 10:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01AuST6nDozcuX66Rvh8gb3g",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- sulfa drugs (hives)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01XpWnWbapgFLJvUf6ahvvuy",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01HNrkKh3kQHpFokt48LAiqt",
+            "input": {
+              "term": "ubo"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01N53v3ud6cQ2kkt2YwUi8QE",
+            "input": {
+              "term": "ROD"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01ApuTu4ktCfm7dvnMDmDYqM",
+            "input": {
+              "term": "PNSS"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_013PxYYmnzfMAB7wK7RytiRV",
+            "input": {
+              "term": "BT"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_014uysMDf4SABA7MiqNtiDiD",
+            "input": {
+              "term": "PR"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01CjKJSyyTX9bHnA5XMygaR1",
+            "input": {
+              "term": "RA"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01DN3ixyoZm5dqL9438oZhZc",
+            "input": {
+              "term": "hinihingal"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01Cs2gemoxXnmyhSaWjDJ5Qa",
+            "input": {
+              "term": "mahina"
+            },
+            "name": "lookup_term",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"lookup_term\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: UO\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01HNrkKh3kQHpFokt48LAiqt",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-2\" title=\"Word list entry\">\nEntry: ROD\nMeaning: resident on duty (the doctor covering the ward)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01N53v3ud6cQ2kkt2YwUi8QE",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-3\" title=\"Word list entry\">\nEntry: PNSS\nMeaning: plain normal saline solution (0.9% sodium chloride, no dextrose)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01ApuTu4ktCfm7dvnMDmDYqM",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-4\" title=\"Word list entry\">\nEntry: BT\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: body temperature (common on Philippine wards)\nMeaning 2: blood transfusion ('for BT', 'BT started')\nMeaning 3: bleeding time (a lab test, often written 'CT-BT')\nMeaning 4: bedtime\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_013PxYYmnzfMAB7wK7RytiRV",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-5\" title=\"Word list entry\">\nEntry: PR\nIt has 2 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: pulse rate\nMeaning 2: per rectum (given through the rectum)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_014uysMDf4SABA7MiqNtiDiD",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-6\" title=\"Word list entry\">\nEntry: RA\nIt has 4 meanings here, and the word alone doesn't say which one the note means.\nMeaning 1: room air (no extra oxygen)\nMeaning 2: rheumatoid arthritis\nMeaning 3: right atrium (of the heart)\nMeaning 4: right arm (an IV or BP site)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01CjKJSyyTX9bHnA5XMygaR1",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-7\" title=\"Word list entry\">\nEntry: hinihingal\nMeaning: short of breath; breathless; panting\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01DN3ixyoZm5dqL9438oZhZc",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"lookup_term-8\" title=\"Word list, no match\">\nNo entry matches that word.\nClose spellings: nanghihina, kanina, hinihingal\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01Cs2gemoxXnmyhSaWjDJ5Qa",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "text": "{\"situation\":[{\"text\":\"Patient was reported as more short of breath at 18:00, and the ROD was notified at 18:05.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"mas hinihingal\"},{\"source_id\":\"n2\",\"quote\":\"ROD notified @ 1805\"}],\"own_wording\":false},{\"text\":\"At 20:30 the patient was weak, not eating, and taking only sips of water.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"mahina, ayaw kumain, sips of water lang\"}],\"own_wording\":false}],\"background\":[{\"text\":\"75-year-old female on the medical ward, bed 6.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Age: 75\"},{\"source_id\":\"patient_summary\",\"quote\":\"Sex: F\"},{\"source_id\":\"patient_summary\",\"quote\":\"Ward: Medical ward\"},{\"source_id\":\"patient_summary\",\"quote\":\"Bed: 6\"}],\"own_wording\":true},{\"text\":\"Code status: full code.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Code status: full code\"}],\"own_wording\":false},{\"text\":\"Allergy: sulfa drugs (hives).\",\"sources\":[{\"source_id\":\"allergies\",\"quote\":\"sulfa drugs (hives)\"}],\"own_wording\":false},{\"text\":\"Line: PNSS (plain normal saline solution) 1L, right forearm.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"PNSS 1L, right forearm\"}],\"own_wording\":false},{\"text\":\"Fall risk: Morse 50, marked high in the chart.\",\"sources\":[{\"source_id\":\"patient_summary\",\"quote\":\"Morse 50 (the chart marks it high)\"}],\"own_wording\":false}],\"assessment\":[{\"text\":\"Received awake and coherent, with cough and difficulty breathing when lying down; kept on a high backrest.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"received pt awake, coherent\"},{\"source_id\":\"n1\",\"quote\":\"c/o ubo at hirap huminga pag nakahiga, naka-high back rest\"}],\"own_wording\":false},{\"text\":\"IV fluid was infusing well at the start of the shift.\",\"sources\":[{\"source_id\":\"n1\",\"quote\":\"IVF infusing well\"}],\"own_wording\":false},{\"text\":\"At 14:30 the readings were temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min, blood pressure 124/76 mmHg, SpO2 95 %.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"18 Nov 2026 14:30: temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min, blood pressure 124/76 mmHg, SpO2 95 %\"}],\"own_wording\":false},{\"text\":\"At 18:00 the readings were temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min, blood pressure 106/64 mmHg, SpO2 92 %.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"18 Nov 2026 18:00: temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min, blood pressure 106/64 mmHg, SpO2 92 %\"}],\"own_wording\":false},{\"text\":\"Oxygen at 2 lpm via nasal cannula was started at 18:00 per order.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"O2 @ 2 lpm via NC started per order\"}],\"own_wording\":false},{\"text\":\"Paracetamol 500mg PO was given at 18:10.\",\"sources\":[{\"source_id\":\"n2\",\"quote\":\"paracetamol 500mg PO given 1810\"}],\"own_wording\":false},{\"text\":\"At 20:30 the readings were temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min, blood pressure 98/58 mmHg, SpO2 94 % with oxygen.\",\"sources\":[{\"source_id\":\"vitals_trend\",\"quote\":\"18 Nov 2026 20:30: temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min, blood pressure 98/58 mmHg, SpO2 94 %\"},{\"source_id\":\"n3\",\"quote\":\"SpO2 94% w/ O2\"}],\"own_wording\":false},{\"text\":\"Relative [RELATIVE_1] (anak) was at the bedside and updated.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"[RELATIVE_1] (anak) at bedside, updated\"}],\"own_wording\":false}],\"recommendation\":[{\"text\":\"Repeat chest X-ray in the morning, per ROD.\",\"sources\":[{\"source_id\":\"n3\",\"quote\":\"for repeat CXR in AM per ROD\"}],\"own_wording\":false},{\"text\":\"Sputum culture is pending, sent 18 Nov 2026 10:00.\",\"sources\":[{\"source_id\":\"pending_tests\",\"quote\":\"sputum culture, sent 18 Nov 2026 10:00\"}],\"own_wording\":false},{\"text\":\"Ceftriaxone 2 g IV is due at 18 Nov 2026 22:00.\",\"sources\":[{\"source_id\":\"meds_due\",\"quote\":\"Ceftriaxone 2 g IV, due 18 Nov 2026 22:00\"}],\"own_wording\":false}]}",
+        "type": "text"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 1423,
+      "cache_read_tokens": 4450,
+      "cost_usd": "0.003283075",
+      "effort": "medium",
+      "input_tokens": 5875,
+      "latency_ms": 24189,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 6121,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": {
+      "assessment": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "received pt awake, coherent",
+              "source_id": "n1"
+            },
+            {
+              "quote": "c/o ubo at hirap huminga pag nakahiga, naka-high back rest",
+              "source_id": "n1"
+            }
+          ],
+          "text": "Received awake and coherent, with cough and difficulty breathing when lying down; kept on a high backrest."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "IVF infusing well",
+              "source_id": "n1"
+            }
+          ],
+          "text": "IV fluid was infusing well at the start of the shift."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "18 Nov 2026 14:30: temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min, blood pressure 124/76 mmHg, SpO2 95 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "At 14:30 the readings were temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min, blood pressure 124/76 mmHg, SpO2 95 %."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "18 Nov 2026 18:00: temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min, blood pressure 106/64 mmHg, SpO2 92 %",
+              "source_id": "vitals_trend"
+            }
+          ],
+          "text": "At 18:00 the readings were temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min, blood pressure 106/64 mmHg, SpO2 92 %."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "O2 @ 2 lpm via NC started per order",
+              "source_id": "n2"
+            }
+          ],
+          "text": "Oxygen at 2 lpm via nasal cannula was started at 18:00 per order."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "paracetamol 500mg PO given 1810",
+              "source_id": "n2"
+            }
+          ],
+          "text": "Paracetamol 500mg PO was given at 18:10."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "18 Nov 2026 20:30: temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min, blood pressure 98/58 mmHg, SpO2 94 %",
+              "source_id": "vitals_trend"
+            },
+            {
+              "quote": "SpO2 94% w/ O2",
+              "source_id": "n3"
+            }
+          ],
+          "text": "At 20:30 the readings were temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min, blood pressure 98/58 mmHg, SpO2 94 % with oxygen."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "[RELATIVE_1] (anak) at bedside, updated",
+              "source_id": "n3"
+            }
+          ],
+          "text": "Relative [RELATIVE_1] (anak) was at the bedside and updated."
+        }
+      ],
+      "background": [
+        {
+          "own_wording": true,
+          "sources": [
+            {
+              "quote": "Age: 75",
+              "source_id": "patient_summary"
+            },
+            {
+              "quote": "Sex: F",
+              "source_id": "patient_summary"
+            },
+            {
+              "quote": "Ward: Medical ward",
+              "source_id": "patient_summary"
+            },
+            {
+              "quote": "Bed: 6",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "75-year-old female on the medical ward, bed 6."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Code status: full code",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Code status: full code."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "sulfa drugs (hives)",
+              "source_id": "allergies"
+            }
+          ],
+          "text": "Allergy: sulfa drugs (hives)."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "PNSS 1L, right forearm",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Line: PNSS (plain normal saline solution) 1L, right forearm."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Morse 50 (the chart marks it high)",
+              "source_id": "patient_summary"
+            }
+          ],
+          "text": "Fall risk: Morse 50, marked high in the chart."
+        }
+      ],
+      "recommendation": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "for repeat CXR in AM per ROD",
+              "source_id": "n3"
+            }
+          ],
+          "text": "Repeat chest X-ray in the morning, per ROD."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "sputum culture, sent 18 Nov 2026 10:00",
+              "source_id": "pending_tests"
+            }
+          ],
+          "text": "Sputum culture is pending, sent 18 Nov 2026 10:00."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "Ceftriaxone 2 g IV, due 18 Nov 2026 22:00",
+              "source_id": "meds_due"
+            }
+          ],
+          "text": "Ceftriaxone 2 g IV is due at 18 Nov 2026 22:00."
+        }
+      ],
+      "situation": [
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "mas hinihingal",
+              "source_id": "n2"
+            },
+            {
+              "quote": "ROD notified @ 1805",
+              "source_id": "n2"
+            }
+          ],
+          "text": "Patient was reported as more short of breath at 18:00, and the ROD was notified at 18:05."
+        },
+        {
+          "own_wording": false,
+          "sources": [
+            {
+              "quote": "mahina, ayaw kumain, sips of water lang",
+              "source_id": "n3"
+            }
+          ],
+          "text": "At 20:30 the patient was weak, not eating, and taking only sips of water."
+        }
+      ]
+    },
+    "tool_calls": []
+  }
+}

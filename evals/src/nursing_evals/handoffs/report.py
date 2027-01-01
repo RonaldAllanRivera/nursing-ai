@@ -1,12 +1,18 @@
 """The handoff comparison page: its data (`handoffs.json`) and the Markdown made from that alone."""
 
+import textwrap
 from collections.abc import Sequence
 from typing import Final, Literal, get_args
 
 from nursing_core.domain import DomainModel
+from pydantic import Field
 
 from nursing_evals.cases import HandoffCase
-from nursing_evals.handoffs.metrics import HandoffMetrics, compute_handoff_metrics
+from nursing_evals.handoffs.metrics import (
+    HandoffMetrics,
+    compute_handoff_metrics,
+    excused_drafts,
+)
 from nursing_evals.handoffs.results import Arm, HandoffConfig, HandoffResults, is_whole_handoff_run
 from nursing_evals.tables import DASH, average, count, money, seconds, table, with_spread
 
@@ -41,6 +47,7 @@ class PageRun(DomainModel):
     config: HandoffConfig
     partial: bool
     metrics: HandoffMetrics
+    notes: list[str] = Field(default_factory=list[str])  # what a reader must know about a number
 
 
 class PageData(DomainModel):
@@ -78,6 +85,10 @@ def page_data(runs: Sequence[HandoffResults], cases: Sequence[HandoffCase]) -> P
                 config=run.config,
                 partial=not is_whole_handoff_run(run, [c.id for c in cases]),
                 metrics=metrics,
+                notes=[
+                    f"{e.case_id}, repeat {e.repeat}: {e.reason}"
+                    for e in excused_drafts(run, cases)
+                ],
             )
         )
     return PageData(runs=listed)
@@ -90,6 +101,11 @@ def render_json(data: PageData) -> str:
 def _cell(text: str) -> str:
     """A run's label is typed by hand: it must not break the table."""
     return " ".join(text.split()).replace("|", "\\|")
+
+
+def _name(run: PageRun) -> str:
+    arm = run.config.arm
+    return arm if run.label is None else f"{arm} ({_cell(run.label)})"
 
 
 def _row(run: PageRun) -> list[str]:
@@ -114,7 +130,7 @@ def _row(run: PageRun) -> list[str]:
         )
     mode = "live" if c.provider == "anthropic" else c.provider
     return [
-        c.arm if run.label is None else f"{c.arm} ({_cell(run.label)})",
+        _name(run),
         f"{c.model}, {c.effort}, {c.prompt_version}",
         f"{mode}, partial" if run.partial else mode,
         str(repeats),
@@ -242,4 +258,9 @@ With no results file, the page says that no run is recorded yet.
 
 def render_page(data: PageData) -> str:
     results = table(_COLUMNS, [_row(run) for run in data.runs]) if data.runs else [NO_RUNS]
-    return _INTRO + "\n" + "\n".join(results) + "\n\n" + _REST
+    notes = [
+        textwrap.fill(f"**{_name(run)}**, {note}", 100, break_on_hyphens=False)
+        for run in data.runs
+        for note in run.notes
+    ]
+    return _INTRO + "\n" + "\n".join(results) + "\n\n" + "".join(f"{n}\n\n" for n in notes) + _REST

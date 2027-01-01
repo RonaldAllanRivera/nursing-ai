@@ -1,0 +1,217 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01VuUNwUGf1pCdwdHrYEtAvL",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01UT1gyRqFEyAmibQhYWGDHV",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01KZw6doq7KHmStfhbeWb4EN",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01KRmTsm4eira1XWfihAFviU",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01UomZUgyR6AMyejxZcExWVo",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01SYxaHayNcCUND1L6WBY232",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 56\nSex: F\nWard: Medical ward\nBed: 2\nCode status: full code\nLines and tubes: none charted\nFall risk: none charted\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01VuUNwUGf1pCdwdHrYEtAvL",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 20 Nov 2026 23:00\">\nbagong admit si [NICKNAME_1] galing ER, gising at sumasagot nang maayos. c/o sakit ng ulo 6/10 at nahihilo pag tumatayo. BP 150/90 PR 84 RR 19 BT 36.7 SpO2 97% RA.\n</source>\n<source id=\"n2\" title=\"Rough note at 21 Nov 2026 01:30\">\npinainom ng paracetamol 500mg PO 0130 per order. side rails up, pinaalalahanang tumawag bago tumayo.\n</source>\n<source id=\"n3\" title=\"Rough note at 21 Nov 2026 04:00\">\nnatutulog. sakit ng ulo 3/10 nang magising saglit. BP 138/86 PR 80. hindi pa naiihi simula pagdating.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01UT1gyRqFEyAmibQhYWGDHV",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\nNo vital signs are charted.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01KZw6doq7KHmStfhbeWb4EN",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\nNothing is listed as due.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01KRmTsm4eira1XWfihAFviU",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\nNo tests are listed as pending.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01UomZUgyR6AMyejxZcExWVo",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\nNo allergy record.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01SYxaHayNcCUND1L6WBY232",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01VdUAZNcyuDWbWC7Ac18nWh",
+        "input": {
+          "term": "PR"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01YMuVA5Fngha3qY32vKwGTD",
+        "input": {
+          "term": "c/o"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01DBwn3p7z9L6GRnwqqxP3y2",
+        "input": {
+          "term": "RA"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01ERFJ7VFvrxfThzvwVLRJZu",
+        "input": {
+          "term": "naiihi"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 895,
+      "cache_read_tokens": 3039,
+      "cost_usd": "0.000360465",
+      "effort": "medium",
+      "input_tokens": 3936,
+      "latency_ms": 2747,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 436,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {
+          "term": "PR"
+        },
+        "id": "toolu_01VdUAZNcyuDWbWC7Ac18nWh",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "c/o"
+        },
+        "id": "toolu_01YMuVA5Fngha3qY32vKwGTD",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "RA"
+        },
+        "id": "toolu_01DBwn3p7z9L6GRnwqqxP3y2",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "naiihi"
+        },
+        "id": "toolu_01ERFJ7VFvrxfThzvwVLRJZu",
+        "name": "lookup_term"
+      }
+    ]
+  }
+}

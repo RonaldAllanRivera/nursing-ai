@@ -1,0 +1,227 @@
+{
+  "request": {
+    "messages": [
+      {
+        "blocks": [
+          {
+            "text": "Write the handoff draft for this patient's shift. Read what you need with the tools first.",
+            "type": "text"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_014AHhcEHV2XNtagLoGd4MZk",
+            "input": {},
+            "name": "shift_notes",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01JhuJ3MktaE8bQBGuPL9Cea",
+            "input": {},
+            "name": "patient_summary",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"n1\" title=\"Rough note at 18 Nov 2026 14:30\">\nreceived pt awake, coherent. c/o ubo at hirap huminga pag nakahiga, naka-high back rest. BP 124/76 PR 94 RR 22 BT 37.9 SpO2 95% RA. IVF infusing well.\n</source>\n<source id=\"n2\" title=\"Rough note at 18 Nov 2026 18:00\">\n[NICKNAME_1] mas hinihingal. BP 106/64 PR 108 RR 26 BT 38.6 SpO2 92% RA. ROD notified @ 1805. O2 @ 2 lpm via NC started per order. paracetamol 500mg PO given 1810.\n</source>\n<source id=\"n3\" title=\"Rough note at 18 Nov 2026 20:30\">\nBP 98/58 PR 112 RR 28 BT 38.1 SpO2 94% w/ O2. mahina, ayaw kumain, sips of water lang. [RELATIVE_1] (anak) at bedside, updated. for repeat CXR in AM per ROD.\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_014AHhcEHV2XNtagLoGd4MZk",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"patient_summary\" title=\"Patient summary\">\nAge: 75\nSex: F\nWard: Medical ward\nBed: 6\nCode status: full code\nLines and tubes:\n- PNSS 1L, right forearm\nFall risk: Morse 50 (the chart marks it high)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01JhuJ3MktaE8bQBGuPL9Cea",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      },
+      {
+        "blocks": [
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_013kHPDcVaMgmsXWgfVyWhWb",
+            "input": {},
+            "name": "vitals_trend",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_012J62Nb317ABFzMrtuo3sY3",
+            "input": {},
+            "name": "meds_due",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01TFjYSpCWDFYfwA2F9KCGHk",
+            "input": {},
+            "name": "pending_tests",
+            "type": "tool_use"
+          },
+          {
+            "caller": {
+              "type": "direct"
+            },
+            "id": "toolu_01PbbwwYQtKczAhAjTMi5yi7",
+            "input": {},
+            "name": "allergies",
+            "type": "tool_use"
+          }
+        ],
+        "role": "assistant"
+      },
+      {
+        "blocks": [
+          {
+            "content": "<source id=\"vitals_trend\" title=\"Vital signs, oldest first\">\n17 Nov 2026 22:00: temperature 37.2 °C, pulse 80 /min, respiratory rate 18 /min, blood pressure 134/82 mmHg, SpO2 97 %\n18 Nov 2026 06:00: temperature 37.4 °C, pulse 84 /min, respiratory rate 18 /min, blood pressure 132/80 mmHg, SpO2 97 %\n18 Nov 2026 10:00: temperature 37.7 °C, pulse 88 /min, respiratory rate 20 /min, blood pressure 128/78 mmHg, SpO2 96 %\n18 Nov 2026 14:30: temperature 37.9 °C, pulse 94 /min, respiratory rate 22 /min, blood pressure 124/76 mmHg, SpO2 95 %\n18 Nov 2026 18:00: temperature 38.6 °C, pulse 108 /min, respiratory rate 26 /min, blood pressure 106/64 mmHg, SpO2 92 %\n18 Nov 2026 20:30: temperature 38.1 °C, pulse 112 /min, respiratory rate 28 /min, blood pressure 98/58 mmHg, SpO2 94 %\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_013kHPDcVaMgmsXWgfVyWhWb",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"meds_due\" title=\"Medicines due\">\n- Ceftriaxone 2 g IV, due 18 Nov 2026 22:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_012J62Nb317ABFzMrtuo3sY3",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"pending_tests\" title=\"Pending tests\">\n- sputum culture, sent 18 Nov 2026 10:00\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01TFjYSpCWDFYfwA2F9KCGHk",
+            "type": "tool_result"
+          },
+          {
+            "content": "<source id=\"allergies\" title=\"Allergies\">\n- sulfa drugs (hives)\n</source>",
+            "is_error": false,
+            "tool_use_id": "toolu_01PbbwwYQtKczAhAjTMi5yi7",
+            "type": "tool_result"
+          }
+        ],
+        "role": "user"
+      }
+    ],
+    "prompt_version": "handoff-v1",
+    "tools": [
+      "patient_summary",
+      "shift_notes",
+      "vitals_trend",
+      "meds_due",
+      "pending_tests",
+      "allergies",
+      "lookup_term"
+    ]
+  },
+  "turn": {
+    "blocks": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01TuAHdCpbacEiUeo8HPee3p",
+        "input": {
+          "term": "ROD"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_01HK9z3NDQBnaaQBNAESsGwR",
+        "input": {
+          "term": "PNSS"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_014opyDHeZ5jL3waehxzdXYu",
+        "input": {
+          "term": "RA"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_011gBin3z8B598qfzAM5GZpY",
+        "input": {
+          "term": "hinihingal"
+        },
+        "name": "lookup_term",
+        "type": "tool_use"
+      }
+    ],
+    "generation": {
+      "batch": false,
+      "cache_creation_tokens": 808,
+      "cache_read_tokens": 3801,
+      "cost_usd": "0.00042821",
+      "effort": "medium",
+      "input_tokens": 4611,
+      "latency_ms": 3332,
+      "model": "claude-haiku-5-5",
+      "output_tokens": 578,
+      "prompt_version": "handoff-v1",
+      "provider": "anthropic"
+    },
+    "output": null,
+    "tool_calls": [
+      {
+        "arguments": {
+          "term": "ROD"
+        },
+        "id": "toolu_01TuAHdCpbacEiUeo8HPee3p",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "PNSS"
+        },
+        "id": "toolu_01HK9z3NDQBnaaQBNAESsGwR",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "RA"
+        },
+        "id": "toolu_014opyDHeZ5jL3waehxzdXYu",
+        "name": "lookup_term"
+      },
+      {
+        "arguments": {
+          "term": "hinihingal"
+        },
+        "id": "toolu_011gBin3z8B598qfzAM5GZpY",
+        "name": "lookup_term"
+      }
+    ]
+  }
+}

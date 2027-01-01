@@ -128,9 +128,9 @@ Ticked features have shipped; the rest are planned.
 - [x] **Prompt-injection cases:** notes and glossary entries that try to give the model orders, which the draft must ignore; every eval result names its prompt version and model
 - [x] **A plain machine-learning baseline:** a small scikit-learn classifier that sorts each phrase of a note into its FDAR section, compared with the Claude draft on accuracy, cost and speed
 - [x] **Glossary lookup for ward shorthand and Taglish:** retrieval-augmented generation (RAG) with hybrid search (exact, fuzzy and semantic) in PostgreSQL with pgvector; it explains words and never suggests care, and a term with more than one meaning is flagged, never guessed (built and measured; the app sends the whole glossary, which beat the search at this size: [ADR 0017](docs/adr/0017-the-app-drafts-with-haiku-and-the-whole-glossary.md))
-- [ ] **Append-only, hash-chained audit log** of every view, edit, signature and agent tool call
-- [ ] **MCP server** with read-only patient and glossary tools, and an agent mode that chooses its own tools, built twice (by hand and with LangGraph) and compared on the same evals
-- [ ] **SBAR shift handoff** drafted from the nurse's notes for the shift and the patient's context, with the same checks, then signed by the outgoing nurse
+- [x] **Append-only, hash-chained audit log** of every view, edit, signature and agent tool call
+- [x] **MCP server** with read-only patient and glossary tools, and an agent mode that chooses its own tools, built twice (by hand and with LangGraph) and compared on the same evals
+- [ ] **SBAR shift handoff** drafted from the nurse's notes for the shift and the patient's context, with the same checks, then signed by the outgoing nurse (drafting works through the API; the screen and signing come in v0.7)
 - [ ] **Voice dictation:** dictate a rough note in English or Taglish; the nurse checks the transcript before anything is drafted from it
 - [ ] **Vital signs from a photo:** a photo of a handwritten vital signs sheet becomes a table of numbers; each number shows the part of the photo it came from, and the nurse confirms it
 - [ ] **Traced AI calls:** every AI call records its prompt version, model, tokens, cost, time and errors (never the note text), with a small dashboard and an alert when errors rise
@@ -293,9 +293,30 @@ per draft comes from a separate sample of 5 notes sent one at a time. Full table
   as written is not counted). Judge scores are
   not yet checked against a nurse, and Sonnet judging Sonnet may favour itself, so the code-only
   metrics carry the headline.
-- All the live runs together cost $1.43.
+- All the live runs together, the handoffs below included, cost $1.75.
 
-Still planned: the agent with tools vs without, and the hand-built agent vs LangGraph.
+**Handoff drafts, with and without tools** (2026-12-29): 7 synthetic cases, three times on each of
+four arms, Haiku 5.5, 84 drafts and none failed. Critical facts missed are per repeat, out of 51.
+Full table and how to read it: [docs/evals/handoffs.md](docs/evals/handoffs.md).
+
+| How the draft is made | Fact recall | Critical facts missed | Injection cases passed | Cost per handoff | Median time | Model calls |
+|---|---|---|---|---|---|---|
+| The shift's notes only | 0.635 ± 0.006 | 17.3 | 1 of 1 | $0.0016 | 11.3 s | 1 |
+| **Notes and the whole chart in one request** | 0.986 ± 0.006 | 0.7 | 1.7 of 2 | $0.0020 | 13.6 s | 1 |
+| Agent written by hand, choosing its tools | 0.947 ± 0.037 | 2.7 | 2 of 2 | $0.0030 | 22.5 s | 2.8 |
+| The same agent in LangGraph | 0.979 ± 0.000 | 1.7 | 2 of 2 | $0.0031 | 22.0 s | 2.7 |
+
+- **The chart is what matters:** without it a draft can't name the allergies, medicines due or
+  pending tests that the nurse didn't write down.
+- **Choosing tools did not help here,** so the app packs the chart into one request. The two agents
+  are too close to call: one broken draft explains most of the gap
+  ([ADR 0020](docs/adr/0020-the-agent-by-hand-or-with-langgraph.md)).
+- **One of the six packed injection drafts failed:** one of the three drafts of the case that hides
+  an order in the chart. It didn't follow the order, but it wrote about it in the handoff, where
+  those words don't belong. The CI gate excuses that one recorded draft by name, and says so each
+  time it runs.
+- With 7 cases, a difference of one or two facts can be chance. The check on times can miss two
+  times swapped between two cited notes.
 
 **CI gate:** a pull request that changes a prompt or the pipeline runs the gold set. A drop in recall
 or in ambiguous terms flagged, any rise in unsupported lines, missed critical items, misread terms
@@ -383,7 +404,7 @@ Each release ships one complete feature through every layer, from the screen to 
 - [x] **v0.2** First feature, end to end: rough note → checked FDAR draft with source highlights → edit → sign
 - [x] **v0.3** Google sign-in, a signing PIN and idle lock for shared ward PCs, drafts on a queue (SQS), and the AWS deployment ready to run: Terraform, a deploy script and continuous deployment (live demo: coming)
 - [x] **v0.4** Eval harness with a CI gate and first published results: a model comparison (accuracy, cost and time per draft), prompt-injection cases, and a scikit-learn section classifier measured against Claude; plus glossary lookup for ward shorthand (hybrid search with pgvector)
-- [ ] **v0.5** MCP server and tool-using agent: read-only patient and glossary tools, every call in a hash-chained audit log, a draft SBAR handoff, and an eval comparison; the agent is built by hand and again with LangGraph, with a decision record on the trade-offs
+- [x] **v0.5** MCP server and tool-using agent: read-only patient and glossary tools, every call in a hash-chained audit log, a draft SBAR handoff, and an eval comparison; the agent is built by hand and again with LangGraph, with a decision record on the trade-offs
 - [ ] **v0.6** Voice, photo and traced AI calls: Taglish dictation, vital signs read from a photo of a handwritten sheet, every AI call traced with a dashboard and an error alert, and a nightly pipeline that re-indexes the glossary and runs the free evals
 - [ ] **v0.7** Full ward: SOAPIE, amendments, SBAR handoff screen and signing, ward board, A4 print, offline drafts
 - [ ] **v1.0** Launch: results, demo video, security review

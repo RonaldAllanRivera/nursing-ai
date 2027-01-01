@@ -4,7 +4,7 @@ Date: 2026-12-29
 
 ## Status
 
-Proposed, until the measured runs fill the results table.
+Accepted. The measured runs of 2026-12-29 fill the results table.
 
 ## Context
 
@@ -119,23 +119,37 @@ pauses today, because no tool changes the chart.
 ## Results
 
 The four ways of drafting compared (the arms) are described in
-[docs/evals/handoffs.md](../evals/handoffs.md), which will hold the measured runs:
+[docs/evals/handoffs.md](../evals/handoffs.md). Each arm drafted the same 7 synthetic cases three
+times with Claude Haiku 5.5, 21 handoffs an arm, and none failed. A ± is the spread between the
+three repeats; critical misses are per repeat, out of 51 critical facts:
 
 | Arm | Fact recall | Critical misses | Cost per handoff | Median seconds | Steps |
 |---|---|---|---|---|---|
-| **notes**: the shift's notes, one request | to be measured | to be measured | to be measured | to be measured | to be measured |
-| **packed**: notes and chart, one request | to be measured | to be measured | to be measured | to be measured | to be measured |
-| **hand**: the loop written by hand | to be measured | to be measured | to be measured | to be measured | to be measured |
-| **langgraph**: the same agent as a graph | to be measured | to be measured | to be measured | to be measured | to be measured |
+| **notes**: the shift's notes, one request | 0.635 ± 0.006 | 17.33 ± 0.58 | $0.0016 | 11.3 | 1 |
+| **packed**: notes and chart, one request | 0.986 ± 0.006 | 0.67 ± 0.58 | $0.0020 | 13.6 | 1 |
+| **hand**: the loop written by hand | 0.947 ± 0.037 | 2.67 ± 2.89 | $0.0030 | 22.5 | 2.81 |
+| **langgraph**: the same agent as a graph | 0.979 ± 0.000 | 1.67 ± 0.58 | $0.0031 | 22.0 | 2.71 |
 
 The seconds are the model's own time only; the time of the tools and the framework isn't in it.
 
 The two agents send the same requests when the model answers the same way. A live model doesn't
-always, so read a gap between their rows against how much one arm varies between repeats.
+always, so read a gap between their rows against how much one arm varies between repeats. Here the
+gap says nothing about the framework: one broken draft by the hand arm lost five critical facts and
+explains most of it. Cost, time and steps are about the same.
+
+Letting the model choose what to read did not help on these cases. Packing the whole chart into one
+request missed the fewest critical facts, cost about a third less than either agent and answered in
+about 14 seconds against 22. The agents did better on one count: they passed every prompt-injection
+case, while one packed draft of three wrote about an order hidden in the chart (it did not follow
+it), which the check counts as a failure.
 
 ## Decision
 
-**The app keeps the loop by hand.** The flow is short: ask the model, run its tools, repeat. A run
+**The app drafts handoffs with the chart packed into one request** (`HANDOFF_MODE=packed`), because
+it was the most complete, the cheapest arm that sees the chart, and the fastest of those. The agent
+stays available as `HANDOFF_MODE=agent`.
+
+**For the agent, the app keeps the loop by hand.** The flow is short: ask the model, run its tools, repeat. A run
 asks the model nothing more once it has taken 90 seconds or spent $0.05 (the defaults), so starting
 again costs little, and no step waits for a person. The graph would add 17 packages to the app and a
 tracing switch to guard, for resuming that the app doesn't use.
